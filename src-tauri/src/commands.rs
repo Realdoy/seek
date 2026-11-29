@@ -19,7 +19,60 @@ pub fn apply_settings<R: Runtime>(app: &AppHandle<R>, patch: Value) -> Settings 
     webview2::refresh_settings(app);
     crate::control::sync(app);
     let _ = app.emit_to("ui", "settings", s.clone());
+    let _ = app.emit_to("settings", "settings", s.clone());
     s
+}
+
+// ---- the Settings window (Settings, History, Bookmarks in a window of their own)
+
+#[derive(serde::Serialize, serde::Deserialize, Default)]
+struct WindowPlace {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+}
+
+const SETTINGS_PLACE: &str = "settings-window.json";
+
+/// Opens the Settings window (or brings it forward) on a panel and section.
+#[tauri::command]
+pub async fn open_settings_window(app: AppHandle, panel: Option<String>, section: Option<String>, arg: Option<String>) -> Res<()> {
+    let payload = serde_json::json!({ "panel": panel.clone().unwrap_or_else(|| "settings".into()), "section": section, "arg": arg });
+    if let Some(w) = app.get_webview_window("settings") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        let _ = app.emit_to("settings", "open-panel", payload);
+        return Ok(());
+    }
+    let q = |s: &Option<String>| s.as_deref().map(|v| v.replace(['&', '#', '?', '='], "")).unwrap_or_default();
+    let url = format!("index.html?window=settings&panel={}&section={}&arg={}", q(&panel), q(&section), q(&arg));
+    let place: WindowPlace = crate::store::load(SETTINGS_PLACE);
+    let mut b = tauri::WebviewWindowBuilder::new(&app, "settings", tauri::WebviewUrl::App(url.into()))
+        .title("Seek Settings")
+        .min_inner_size(640.0, 460.0)
+        .inner_size(if place.w > 300.0 { place.w } else { 980.0 }, if place.h > 300.0 { place.h } else { 700.0 });
+    b = if place.w > 300.0 { b.position(place.x, place.y) } else { b.center() };
+    let w = b.build().map_err(|e| e.to_string())?;
+    let win = w.clone();
+    w.on_window_event(move |e| {
+        if matches!(e, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) | tauri::WindowEvent::CloseRequested { .. }) {
+            let scale = win.scale_factor().unwrap_or(1.0);
+            if let (Ok(pos), Ok(size), Ok(false)) = (win.outer_position(), win.inner_size(), win.is_minimized()) {
+                let (pos, size) = (pos.to_logical::<f64>(scale), size.to_logical::<f64>(scale));
+                crate::store::save(SETTINGS_PLACE, &WindowPlace { x: pos.x, y: pos.y, w: size.width, h: size.height });
+            }
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn close_settings_window(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("settings") {
+        let _ = w.close();
+    }
 }
 
 #[tauri::command]

@@ -25,6 +25,15 @@
   interface, so a page can't pull card numbers by itself.
 - **Default browser**: registered under HKCU only (no admin), then Windows' Default apps
   is opened on Seek; Windows requires the owner to click "Set default" themselves.
+  Anything started from the Claude app's terminal runs inside the Claude Store app's
+  container, whose HKCU writes go to a private hive Windows ignores (files in %APPDATA%
+  were not redirected). So registration runs via WMI (`Win32_Process.Create`) in
+  install.ps1, and Seek is installed to %LOCALAPPDATA%\Programs\Seek so the registered
+  path doesn't change with rebuilds.
+- **Settings window**: Settings/History/Bookmarks moved out of the overlay into a real
+  window (owner's ask). It loads the same index.html with `?window=settings`; app.js
+  hides the column and turns `Seek.openPanel` into "open/focus that window" in the main
+  window. Rust emits `tabs` and `settings` to both labels.
 - **Claude**: Ctrl+J / button opens `claudeUrl` (default claude.ai/new) in split view
   beside the current tab; pressing again closes the split. Ctrl+J was free (no downloads page).
 - **Claude control** = local HTTP endpoint inside Seek + a separate stdio MCP binary

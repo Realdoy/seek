@@ -378,3 +378,11 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .pw-edit .text-in, .card-edit .text-in { flex: 1 1 160px; min-width: 0; }
 .pw-edit small, .card-edit small { flex-basis: 100%; color: #e5484d; }
 .pw-edit small:empty, .card-edit small:empty { display: none; }
+
+/* ------------------------------------------------ the Settings window */
+:root.settings-window #column, :root.settings-window #topbar, :root.settings-window #stage,
+:root.settings-window #fold-strip, :root.settings-window #prompts { display: none !important; }
+:root.settings-window body { background: var(--raise); }
+:root.settings-window #overlay { background: none; }
+:root.settings-window .panel { inset: 0; width: auto; height: auto; border: 0; border-radius: 0; box-shadow: none; }
+:root.settings-window .panel nav { background: color-mix(in srgb, var(--space) 5%, var(--raise)); }

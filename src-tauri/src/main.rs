@@ -59,6 +59,10 @@ fn link_in(args: &[String]) -> Option<String> {
 }
 
 fn main() {
+    // `seek.exe --register-browser`: tell Windows about Seek (for Default apps) and stop.
+    if std::env::args().any(|a| a == "--register-browser") {
+        std::process::exit(if defaultbrowser::register().is_ok() { 0 } else { 1 });
+    }
     tauri::Builder::default()
         // A link clicked elsewhere while Seek is open becomes a tab here,
         // not a second Seek.
@@ -143,6 +147,8 @@ fn main() {
             commands::open_claude,
             commands::connect_claude_app,
             commands::claude_app_connected,
+            commands::open_settings_window,
+            commands::close_settings_window,
         ])
         .setup(|app| {
             store::init(app.path().app_data_dir()?);
@@ -177,6 +183,9 @@ fn main() {
                 WindowEvent::CloseRequested { .. } => {
                     browser::save_now(&handle);
                     control::shutdown();
+                    if let Some(w) = handle.get_webview_window("settings") {
+                        let _ = w.close();
+                    }
                     if settings::get().clear_history_on_exit {
                         history::clear();
                     }

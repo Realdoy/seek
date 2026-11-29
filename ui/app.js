@@ -11,7 +11,11 @@ const Seek = (window.Seek = {
   settings: {},
   area: [260, 8, 1000, 800],
   overlayOpen: null, // "palette" | "panel" | null
+  // This page also runs in the Settings window (index.html?window=settings),
+  // where only the panel shows.
+  windowed: new URLSearchParams(location.search).get("window") === "settings",
 });
+root.classList.toggle("settings-window", Seek.windowed);
 
 // ------------------------------------------------------------ helpers
 function el(tag, cls, html) {
@@ -170,7 +174,7 @@ function draw() {
   }
   $("#empty").style.display = tab ? "none" : "";
   drawSplitHandle();
-  document.title = tab ? `${nameOf(tab)} - Seek` : "Seek";
+  if (!Seek.windowed) document.title = tab ? `${nameOf(tab)} - Seek` : "Seek";
   if (Seek.afterDraw) Seek.afterDraw(tab);
 }
 Seek.draw = draw;
@@ -469,6 +473,13 @@ Seek.pageMenu = pageMenu;
 
 // ------------------------------------------------------------ keys while the interface has the keyboard
 document.addEventListener("keydown", (e) => {
+  if (Seek.windowed) {
+    // The Settings window: Esc or Ctrl+W closes it; other keys belong to its fields.
+    const typing = e.target.closest && e.target.closest("input, textarea, select");
+    if ((e.key === "Escape" && !typing && $("#menu").hidden) || (e.ctrlKey && e.key.toLowerCase() === "w")) { e.preventDefault(); invoke("close_settings_window"); }
+    else if (e.key === "Escape" && !$("#menu").hidden) closeMenu();
+    return;
+  }
   if (e.key === "Escape") {
     if (!$("#menu").hidden) { closeMenu(); e.preventDefault(); return; }
     if (Seek.overlayOpen) { Seek.closeOverlay(); e.preventDefault(); return; }
@@ -530,5 +541,9 @@ listen("sites", () => toast("Hidden on this site. Undo it in Settings › Sites.
   placeStage(await invoke("page_area"));
   tick();
   draw();
-  if (!activeTab()) setTimeout(() => Seek.openPalette("new"), 50);
+  if (Seek.windowed) {
+    const q = new URLSearchParams(location.search);
+    Seek.openPanel(q.get("panel") || "settings", q.get("section") || undefined, q.get("arg") || undefined);
+    listen("open-panel", (e) => Seek.openPanel(e.payload.panel, e.payload.section || undefined, e.payload.arg || undefined));
+  } else if (!activeTab()) setTimeout(() => Seek.openPalette("new"), 50);
 })();

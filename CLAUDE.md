@@ -21,7 +21,11 @@ Read `docs/handoff/` before doing anything. Start with `docs/handoff/README.md`.
   (rusqlite needs MSVC, so the `import-history` feature is off there).
 - To really test, use the owner's PC (Remote Control session): repo at
   `C:\Users\numah\seek`, build `cargo build --release` in `src-tauri` (~3-4 min),
-  exe at `src-tauri\target\release\seek.exe`.
+  then run `install.ps1` at the repo root: the owner runs Seek from
+  `%LOCALAPPDATA%\Programs\Seek\seek.exe` (Start menu / desktop shortcut).
+- The Claude app's terminal is inside a Store-app container: registry writes from there
+  don't reach Windows. Start things that must touch the real registry via WMI
+  (install.ps1 does), and prefer launching Seek through it too.
 - Commit as `Realdoy <125243051+Realdoy@users.noreply.github.com>` (never another name).
 - Push to `main` on Realdoy/seek is approved. No PRs unless asked.
 - **Update `docs/handoff/` with every push** (status, decisions, to-do).

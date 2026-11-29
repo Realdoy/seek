@@ -89,6 +89,8 @@
     pwList = await invoke("passwords_list");
     Seek.draw();
   };
+  // Passwords changed in the Settings window: the key button here follows.
+  window.addEventListener("focus", () => { if (!Seek.windowed) Seek.refreshPw(); });
   const near = (a, b) => a === b || a.endsWith("." + b) || b.endsWith("." + a);
   function loginsFor(url) {
     if (!/^https:/.test(url || "")) return [];
@@ -445,7 +447,7 @@
     // Wait for app.js to have the settings.
     for (let i = 0; i < 50 && !Object.keys(Seek.settings).length; i++) await new Promise((r) => setTimeout(r, 40));
     await Promise.all([loadTiles(), Seek.refreshPw(), refreshCards()]);
-    if (!Seek.settings.askedDefault) {
+    if (!Seek.windowed && !Seek.settings.askedDefault) {
       const on = await invoke("default_browser_status");
       if (!on) addPrompt({ kind: "default", tabId: null });
       else Seek.ui.set({ askedDefault: true });

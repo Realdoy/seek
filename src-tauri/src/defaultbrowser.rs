@@ -1,6 +1,10 @@
 // Making Seek a browser Windows knows about, so it shows up under Default apps.
 // Everything goes in HKEY_CURRENT_USER: no admin rights, nothing for other users.
 // Windows then lets you pick it; apps aren't allowed to make themselves default.
+// Note: a program started from inside a Microsoft Store app (like the Claude
+// app's terminal) writes to that app's private copy of the registry, which
+// Windows ignores. Run `seek.exe --register-browser` from Explorer, or let
+// install.ps1 do it.
 
 #[cfg(windows)]
 mod imp {
@@ -45,6 +49,11 @@ mod imp {
             set(&format!(r"{caps}\FileAssociations"), Some(".html"), PROG_ID),
             set(&format!(r"{caps}\FileAssociations"), Some(".htm"), PROG_ID),
             set(&format!(r"{caps}\FileAssociations"), Some(".pdf"), PROG_ID),
+            set(&format!(r"{caps}\FileAssociations"), Some(".shtml"), PROG_ID),
+            set(&format!(r"{caps}\FileAssociations"), Some(".xhtml"), PROG_ID),
+            set(&format!(r"{caps}\FileAssociations"), Some(".svg"), PROG_ID),
+            set(&format!(r"{caps}\FileAssociations"), Some(".webp"), PROG_ID),
+            set(&format!(r"{caps}\URLAssociations"), Some("ftp"), PROG_ID),
             set(r"HKCU\Software\RegisteredApplications", Some("Seek"), r"Software\Clients\StartMenuInternet\Seek\Capabilities"),
             set(&class, None, "Seek HTML Document"),
             set(&class, Some("URL Protocol"), ""),

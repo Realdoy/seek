@@ -15,4 +15,8 @@
    passwords page + key button + save prompt, saved cards, new-tab shortcut tiles
    (with Chrome import), default-browser registration, Claude button / Ctrl+J, more settings.
 7. Claude plugin: Seek's local control endpoint + seek-mcp.exe, registered with the Claude
-   desktop app. Owner turns it on in Settings › Claude.
+   desktop app. Owner turns it on in Settings › Claude. First registration went to the
+   wrong config file (Store build of Claude uses Claude-Data); fixed (3ae03ca).
+8. "Still can't make Seek default": the registration had landed in the Claude Store app's
+   private registry. Seek now installs to %LOCALAPPDATA%\Programs\Seek (install.ps1) and
+   registers from outside. Settings/History/Bookmarks got their own window.

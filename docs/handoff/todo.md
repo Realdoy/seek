@@ -1,12 +1,27 @@
 # To do
 
 ## Now
-- [ ] Owner to confirm the Claude plugin works in the Claude desktop app after a full restart.
+- [ ] Owner to click "Set default" on Windows' Default apps page for Seek (registration is
+      now real; see decisions: Store-app registry virtualisation).
+- [ ] Owner to confirm the Claude plugin in a normal chat of the Claude desktop app. It
+      loads: the Claude Code session on this PC saw the `seek` tools after Claude restarted.
       The Store build of Claude reads %LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc\
-      claude_desktop_config.json (not %APPDATA%\Claude); the `seek` entry was added there
-      by hand on 2026-11-29 (backup: claude_desktop_config.json.before-seek.bak) and
-      "Connect to the Claude app" now writes there too (needs a rebuild of seek.exe).
+      claude_desktop_config.json (backup: claude_desktop_config.json.before-seek.bak).
 - [ ] Maybe package seek-mcp as a Claude Desktop extension (.mcpb) for one-click install.
+
+## How to ship a build on the owner's PC
+`cargo build --release` in src-tauri, then `powershell -ExecutionPolicy Bypass -File install.ps1`
+at the repo root: closes Seek, copies seek.exe/seek-mcp.exe to %LOCALAPPDATA%\Programs\Seek,
+Start menu + desktop shortcuts, re-registers with Windows via WMI (outside any app container)
+and starts Seek. The owner now runs Seek from there, not from target\release.
+
+## Done 2026-11-29 (default browser fix, Settings window)
+- [x] Default browser: registration had gone into the Claude app's private registry. Added
+      `seek.exe --register-browser`, install.ps1, more associations (ftp, .shtml, .xhtml,
+      .svg, .webp). Verified in the real HKCU from outside the container.
+- [x] Settings, History and Bookmarks open in their own window (label `settings`, same
+      index.html with `?window=settings`), one at a time, size/position remembered in
+      settings-window.json, theme follows Seek, closes with Esc/Ctrl+W or with Seek.
 
 ## Done 2026-11-29 (Claude plugin)
 - [x] Control endpoint in Seek (control.rs): off by default, 127.0.0.1 random port, token in

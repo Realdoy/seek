@@ -123,6 +123,7 @@ pub fn snapshot<R: Runtime>(app: &AppHandle<R>) -> Snapshot {
 /// Tells the interface what changed and saves the session soon.
 pub fn changed<R: Runtime>(app: &AppHandle<R>) {
     let snap = snapshot(app);
+    let _ = app.emit_to("settings", "tabs", snap.clone());
     let _ = app.emit_to("ui", "tabs", snap);
     let app = app.clone();
     session::save_soon(move || with(&app, |b| session::build(&b.spaces, b.active_space, &b.tabs)));

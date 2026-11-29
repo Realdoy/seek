@@ -349,13 +349,18 @@
     ov.className = "";
     ov.hidden = false;
     Seek.overlayOpen = "panel";
-    if (Seek.activeTab()) invoke("cover", { on: true });
-    const [x, y, w, h] = Seek.area;
     const p = el("div", "panel");
-    Object.assign(p.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
     const close = el("button", "ib close-panel", icon("close", 15));
     close.title = "Close (Esc)";
-    close.addEventListener("click", () => Seek.closeOverlay(true));
+    if (Seek.windowed) {
+      // Its own window: the panel is the whole window.
+      close.addEventListener("click", () => invoke("close_settings_window"));
+    } else {
+      if (Seek.activeTab()) invoke("cover", { on: true });
+      const [x, y, w, h] = Seek.area;
+      Object.assign(p.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+      close.addEventListener("click", () => Seek.closeOverlay(true));
+    }
     const body = el("div", "body");
     if (navItems) {
       const nav = el("nav");
@@ -373,7 +378,18 @@
     return { p, body };
   }
 
+  if (Seek.windowed) {
+    // Nothing to close over a page here; opening a link leaves the window as it is.
+    Seek.closeOverlay = function () {};
+    document.title = "Seek Settings";
+  }
+
   Seek.openPanel = function (name, section, arg) {
+    // In the main window, Settings, History and Bookmarks open in their own window.
+    if (!Seek.windowed) {
+      return invoke("open_settings_window", { panel: name || "settings", section: section || null, arg: arg || null });
+    }
+    document.title = name === "history" ? "History - Seek" : name === "bookmarks" ? "Bookmarks - Seek" : "Seek Settings";
     if (name === "history") return history();
     if (name === "bookmarks") return bookmarks();
     const { p, body } = frame(SECTIONS, pick);
