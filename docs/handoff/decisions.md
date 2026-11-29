@@ -43,3 +43,4 @@
 - **Spaces share cookies** (Tauri doesn't expose per-space WebView2 profiles). Private
   tabs use incognito.
 - Repo: github.com/Realdoy/seek, push straight to `main`, commits authored as Realdoy.
+- **App icon**: "Column" design picked by the owner (2026-11-29): dark squircle, tab column + teal-to-indigo page with a magnifier. Source `src-tauri/icons/icon.svg`; PNG/ICO sizes rendered from it.
