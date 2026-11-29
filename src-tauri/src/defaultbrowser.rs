@@ -91,6 +91,30 @@ mod imp {
         user_choice("https") == PROG_ID
     }
 
+    /// Takes Seek out of Windows' list of browsers (uninstall).
+    pub fn unregister() {
+        for key in [APP_KEY.to_string(), format!(r"HKCU\Software\Classes\{PROG_ID}")] {
+            reg(&["delete", &key, "/f"]);
+        }
+        reg(&["delete", r"HKCU\Software\RegisteredApplications", "/v", "Seek", "/f"]);
+        notify();
+    }
+
+    /// If Seek is registered but for another copy of seek.exe (moved, or an
+    /// installer put it elsewhere), register this one.
+    pub fn repair() {
+        let key = format!(r"HKCU\Software\Classes\{PROG_ID}\shell\open\command");
+        let Ok(out) = Command::new("reg").args(["query", &key, "/ve"]).creation_flags(NO_WINDOW).output() else { return };
+        if !out.status.success() {
+            return; // never registered: leave it to the user
+        }
+        let text = String::from_utf8_lossy(&out.stdout).to_lowercase();
+        let exe = std::env::current_exe().map(|p| p.to_string_lossy().to_lowercase()).unwrap_or_default();
+        if !exe.is_empty() && !text.contains(&exe) {
+            let _ = register();
+        }
+    }
+
     pub fn open_settings() {
         let _ = Command::new("explorer").arg("ms-settings:defaultapps?registeredAppUser=Seek").spawn();
     }
@@ -105,6 +129,8 @@ mod imp {
         false
     }
     pub fn open_settings() {}
+    pub fn unregister() {}
+    pub fn repair() {}
 }
 
-pub use imp::{is_default, open_settings, register};
+pub use imp::{is_default, open_settings, register, repair, unregister};

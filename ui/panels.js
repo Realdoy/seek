@@ -334,12 +334,7 @@
       for (const [what, key] of keys) g.append(el("span", "", esc(what)), el("kbd", "", esc(key)));
       body.append(head("Shortcuts", ""), g);
     },
-    about(body) {
-      body.append(
-        head("Seek 0.1", "A small, quiet browser for Windows. It uses the WebView2 engine already on your PC, so the app itself stays tiny."),
-        el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy, and Mozilla's Readability."),
-      );
-    },
+    about: (body) => Seek.pages.about(body),
   };
 
   // ------------------------------------------------------------ the panel frame

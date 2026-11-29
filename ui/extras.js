@@ -157,6 +157,13 @@
       btn(p.update ? "Update" : "Save", "primary", async () => { await invoke("password_answer", { tabId: p.tabId, action: "save" }); dropPrompt(p); Seek.refreshPw(); Seek.toast("Password saved in Seek"); });
       btn("Never here", "", async () => { await invoke("password_answer", { tabId: p.tabId, action: "never" }); dropPrompt(p); });
       x.addEventListener("click", () => { invoke("password_answer", { tabId: p.tabId, action: "dismiss" }); dropPrompt(p); });
+    } else if (p.kind === "update") {
+      c.append(el("div", "pt", `${icon("download", 15)}<span>Seek ${esc(p.version)} is ready</span>`));
+      c.append(el("div", "ps", "Your tabs come back after the restart."));
+      btn("Restart to update", "primary", async () => {
+        try { await invoke("update_install"); } catch (e) { Seek.toast(String(e)); }
+      });
+      x.addEventListener("click", () => dropPrompt(p));
     } else if (p.kind === "default") {
       c.append(el("div", "pt", `${icon("globe", 15)}<span>Make Seek your default browser?</span>`));
       c.append(el("div", "ps", "Links you click in other apps will open here."));
@@ -176,6 +183,31 @@
     for (const box of [$("#prompts"), $("#t-prompts")]) box.replaceChildren(...shown.map(promptCard));
   }
   listen("pwsave", (e) => addPrompt({ kind: "pw", ...e.payload }));
+  listen("update-ready", (e) => addPrompt({ kind: "update", tabId: null, version: e.payload.version }));
+
+  Seek.pages.about = async function (body) {
+    const { head, group, opt, toggle } = U();
+    const st = await invoke("update_status");
+    const check = el("button", "btn primary", st.ready ? `Restart to update to ${st.ready}` : "Check for updates");
+    const note = el("small", "", st.ready ? "Downloaded and ready." : "Seek looks once a day by itself.");
+    check.addEventListener("click", async () => {
+      if (check.dataset.ready) { try { await invoke("update_install"); } catch (e) { note.textContent = String(e); } return; }
+      check.textContent = "Checking…";
+      try {
+        const r = await invoke("update_check");
+        if (r.ready) { check.textContent = `Restart to update to ${r.ready}`; check.dataset.ready = "1"; note.textContent = "Downloaded and ready."; }
+        else { check.textContent = "Check for updates"; note.textContent = `You have the newest Seek (${r.current}).`; }
+      } catch (e) { check.textContent = "Check for updates"; note.textContent = "Couldn't check: " + e; }
+    });
+    if (st.ready) check.dataset.ready = "1";
+    const row = opt(`Seek ${st.current}`, "", check);
+    row.querySelector(".l").append(note);
+    body.append(
+      head(`Seek ${st.current}`, "A small, quiet browser for Windows. It uses the WebView2 engine already on your PC, so the app itself stays tiny."),
+      group("Updates", row, opt("Update Seek by itself", "New versions download in the background; you choose when to restart.", toggle("autoUpdate"))),
+      el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy, and Mozilla's Readability."),
+    );
+  };
 
   // ------------------------------------------------------------ after each redraw
   Seek.afterDraw = function (tab) {
@@ -447,6 +479,10 @@
     // Wait for app.js to have the settings.
     for (let i = 0; i < 50 && !Object.keys(Seek.settings).length; i++) await new Promise((r) => setTimeout(r, 40));
     await Promise.all([loadTiles(), Seek.refreshPw(), refreshCards()]);
+    if (!Seek.windowed) {
+      const st = await invoke("update_status");
+      if (st.ready) addPrompt({ kind: "update", tabId: null, version: st.ready });
+    }
     if (!Seek.windowed && !Seek.settings.askedDefault) {
       const on = await invoke("default_browser_status");
       if (!on) addPrompt({ kind: "default", tabId: null });

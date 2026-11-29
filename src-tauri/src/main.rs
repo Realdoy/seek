@@ -26,6 +26,7 @@ mod sites;
 mod store;
 mod suggest;
 mod tab;
+mod updater;
 mod webview2;
 
 use tauri::{
@@ -63,6 +64,11 @@ fn main() {
     if std::env::args().any(|a| a == "--register-browser") {
         std::process::exit(if defaultbrowser::register().is_ok() { 0 } else { 1 });
     }
+    if std::env::args().any(|a| a == "--unregister-browser") {
+        defaultbrowser::unregister();
+        std::process::exit(0);
+    }
+    std::thread::spawn(defaultbrowser::repair);
     tauri::Builder::default()
         // A link clicked elsewhere while Seek is open becomes a tab here,
         // not a second Seek.
@@ -78,6 +84,7 @@ fn main() {
                 });
             }
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(browser::Shared::default())
         .invoke_handler(tauri::generate_handler![
             commands::snapshot,
@@ -149,6 +156,9 @@ fn main() {
             commands::claude_app_connected,
             commands::open_settings_window,
             commands::close_settings_window,
+            commands::update_check,
+            commands::update_status,
+            commands::update_install,
         ])
         .setup(|app| {
             store::init(app.path().app_data_dir()?);
@@ -207,6 +217,7 @@ fn main() {
 
             lifecycle::start(app.handle().clone());
             control::sync(app.handle());
+            updater::start(app.handle().clone());
             bench::start(app.handle().clone());
             Ok(())
         })

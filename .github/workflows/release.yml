@@ -1,0 +1,36 @@
+# Builds the signed Windows installer and publishes a GitHub Release with
+# latest.json (what installed Seeks update from) when a tag like v0.2.1 is pushed.
+# Needs repo secrets TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+# (the key lives on the owner's PC in %USERPROFILE%\.seek-keys). Without them,
+# run release.ps1 on the owner's PC instead.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build and publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { Write-Host "::notice::No signing key secrets yet; releases are made with release.ps1 on the owner's PC."; exit 0 }
+          if (gh release view $env:GITHUB_REF_NAME 2>$null) { Write-Host "::notice::$env:GITHUB_REF_NAME is already released."; exit 0 }
+          ./release.ps1

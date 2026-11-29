@@ -68,6 +68,23 @@ pub async fn open_settings_window(app: AppHandle, panel: Option<String>, section
     Ok(())
 }
 
+/// Settings › About: "Check for updates". Downloads a new version if there is one.
+#[tauri::command]
+pub async fn update_check(app: AppHandle) -> Res<serde_json::Value> {
+    let v = crate::updater::check(&app).await?;
+    Ok(serde_json::json!({ "current": app.package_info().version.to_string(), "ready": v }))
+}
+
+#[tauri::command]
+pub async fn update_status(app: AppHandle) -> serde_json::Value {
+    serde_json::json!({ "current": app.package_info().version.to_string(), "ready": crate::updater::ready_version() })
+}
+
+#[tauri::command]
+pub async fn update_install(app: AppHandle) -> Res<()> {
+    crate::updater::install(&app)
+}
+
 #[tauri::command]
 pub async fn close_settings_window(app: AppHandle) {
     if let Some(w) = app.get_webview_window("settings") {
