@@ -44,3 +44,6 @@
   tabs use incognito.
 - Repo: github.com/Realdoy/seek, push straight to `main`, commits authored as Realdoy.
 - **App icon**: "Column" design picked by the owner (2026-11-29): dark squircle, tab column + teal-to-indigo page with a magnifier. Source `src-tauri/icons/icon.svg`; PNG/ICO sizes rendered from it.
+  The first PNG/ICO render (1e1cb57) came out almost empty; re-rendered on the owner's PC with
+  headless Chrome (512 px PNG) and downscaled; icon.ico holds PNG frames 16–256. Changing only
+  icon files doesn't make cargo rebuild seek.exe: touch build.rs, then run install.ps1.
