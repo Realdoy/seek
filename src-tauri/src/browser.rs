@@ -483,6 +483,9 @@ fn make_webview<R: Runtime>(
     let on_new = app.clone();
     let builder = WebviewBuilder::new(tab::label(id), WebviewUrl::External(parsed))
         .incognito(private)
+        // Set before the first page starts loading (prepare() below comes too
+        // late for it), so passwords and cards work on a tab's first page too.
+        .initialization_script(webview2::FILL_JS)
         .on_document_title_changed(move |_wv, title| {
             let url = with(&on_title, |b| {
                 b.get_mut(id).map(|t| {
@@ -838,12 +841,48 @@ pub enum Shortcut {
     Split,
     History,
     Settings,
+    Claude,
+}
+
+/// Claude beside the page you're on (Ctrl+J, or the Claude button). Pressed
+/// again, it closes the split. With nothing open, Claude gets the whole window.
+pub fn claude<R: Runtime>(app: &AppHandle<R>) {
+    let s = crate::settings::get();
+    let url = if s.claude_url.trim().is_empty() { "https://claude.ai/new".to_string() } else { s.claude_url.clone() };
+    let is_claude = |u: &str| crate::sites::host_of(u).ends_with("claude.ai");
+    let (active, existing, split_with_claude) = with(app, |b| {
+        let active = b.active;
+        let existing = b.tabs.iter().find(|t| t.space == b.active_space && is_claude(&t.url)).map(|t| t.id);
+        let split = active.and_then(|a| b.partner(a)).map_or(false, |(x, y, _)| {
+            [x, y].iter().any(|id| b.get(*id).map_or(false, |t| is_claude(&t.url)))
+        });
+        (active, existing, split)
+    });
+    if split_with_claude {
+        return unsplit(app);
+    }
+    let on_claude = active.map_or(false, |a| Some(a) == existing);
+    match (active, s.claude_beside && !on_claude) {
+        (Some(_), true) => {
+            let id = existing.or_else(|| open(app, url, true, false));
+            if let Some(id) = id {
+                split(app, Some(id));
+            }
+        }
+        _ => match existing {
+            Some(id) => select(app, id),
+            None => {
+                open(app, url, false, false);
+            }
+        },
+    }
 }
 
 pub fn shortcut<R: Runtime>(app: &AppHandle<R>, key: Shortcut) {
     use Shortcut::*;
     let active = with(app, |b| b.active);
     match key {
+        Claude => claude(app),
         NewTab => ui_open(app, "palette", serde_json::json!({ "mode": "new" })),
         NewPrivateTab => ui_open(app, "palette", serde_json::json!({ "mode": "private" })),
         Field => ui_open(app, "palette", serde_json::json!({ "mode": "edit" })),

@@ -91,6 +91,101 @@ pub fn import_csv(text: &str) -> Result<usize, String> {
     Ok(added)
 }
 
+/// What the Passwords page lists: never the password itself.
+#[derive(Debug, Clone, Serialize)]
+pub struct Entry {
+    pub host: String,
+    pub user: String,
+}
+
+pub fn list() -> Vec<Entry> {
+    let mut v: Vec<Entry> = cell().lock().unwrap().iter().map(|l| Entry { host: l.host.clone(), user: l.user.clone() }).collect();
+    v.sort_by(|a, b| a.host.cmp(&b.host).then(a.user.cmp(&b.user)));
+    v
+}
+
+pub fn reveal(host: &str, user: &str) -> Option<String> {
+    cell().lock().unwrap().iter().find(|l| l.host == host && l.user == user).map(|l| l.pass.clone())
+}
+
+/// Adds or changes one login. `old_user` is the name it had before an edit.
+pub fn upsert(host: &str, user: &str, pass: &str, old_user: Option<&str>) -> Result<(), String> {
+    let host = crate::sites::host_of(host.trim());
+    if host.is_empty() || pass.is_empty() {
+        return Err("A site and a password are needed.".into());
+    }
+    let mut v = cell().lock().unwrap();
+    let find = old_user.unwrap_or(user);
+    if let Some(l) = v.iter_mut().find(|l| l.host == host && l.user == find) {
+        l.user = user.to_string();
+        l.pass = pass.to_string();
+    } else {
+        v.retain(|l| !(l.host == host && l.user == user));
+        v.push(Login { host, user: user.to_string(), pass: pass.to_string() });
+    }
+    save(&v);
+    Ok(())
+}
+
+pub fn delete(host: &str, user: &str) {
+    let mut v = cell().lock().unwrap();
+    v.retain(|l| !(l.host == host && l.user == user));
+    save(&v);
+}
+
+// ---- "Save this password?" after a sign-in form is sent.
+
+const NEVER: &str = "passwords-never.json";
+
+fn never() -> Vec<String> {
+    crate::store::load(NEVER)
+}
+
+pub fn never_hosts() -> Vec<String> {
+    never()
+}
+
+pub fn set_never(host: &str, on: bool) {
+    let mut v = never();
+    v.retain(|h| h != host);
+    if on {
+        v.push(host.to_string());
+    }
+    crate::store::save(NEVER, &v);
+}
+
+/// One offer per tab, waiting for Save or Not now in the column.
+static PENDING: OnceLock<Mutex<std::collections::HashMap<u64, Login>>> = OnceLock::new();
+
+fn pending() -> &'static Mutex<std::collections::HashMap<u64, Login>> {
+    PENDING.get_or_init(Default::default)
+}
+
+/// A page sent a sign-in form. Returns (is an update) if Seek should ask.
+pub fn offer(tab: u64, host: &str, user: &str, pass: &str) -> Option<bool> {
+    if pass.is_empty() || host.is_empty() || never().iter().any(|h| h == host) {
+        return None;
+    }
+    let existing = cell().lock().unwrap().iter().find(|l| l.host == host && l.user == user).map(|l| l.pass.clone());
+    if existing.as_deref() == Some(pass) {
+        return None;
+    }
+    pending().lock().unwrap().insert(tab, Login { host: host.into(), user: user.into(), pass: pass.into() });
+    Some(existing.is_some())
+}
+
+/// "save", "never" or anything else (not now).
+pub fn answer(tab: u64, action: &str) {
+    let Some(l) = pending().lock().unwrap().remove(&tab) else { return };
+    match action {
+        "save" => {
+            let _ = upsert(&l.host, &l.user, &l.pass, None);
+        }
+        "never" => set_never(&l.host, true),
+        _ => {}
+    }
+}
+
 /// Comma-separated values with "quoted, fields" and "" for a quote inside.
 fn parse_csv(text: &str) -> Vec<Vec<String>> {
     let mut rows = vec![];
@@ -127,12 +222,12 @@ fn parse_csv(text: &str) -> Vec<Vec<String>> {
 }
 
 #[cfg(windows)]
-fn protect(data: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn protect(data: &[u8]) -> Option<Vec<u8>> {
     dpapi(data, true)
 }
 
 #[cfg(windows)]
-fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
     dpapi(data, false)
 }
 
@@ -161,12 +256,12 @@ fn dpapi(data: &[u8], seal: bool) -> Option<Vec<u8>> {
 
 // Other systems only exist so the code builds and tests there.
 #[cfg(not(windows))]
-fn protect(data: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn protect(data: &[u8]) -> Option<Vec<u8>> {
     Some(data.to_vec())
 }
 
 #[cfg(not(windows))]
-fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
     Some(data.to_vec())
 }
 

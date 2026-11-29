@@ -9,7 +9,10 @@
 mod bench;
 mod bookmarks;
 mod browser;
+mod cards;
 mod commands;
+mod defaultbrowser;
+mod shortcuts;
 mod history;
 mod import;
 mod passwords;
@@ -118,6 +121,25 @@ fn main() {
             commands::refresh_filters,
             commands::window_action,
             commands::open_default_apps,
+            commands::passwords_list,
+            commands::password_reveal,
+            commands::password_save,
+            commands::password_delete,
+            commands::password_answer,
+            commands::passwords_never,
+            commands::passwords_never_remove,
+            commands::fill_login,
+            commands::cards_list,
+            commands::card_get,
+            commands::card_save,
+            commands::card_delete,
+            commands::fill_card,
+            commands::shortcuts_get,
+            commands::shortcuts_set,
+            commands::shortcuts_import_chrome,
+            commands::default_browser_status,
+            commands::make_default_browser,
+            commands::open_claude,
         ])
         .setup(|app| {
             store::init(app.path().app_data_dir()?);
@@ -149,7 +171,12 @@ fn main() {
             let handle = app.handle().clone();
             window.on_window_event(move |event| match event {
                 WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => browser::layout(&handle),
-                WindowEvent::CloseRequested { .. } => browser::save_now(&handle),
+                WindowEvent::CloseRequested { .. } => {
+                    browser::save_now(&handle);
+                    if settings::get().clear_history_on_exit {
+                        history::clear();
+                    }
+                }
                 _ => {}
             });
 

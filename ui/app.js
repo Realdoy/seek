@@ -171,6 +171,7 @@ function draw() {
   $("#empty").style.display = tab ? "none" : "";
   drawSplitHandle();
   document.title = tab ? `${nameOf(tab)} - Seek` : "Seek";
+  if (Seek.afterDraw) Seek.afterDraw(tab);
 }
 Seek.draw = draw;
 Seek.activeTab = activeTab;
@@ -194,6 +195,7 @@ function paintIcons() {
     ["#back", "back"], ["#forward", "forward"], ["#reload", "reload"],
     ["#t-back", "back"], ["#t-forward", "forward"], ["#t-reload", "reload"],
     ["#open-settings", "settings"], ["#t-settings", "settings"], ["#add-space", "plus"], ["#t-new", "plus"],
+    ["#claude", "claude"], ["#t-claude", "claude"],
   ]) $(sel).innerHTML = icon(name, 16);
   document.querySelectorAll("[data-win]").forEach((b) => {
     b.innerHTML = icon(b.dataset.win === "close" ? "close" : b.dataset.win, b.dataset.win === "maximize" ? 12 : 14);
@@ -254,7 +256,17 @@ $("#column").addEventListener("wheel", (e) => {
 $("#new-tab").addEventListener("click", () => Seek.openPalette("new"));
 $("#t-new").addEventListener("click", () => Seek.openPalette("new"));
 $("#big-field").addEventListener("click", () => Seek.openPalette("new"));
+// The key and card buttons in the field (extras.js fills their menus).
+function fieldButton(e) {
+  const b = e.target.closest(".key, .card");
+  if (!b) return false;
+  const r = b.getBoundingClientRect();
+  if (b.classList.contains("key")) Seek.keyMenu(r.left, r.bottom + 4);
+  else Seek.cardMenu(r.left, r.bottom + 4);
+  return true;
+}
 $("#address").addEventListener("click", (e) => {
+  if (fieldButton(e)) return;
   if (e.target.closest(".star")) {
     const t = activeTab();
     if (t) invoke("toggle_bookmark", { url: t.url, title: t.title }).then((on) => toast(on ? "Bookmarked" : "Bookmark removed"));
@@ -263,7 +275,8 @@ $("#address").addEventListener("click", (e) => {
   Seek.openPalette(activeTab() ? "edit" : "new");
 });
 $("#address").addEventListener("contextmenu", (e) => { e.preventDefault(); pageMenu(e.clientX, e.clientY); });
-$("#t-address").addEventListener("click", () => Seek.openPalette(activeTab() ? "edit" : "new"));
+$("#t-address").addEventListener("click", (e) => { if (!fieldButton(e)) Seek.openPalette(activeTab() ? "edit" : "new"); });
+for (const b of ["#claude", "#t-claude"]) $(b).addEventListener("click", () => invoke("open_claude"));
 for (const [a, b, to] of [["#back", "#t-back", "back"], ["#forward", "#t-forward", "forward"], ["#reload", "#t-reload", "reload"]]) {
   $(a).addEventListener("click", () => invoke("go", { to }));
   $(b).addEventListener("click", () => invoke("go", { to }));
@@ -471,6 +484,7 @@ document.addEventListener("keydown", (e) => {
       n: () => e.shiftKey && Seek.openPalette("private"),
       l: () => Seek.openPalette(tab ? "edit" : "new"),
       k: () => Seek.openPalette("tabs"),
+      j: () => invoke("open_claude"),
       w: () => tab && invoke("close_tab", { id: tab.id }),
       s: () => invoke("shortcut", { name: e.shiftKey ? "layout" : "fold" }),
       d: () => tab && (e.shiftKey ? invoke("duplicate_tab", { id: tab.id }) : invoke("shortcut", { name: "bookmark" })),

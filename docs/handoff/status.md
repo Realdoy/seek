@@ -1,11 +1,28 @@
 # Status
 
-_Last updated: 2026-11-29_
+_Last updated: 2026-11-29 (evening)_
 
 ## Works on the owner's PC (tested)
 - Builds with no changes needed beyond the rustls fix; seek.exe 7.1 MB.
 - Window, column, new tab page, opening sites, session restore after a normal close,
   history import, filter list download.
+- **Passwords** (tested over DevTools on github.com/login, values never read):
+  - autofill on a tab's first page (needed `initialization_script`, see decisions);
+  - key button in the address field lists the site's logins and fills one;
+  - "Save password for …?" card in the column after a sign-in form is sent
+    (Save stores it, Not now doesn't, Never here remembers the site);
+  - Settings › Passwords lists all 88 imported logins with search, show, copy, edit, delete,
+    add, "never saved on" list, and the CSV import.
+- **Cards**: vault save/list/delete, Luhn check rejects bad numbers, label "Brand •••• 1234".
+  Card button appears when a page reports card fields. Filling a real checkout form is
+  untested (same message path as password fill, which works).
+- **Shortcut tiles** on the new tab screen and in the Ctrl+T bar (most visited until edited;
+  add/edit/remove/reorder; "Bring in Chrome's shortcuts" reads Chrome's `custom_links`).
+- **Default browser**: HKCU registration written and verified in the registry; Windows'
+  Default apps opens on Seek. The owner still has to click "Set default" there.
+- **Claude**: Ctrl+J / Claude button opens claude.ai/new beside the page; pressed again it
+  closes the split. Owner must sign in to claude.ai inside Seek once.
+- All 13 Settings pages open with no script errors.
 
 ## Measurements (owner's PC)
 - One YouTube tab: ~640 MB total (YouTube ~280 MB, GPU ~290 MB, Seek app ~25 MB, WebView2 browser ~48 MB).
@@ -14,5 +31,5 @@ _Last updated: 2026-11-29_
 - Sleep/suspend savings not yet measured on the real PC.
 
 ## Built but not yet confirmed by the owner
-- Password import + autofill (owner said there's no way to see/use passwords → passwords page in progress).
+- Everything in the list above (owner hasn't tried it yet).
 - Spaces, split view, reader, PiP, element hiding, per-site CSS.

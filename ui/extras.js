@@ -1,0 +1,433 @@
+// Shortcut tiles, saved passwords and cards, the "save password?" and
+// "default browser?" cards in the column, and the Settings pages for them.
+(function () {
+  const { invoke } = window.__TAURI__.core;
+  const { listen } = window.__TAURI__.event;
+  const { el, esc, hostOf } = Seek;
+  const $ = (s, e = document) => e.querySelector(s);
+
+  // ------------------------------------------------------------ shortcut tiles
+  Seek.tiles = { custom: false, list: [] };
+  let saveTilesHook = null; // the Settings page's list, while it's open
+  async function loadTiles() {
+    Seek.tiles = await invoke("shortcuts_get");
+    drawEmptyTiles();
+  }
+  function tileIcon(url, title) {
+    const host = hostOf(url);
+    const letter = esc((title || host || "?")[0].toUpperCase());
+    if (!/^https?:/.test(url) || !host) return `<span class="letter">${letter}</span>`;
+    return `<img src="https://${esc(host)}/favicon.ico" alt="" data-letter="${letter}">`;
+  }
+  async function saveTiles(list) {
+    Seek.tiles = await invoke("shortcuts_set", { list });
+    drawEmptyTiles();
+    if (saveTilesHook && $(".panel")) saveTilesHook();
+    if (Seek.overlayOpen === "palette") {
+      const row = $(".palette .tiles");
+      if (row) Seek.tilesInto(row, row._open);
+    }
+  }
+  function editTile(index, x, y) {
+    const t = index == null ? { title: "", url: "" } : Seek.tiles.list[index];
+    const name = el("input", "text-in");
+    name.placeholder = "Name";
+    name.value = t.title;
+    const url = el("input", "text-in");
+    url.placeholder = "Address, like youtube.com";
+    url.value = t.url;
+    const done = () => {
+      if (!url.value.trim()) return;
+      const list = Seek.tiles.list.slice();
+      const item = { title: name.value.trim(), url: url.value.trim() };
+      if (index == null) list.push(item); else list[index] = item;
+      Seek.closeMenu();
+      saveTiles(list);
+    };
+    [name, url].forEach((i) => i.addEventListener("keydown", (e) => { if (e.key === "Enter") done(); }));
+    Seek.openMenu([
+      { custom: el("div", "menu-title", index == null ? "Add shortcut" : "Edit shortcut") },
+      { custom: name }, { custom: url },
+      { label: "Save", icon: "check", run: done },
+    ], x, y);
+    setTimeout(() => (index == null ? url : name).focus(), 0);
+  }
+  /** Draws the tiles into `box`; `open(url)` runs on a click. */
+  Seek.tilesInto = function (box, open) {
+    box._open = open;
+    box.replaceChildren();
+    Seek.tiles.list.forEach((t, n) => {
+      const b = el("button", "tile", `<span class="ti">${tileIcon(t.url, t.title)}</span><span class="tt">${esc(t.title || hostOf(t.url))}</span>`);
+      b.title = `${t.title}\n${t.url}`;
+      b.addEventListener("click", () => open(t.url));
+      b.addEventListener("auxclick", (e) => { if (e.button === 1) invoke("open_url", { input: t.url, background: true }); });
+      b.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        Seek.openMenu([
+          { label: "Open in a new tab", icon: "tab", run: () => invoke("open_url", { input: t.url, background: true }) },
+          { label: "Edit", icon: "edit", run: () => editTile(n, e.clientX, e.clientY) },
+          { label: "Remove", icon: "trash", danger: true, run: () => saveTiles(Seek.tiles.list.filter((_, i) => i !== n)) },
+        ], e.clientX, e.clientY);
+      });
+      box.append(b);
+    });
+    if (Seek.tiles.list.length < 20) {
+      const add = el("button", "tile add", `<span class="ti">${icon("plus", 18)}</span><span class="tt">Add shortcut</span>`);
+      add.addEventListener("click", (e) => editTile(null, e.clientX, e.clientY));
+      box.append(add);
+    }
+  };
+  function drawEmptyTiles() {
+    const box = $("#tiles");
+    box.style.display = Seek.settings.showShortcuts === false ? "none" : "";
+    Seek.tilesInto(box, (url) => invoke("open_url", { input: url }));
+  }
+
+  // ------------------------------------------------------------ passwords: key button
+  let pwList = [];
+  Seek.refreshPw = async function () {
+    pwList = await invoke("passwords_list");
+    Seek.draw();
+  };
+  const near = (a, b) => a === b || a.endsWith("." + b) || b.endsWith("." + a);
+  function loginsFor(url) {
+    if (!/^https:/.test(url || "")) return [];
+    const host = hostOf(url);
+    return host ? pwList.filter((l) => near(l.host, host)) : [];
+  }
+  Seek.keyMenu = function (x, y) {
+    const t = Seek.activeTab();
+    if (!t) return;
+    const mine = loginsFor(t.url);
+    Seek.openMenu([
+      { custom: el("div", "menu-title", "Fill in a saved password") },
+      ...mine.map((l) => ({ label: l.user || "(no username)", icon: "user", run: async () => {
+        try { await invoke("fill_login", { host: l.host, user: l.user }); invoke("focus_page"); } catch (e) { Seek.toast(String(e)); }
+      } })),
+      "-",
+      { label: "Manage passwords", icon: "key", run: () => Seek.openPanel("settings", "passwords", hostOf(t.url)) },
+    ], x, y);
+  };
+
+  // ------------------------------------------------------------ cards: card button
+  const cardTabs = new Map(); // tab id -> host where card fields were seen
+  let cardList = [];
+  async function refreshCards() { cardList = await invoke("cards_list"); }
+  Seek.cardMenu = async function (x, y) {
+    await refreshCards();
+    Seek.openMenu([
+      { custom: el("div", "menu-title", "Fill in a saved card") },
+      ...cardList.map((c) => ({ label: `${c.label}  ${c.exp}`, icon: "card", run: async () => {
+        try { await invoke("fill_card", { id: c.id }); Seek.toast("Card filled in. Type the security code yourself."); invoke("focus_page"); }
+        catch (e) { Seek.toast(String(e)); }
+      } })),
+      ...(cardList.length ? ["-"] : []),
+      { label: cardList.length ? "Manage cards" : "Add a card…", icon: cardList.length ? "settings" : "plus", run: () => Seek.openPanel("settings", "cards") },
+    ], x, y);
+  };
+  listen("cardfields", (e) => {
+    cardTabs.set(e.payload.tabId, e.payload.host);
+    Seek.draw();
+  });
+
+  // ------------------------------------------------------------ cards in the column
+  const prompts = []; // { kind, tabId?, ... }
+  function addPrompt(p) {
+    const i = prompts.findIndex((x) => x.kind === p.kind && x.tabId === p.tabId);
+    if (i >= 0) prompts.splice(i, 1);
+    prompts.push(p);
+    drawPrompts();
+  }
+  function dropPrompt(p) {
+    const i = prompts.indexOf(p);
+    if (i >= 0) prompts.splice(i, 1);
+    drawPrompts();
+  }
+  function promptCard(p) {
+    const c = el("div", "prompt");
+    const actions = el("div", "acts");
+    const btn = (text, cls, run) => { const b = el("button", "btn " + cls, esc(text)); b.addEventListener("click", run); actions.append(b); };
+    const x = el("button", "ib x", icon("close", 13));
+    x.title = "Not now";
+    if (p.kind === "pw") {
+      c.append(el("div", "pt", `${icon("key", 15)}<span>${p.update ? "Update" : "Save"} password for <b>${esc(p.host)}</b>?</span>`));
+      if (p.user) c.append(el("div", "ps", esc(p.user)));
+      btn(p.update ? "Update" : "Save", "primary", async () => { await invoke("password_answer", { tabId: p.tabId, action: "save" }); dropPrompt(p); Seek.refreshPw(); Seek.toast("Password saved in Seek"); });
+      btn("Never here", "", async () => { await invoke("password_answer", { tabId: p.tabId, action: "never" }); dropPrompt(p); });
+      x.addEventListener("click", () => { invoke("password_answer", { tabId: p.tabId, action: "dismiss" }); dropPrompt(p); });
+    } else if (p.kind === "default") {
+      c.append(el("div", "pt", `${icon("globe", 15)}<span>Make Seek your default browser?</span>`));
+      c.append(el("div", "ps", "Links you click in other apps will open here."));
+      btn("Yes", "primary", async () => {
+        dropPrompt(p);
+        try { await invoke("make_default_browser"); Seek.toast("In Windows' window, click \"Set default\""); } catch (e) { Seek.toast(String(e)); }
+      });
+      x.addEventListener("click", () => { Seek.ui.set({ askedDefault: true }); dropPrompt(p); });
+      btn("Not now", "", () => { Seek.ui.set({ askedDefault: true }); dropPrompt(p); });
+    }
+    c.append(actions, x);
+    return c;
+  }
+  function drawPrompts() {
+    const active = Seek.state.active;
+    const shown = prompts.filter((p) => p.tabId == null || p.tabId === active).slice(-2);
+    for (const box of [$("#prompts"), $("#t-prompts")]) box.replaceChildren(...shown.map(promptCard));
+  }
+  listen("pwsave", (e) => addPrompt({ kind: "pw", ...e.payload }));
+
+  // ------------------------------------------------------------ after each redraw
+  Seek.afterDraw = function (tab) {
+    const keys = tab ? loginsFor(tab.url) : [];
+    const cardHost = tab && cardTabs.get(tab.id);
+    const showCard = !!(tab && cardHost && cardHost === hostOf(tab.url) && Seek.settings.offerCards !== false);
+    for (const a of [$("#address"), $("#t-address")]) {
+      const k = $(".key", a), c = $(".card", a);
+      k.hidden = !keys.length;
+      k.innerHTML = keys.length ? icon("key", 14) : "";
+      c.hidden = !showCard;
+      c.innerHTML = showCard ? icon("card", 14) : "";
+    }
+    const claude = Seek.settings.showClaudeButton !== false;
+    $("#claude").style.display = claude ? "" : "none";
+    $("#t-claude").style.display = claude ? "" : "none";
+    if (!tab) drawEmptyTiles();
+    drawPrompts();
+  };
+
+  // ------------------------------------------------------------ Settings pages
+  Seek.pages = {};
+  const U = () => Seek.ui;
+
+  Seek.pages.newtab = function (body) {
+    const { head, group, opt, toggle } = U();
+    const list = el("div", "list-rows");
+    const mode = el("small");
+    function draw() {
+      mode.textContent = Seek.tiles.custom ? "Your own list." : "Showing the sites you visit most, until you add or edit one.";
+      list.replaceChildren();
+      Seek.tiles.list.forEach((t, n) => {
+        const r = el("div", "lrow", `<span class="fav">${tileIcon(t.url, t.title)}</span><span class="t">${esc(t.title)}</span><span class="u">${esc(hostOf(t.url) || t.url)}</span>`);
+        const up = el("button", "ib", icon("back", 14));
+        up.style.transform = "rotate(90deg)";
+        up.title = "Move up";
+        up.addEventListener("click", () => { if (!n) return; const l = Seek.tiles.list.slice(); [l[n - 1], l[n]] = [l[n], l[n - 1]]; saveTiles(l); });
+        const ed = el("button", "ib", icon("edit", 14));
+        ed.title = "Edit";
+        ed.addEventListener("click", (e) => editTile(n, e.clientX, e.clientY));
+        const rm = el("button", "ib", icon("trash", 14));
+        rm.title = "Remove";
+        rm.addEventListener("click", () => saveTiles(Seek.tiles.list.filter((_, i) => i !== n)));
+        r.append(up, ed, rm);
+        list.append(r);
+      });
+    }
+    const add = el("button", "btn primary", "Add shortcut");
+    add.addEventListener("click", (e) => editTile(null, e.clientX, e.clientY));
+    const chrome = el("button", "btn", "Bring in Chrome's shortcuts");
+    chrome.addEventListener("click", async () => {
+      try { const n = await invoke("shortcuts_import_chrome"); await loadTiles(); draw(); Seek.toast(n ? `Added ${n} shortcut${n === 1 ? "" : "s"} from Chrome` : "You have Chrome's shortcuts already"); }
+      catch (e) { Seek.toast(String(e)); }
+    });
+    const reset = el("button", "btn", "Use most visited");
+    reset.addEventListener("click", () => { if (confirm("Forget your own shortcuts and show the sites you visit most?")) saveTiles(null); });
+    const actions = el("div", "opt");
+    actions.append(mode, el("div"));
+    actions.lastChild.append(reset, chrome, add);
+    body.append(
+      head("New tab and shortcuts", "Tiles on the new tab screen and in the new tab bar (Ctrl+T). Right-click a tile to edit or remove it."),
+      group("", opt("Show shortcuts", "", toggle("showShortcuts", () => drawEmptyTiles()))),
+      group("Shortcuts", actions, list),
+    );
+    // Redraw this list when a tile is edited from the menu.
+    saveTilesHook = () => draw();
+    draw();
+  };
+
+  Seek.pages.passwords = async function (body, focusHost) {
+    const { head, group, opt, toggle, passwordsImport } = U();
+    body.append(
+      head("Passwords", "Kept on this PC, encrypted with your Windows account. Seek fills them in on sign-in pages: look for the key in the address field."),
+      group("",
+        opt("Fill in passwords", "On a sign-in page, a saved login goes in by itself; with several, pick one from the list.", toggle("fillPasswords")),
+        opt("Offer to save passwords", "After you sign in somewhere new, a card in the column asks.", toggle("savePasswords")),
+      ),
+    );
+    const search = el("input", "text-in");
+    search.placeholder = "Search passwords";
+    search.style.width = "100%";
+    search.value = focusHost || "";
+    const list = el("div", "list-rows");
+    const addBtn = el("button", "btn primary", "Add password");
+    const count = el("small");
+    const top = el("div", "opt");
+    top.append(count, el("div"));
+    top.lastChild.append(addBtn);
+    body.append(group("Saved passwords", top, search, list));
+    const never = el("div", "list-rows");
+    const neverGroup = group("Never saved on these sites", never);
+    body.append(neverGroup);
+    await passwordsImport(body, () => load());
+
+    function editor(entry) {
+      const f = el("div", "pw-edit");
+      const site = el("input", "text-in"); site.placeholder = "Site, like github.com"; site.value = entry ? entry.host : "";
+      const user = el("input", "text-in"); user.placeholder = "Username or email"; user.value = entry ? entry.user : "";
+      const pass = el("input", "text-in"); pass.type = "password"; pass.placeholder = "Password";
+      if (entry) invoke("password_reveal", { host: entry.host, user: entry.user }).then((p) => (pass.value = p || ""));
+      const eye = el("button", "ib", icon("eye", 14)); eye.title = "Show";
+      eye.addEventListener("click", () => (pass.type = pass.type === "password" ? "text" : "password"));
+      const save = el("button", "btn primary", "Save");
+      const cancel = el("button", "btn", "Cancel");
+      const msg = el("small");
+      save.addEventListener("click", async () => {
+        try {
+          await invoke("password_save", { host: site.value, user: user.value.trim(), pass: pass.value, oldUser: entry ? entry.user : null });
+          if (entry && crateHost(site.value) !== entry.host) await invoke("password_delete", { host: entry.host, user: entry.user });
+          await load();
+        } catch (e) { msg.textContent = String(e); }
+      });
+      cancel.addEventListener("click", load);
+      f.append(site, user, pass, eye, save, cancel, msg);
+      return f;
+    }
+    const crateHost = (s) => hostOf(/^\w+:\/\//.test(s.trim()) ? s.trim() : "https://" + s.trim());
+    addBtn.addEventListener("click", () => { list.prepend(editor(null)); list.querySelector("input").focus(); });
+
+    function row(entry) {
+      const r = el("div", "lrow", `<span class="fav"><span class="letter">${esc(entry.host[0].toUpperCase())}</span></span><span class="t">${esc(entry.host)}</span><span class="u">${esc(entry.user || "(no username)")}</span>`);
+      const dots = el("span", "pw-dots", "••••••••");
+      const eye = el("button", "ib", icon("eye", 14)); eye.title = "Show password";
+      eye.addEventListener("click", async () => {
+        if (dots.dataset.on) { dots.textContent = "••••••••"; delete dots.dataset.on; return; }
+        dots.textContent = (await invoke("password_reveal", { host: entry.host, user: entry.user })) || "";
+        dots.dataset.on = "1";
+      });
+      const copy = el("button", "ib", icon("copy", 14)); copy.title = "Copy password";
+      copy.addEventListener("click", async () => {
+        const p = await invoke("password_reveal", { host: entry.host, user: entry.user });
+        await navigator.clipboard.writeText(p || "");
+        Seek.toast("Password copied");
+      });
+      const ed = el("button", "ib", icon("edit", 14)); ed.title = "Edit";
+      ed.addEventListener("click", () => r.replaceWith(editor(entry)));
+      const rm = el("button", "ib", icon("trash", 14)); rm.title = "Delete";
+      rm.addEventListener("click", async () => {
+        if (!confirm(`Delete the password for ${entry.user || "(no username)"} on ${entry.host}?`)) return;
+        await invoke("password_delete", { host: entry.host, user: entry.user });
+        load();
+      });
+      const open = el("button", "ib", icon("arrowright", 14)); open.title = "Open the site";
+      open.addEventListener("click", () => { Seek.closeOverlay(false); invoke("open_url", { input: "https://" + entry.host }); });
+      r.append(dots, eye, copy, ed, rm, open);
+      r.querySelectorAll(".ib").forEach((b) => (b.style.visibility = "visible"));
+      return r;
+    }
+    let all = [];
+    function draw() {
+      const q = search.value.trim().toLowerCase();
+      const shown = all.filter((e) => !q || (e.host + " " + e.user).toLowerCase().includes(q));
+      count.textContent = all.length ? `${all.length} saved${q ? `, ${shown.length} shown` : ""}.` : "None saved yet. Import them below, or sign in somewhere and click Save.";
+      list.replaceChildren(...shown.slice(0, 300).map(row));
+      if (all.length && !shown.length) list.append(el("p", "lead", "Nothing found."));
+    }
+    async function load() {
+      all = await invoke("passwords_list");
+      pwList = all;
+      draw();
+      const hosts = await invoke("passwords_never");
+      never.replaceChildren(...hosts.map((h) => {
+        const r = el("div", "lrow", `<span class="t">${esc(h)}</span>`);
+        const x = el("button", "btn", "Allow again");
+        x.addEventListener("click", async () => { await invoke("passwords_never_remove", { host: h }); load(); });
+        r.append(x);
+        return r;
+      }));
+      neverGroup.style.display = hosts.length ? "" : "none";
+      Seek.draw();
+    }
+    search.addEventListener("input", draw);
+    load();
+  };
+
+  Seek.pages.cards = async function (body) {
+    const { head, group, opt, toggle } = U();
+    body.append(
+      head("Payment cards", "Kept on this PC, encrypted with your Windows account. The security code (CVV) is never saved: you type it each time."),
+      group("", opt("Offer saved cards", "On a payment page, a card button appears in the address field. Click it and pick a card.", toggle("offerCards"))),
+    );
+    const list = el("div", "list-rows");
+    const add = el("button", "btn primary", "Add card");
+    const top = el("div", "opt");
+    top.append(el("small", "", "Cards only go into secure (https) pages, and only when you pick one."), el("div"));
+    top.lastChild.append(add);
+    body.append(group("Saved cards", top, list));
+
+    function editor(card) {
+      const f = el("div", "card-edit");
+      const nick = el("input", "text-in"); nick.placeholder = "Nickname (optional)"; nick.value = card ? card.nickname : "";
+      const name = el("input", "text-in"); name.placeholder = "Name on card"; name.value = card ? card.name : "";
+      const num = el("input", "text-in"); num.placeholder = "Card number"; num.inputMode = "numeric"; num.autocomplete = "off"; num.value = card ? card.number.replace(/(\d{4})(?=\d)/g, "$1 ") : "";
+      const mm = el("input", "text-in"); mm.placeholder = "MM"; mm.maxLength = 2; mm.inputMode = "numeric"; mm.value = card ? String(card.expMonth).padStart(2, "0") : "";
+      const yy = el("input", "text-in"); yy.placeholder = "YYYY"; yy.maxLength = 4; yy.inputMode = "numeric"; yy.value = card ? card.expYear : "";
+      [mm, yy].forEach((i) => (i.style.width = "70px"));
+      const save = el("button", "btn primary", "Save");
+      const cancel = el("button", "btn", "Cancel");
+      const msg = el("small");
+      save.addEventListener("click", async () => {
+        try {
+          await invoke("card_save", { card: { id: card ? card.id : 0, nickname: nick.value.trim(), name: name.value.trim(), number: num.value, expMonth: Number(mm.value) || 0, expYear: Number(yy.value) || 0 } });
+          load();
+        } catch (e) { msg.textContent = String(e); }
+      });
+      cancel.addEventListener("click", load);
+      f.append(nick, name, num, mm, yy, save, cancel, msg);
+      return f;
+    }
+    add.addEventListener("click", () => { list.prepend(editor(null)); list.querySelector("input").focus(); });
+    async function load() {
+      await refreshCards();
+      list.replaceChildren(...cardList.map((c) => {
+        const r = el("div", "lrow", `<span class="fav">${icon("card", 16)}</span><span class="t">${esc(c.label)}</span><span class="u">${esc(c.name)}</span><span class="when">${esc(c.exp)}</span>`);
+        const ed = el("button", "ib", icon("edit", 14)); ed.title = "Edit";
+        ed.addEventListener("click", async () => r.replaceWith(editor(await invoke("card_get", { id: c.id }))));
+        const rm = el("button", "ib", icon("trash", 14)); rm.title = "Delete";
+        rm.addEventListener("click", async () => { if (confirm(`Delete ${c.label}?`)) { await invoke("card_delete", { id: c.id }); load(); } });
+        r.append(ed, rm);
+        r.querySelectorAll(".ib").forEach((b) => (b.style.visibility = "visible"));
+        return r;
+      }));
+      if (!cardList.length) list.append(el("p", "lead", "No cards yet."));
+    }
+    load();
+  };
+
+  Seek.pages.claude = function (body) {
+    const { head, group, opt, toggle, seg, set } = U();
+    const url = el("input", "text-in");
+    url.value = Seek.settings.claudeUrl || "https://claude.ai/new";
+    url.addEventListener("change", () => set({ claudeUrl: url.value.trim() }));
+    const tryIt = el("button", "btn primary", "Open Claude now");
+    tryIt.addEventListener("click", () => { Seek.closeOverlay(false); invoke("open_claude"); });
+    body.append(
+      head("Claude", "Claude one key away: Ctrl+J, or the Claude button at the bottom of the column. Press it again to close the split."),
+      group("",
+        opt("Claude button", "In the column, next to Settings.", toggle("showClaudeButton")),
+        opt("Opens", "", seg("claudeBeside", [[true, "Beside the page"], [false, "In its own tab"]])),
+        opt("Address", "Where Claude opens. claude.ai/new starts a fresh chat.", url),
+        opt("Try it", "", tryIt),
+      ),
+    );
+  };
+
+  // ------------------------------------------------------------ start
+  (async function start() {
+    // Wait for app.js to have the settings.
+    for (let i = 0; i < 50 && !Object.keys(Seek.settings).length; i++) await new Promise((r) => setTimeout(r, 40));
+    await Promise.all([loadTiles(), Seek.refreshPw(), refreshCards()]);
+    if (!Seek.settings.askedDefault) {
+      const on = await invoke("default_browser_status");
+      if (!on) addPrompt({ kind: "default", tabId: null });
+      else Seek.ui.set({ askedDefault: true });
+    }
+  })();
+})();

@@ -14,7 +14,7 @@ const PICKER_JS: &str = include_str!("../scripts/picker.js");
 const READABILITY_JS: &str = include_str!("../scripts/Readability.js");
 const READER_JS: &str = include_str!("../scripts/reader.js");
 const PIP_JS: &str = include_str!("../scripts/pip.js");
-const FILL_JS: &str = include_str!("../scripts/fill.js");
+pub const FILL_JS: &str = include_str!("../scripts/fill.js");
 
 #[derive(Debug, Clone, Copy)]
 pub enum Nav {
@@ -33,7 +33,7 @@ fn picker_keys() -> &'static Mutex<HashMap<u64, u64>> {
 pub fn doc_script() -> String {
     let map = serde_json::to_string(&crate::sites::css_by_host()).unwrap_or_else(|_| "{}".into());
     let dark = crate::settings::get().dark_pages;
-    format!("({DOC_JS})({map}, {dark});\n{FILL_JS}")
+    format!("({DOC_JS})({map}, {dark});")
 }
 
 fn js_string(s: &str) -> String {
@@ -228,15 +228,26 @@ mod imp {
         });
     }
 
+    /// Hands a message to Seek's own script in a page (fill.js).
+    pub fn post_json<R: Runtime>(wv: &Webview<R>, json: String) {
+        let _ = wv.with_webview(move |pw| {
+            let Some(c) = core(&pw) else { return };
+            let _ = unsafe { c.PostWebMessageAsJson(&HSTRING::from(json)) };
+        });
+    }
+
     pub fn apply_settings<R: Runtime>(wv: &Webview<R>) {
         let s = crate::settings::get();
         let _ = wv.with_webview(move |pw| {
             let Some(c) = core(&pw) else { return };
             unsafe {
                 if let Ok(set) = c.Settings().and_then(|x| x.cast::<ICoreWebView2Settings4>()) {
-                    let _ = set.SetIsPasswordAutosaveEnabled(s.save_passwords);
+                    // Seek keeps passwords itself (passwords.rs), so there is
+                    // one place to see and change them.
+                    let _ = set.SetIsPasswordAutosaveEnabled(false);
                     let _ = set.SetIsGeneralAutofillEnabled(true);
                 }
+                let _ = pw.controller().SetZoomFactor(s.page_zoom / 100.0);
                 if let Ok(profile) = c.cast::<ICoreWebView2_13>().and_then(|c| c.Profile()) {
                     let scheme = match s.theme.as_str() {
                         "dark" => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK,
@@ -279,6 +290,7 @@ mod imp {
             (0x57, false, false) => CloseTab,        // Ctrl+W
             (0x4C, false, false) => Field,           // Ctrl+L
             (0x4B, false, false) => Switcher,        // Ctrl+K
+            (0x4A, false, false) => Claude,          // Ctrl+J
             (0x09, false, false) => NextTab,         // Ctrl+Tab
             (0x09, true, false) => PreviousTab,      // Ctrl+Shift+Tab
             (0x53, false, false) => Fold,            // Ctrl+S
@@ -375,13 +387,19 @@ mod imp {
                 let messages = WebMessageReceivedEventHandler::create(Box::new(move |sender, args| {
                     let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
                     let json = read(|p| args.WebMessageAsJson(p));
-                    let Ok(v) = serde_json::from_str::<serde_json::Value>(&json) else { return Ok(()) };
+                    let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&json) else { return Ok(()) };
+                    // Tauri's page script only lets text through postMessage,
+                    // so Seek's scripts send JSON as a string.
+                    if let Some(inner) = v.as_str().and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()) {
+                        v = inner;
+                    }
+                    let page = read(|p| sender.Source(p));
+                    let host = crate::sites::host_of(&page);
+                    let secure = page.starts_with("https://") || host == "localhost";
                     // Saved passwords, for the site really showing (the tab's own
                     // address, never one the page names), and only over https.
                     if v["seek"] == "pw" {
-                        let page = read(|p| sender.Source(p));
-                        let host = crate::sites::host_of(&page);
-                        if !(page.starts_with("https://") || host == "localhost") {
+                        if !secure || !crate::settings::get().fill_passwords {
                             return Ok(());
                         }
                         let logins = crate::passwords::for_host(&host);
@@ -391,6 +409,25 @@ mod imp {
                         let list: Vec<_> = logins.iter().map(|l| serde_json::json!({"user": l.user, "pass": l.pass})).collect();
                         let reply = serde_json::json!({ "seekPw": list }).to_string();
                         let _ = sender.PostWebMessageAsJson(&HSTRING::from(reply));
+                        return Ok(());
+                    }
+                    // A sign-in form was sent: offer to save it, in the column.
+                    if v["seek"] == "pwsave" {
+                        if !secure || !crate::settings::get().save_passwords {
+                            return Ok(());
+                        }
+                        let (user, pass) = (v["user"].as_str().unwrap_or(""), v["pass"].as_str().unwrap_or(""));
+                        if let Some(update) = crate::passwords::offer(id, &host, user, pass) {
+                            let _ = tauri::Emitter::emit_to(&app_msg, "ui", "pwsave", serde_json::json!({ "tabId": id, "host": host, "user": user, "update": update }));
+                        }
+                        return Ok(());
+                    }
+                    // The page has card fields: Seek's interface offers saved cards.
+                    // The page itself never gets a card unless you pick one there.
+                    if v["seek"] == "cardfields" {
+                        if secure && crate::settings::get().offer_cards {
+                            let _ = tauri::Emitter::emit_to(&app_msg, "ui", "cardfields", serde_json::json!({ "tabId": id, "host": host }));
+                        }
                         return Ok(());
                     }
                     if v["seek"] != "hide" {
@@ -444,6 +481,7 @@ mod imp {
 mod imp {
     use super::*;
     pub fn lower<R: Runtime>(_: &Webview<R>) {}
+    pub fn post_json<R: Runtime>(_: &Webview<R>, _: String) {}
     pub fn wake<R: Runtime>(_: &Webview<R>) {}
     pub fn suspend<R: Runtime>(_: &Webview<R>) {}
     pub fn playing_audio<R: Runtime>(_: &Webview<R>) -> bool {

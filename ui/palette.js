@@ -9,7 +9,11 @@
   const ENGINES = { google: "Google", duckduckgo: "DuckDuckGo", bing: "Bing", brave: "Brave Search", startpage: "Startpage", ecosia: "Ecosia", kagi: "Kagi", custom: "your search engine" };
 
   const ACTIONS = [
+    { t: "Ask Claude", i: "claude", k: "Ctrl+J", run: () => invoke("open_claude") },
     { t: "Settings", i: "settings", k: "Ctrl+,", run: () => Seek.openPanel("settings") },
+    { t: "Passwords", i: "key", run: () => Seek.openPanel("settings", "passwords") },
+    { t: "Payment cards", i: "card", run: () => Seek.openPanel("settings", "cards") },
+    { t: "Shortcuts on the new tab screen", i: "grid", run: () => Seek.openPanel("settings", "newtab") },
     { t: "History", i: "clock", k: "Ctrl+H", run: () => Seek.openPanel("history") },
     { t: "Bookmarks", i: "star", run: () => Seek.openPanel("bookmarks") },
     { t: "Import from Chrome, Edge, Brave, Firefox", i: "import", run: () => Seek.openPanel("settings", "import") },
@@ -54,6 +58,12 @@
     const list = $(".palette .list");
     if (!list) return;
     list.replaceChildren();
+    // Shortcut tiles while nothing is typed in a new tab.
+    if ((mode === "new" || mode === "private") && !query.trim() && Seek.settings.showShortcuts !== false && Seek.tilesInto) {
+      const row = el("div", "tiles small");
+      Seek.tilesInto(row, (url) => { Seek.closeOverlay(false); invoke("open_url", { input: url, private: mode === "private" }); });
+      list.append(row);
+    }
     let lastSection = null;
     items.forEach((it, n) => {
       if (it.section && it.section !== lastSection) {

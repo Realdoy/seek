@@ -54,7 +54,7 @@
   }
 
   // Passwords: from another browser's export file, kept encrypted on this PC.
-  async function passwords(body) {
+  async function passwords(body, after) {
     const count = el("span");
     const show = async () => {
       const n = await invoke("passwords_count");
@@ -80,8 +80,15 @@
       }
       file.value = "";
       show();
+      if (Seek.refreshPw) Seek.refreshPw();
+      if (after) after();
     });
-    clear.addEventListener("click", async () => { await invoke("passwords_clear"); result.textContent = "Removed."; show(); });
+    clear.addEventListener("click", async () => {
+      if (!confirm("Remove every password saved in Seek? This can't be undone.")) return;
+      await invoke("passwords_clear"); result.textContent = "Removed."; show();
+      if (Seek.refreshPw) Seek.refreshPw();
+      if (after) after();
+    });
     const steps = el("ol", "steps", `
       <li>In Chrome, open <b>chrome://password-manager/settings</b> (Edge: <b>edge://wallet/passwords</b>, Firefox: <b>about:logins</b> › ⋯ menu).</li>
       <li>Click <b>Export passwords</b> (Chrome asks for your Windows PIN or password). It saves a .csv file, usually in Downloads.</li>
@@ -96,12 +103,19 @@
     show();
   }
 
+  // The building blocks, for the pages in extras.js.
+  Seek.ui = { set, opt, seg, toggle, select, group, head, passwordsImport: passwords };
+
   // ------------------------------------------------------------ settings sections
   const SECTIONS = {
     look: { t: "Look", i: "palette" },
     layout: { t: "Layout", i: "layout" },
     tabs: { t: "Tabs and memory", i: "tab" },
     browsing: { t: "Browsing", i: "globe" },
+    newtab: { t: "New tab and shortcuts", i: "grid" },
+    passwords: { t: "Passwords", i: "key" },
+    cards: { t: "Payment cards", i: "card" },
+    claude: { t: "Claude", i: "claude" },
     privacy: { t: "Privacy and blocking", i: "shield" },
     sites: { t: "Sites", i: "eyeoff" },
     import: { t: "Import", i: "import" },
@@ -179,20 +193,45 @@
       custom.placeholder = "https://example.com/search?q=%s";
       custom.value = Seek.settings.customSearch || "";
       custom.addEventListener("change", () => set({ customSearch: custom.value, searchEngine: custom.value.includes("%s") ? "custom" : Seek.settings.searchEngine }));
-      const makeDefault = el("button", "btn primary", "Open Windows settings");
-      makeDefault.addEventListener("click", () => invoke("open_default_apps"));
+      const makeDefault = el("button", "btn primary", "Make Seek the default");
+      const defaultHelp = el("small", "", "Checking…");
+      makeDefault.addEventListener("click", async () => {
+        try {
+          await invoke("make_default_browser");
+          defaultHelp.textContent = "Windows' Default apps opened on Seek. Click \"Set default\" at the top there.";
+        } catch (e) { defaultHelp.textContent = String(e); }
+      });
+      invoke("default_browser_status").then((on) => {
+        defaultHelp.textContent = on ? "Seek is your default browser." : "Links from other apps open in another browser now.";
+        if (on) makeDefault.textContent = "Open Windows settings";
+      });
+      const defaultRow = opt("Default browser", "", makeDefault);
+      defaultRow.querySelector(".l").append(defaultHelp);
+      const zoom = el("select", "text-in");
+      for (const z of [67, 75, 80, 90, 100, 110, 125, 150, 175]) {
+        const o = el("option", "", z + "%");
+        o.value = z;
+        o.selected = z === Math.round(Seek.settings.pageZoom || 100);
+        zoom.append(o);
+      }
+      zoom.addEventListener("change", () => set({ pageZoom: Number(zoom.value) }));
       body.append(
         head("Browsing", ""),
+        group("", defaultRow),
         group("",
           opt("Search engine", "", select("searchEngine", [["google", "Google"], ["duckduckgo", "DuckDuckGo"], ["bing", "Bing"], ["brave", "Brave Search"], ["startpage", "Startpage"], ["ecosia", "Ecosia"], ["kagi", "Kagi"], ["custom", "Custom"]])),
           opt("Custom search address", "%s is where your words go.", custom),
           opt("Try HTTPS first", "Addresses typed without http:// open securely.", toggle("httpsFirst")),
+          opt("Page zoom", "How big every page is. Ctrl+Plus and Ctrl+Minus still change one page.", zoom),
           opt("Dark pages", "Darkens sites that have no dark look of their own.", toggle("darkPages")),
-          opt("Offer to save passwords", "Saved by Windows' WebView2, filled in on sign-in pages.", toggle("savePasswords")),
+          opt("Clear history when Seek closes", "Tabs still come back; the list of visited pages doesn't.", toggle("clearHistoryOnExit")),
         ),
-        group("Default browser", opt("Make Seek your default browser", "Pick Seek under Web browser in Windows' Default apps.", makeDefault)),
       );
     },
+    newtab: (body) => Seek.pages.newtab(body),
+    passwords: (body, arg) => Seek.pages.passwords(body, arg),
+    cards: (body) => Seek.pages.cards(body),
+    claude: (body) => Seek.pages.claude(body),
     privacy(body) {
       const refresh = el("button", "btn", "Update lists now");
       refresh.addEventListener("click", async () => {
@@ -283,7 +322,7 @@
     },
     keys(body) {
       const keys = [
-        ["New tab", "Ctrl+T"], ["New private tab", "Ctrl+Shift+N"], ["Address and search", "Ctrl+L"], ["Switch tab", "Ctrl+K"],
+        ["Claude beside the page", "Ctrl+J"], ["New tab", "Ctrl+T"], ["New private tab", "Ctrl+Shift+N"], ["Address and search", "Ctrl+L"], ["Switch tab", "Ctrl+K"],
         ["Close tab", "Ctrl+W"], ["Reopen closed tab", "Ctrl+Shift+T"], ["Next / previous tab", "Ctrl+Tab / Ctrl+Shift+Tab"],
         ["Tab 1 to 8, last tab", "Ctrl+1 … Ctrl+9"], ["Space 1 to 9", "Ctrl+Shift+1 … 9"], ["Next / previous space", "Ctrl+Alt+Down / Up"],
         ["Fold the column", "Ctrl+S"], ["Tabs on the side or top", "Ctrl+Shift+S"], ["Bookmark", "Ctrl+D"], ["Duplicate tab", "Ctrl+Shift+D"],

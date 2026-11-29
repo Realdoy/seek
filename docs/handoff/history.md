@@ -9,5 +9,9 @@
 4. First run on the owner's PC: start-up crash (rustls) fixed (7a22b99). Faint labels on
    glass theme and measure.ps1 on PowerShell 5.1 fixed (d248e34).
 5. Password import from CSV + autofill (ba995bd).
-6. In progress: passwords page, cards, new-tab shortcut tiles, default-browser setup,
-   Claude panel, more settings, then a Claude plugin that controls Seek.
+6. Owner: "can't use my saved passwords". Found two bugs: Tauri's page script only passes
+   strings through `chrome.webview.postMessage` (objects were dropped), and fill.js was
+   registered after a tab's first page had started loading. Then built the owner's list:
+   passwords page + key button + save prompt, saved cards, new-tab shortcut tiles
+   (with Chrome import), default-browser registration, Claude button / Ctrl+J, more settings.
+7. Next: a Claude plugin that controls Seek.

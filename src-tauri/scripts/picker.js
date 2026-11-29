@@ -50,7 +50,7 @@
     const sel = selector(target);
     target.style.setProperty("display", "none", "important");
     done();
-    window.chrome.webview.postMessage({ seek: "hide", nonce, selector: sel, host: location.hostname.replace(/^www\./, "") });
+    window.chrome.webview.postMessage(JSON.stringify({ seek: "hide", nonce, selector: sel, host: location.hostname.replace(/^www\./, "") }));
   }
   function key(e) { if (e.key === "Escape") { e.preventDefault(); done(); } }
   addEventListener("mousemove", move, true);

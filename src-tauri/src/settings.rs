@@ -31,13 +31,24 @@ pub struct Settings {
     pub https_first: bool,
     pub adblock: bool,
     pub dark_pages: bool,
-    pub save_passwords: bool,
+    pub save_passwords: bool, // ask "Save password?" after signing in
+    pub fill_passwords: bool, // fill saved passwords on sign-in pages
+    pub offer_cards: bool,    // offer saved cards on payment forms
     pub restore_session: bool,
+    pub page_zoom: f64,       // 50..200, percent, for every page
+    pub clear_history_on_exit: bool,
 
     // Tabs
     pub sleep_pace: String,     // sooner | normal | later | never
     pub close_old_tabs: String, // never | 12h | 24h | 7d | 30d
     pub new_tab_position: String, // next | end
+
+    // New tab and Claude
+    pub show_shortcuts: bool,
+    pub show_claude_button: bool,
+    pub claude_beside: bool, // Claude opens beside the page (split) or as its own tab
+    pub claude_url: String,
+    pub asked_default: bool, // the one-time "make Seek your default browser?" was answered
 }
 
 impl Default for Settings {
@@ -63,10 +74,19 @@ impl Default for Settings {
             adblock: true,
             dark_pages: false,
             save_passwords: true,
+            fill_passwords: true,
+            offer_cards: true,
             restore_session: true,
+            page_zoom: 100.0,
+            clear_history_on_exit: false,
             sleep_pace: "normal".into(),
             close_old_tabs: "never".into(),
             new_tab_position: "next".into(),
+            show_shortcuts: true,
+            show_claude_button: true,
+            claude_beside: true,
+            claude_url: "https://claude.ai/new".into(),
+            asked_default: false,
         }
     }
 }
@@ -130,6 +150,7 @@ pub fn update(patch: serde_json::Value) -> Settings {
         *s = next;
     }
     s.column_width = s.column_width.clamp(180.0, 420.0);
+    s.page_zoom = s.page_zoom.clamp(50.0, 200.0);
     crate::store::save(FILE, &*s);
     s.clone()
 }

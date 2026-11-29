@@ -322,11 +322,134 @@ pub async fn window_action(app: AppHandle, action: String) {
     };
 }
 
-/// Opens Windows' Default apps page, where Seek can be made the default browser.
+/// Registers Seek with Windows and opens Default apps on Seek's own page.
 #[tauri::command]
-pub async fn open_default_apps() {
-    #[cfg(windows)]
-    {
-        let _ = std::process::Command::new("explorer").arg("ms-settings:defaultapps").spawn();
-    }
+pub async fn open_default_apps(app: AppHandle) -> Res<()> {
+    make_default_browser(app).await
+}
+
+#[tauri::command]
+pub async fn passwords_list() -> Vec<crate::passwords::Entry> {
+    crate::passwords::list()
+}
+
+#[tauri::command]
+pub async fn password_reveal(host: String, user: String) -> Option<String> {
+    crate::passwords::reveal(&host, &user)
+}
+
+#[tauri::command]
+pub async fn password_save(host: String, user: String, pass: String, old_user: Option<String>) -> Res<()> {
+    crate::passwords::upsert(&host, &user, &pass, old_user.as_deref())
+}
+
+#[tauri::command]
+pub async fn password_delete(host: String, user: String) {
+    crate::passwords::delete(&host, &user)
+}
+
+/// The column's "Save password?" card: "save", "never" or "dismiss".
+#[tauri::command]
+pub async fn password_answer(tab_id: u64, action: String) {
+    crate::passwords::answer(tab_id, &action)
+}
+
+#[tauri::command]
+pub async fn passwords_never() -> Vec<String> {
+    crate::passwords::never_hosts()
+}
+
+#[tauri::command]
+pub async fn passwords_never_remove(host: String) {
+    crate::passwords::set_never(&host, false)
+}
+
+/// The site really showing in the tab in front, if it's a secure page.
+fn front_page(app: &AppHandle) -> Option<(tauri::Webview, String)> {
+    let (id, wv) = browser::active_webview(app)?;
+    let url = browser::with(app, |b| b.get(id).map(|t| t.url.clone()))?;
+    let host = crate::sites::host_of(&url);
+    (url.starts_with("https://") || host == "localhost").then_some((wv, host))
+}
+
+/// Fills one saved login into the page in front (the key button). Only a
+/// login saved for that very site goes in.
+#[tauri::command]
+pub async fn fill_login(app: AppHandle, host: String, user: String) -> Res<()> {
+    let (wv, page_host) = front_page(&app).ok_or("Open the sign-in page first.")?;
+    let login = crate::passwords::for_host(&page_host)
+        .into_iter()
+        .find(|l| l.host == host && l.user == user)
+        .ok_or("That login isn't for this site.")?;
+    webview2::post_json(&wv, serde_json::json!({ "seekFill": { "user": login.user, "pass": login.pass } }).to_string());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn cards_list() -> Vec<crate::cards::CardView> {
+    crate::cards::list()
+}
+
+/// The whole card, for editing it on the Settings page.
+#[tauri::command]
+pub async fn card_get(id: u64) -> Option<crate::cards::Card> {
+    crate::cards::get(id)
+}
+
+#[tauri::command]
+pub async fn card_save(card: crate::cards::Card) -> Res<u64> {
+    crate::cards::upsert(card)
+}
+
+#[tauri::command]
+pub async fn card_delete(id: u64) {
+    crate::cards::delete(id)
+}
+
+/// Puts a saved card into the payment form in front, after you picked it in
+/// Seek's own interface. The security code is never stored, so you type it.
+#[tauri::command]
+pub async fn fill_card(app: AppHandle, id: u64) -> Res<()> {
+    let (wv, _) = front_page(&app).ok_or("Cards only go into secure (https) pages.")?;
+    let c = crate::cards::get(id).ok_or("That card is gone.")?;
+    let msg = serde_json::json!({ "seekCard": { "number": c.number, "name": c.name, "month": c.exp_month, "year": c.exp_year } });
+    webview2::post_json(&wv, msg.to_string());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn shortcuts_get() -> crate::shortcuts::Tiles {
+    tauri::async_runtime::spawn_blocking(crate::shortcuts::get)
+        .await
+        .unwrap_or(crate::shortcuts::Tiles { custom: false, list: vec![] })
+}
+
+#[tauri::command]
+pub async fn shortcuts_set(list: Option<Vec<crate::shortcuts::Shortcut>>) -> crate::shortcuts::Tiles {
+    crate::shortcuts::set(list)
+}
+
+#[tauri::command]
+pub async fn shortcuts_import_chrome() -> Res<usize> {
+    tauri::async_runtime::spawn_blocking(crate::shortcuts::import_chrome).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn default_browser_status() -> bool {
+    tauri::async_runtime::spawn_blocking(crate::defaultbrowser::is_default).await.unwrap_or(false)
+}
+
+/// Registers Seek with Windows, then opens Default apps on Seek's own page,
+/// where one click on "Set default" finishes it.
+#[tauri::command]
+pub async fn make_default_browser(app: AppHandle) -> Res<()> {
+    apply_settings(&app, serde_json::json!({ "askedDefault": true }));
+    tauri::async_runtime::spawn_blocking(crate::defaultbrowser::register).await.map_err(|e| e.to_string())??;
+    crate::defaultbrowser::open_settings();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn open_claude(app: AppHandle) {
+    browser::claude(&app);
 }
