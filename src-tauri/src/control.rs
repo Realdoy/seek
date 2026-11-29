@@ -366,8 +366,16 @@ pub fn connect_claude_app() -> Result<String, String> {
     let appdata = std::env::var_os("APPDATA").ok_or("No APPDATA folder.")?;
     let local = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from);
     let mut configs = vec![std::path::PathBuf::from(&appdata).join("Claude")];
-    // The Microsoft Store version of Claude keeps its files here.
+    // The Microsoft Store version of Claude keeps its real settings in
+    // %LOCALAPPDATA%\Claude-Data\claude_<id>, and a copy in its package cache.
     if let Some(local) = local {
+        if let Ok(dir) = std::fs::read_dir(local.join("Claude-Data")) {
+            for e in dir.flatten() {
+                if e.file_name().to_string_lossy().starts_with("claude_") {
+                    configs.push(e.path());
+                }
+            }
+        }
         if let Ok(dir) = std::fs::read_dir(local.join("Packages")) {
             for e in dir.flatten() {
                 if e.file_name().to_string_lossy().starts_with("Claude_") {
@@ -404,10 +412,19 @@ pub fn connect_claude_app() -> Result<String, String> {
 
 /// Is seek-mcp registered with the Claude desktop app?
 pub fn claude_app_connected() -> bool {
-    let Some(appdata) = std::env::var_os("APPDATA") else { return false };
-    let file = std::path::PathBuf::from(appdata).join("Claude").join("claude_desktop_config.json");
-    std::fs::read(file)
-        .ok()
-        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-        .map_or(false, |v| v["mcpServers"]["seek"].is_object())
+    let has = |file: std::path::PathBuf| {
+        std::fs::read(file)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+            .map_or(false, |v| v["mcpServers"]["seek"].is_object())
+    };
+    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from) {
+        if let Ok(dir) = std::fs::read_dir(local.join("Claude-Data")) {
+            let store: Vec<_> = dir.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("claude_")).collect();
+            if !store.is_empty() {
+                return store.iter().any(|e| has(e.path().join("claude_desktop_config.json")));
+            }
+        }
+    }
+    std::env::var_os("APPDATA").map_or(false, |a| has(std::path::PathBuf::from(a).join("Claude").join("claude_desktop_config.json")))
 }

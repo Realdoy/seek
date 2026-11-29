@@ -1,9 +1,11 @@
 # To do
 
 ## Now
-- [ ] Owner to confirm the Claude plugin works in the Claude desktop app after a full restart
-      of Claude (config written to %APPDATA%\Claude\claude_desktop_config.json, which the
-      Store build of Claude virtualises into its LocalCache\Roaming\Claude folder).
+- [ ] Owner to confirm the Claude plugin works in the Claude desktop app after a full restart.
+      The Store build of Claude reads %LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc\
+      claude_desktop_config.json (not %APPDATA%\Claude); the `seek` entry was added there
+      by hand on 2026-11-29 (backup: claude_desktop_config.json.before-seek.bak) and
+      "Connect to the Claude app" now writes there too (needs a rebuild of seek.exe).
 - [ ] Maybe package seek-mcp as a Claude Desktop extension (.mcpb) for one-click install.
 
 ## Done 2026-11-29 (Claude plugin)
