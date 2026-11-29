@@ -1,0 +1,186 @@
+// Saved passwords: imported from another browser's export file (CSV), kept in
+// passwords.bin, encrypted with Windows' own per-user protection (DPAPI) so
+// only you, signed in to this PC, can read it. Pages get a site's passwords
+// only for the site actually showing in the tab, never for one they name.
+
+use serde::{Deserialize, Serialize};
+use std::sync::{Mutex, OnceLock};
+
+const FILE: &str = "passwords.bin";
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Login {
+    pub host: String,
+    pub user: String,
+    pub pass: String,
+}
+
+static VAULT: OnceLock<Mutex<Vec<Login>>> = OnceLock::new();
+
+fn cell() -> &'static Mutex<Vec<Login>> {
+    VAULT.get_or_init(|| Mutex::new(load()))
+}
+
+fn load() -> Vec<Login> {
+    std::fs::read(crate::store::path(FILE))
+        .ok()
+        .and_then(|b| unprotect(&b))
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+fn save(list: &[Login]) {
+    let Ok(json) = serde_json::to_vec(list) else { return };
+    if let Some(sealed) = protect(&json) {
+        crate::store::write(&crate::store::path(FILE), &sealed);
+    }
+}
+
+pub fn count() -> usize {
+    cell().lock().unwrap().len()
+}
+
+pub fn clear() {
+    let mut v = cell().lock().unwrap();
+    v.clear();
+    save(&v);
+}
+
+/// The logins for a page's host: the same site, or its parent or child
+/// (accounts.google.com and google.com share).
+pub fn for_host(host: &str) -> Vec<Login> {
+    let host = host.trim_start_matches("www.").to_ascii_lowercase();
+    if host.is_empty() {
+        return vec![];
+    }
+    let near = |h: &str| h == host || host.ends_with(&format!(".{h}")) || h.ends_with(&format!(".{host}"));
+    let v = cell().lock().unwrap();
+    let mut out: Vec<Login> = v.iter().filter(|l| l.host == host).cloned().collect();
+    out.extend(v.iter().filter(|l| l.host != host && near(&l.host)).cloned());
+    out
+}
+
+/// Reads an export file from Chrome, Edge, Brave, Opera, Vivaldi or Firefox and
+/// adds what it holds. Returns how many new logins were added.
+pub fn import_csv(text: &str) -> Result<usize, String> {
+    let rows = parse_csv(text.trim_start_matches('\u{feff}'));
+    let Some(head) = rows.first() else { return Err("The file is empty.".into()) };
+    let col = |names: &[&str]| head.iter().position(|h| names.contains(&h.trim().to_ascii_lowercase().as_str()));
+    let (Some(url), Some(user), Some(pass)) =
+        (col(&["url", "origin", "login_uri"]), col(&["username", "login_username"]), col(&["password", "login_password"]))
+    else {
+        return Err("This doesn't look like a passwords export (no url, username and password columns).".into());
+    };
+    let mut v = cell().lock().unwrap();
+    let mut added = 0;
+    for row in rows.iter().skip(1) {
+        let get = |i: usize| row.get(i).map(|s| s.trim().to_string()).unwrap_or_default();
+        let host = crate::sites::host_of(&get(url));
+        let login = Login { host, user: get(user), pass: get(pass) };
+        if login.host.is_empty() || login.pass.is_empty() {
+            continue;
+        }
+        if let Some(old) = v.iter_mut().find(|l| l.host == login.host && l.user == login.user) {
+            old.pass = login.pass;
+        } else {
+            v.push(login);
+            added += 1;
+        }
+    }
+    save(&v);
+    Ok(added)
+}
+
+/// Comma-separated values with "quoted, fields" and "" for a quote inside.
+fn parse_csv(text: &str) -> Vec<Vec<String>> {
+    let mut rows = vec![];
+    let mut row = vec![];
+    let mut field = String::new();
+    let mut quoted = false;
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (c, quoted) {
+            ('"', true) if chars.peek() == Some(&'"') => {
+                field.push('"');
+                chars.next();
+            }
+            ('"', true) => quoted = false,
+            ('"', false) if field.is_empty() => quoted = true,
+            (',', false) => row.push(std::mem::take(&mut field)),
+            ('\r', false) => {}
+            ('\n', false) => {
+                row.push(std::mem::take(&mut field));
+                if row.iter().any(|f| !f.is_empty()) {
+                    rows.push(std::mem::take(&mut row));
+                } else {
+                    row.clear();
+                }
+            }
+            (c, _) => field.push(c),
+        }
+    }
+    row.push(field);
+    if row.iter().any(|f| !f.is_empty()) {
+        rows.push(row);
+    }
+    rows
+}
+
+#[cfg(windows)]
+fn protect(data: &[u8]) -> Option<Vec<u8>> {
+    dpapi(data, true)
+}
+
+#[cfg(windows)]
+fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
+    dpapi(data, false)
+}
+
+#[cfg(windows)]
+fn dpapi(data: &[u8], seal: bool) -> Option<Vec<u8>> {
+    use windows::Win32::Foundation::{LocalFree, HLOCAL};
+    use windows::Win32::Security::Cryptography::{
+        CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
+    };
+    let input = CRYPT_INTEGER_BLOB { cbData: data.len() as u32, pbData: data.as_ptr() as *mut u8 };
+    let mut out = CRYPT_INTEGER_BLOB::default();
+    unsafe {
+        let ok = if seal {
+            CryptProtectData(&input, None, None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out)
+        } else {
+            CryptUnprotectData(&input, None, None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out)
+        };
+        if ok.is_err() || out.pbData.is_null() {
+            return None;
+        }
+        let bytes = std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec();
+        let _ = LocalFree(Some(HLOCAL(out.pbData as _)));
+        Some(bytes)
+    }
+}
+
+// Other systems only exist so the code builds and tests there.
+#[cfg(not(windows))]
+fn protect(data: &[u8]) -> Option<Vec<u8>> {
+    Some(data.to_vec())
+}
+
+#[cfg(not(windows))]
+fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
+    Some(data.to_vec())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_chrome_and_firefox_exports() {
+        let chrome = "name,url,username,password,note\r\ngithub.com,https://github.com/session,me,\"p,a\"\"ss\",\r\n";
+        let rows = parse_csv(chrome);
+        assert_eq!(rows[1][3], "p,a\"ss");
+        let firefox = "\"url\",\"username\",\"password\",\"httpRealm\"\n\"https://www.reddit.com\",\"bob\",\"x\",\"\"\n";
+        let rows = parse_csv(firefox);
+        assert_eq!(rows[1], vec!["https://www.reddit.com", "bob", "x", ""]);
+    }
+}

@@ -282,6 +282,22 @@ pub async fn import_run(app: AppHandle, ids: Vec<String>) -> crate::import::Repo
     report
 }
 
+/// A passwords export (CSV text) from another browser. Returns how many were added.
+#[tauri::command]
+pub async fn passwords_import(csv: String) -> Res<usize> {
+    tauri::async_runtime::spawn_blocking(move || crate::passwords::import_csv(&csv)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn passwords_count() -> usize {
+    crate::passwords::count()
+}
+
+#[tauri::command]
+pub async fn passwords_clear() {
+    crate::passwords::clear()
+}
+
 #[tauri::command]
 pub async fn refresh_filters() -> Res<usize> {
     tauri::async_runtime::spawn_blocking(crate::shield::refresh).await.map_err(|e| e.to_string())?

@@ -26,7 +26,7 @@ No code is shared; Search's design is the blueprint.
   per site**, both remembered.
 - **Reader mode** (`Ctrl+Shift+R`), **picture in picture** (`Ctrl+Shift+P`),
   mute a tab (`Ctrl+Shift+M`), private tabs (`Ctrl+Shift+N`).
-- **Import** bookmarks and history from Chrome, Edge, Brave, Vivaldi, Opera and Firefox.
+- **Import** bookmarks, history and passwords from Chrome, Edge, Brave, Vivaldi, Opera and Firefox.
 - **History** (`Ctrl+H` / `Ctrl+Y`) and **bookmarks** (`Ctrl+D`) panels.
 - **Settings** (`Ctrl+,`): light/dark/system theme, accent colour, Mica glass,
   density, corners, font, layout, search engine (or your own), HTTPS first,
@@ -38,8 +38,9 @@ No code is shared; Search's design is the blueprint.
 
 ## Limitations
 
-- Passwords can't be imported (other browsers encrypt them to themselves);
-  Seek offers to save each one as you sign in again.
+- Passwords come in from the browser's export file (Settings › Import ›
+  Passwords), not automatically: Chrome locks its saved passwords to itself.
+  Seek keeps them encrypted for your Windows account and fills them in on sign-in pages.
 - Spaces share cookies and logins; private tabs don't.
 - No extensions.
 - Built on Tauri's multi-webview support, which Tauri still marks unstable.

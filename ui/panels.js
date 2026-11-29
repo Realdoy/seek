@@ -53,6 +53,49 @@
     return f;
   }
 
+  // Passwords: from another browser's export file, kept encrypted on this PC.
+  async function passwords(body) {
+    const count = el("span");
+    const show = async () => {
+      const n = await invoke("passwords_count");
+      count.textContent = n ? `${n} saved in Seek.` : "None saved in Seek yet.";
+      clear.style.display = n ? "" : "none";
+    };
+    const file = el("input");
+    file.type = "file";
+    file.accept = ".csv,text/csv";
+    file.style.display = "none";
+    const pick = el("button", "btn primary", "Choose the passwords file…");
+    const clear = el("button", "btn", "Remove all");
+    const result = el("p", "lead");
+    pick.addEventListener("click", () => file.click());
+    file.addEventListener("change", async () => {
+      const f = file.files[0];
+      if (!f) return;
+      try {
+        const n = await invoke("passwords_import", { csv: await f.text() });
+        result.textContent = `Imported ${n} password${n === 1 ? "" : "s"}. Seek fills them in when you sign in. Now delete the file "${f.name}" (and empty the Recycle Bin): anyone who opens it can read your passwords.`;
+      } catch (e) {
+        result.textContent = String(e);
+      }
+      file.value = "";
+      show();
+    });
+    clear.addEventListener("click", async () => { await invoke("passwords_clear"); result.textContent = "Removed."; show(); });
+    const steps = el("ol", "steps", `
+      <li>In Chrome, open <b>chrome://password-manager/settings</b> (Edge: <b>edge://wallet/passwords</b>, Firefox: <b>about:logins</b> › ⋯ menu).</li>
+      <li>Click <b>Export passwords</b> (Chrome asks for your Windows PIN or password). It saves a .csv file, usually in Downloads.</li>
+      <li>Click the button below and choose that file.</li>`);
+    const row = el("div", "opt");
+    row.style.display = "block";
+    row.append(steps);
+    const actions = el("div", "opt");
+    actions.append(count, el("div", "", ""));
+    actions.lastChild.append(clear, pick, file);
+    body.append(group("Passwords", row, actions), result);
+    show();
+  }
+
   // ------------------------------------------------------------ settings sections
   const SECTIONS = {
     look: { t: "Look", i: "palette" },
@@ -212,7 +255,7 @@
     async import(body) {
       body.append(head("Import", "Bring bookmarks and history from another browser on this PC. It works while that browser is open, and nothing leaves your PC."));
       const sources = await invoke("import_sources");
-      if (!sources.length) { body.append(el("p", "lead", "No other browser found on this PC.")); return; }
+      if (!sources.length) { body.append(el("p", "lead", "No other browser found on this PC.")); await passwords(body); return; }
       const g = group("Found on this PC");
       const boxes = [];
       for (const s of sources) {
@@ -235,8 +278,8 @@
         go.textContent = "Import";
         result.textContent = `Brought in ${r.bookmarks} bookmarks and ${r.history} history entries.` + (r.errors.length ? " Problems: " + r.errors.join("; ") : "");
       });
-      body.append(g, go, result,
-        el("p", "lead", "Passwords can't be copied over: Chrome and Edge lock them to themselves. Seek offers to save each one as you sign in again. In Chrome you can also export them (Settings › Passwords) to keep a copy."));
+      body.append(g, go, result);
+      await passwords(body);
     },
     keys(body) {
       const keys = [

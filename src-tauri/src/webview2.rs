@@ -14,6 +14,7 @@ const PICKER_JS: &str = include_str!("../scripts/picker.js");
 const READABILITY_JS: &str = include_str!("../scripts/Readability.js");
 const READER_JS: &str = include_str!("../scripts/reader.js");
 const PIP_JS: &str = include_str!("../scripts/pip.js");
+const FILL_JS: &str = include_str!("../scripts/fill.js");
 
 #[derive(Debug, Clone, Copy)]
 pub enum Nav {
@@ -32,7 +33,7 @@ fn picker_keys() -> &'static Mutex<HashMap<u64, u64>> {
 pub fn doc_script() -> String {
     let map = serde_json::to_string(&crate::sites::css_by_host()).unwrap_or_else(|_| "{}".into());
     let dark = crate::settings::get().dark_pages;
-    format!("({DOC_JS})({map}, {dark});")
+    format!("({DOC_JS})({map}, {dark});\n{FILL_JS}")
 }
 
 fn js_string(s: &str) -> String {
@@ -371,10 +372,27 @@ mod imp {
                 // Messages from Seek's own page scripts ("hide this element").
                 // Anything without the tab's current one-time key is ignored.
                 let app_msg = app.clone();
-                let messages = WebMessageReceivedEventHandler::create(Box::new(move |_sender, args| {
-                    let Some(args) = args else { return Ok(()) };
+                let messages = WebMessageReceivedEventHandler::create(Box::new(move |sender, args| {
+                    let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
                     let json = read(|p| args.WebMessageAsJson(p));
                     let Ok(v) = serde_json::from_str::<serde_json::Value>(&json) else { return Ok(()) };
+                    // Saved passwords, for the site really showing (the tab's own
+                    // address, never one the page names), and only over https.
+                    if v["seek"] == "pw" {
+                        let page = read(|p| sender.Source(p));
+                        let host = crate::sites::host_of(&page);
+                        if !(page.starts_with("https://") || host == "localhost") {
+                            return Ok(());
+                        }
+                        let logins = crate::passwords::for_host(&host);
+                        if logins.is_empty() {
+                            return Ok(());
+                        }
+                        let list: Vec<_> = logins.iter().map(|l| serde_json::json!({"user": l.user, "pass": l.pass})).collect();
+                        let reply = serde_json::json!({ "seekPw": list }).to_string();
+                        let _ = sender.PostWebMessageAsJson(&HSTRING::from(reply));
+                        return Ok(());
+                    }
                     if v["seek"] != "hide" {
                         return Ok(());
                     }

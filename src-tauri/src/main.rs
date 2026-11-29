@@ -12,6 +12,7 @@ mod browser;
 mod commands;
 mod history;
 mod import;
+mod passwords;
 mod lifecycle;
 mod omnibox;
 mod session;
@@ -111,6 +112,9 @@ fn main() {
             commands::edit_site,
             commands::import_sources,
             commands::import_run,
+            commands::passwords_import,
+            commands::passwords_count,
+            commands::passwords_clear,
             commands::refresh_filters,
             commands::window_action,
             commands::open_default_apps,
