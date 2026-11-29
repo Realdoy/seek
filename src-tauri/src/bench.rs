@@ -19,7 +19,7 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(2));
         for url in sites {
-            crate::browser::open(&app, crate::omnibox::resolve(&url), false);
+            crate::browser::open(&app, crate::omnibox::resolve_now(&url), false, false);
             std::thread::sleep(std::time::Duration::from_secs(5));
         }
         eprintln!("bench: all sites opened");

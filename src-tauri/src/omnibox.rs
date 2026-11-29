@@ -1,24 +1,27 @@
 // The one field: an address goes there, anything else is searched.
 // Nothing typed leaves the PC until Enter is pressed.
 
-/// Where words are searched. One line to change.
-pub const SEARCH: &str = "https://duckduckgo.com/?q=";
-
-/// Turns what was typed into an address. Addresses typed without a scheme
-/// are tried over HTTPS first.
-pub fn resolve(input: &str) -> String {
+/// Turns what was typed into an address. `search` has %s where the words go.
+pub fn resolve(input: &str, search: &str, https_first: bool) -> String {
     let text = input.trim();
     if text.is_empty() {
         return String::new();
     }
     let lower = text.to_ascii_lowercase();
-    if ["https://", "http://", "file://", "about:", "edge://"].iter().any(|s| lower.starts_with(s)) {
+    if ["https://", "http://", "file://", "about:", "edge://", "view-source:"].iter().any(|s| lower.starts_with(s)) {
         return text.to_string();
     }
     if looks_like_address(text) {
-        return format!("https://{text}");
+        let scheme = if https_first && !lower.starts_with("localhost") { "https" } else { "http" };
+        return format!("{scheme}://{text}");
     }
-    format!("{SEARCH}{}", encode(text))
+    search.replace("%s", &encode(text))
+}
+
+/// Resolves with the current settings.
+pub fn resolve_now(input: &str) -> String {
+    let s = crate::settings::get();
+    resolve(input, &s.search_url(), s.https_first)
 }
 
 fn looks_like_address(text: &str) -> bool {
@@ -57,17 +60,19 @@ fn encode(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::resolve;
+    const DDG: &str = "https://duckduckgo.com/?q=%s";
 
     #[test]
     fn addresses_and_words() {
-        assert_eq!(resolve("example.com"), "https://example.com");
-        assert_eq!(resolve("  github.com/tauri-apps "), "https://github.com/tauri-apps");
-        assert_eq!(resolve("http://old.site"), "http://old.site");
-        assert_eq!(resolve("localhost:3000"), "https://localhost:3000");
-        assert_eq!(resolve("192.168.1.1"), "https://192.168.1.1");
-        assert_eq!(resolve("rust borrow checker"), "https://duckduckgo.com/?q=rust+borrow+checker");
-        assert_eq!(resolve("c++"), "https://duckduckgo.com/?q=c%2B%2B");
-        assert_eq!(resolve("v1.2"), "https://duckduckgo.com/?q=v1.2");
-        assert_eq!(resolve(""), "");
+        assert_eq!(resolve("example.com", DDG, true), "https://example.com");
+        assert_eq!(resolve("example.com", DDG, false), "http://example.com");
+        assert_eq!(resolve("  github.com/tauri-apps ", DDG, true), "https://github.com/tauri-apps");
+        assert_eq!(resolve("http://old.site", DDG, true), "http://old.site");
+        assert_eq!(resolve("localhost:3000", DDG, true), "http://localhost:3000");
+        assert_eq!(resolve("192.168.1.1", DDG, true), "https://192.168.1.1");
+        assert_eq!(resolve("rust borrow checker", DDG, true), "https://duckduckgo.com/?q=rust+borrow+checker");
+        assert_eq!(resolve("c++", DDG, true), "https://duckduckgo.com/?q=c%2B%2B");
+        assert_eq!(resolve("v1.2", DDG, true), "https://duckduckgo.com/?q=v1.2");
+        assert_eq!(resolve("", DDG, true), "");
     }
 }

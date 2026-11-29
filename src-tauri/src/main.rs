@@ -1,71 +1,164 @@
 // Seek: a small, quiet browser for Windows.
 //
-// One window. On the left, Seek's own interface (a small local page in its
-// own webview); on the right, the page of the tab you are on, in a webview of
-// its own. Every tab that isn't on screen is hidden, then suspended, then
-// closed, keeping only what it takes to come back (see lifecycle.rs).
+// One frameless window. Seek's own interface (a small local page) fills it;
+// the page of the tab in front sits on top of it, beside the column. Tabs
+// that aren't on screen are hidden, then suspended, then closed, keeping only
+// what it takes to come back (lifecycle.rs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bench;
+mod bookmarks;
 mod browser;
 mod commands;
+mod history;
+mod import;
 mod lifecycle;
 mod omnibox;
 mod session;
+mod settings;
+mod shield;
+mod sites;
+mod store;
+mod suggest;
 mod tab;
 mod webview2;
 
 use tauri::{
-    window::WindowBuilder, LogicalPosition, LogicalSize, WebviewBuilder, WebviewUrl,
-    WindowEvent,
+    window::{Effect, EffectsBuilder, WindowBuilder},
+    AppHandle, LogicalPosition, LogicalSize, Manager, Runtime, WebviewBuilder, WebviewUrl, WindowEvent,
 };
+
+/// Mica behind the interface (Windows 11), or none.
+pub fn glass<R: Runtime>(app: &AppHandle<R>, on: bool) {
+    if let Some(w) = app.get_window("main") {
+        let _ = if on {
+            w.set_effects(EffectsBuilder::new().effect(Effect::Mica).build())
+        } else {
+            w.set_effects(None)
+        };
+    }
+}
+
+/// An address handed to Seek by Windows (a link clicked in another app).
+fn link_in(args: &[String]) -> Option<String> {
+    args.iter().skip(1).find_map(|a| {
+        let l = a.to_ascii_lowercase();
+        if l.starts_with("http://") || l.starts_with("https://") || l.starts_with("file://") {
+            Some(a.clone())
+        } else if (l.ends_with(".html") || l.ends_with(".htm") || l.ends_with(".pdf")) && std::path::Path::new(a).exists() {
+            Some(format!("file:///{}", a.replace('\\', "/")))
+        } else {
+            None
+        }
+    })
+}
 
 fn main() {
     tauri::Builder::default()
+        // A link clicked elsewhere while Seek is open becomes a tab here,
+        // not a second Seek.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if let Some(w) = app.get_window("main") {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+            if let Some(url) = link_in(&args) {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    browser::open(&app, url, false, false);
+                });
+            }
+        }))
         .manage(browser::Shared::default())
         .invoke_handler(tauri::generate_handler![
             commands::snapshot,
+            commands::get_settings,
+            commands::set_settings,
+            commands::page_area,
             commands::open_url,
             commands::navigate,
             commands::select_tab,
             commands::close_tab,
+            commands::close_others,
             commands::reopen_closed,
+            commands::duplicate_tab,
             commands::toggle_pin,
-            commands::go,
-            commands::suspend_tab,
+            commands::move_tab,
+            commands::toggle_mute,
+            commands::toggle_keep_awake,
             commands::sleep_tab,
+            commands::go,
+            commands::shortcut,
+            commands::split_with,
+            commands::unsplit,
+            commands::split_share,
+            commands::cover,
             commands::focus_page,
+            commands::peek,
+            commands::suggest,
+            commands::switch_space,
+            commands::add_space,
+            commands::edit_space,
+            commands::delete_space,
+            commands::move_to_space,
+            commands::bookmarks,
+            commands::toggle_bookmark,
+            commands::remove_bookmark,
+            commands::history,
+            commands::remove_history,
+            commands::clear_history,
+            commands::sites,
+            commands::edit_site,
+            commands::import_sources,
+            commands::import_run,
+            commands::refresh_filters,
+            commands::window_action,
+            commands::open_default_apps,
         ])
         .setup(|app| {
+            store::init(app.path().app_data_dir()?);
+            shield::start();
+            let s = settings::get();
+
             let window = WindowBuilder::new(app, "main")
                 .title("Seek")
-                .inner_size(1280.0, 800.0)
-                .min_inner_size(640.0, 400.0)
+                .inner_size(1280.0, 820.0)
+                .min_inner_size(640.0, 420.0)
+                .decorations(false)
+                .transparent(true)
+                .shadow(true)
                 .build()?;
+            if s.glass {
+                glass(app.handle(), true);
+            }
 
-            // The interface fills the whole window. Pages sit on top of it,
-            // to the right of the column, so the space behind them doubles
-            // as the empty new-tab screen.
+            // The interface fills the window. Pages sit on top of it, so the
+            // space behind them doubles as the new-tab screen and the place
+            // where the command bar and settings appear.
             let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
             window.add_child(
-                WebviewBuilder::new("ui", WebviewUrl::App("index.html".into())),
+                WebviewBuilder::new("ui", WebviewUrl::App("index.html".into())).transparent(true),
                 LogicalPosition::new(0.0, 0.0),
                 LogicalSize::new(size.width, size.height),
             )?;
 
             let handle = app.handle().clone();
-            window.on_window_event(move |event| {
-                if let WindowEvent::Resized(_) = event {
-                    browser::layout(&handle);
-                }
+            window.on_window_event(move |event| match event {
+                WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => browser::layout(&handle),
+                WindowEvent::CloseRequested { .. } => browser::save_now(&handle),
+                _ => {}
             });
 
             // Last session's tabs come back as names only. Only the one you
-            // were on gets a webview, so twenty restored tabs cost one page.
-            let restored = session::load(app.handle());
+            // were on gets a webview.
+            let restored = session::load();
             let handle = app.handle().clone();
+            let link = link_in(&std::env::args().collect::<Vec<_>>());
             tauri::async_runtime::spawn(async move {
                 browser::restore(&handle, restored);
+                if let Some(url) = link {
+                    browser::open(&handle, url, false, false);
+                }
             });
 
             lifecycle::start(app.handle().clone());

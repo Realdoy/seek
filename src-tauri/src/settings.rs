@@ -1,0 +1,135 @@
+// Every choice in Settings, in one small file. Each field has a default, so
+// a file from an older version, or none at all, still reads.
+
+use serde::{Deserialize, Serialize};
+use std::sync::{Mutex, OnceLock};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Settings {
+    // Look
+    pub theme: String,        // system | light | dark
+    pub accent: String,       // any CSS colour; spaces may override it
+    pub glass: bool,          // Mica behind the column (Windows 11)
+    pub density: String,      // comfortable | compact
+    pub corners: String,      // rounded | square
+    pub font: String,         // system | serif | mono
+    pub new_tab_look: String, // plain | gradient | dots
+    pub show_close_buttons: bool,
+    pub show_controls: bool, // back / forward / reload above the field
+
+    // Layout
+    pub layout: String, // side | top
+    pub column_width: f64,
+    pub column_right: bool,
+    pub folded: bool,
+    pub page_inset: bool,
+
+    // Browsing
+    pub search_engine: String, // duckduckgo | google | bing | brave | startpage | ecosia | kagi | custom
+    pub custom_search: String, // with %s where the words go
+    pub https_first: bool,
+    pub adblock: bool,
+    pub dark_pages: bool,
+    pub save_passwords: bool,
+    pub restore_session: bool,
+
+    // Tabs
+    pub sleep_pace: String,     // sooner | normal | later | never
+    pub close_old_tabs: String, // never | 12h | 24h | 7d | 30d
+    pub new_tab_position: String, // next | end
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            theme: "system".into(),
+            accent: "#5b6cff".into(),
+            glass: false,
+            density: "comfortable".into(),
+            corners: "rounded".into(),
+            font: "system".into(),
+            new_tab_look: "gradient".into(),
+            show_close_buttons: true,
+            show_controls: true,
+            layout: "side".into(),
+            column_width: 260.0,
+            column_right: false,
+            folded: false,
+            page_inset: true,
+            search_engine: "google".into(),
+            custom_search: String::new(),
+            https_first: true,
+            adblock: true,
+            dark_pages: false,
+            save_passwords: true,
+            restore_session: true,
+            sleep_pace: "normal".into(),
+            close_old_tabs: "never".into(),
+            new_tab_position: "next".into(),
+        }
+    }
+}
+
+impl Settings {
+    pub fn search_url(&self) -> String {
+        match self.search_engine.as_str() {
+            "duckduckgo" => "https://duckduckgo.com/?q=%s".into(),
+            "bing" => "https://www.bing.com/search?q=%s".into(),
+            "brave" => "https://search.brave.com/search?q=%s".into(),
+            "startpage" => "https://www.startpage.com/do/search?q=%s".into(),
+            "ecosia" => "https://www.ecosia.org/search?q=%s".into(),
+            "kagi" => "https://kagi.com/search?q=%s".into(),
+            "custom" if self.custom_search.contains("%s") => self.custom_search.clone(),
+            _ => "https://www.google.com/search?q=%s".into(),
+        }
+    }
+
+    /// (suspend after, sleep after) in seconds; None means never.
+    pub fn pace(&self) -> Option<(u64, u64)> {
+        match self.sleep_pace.as_str() {
+            "never" => None,
+            "sooner" => Some((120, 600)),
+            "later" => Some((15 * 60, 2 * 60 * 60)),
+            _ => Some((5 * 60, 30 * 60)),
+        }
+    }
+
+    pub fn close_after_secs(&self) -> Option<u64> {
+        match self.close_old_tabs.as_str() {
+            "12h" => Some(12 * 3600),
+            "24h" => Some(24 * 3600),
+            "7d" => Some(7 * 24 * 3600),
+            "30d" => Some(30 * 24 * 3600),
+            _ => None,
+        }
+    }
+}
+
+static SETTINGS: OnceLock<Mutex<Settings>> = OnceLock::new();
+const FILE: &str = "settings.json";
+
+fn cell() -> &'static Mutex<Settings> {
+    SETTINGS.get_or_init(|| Mutex::new(crate::store::load(FILE)))
+}
+
+pub fn get() -> Settings {
+    cell().lock().unwrap().clone()
+}
+
+/// Applies a partial update from the Settings page and saves it.
+pub fn update(patch: serde_json::Value) -> Settings {
+    let mut s = cell().lock().unwrap();
+    let mut value = serde_json::to_value(&*s).unwrap_or_default();
+    if let (Some(target), Some(changes)) = (value.as_object_mut(), patch.as_object()) {
+        for (k, v) in changes {
+            target.insert(k.clone(), v.clone());
+        }
+    }
+    if let Ok(next) = serde_json::from_value::<Settings>(value) {
+        *s = next;
+    }
+    s.column_width = s.column_width.clamp(180.0, 420.0);
+    crate::store::save(FILE, &*s);
+    s.clone()
+}

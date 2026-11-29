@@ -1,53 +1,73 @@
-// What was open last time: a small JSON file of addresses and names, and
-// which one you were on. Written on every change; it is a few kilobytes.
+// What was open last time: spaces, and per tab its address, title, icon,
+// pin and space. Private tabs are never written. Saved a moment after each
+// change, so a burst of changes is one write.
 
-use crate::tab::Tab;
+use crate::tab::{Space, Tab};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
-use tauri::{AppHandle, Manager, Runtime};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+const FILE: &str = "session.json";
 
 #[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Session {
+    pub spaces: Vec<Space>,
+    pub active_space: u64,
     pub tabs: Vec<SavedTab>,
-    pub active: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
 pub struct SavedTab {
+    pub id: u64,
+    pub space: u64,
     pub url: String,
     pub title: String,
-    #[serde(default)]
+    pub favicon: String,
     pub pinned: bool,
+    pub last_seen: u64,
 }
 
-fn path<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
-    app.path().app_data_dir().ok().map(|d| d.join("session.json"))
+impl Default for SavedTab {
+    fn default() -> Self {
+        SavedTab { id: 0, space: 0, url: String::new(), title: String::new(), favicon: String::new(), pinned: false, last_seen: 0 }
+    }
 }
 
-pub fn load<R: Runtime>(app: &AppHandle<R>) -> Session {
-    path(app)
-        .and_then(|p| std::fs::read(p).ok())
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
+pub fn load() -> Session {
+    crate::store::load(FILE)
 }
 
-pub fn save<R: Runtime>(app: &AppHandle<R>, tabs: &[Tab], active: Option<u64>) {
-    let Some(file) = path(app) else { return };
-    let session = Session {
+static PENDING: AtomicBool = AtomicBool::new(false);
+
+/// Asks for a save; several asks within half a second become one write.
+pub fn save_soon(snapshot: impl FnOnce() -> Session + Send + 'static) {
+    if PENDING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        PENDING.store(false, Ordering::SeqCst);
+        crate::store::save(FILE, &snapshot());
+    });
+}
+
+pub fn build(spaces: &[Space], active_space: u64, tabs: &[Tab]) -> Session {
+    Session {
+        spaces: spaces.to_vec(),
+        active_space,
         tabs: tabs
             .iter()
-            .map(|t| SavedTab { url: t.url.clone(), title: t.title.clone(), pinned: t.pinned })
+            .filter(|t| !t.private)
+            .map(|t| SavedTab {
+                id: t.id,
+                space: t.space,
+                url: t.url.clone(),
+                title: t.title.clone(),
+                favicon: t.favicon.clone(),
+                pinned: t.pinned,
+                last_seen: t.last_seen,
+            })
             .collect(),
-        active: active.and_then(|id| tabs.iter().position(|t| t.id == id)),
-    };
-    if let Ok(json) = serde_json::to_vec_pretty(&session) {
-        if let Some(dir) = file.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        // Write beside it and swap, so a crash mid-write never loses the session.
-        let tmp = file.with_extension("json.tmp");
-        if std::fs::write(&tmp, json).is_ok() {
-            let _ = std::fs::rename(&tmp, &file);
-        }
     }
 }

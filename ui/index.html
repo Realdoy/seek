@@ -6,25 +6,70 @@
   <link rel="stylesheet" href="theme.css">
 </head>
 <body>
-  <aside class="column">
-    <nav class="controls" aria-label="Page">
-      <button id="back" title="Back (Alt+Left)" aria-label="Back">&#x2039;</button>
-      <button id="forward" title="Forward (Alt+Right)" aria-label="Forward">&#x203A;</button>
-      <button id="reload" title="Reload (F5)" aria-label="Reload">&#x21BB;</button>
-    </nav>
-    <input id="field" type="text" spellcheck="false" autocomplete="off"
-           placeholder="Search or enter address" aria-label="Address">
-    <ul id="pins" class="tabs" aria-label="Pinned tabs"></ul>
-    <ul id="tabs" class="tabs" aria-label="Tabs"></ul>
-    <footer>
-      <button id="new">+ New tab</button>
-      <span id="summary" title="Awake, frozen and asleep tabs"></span>
+  <aside id="column" aria-label="Tabs">
+    <div class="top" data-tauri-drag-region>
+      <div class="nav">
+        <button class="ib" id="back" title="Back (Alt+Left)"></button>
+        <button class="ib" id="forward" title="Forward (Alt+Right)"></button>
+        <button class="ib" id="reload" title="Reload (F5)"></button>
+      </div>
+      <div class="win">
+        <button class="ib" data-win="minimize" title="Minimise"></button>
+        <button class="ib" data-win="maximize" title="Maximise"></button>
+        <button class="ib close" data-win="close" title="Close"></button>
+      </div>
+    </div>
+    <button id="address" class="address" title="Ctrl+L">
+      <span class="lock"></span><span class="host">Search or enter address</span><span class="star"></span>
+    </button>
+    <div id="pins" class="pins"></div>
+    <div class="space-title" data-tauri-drag-region><span id="space-name"></span></div>
+    <button id="new-tab" class="row new"><span class="fav"></span><span class="title">New Tab</span><kbd>Ctrl T</kbd></button>
+    <div id="tabs" class="tabs"></div>
+    <footer class="foot">
+      <button class="ib" id="open-settings" title="Settings (Ctrl+,)"></button>
+      <div id="spaces" class="spaces"></div>
+      <button class="ib" id="add-space" title="New space"></button>
     </footer>
   </aside>
-  <main class="empty">
-    <p class="mark">Seek</p>
-    <p class="hint">Type an address or a few words, then press Enter.</p>
+
+  <header id="topbar" data-tauri-drag-region>
+    <div class="nav">
+      <button class="ib" id="t-back" title="Back"></button>
+      <button class="ib" id="t-forward" title="Forward"></button>
+      <button class="ib" id="t-reload" title="Reload"></button>
+    </div>
+    <div id="strip-tabs" class="strip-tabs"></div>
+    <button class="ib" id="t-new" title="New tab (Ctrl+T)"></button>
+    <button id="t-address" class="address small"><span class="lock"></span><span class="host"></span></button>
+    <div id="t-spaces" class="spaces"></div>
+    <button class="ib" id="t-settings" title="Settings"></button>
+    <div class="win">
+      <button class="ib" data-win="minimize" title="Minimise"></button>
+      <button class="ib" data-win="maximize" title="Maximise"></button>
+      <button class="ib close" data-win="close" title="Close"></button>
+    </div>
+  </header>
+
+  <div id="fold-strip" title="Show tabs"></div>
+
+  <main id="stage">
+    <div id="frame"></div>
+    <div id="empty">
+      <div class="clock" id="clock"></div>
+      <button class="big-field" id="big-field">Search or enter address</button>
+      <div class="hint">Ctrl+T new tab · Ctrl+K switch tabs · Ctrl+S fold the column · Ctrl+, settings</div>
+    </div>
+    <div id="split-handle" title="Drag to resize"></div>
   </main>
+
+  <div id="overlay" hidden></div>
+  <div id="menu" class="menu" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="icons.js"></script>
   <script src="app.js"></script>
+  <script src="palette.js"></script>
+  <script src="panels.js"></script>
 </body>
 </html>

@@ -1,23 +1,22 @@
-// One tab: what it shows and how awake it is. The webview itself is looked
-// up by label (`tab-<id>`) when needed, so a tab with no webview is just
-// these few fields.
+// One tab and one space. A tab's webview is looked up by label
+// (`tab-<id>`) when needed, so a tab without one is just these fields.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::time::Instant;
 
 /// How awake a tab is. See lifecycle.rs for when it moves between them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum State {
-    /// Restored from the session, or opened in the background. No webview.
+    /// Restored or opened in the background. No webview yet.
     Unloaded,
     /// On screen.
     Awake,
-    /// Another tab is in front. Webview hidden, memory target set to low.
+    /// Another tab is in front. Webview hidden, memory target low.
     Hidden,
-    /// Hidden a while. Scripts and timers frozen; WebView2 may drop memory.
+    /// Hidden a while. Scripts and timers frozen.
     Suspended,
-    /// Hidden a long while. Webview closed; only the fields below are kept.
+    /// Hidden a long while. Webview closed; only these fields are kept.
     Asleep,
 }
 
@@ -30,17 +29,43 @@ impl State {
 #[derive(Debug, Clone)]
 pub struct Tab {
     pub id: u64,
+    pub space: u64,
     pub url: String,
     pub title: String,
+    pub favicon: String,
     pub pinned: bool,
+    pub private: bool,
     pub state: State,
-    /// When it last left the screen. None while on screen or without a webview.
+    pub loading: bool,
+    pub audible: bool,
+    pub muted: bool,
+    pub reader: bool,
+    pub keep_awake: bool,
+    /// When it last left the screen (for suspend and sleep).
     pub hidden_since: Option<Instant>,
+    /// Seconds since 1970 when last looked at (for closing old tabs).
+    pub last_seen: u64,
 }
 
 impl Tab {
-    pub fn new(id: u64, url: String, title: String, pinned: bool) -> Self {
-        Tab { id, url, title, pinned, state: State::Unloaded, hidden_since: None }
+    pub fn new(id: u64, space: u64, url: String, title: String) -> Self {
+        Tab {
+            id,
+            space,
+            url,
+            title,
+            favicon: String::new(),
+            pinned: false,
+            private: false,
+            state: State::Unloaded,
+            loading: false,
+            audible: false,
+            muted: false,
+            reader: false,
+            keep_awake: false,
+            hidden_since: None,
+            last_seen: crate::history::now(),
+        }
     }
 }
 
@@ -50,16 +75,58 @@ pub fn label(id: u64) -> String {
 
 /// What the interface is told about a tab.
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TabView {
     pub id: u64,
+    pub space: u64,
     pub url: String,
     pub title: String,
+    pub favicon: String,
     pub pinned: bool,
+    pub private: bool,
     pub state: State,
+    pub loading: bool,
+    pub audible: bool,
+    pub muted: bool,
+    pub reader: bool,
+    pub keep_awake: bool,
+    pub bookmarked: bool,
 }
 
 impl From<&Tab> for TabView {
     fn from(t: &Tab) -> Self {
-        TabView { id: t.id, url: t.url.clone(), title: t.title.clone(), pinned: t.pinned, state: t.state }
+        TabView {
+            id: t.id,
+            space: t.space,
+            url: t.url.clone(),
+            title: t.title.clone(),
+            favicon: t.favicon.clone(),
+            pinned: t.pinned,
+            private: t.private,
+            state: t.state,
+            loading: t.loading,
+            audible: t.audible,
+            muted: t.muted,
+            reader: t.reader,
+            keep_awake: t.keep_awake,
+            bookmarked: crate::bookmarks::has(&t.url),
+        }
     }
+}
+
+/// A set of tabs with its own name and colour (Ctrl+1..9 / Alt+1..9).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Space {
+    pub id: u64,
+    pub name: String,
+    pub color: String,
+    #[serde(default)]
+    pub icon: String,
+    /// The tab that was in front when you left this space.
+    #[serde(default)]
+    pub active: Option<u64>,
+    /// Two tabs side by side: (left, right, left share of the width).
+    #[serde(default)]
+    pub split: Option<(u64, u64, f64)>,
 }

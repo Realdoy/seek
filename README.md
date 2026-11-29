@@ -8,24 +8,56 @@ installed and tabs you aren't using give their memory back.
 Inspired by [Search](https://github.com/driceroland/Search) for the Mac (MIT).
 No code is shared; Search's design is the blueprint.
 
-**Status: Phase 0.** This build exists to answer two questions before the real
-work starts: does Tauri's multi-webview support hold up as a tabbed browser,
-and how much memory and disk does it really take?
+**Status: v0.1.** Usable as a daily browser, not yet tested by many people.
 
-## What works now
+## Features
 
-- One window: the column (Seek's own interface) and the page of the tab in front.
-- The one field: an address goes there (HTTPS first), anything else is searched.
-- Tabs: open, close, switch, pin (right-click a tab), reopen closed.
-- Tabs from last time come back without loading. Only the one you were on loads.
-- Tab lifecycle, every tab not on screen:
-  - hidden: memory target set to low
-  - after 5 minutes: suspended (scripts and timers frozen, instant to come back)
-  - after 30 minutes: asleep (webview closed; reloads when clicked)
-  - never while playing sound; pins are suspended but never put to sleep
-- Links that want a new window open as a new tab.
-- Shortcuts: `Ctrl+T` new tab, `Ctrl+L` field, `Ctrl+W` close, `Ctrl+Shift+T`
-  reopen, `Ctrl+Tab` / `Ctrl+Shift+Tab` next and previous, `Alt+Left/Right`, `F5`.
+- **Column of tabs** (or a top tab strip, left or right side, adjustable width),
+  pinned sites as tiles, a clock and big search field on new tabs.
+- **Command bar** (`Ctrl+T` / `Ctrl+L`, `Ctrl+K` for open tabs): search, open tabs, bookmarks, history
+  and every action in one place, with suggestions as you type.
+- **Spaces**: separate sets of tabs with their own name, emoji and colour.
+  Switch with the dots at the bottom, `Ctrl+Shift+1…9`, `Ctrl+Alt+Up/Down`, or a sideways scroll.
+- **Split view**: two tabs side by side (`Ctrl+?` or right-click a tab), drag the handle to resize.
+- **Fold the column** (`Ctrl+S`) for a full-width page; it peeks out at the edge.
+  `Ctrl+Shift+S` swaps between the column and a top tab strip.
+- **Ad and tracker blocking** built in (EasyList + EasyPrivacy, updated weekly).
+- **Hide anything on a page** (`Ctrl+Shift+H` element picker) and **custom CSS
+  per site**, both remembered.
+- **Reader mode** (`Ctrl+Shift+R`), **picture in picture** (`Ctrl+Shift+P`),
+  mute a tab (`Ctrl+Shift+M`), private tabs (`Ctrl+Shift+N`).
+- **Import** bookmarks and history from Chrome, Edge, Brave, Vivaldi, Opera and Firefox.
+- **History** (`Ctrl+H` / `Ctrl+Y`) and **bookmarks** (`Ctrl+D`) panels.
+- **Settings** (`Ctrl+,`): light/dark/system theme, accent colour, Mica glass,
+  density, corners, font, layout, search engine (or your own), HTTPS first,
+  dark pages, password saving, session restore, how fast tabs sleep, closing old tabs.
+- **Low memory**: tabs not on screen are lowered, then frozen, then put to
+  sleep (sooner / normal / later / never). Audible, pinned and "keep awake"
+  tabs are spared.
+- Can be set as your default browser (Settings › About).
+
+## Limitations
+
+- Passwords can't be imported (other browsers encrypt them to themselves);
+  Seek offers to save each one as you sign in again.
+- Spaces share cookies and logins; private tabs don't.
+- No extensions.
+- Built on Tauri's multi-webview support, which Tauri still marks unstable.
+
+## Shortcuts
+
+`Ctrl+T` new tab, `Ctrl+Shift+N` private tab, `Ctrl+W` close, `Ctrl+Shift+T` reopen,
+`Ctrl+L` address, `Ctrl+K` find a tab, `Ctrl+Tab` / `Ctrl+Shift+Tab` next / previous,
+`Ctrl+1…9` tab by number, `Ctrl+D` bookmark, `Ctrl+Shift+D` duplicate,
+`Ctrl+Shift+C` copy address, `Ctrl+,` settings. The full list is in Settings › Shortcuts.
+
+## Update
+
+```powershell
+git pull
+cd src-tauri
+cargo run --release
+```
 
 ## Build and run
 
@@ -42,7 +74,7 @@ cargo build --release     # small optimised seek.exe in target\release
 For an installer, install the Tauri CLI once with `cargo install tauri-cli --version "^2"`,
 then run `cargo tauri build` in `src-tauri`; it lands in `target\release\bundle\nsis`.
 
-## Phase 0 measurements
+## Measuring memory
 
 1. Build the release: `cargo build --release` in `src-tauri`.
 2. At rest: start `target\release\seek.exe`, close any restored tabs, wait 30 s, then in
@@ -72,10 +104,15 @@ src-tauri/src/
   lifecycle.rs   hidden -> suspended -> asleep
   webview2.rs    raw WebView2 calls (memory level, suspend, audio, keys)
   omnibox.rs     address or search
+  suggest.rs     command bar suggestions
   session.rs     session.json
+  settings.rs    settings.json
+  history.rs, bookmarks.rs, sites.rs   your data, as JSON in the app folder
+  shield.rs      ad and tracker blocking
+  import.rs      import from other browsers
   commands.rs    what the interface may call
   bench.rs       opens bench/sites.txt in turn, for measuring
-ui/              the column: index.html, theme.css, app.js
+ui/              the interface: index.html, theme.css, app.js, palette.js, panels.js, icons.js
 bench/           measure.ps1, sites.txt
 ```
 

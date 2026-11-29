@@ -1,92 +1,110 @@
 // Tabs you aren't looking at give their memory back, in two steps:
 //
-//   hidden 5 min   -> suspended: scripts and timers frozen, memory may be
-//                     dropped by WebView2; coming back is instant.
-//   hidden 30 min  -> asleep: the webview is closed, only the address and
-//                     title are kept; coming back reloads the page.
+//   hidden a while     -> suspended: scripts and timers frozen, memory may be
+//                         dropped by WebView2; coming back is instant.
+//   hidden a long while-> asleep: the webview is closed, only the address and
+//                         title are kept; coming back reloads the page.
 //
-// Never: the tab on screen, or one playing sound. Pins are suspended but
-// never put to sleep. (Calls, downloads and typed-but-unsent text come later.)
+// How long is Settings › Tabs › Sleep (Sooner 2/10 min, Normal 5/30 min,
+// Later 15 min/2 h, Never). Never touched: the tab on screen, a tab playing
+// sound, one you asked to keep awake. Pins in the space on screen are
+// suspended but not put to sleep.
 //
-// For testing, SEEK_SUSPEND_SECS and SEEK_SLEEP_SECS shorten the waits.
+// Also here: closing tabs you haven't looked at for a long time, if asked
+// (Settings › Tabs › Close old tabs). Pins are never closed.
+//
+// SEEK_SUSPEND_SECS and SEEK_SLEEP_SECS override the waits, for testing.
 
-use crate::browser::{self, Shared};
+use crate::browser;
 use crate::tab::{self, State};
 use crate::webview2;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, Runtime};
 
-fn secs(var: &str, default: u64) -> Duration {
-    Duration::from_secs(std::env::var(var).ok().and_then(|v| v.parse().ok()).unwrap_or(default))
+fn override_secs(var: &str) -> Option<u64> {
+    std::env::var(var).ok().and_then(|v| v.parse().ok())
 }
 
 #[derive(Clone, Copy, Debug)]
 enum Step {
     Suspend,
     Sleep,
+    Close,
 }
 
 pub fn start<R: Runtime>(app: AppHandle<R>) {
-    let suspend_after = secs("SEEK_SUSPEND_SECS", 5 * 60);
-    let sleep_after = secs("SEEK_SLEEP_SECS", 30 * 60);
-    // One timer for all tabs, not one per tab.
-    let tick = (suspend_after / 4).clamp(Duration::from_secs(1), Duration::from_secs(15));
     std::thread::spawn(move || loop {
-        std::thread::sleep(tick);
-        run(&app, suspend_after, sleep_after);
+        let test = override_secs("SEEK_SUSPEND_SECS").is_some();
+        std::thread::sleep(Duration::from_secs(if test { 2 } else { 15 }));
+        run(&app);
     });
 }
 
-fn run<R: Runtime>(app: &AppHandle<R>, suspend_after: Duration, sleep_after: Duration) {
+fn run<R: Runtime>(app: &AppHandle<R>) {
+    let s = crate::settings::get();
+    let pace = match (override_secs("SEEK_SUSPEND_SECS"), override_secs("SEEK_SLEEP_SECS")) {
+        (Some(a), Some(b)) => Some((a, b)),
+        _ => s.pace(),
+    };
+    let close_after = s.close_after_secs();
     let now = Instant::now();
-    let due: Vec<(u64, Step)> = {
-        let b = app.state::<Shared>();
-        let b = b.0.lock().unwrap();
+    let wall = crate::history::now();
+
+    let due: Vec<(u64, Step)> = browser::with(app, |b| {
         b.tabs
             .iter()
-            .filter(|t| Some(t.id) != b.active)
+            .filter(|t| Some(t.id) != b.active && !t.keep_awake && !t.audible)
             .filter_map(|t| {
-                let away = now.duration_since(t.hidden_since?);
-                match t.state {
-                    State::Hidden | State::Suspended if !t.pinned && away >= sleep_after => {
-                        Some((t.id, Step::Sleep))
+                if let Some(limit) = close_after {
+                    if !t.pinned && t.space == b.active_space && wall.saturating_sub(t.last_seen) > limit {
+                        return Some((t.id, Step::Close));
                     }
+                }
+                let (suspend_after, sleep_after) = pace?;
+                let away = now.duration_since(t.hidden_since?).as_secs();
+                let pinned_here = t.pinned && t.space == b.active_space;
+                match t.state {
+                    State::Hidden | State::Suspended if !pinned_here && away >= sleep_after => Some((t.id, Step::Sleep)),
                     State::Hidden if away >= suspend_after => Some((t.id, Step::Suspend)),
                     _ => None,
                 }
             })
             .collect()
-    };
+    });
 
     let mut any = false;
     for (id, step) in due {
+        if let Step::Close = step {
+            browser::close(app, id);
+            continue;
+        }
         let Some(wv) = app.get_webview(&tab::label(id)) else { continue };
         if webview2::playing_audio(&wv) {
             continue;
         }
-        // Check again under the lock: the tab may have been brought to the
-        // front since the list was made.
-        {
-            let b = app.state::<Shared>();
-            let mut b = b.0.lock().unwrap();
+        let still = browser::with(app, |b| {
             if b.active == Some(id) {
-                continue;
+                return false;
             }
-            let Some(t) = b.get_mut(id) else { continue };
+            let Some(t) = b.get_mut(id) else { return false };
             if !matches!(t.state, State::Hidden | State::Suspended) {
-                continue;
+                return false;
             }
             t.state = match step {
                 Step::Suspend => State::Suspended,
-                Step::Sleep => {
+                _ => {
                     t.hidden_since = None;
                     State::Asleep
                 }
             };
+            true
+        });
+        if !still {
+            continue;
         }
         match step {
             Step::Suspend => webview2::suspend(&wv),
-            Step::Sleep => {
+            _ => {
                 let _ = wv.close();
             }
         }
@@ -97,36 +115,24 @@ fn run<R: Runtime>(app: &AppHandle<R>, suspend_after: Duration, sleep_after: Dur
     }
 }
 
-/// By hand, for testing and from the tab's menu.
-pub fn suspend_now<R: Runtime>(app: &AppHandle<R>, id: u64) {
-    if let Some(t) = app.state::<Shared>().0.lock().unwrap().get_mut(id) {
-        if t.state != State::Hidden {
-            return;
-        }
-        t.state = State::Suspended;
-    }
-    if let Some(wv) = app.get_webview(&tab::label(id)) {
-        webview2::suspend(&wv);
-    }
-    browser::changed(app);
-}
-
+/// By hand, from the tab's menu.
 pub fn sleep_now<R: Runtime>(app: &AppHandle<R>, id: u64) {
-    {
-        let shared = app.state::<Shared>();
-        let mut b = shared.0.lock().unwrap();
+    let ok = browser::with(app, |b| {
         if b.active == Some(id) {
-            return;
+            return false;
         }
-        let Some(t) = b.get_mut(id) else { return };
+        let Some(t) = b.get_mut(id) else { return false };
         if !t.state.has_webview() {
-            return;
+            return false;
         }
         t.state = State::Asleep;
         t.hidden_since = None;
+        true
+    });
+    if ok {
+        if let Some(wv) = app.get_webview(&tab::label(id)) {
+            let _ = wv.close();
+        }
+        browser::changed(app);
     }
-    if let Some(wv) = app.get_webview(&tab::label(id)) {
-        let _ = wv.close();
-    }
-    browser::changed(app);
 }

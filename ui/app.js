@@ -1,127 +1,520 @@
-// Seek's interface: the column and the field. It never touches a page; it
-// asks the app (Rust) and redraws when told the tabs changed.
+// Seek's interface: the column (or the bar across the top), and everything
+// drawn over the page. It never touches a page; it asks the app and redraws
+// when told something changed.
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
+const $ = (s, el = document) => el.querySelector(s);
+const root = document.documentElement;
 
-const field = document.getElementById("field");
-const pins = document.getElementById("pins");
-const list = document.getElementById("tabs");
-const summary = document.getElementById("summary");
+const Seek = (window.Seek = {
+  state: { tabs: [], spaces: [], activeSpace: 0, active: null, blocked: 0 },
+  settings: {},
+  area: [260, 8, 1000, 800],
+  overlayOpen: null, // "palette" | "panel" | null
+});
 
-let state = { tabs: [], active: null };
-// "edit" changes the tab in front; "new" opens a new tab.
-let mode = "edit";
+// ------------------------------------------------------------ helpers
+function el(tag, cls, html) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html != null) e.innerHTML = html;
+  return e;
+}
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function hostOf(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
+}
+function nameOf(tab) {
+  if (tab.title && tab.title !== tab.url) return tab.title.replace(/^\(\d+\+?\)\s*/, "");
+  return hostOf(tab.url) || tab.url || "New Tab";
+}
+function badgeOf(tab) {
+  const m = /^\((\d+\+?)\)/.exec(tab.title || "");
+  return m ? m[1] : "";
+}
+function favicon(tab, size = 16) {
+  const letter = (hostOf(tab.url) || nameOf(tab) || "?")[0].toUpperCase();
+  const fallback = `<span class="letter">${esc(letter)}</span>`;
+  if (tab.favicon && /^(https?:|data:)/.test(tab.favicon)) {
+    return `<span class="fav"><img src="${esc(tab.favicon)}" width="${size}" height="${size}" alt="" data-letter="${esc(letter)}"></span>`;
+  }
+  return `<span class="fav">${fallback}</span>`;
+}
+// A site icon that fails to load becomes the site's first letter.
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (img.tagName === "IMG" && img.dataset.letter) {
+    img.replaceWith(Object.assign(document.createElement("span"), { className: "letter", textContent: img.dataset.letter }));
+  }
+}, true);
+Seek.favicon = favicon;
+Seek.esc = esc;
+Seek.hostOf = hostOf;
+Seek.nameOf = nameOf;
 
-function activeTab() {
-  return state.tabs.find((t) => t.id === state.active) || null;
+function activeTab() { return Seek.state.tabs.find((t) => t.id === Seek.state.active) || null; }
+function currentSpace() { return Seek.state.spaces.find((s) => s.id === Seek.state.activeSpace) || Seek.state.spaces[0]; }
+function spaceTabs() { return Seek.state.tabs.filter((t) => t.space === Seek.state.activeSpace); }
+function splitPair() {
+  const s = currentSpace();
+  return s && s.split ? [s.split[0], s.split[1]] : null;
 }
 
-function name(tab) {
-  if (tab.title && tab.title !== tab.url) return tab.title;
-  try { return new URL(tab.url).hostname.replace(/^www\./, ""); } catch { return tab.url; }
+let toastTimer;
+function toast(text) {
+  const t = $("#toast");
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), 1800);
+}
+Seek.toast = toast;
+
+// ------------------------------------------------------------ settings -> look
+function applyLook() {
+  const s = Seek.settings;
+  const dark = s.theme === "dark" || (s.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  root.classList.toggle("dark", dark);
+  root.classList.toggle("glass", !!s.glass);
+  root.classList.toggle("compact", s.density === "compact");
+  root.classList.toggle("square", s.corners === "square");
+  root.classList.toggle("serif", s.font === "serif");
+  root.classList.toggle("mono", s.font === "mono");
+  root.classList.toggle("top-layout", s.layout === "top");
+  root.classList.toggle("folded", !!s.folded && s.layout !== "top");
+  root.classList.toggle("right", !!s.columnRight);
+  root.classList.toggle("no-inset", !s.pageInset);
+  root.classList.toggle("no-close", !s.showCloseButtons);
+  for (const look of ["plain", "gradient", "dots"]) root.classList.toggle("look-" + look, s.newTabLook === look);
+  root.style.setProperty("--column", (s.columnWidth || 260) + "px");
+  $(".top .nav").style.visibility = s.showControls === false ? "hidden" : "";
+  const space = currentSpace();
+  root.style.setProperty("--space", (space && space.color) || s.accent || "#5b6cff");
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyLook);
+
+function placeStage([x, y, w, h]) {
+  Seek.area = [x, y, w, h];
+  Object.assign($("#stage").style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px", right: "auto", bottom: "auto" });
+  drawSplitHandle();
 }
 
-function row(tab) {
-  const li = document.createElement("li");
-  li.className = "tab" + (tab.id === state.active ? " active" : "");
-  li.dataset.state = tab.state;
-  li.title = tab.url;
+// ------------------------------------------------------------ drawing
+function tabRow(tab) {
+  const b = el("button", "row " + tab.state);
+  b.dataset.id = tab.id;
+  if (tab.id === Seek.state.active) b.classList.add("active");
+  if (tab.loading) b.classList.add("loading");
+  if (tab.private) b.classList.add("private");
+  const pair = splitPair();
+  if (pair && pair.includes(tab.id)) b.classList.add("split-mate");
+  const badge = badgeOf(tab);
+  const sound = tab.audible || tab.muted
+    ? `<span class="snd" data-act="mute" title="${tab.muted ? "Unmute" : "Mute"} (Ctrl+Shift+M)">${icon(tab.muted ? "muted" : "sound", 14)}</span>`
+    : "";
+  const zz = tab.state === "asleep" ? `<span class="snd zz" title="Asleep: reloads when opened">${icon("zzz", 12)}</span>` : "";
+  b.innerHTML = `${favicon(tab)}<span class="title">${esc(nameOf(tab))}</span>
+    ${badge ? `<span class="badge" style="position:static">${esc(badge)}</span>` : ""}
+    <span class="end">${sound}${zz}<span class="x" data-act="close" title="Close (Ctrl+W)">${icon("close", 13, 2)}</span></span>`;
+  b.title = `${nameOf(tab)}\n${tab.url}`;
+  return b;
+}
 
-  const dot = document.createElement("span");
-  dot.className = "dot";
-  const title = document.createElement("span");
-  title.className = "title";
-  title.textContent = name(tab);
-  const close = document.createElement("button");
-  close.className = "close";
-  close.setAttribute("aria-label", "Close tab");
-  close.textContent = "×";
+function pinTile(tab) {
+  const b = el("button", "pin " + tab.state);
+  b.dataset.id = tab.id;
+  if (tab.id === Seek.state.active) b.classList.add("active");
+  if (tab.loading) b.classList.add("loading");
+  const badge = badgeOf(tab);
+  b.innerHTML = favicon(tab, 20) + (badge ? `<span class="badge">${esc(badge)}</span>` : "");
+  b.title = `${nameOf(tab)}\n${tab.url}`;
+  return b;
+}
 
-  li.append(dot, title, close);
-  li.addEventListener("click", (e) => {
-    if (e.target === close) invoke("close_tab", { id: tab.id });
-    else invoke("select_tab", { id: tab.id });
-  });
-  li.addEventListener("auxclick", (e) => {
-    if (e.button === 1) invoke("close_tab", { id: tab.id });
-  });
-  // Right-click pins or unpins. A real menu comes in Phase 1.
-  li.addEventListener("contextmenu", (e) => {
-    e.preventDefault();
-    invoke("toggle_pin", { id: tab.id });
-  });
-  return li;
+function spaceDot(space) {
+  const b = el("button", "dot" + (space.id === Seek.state.activeSpace ? " on" : ""));
+  b.dataset.space = space.id;
+  b.style.setProperty("--c", space.color);
+  b.title = space.name;
+  b.innerHTML = space.icon ? `<span class="emoji">${esc(space.icon)}</span>` : "<i></i>";
+  return b;
 }
 
 function draw() {
-  pins.replaceChildren(...state.tabs.filter((t) => t.pinned).map(row));
-  list.replaceChildren(...state.tabs.filter((t) => !t.pinned).map(row));
-  const count = (s) => state.tabs.filter((t) => s.includes(t.state)).length;
-  const awake = count(["awake", "hidden"]);
-  const frozen = count(["suspended"]);
-  const asleep = count(["asleep", "unloaded"]);
-  summary.textContent = state.tabs.length ? `${awake} awake · ${frozen} frozen · ${asleep} asleep` : "";
-  if (document.activeElement !== field) {
-    const tab = activeTab();
-    field.value = tab ? tab.url : "";
+  applyLook();
+  const tabs = spaceTabs();
+  const pins = tabs.filter((t) => t.pinned);
+  const loose = tabs.filter((t) => !t.pinned);
+  $("#pins").replaceChildren(...pins.map(pinTile));
+  $("#tabs").replaceChildren(...loose.map(tabRow));
+  const space = currentSpace();
+  $("#space-name").textContent = space ? space.name : "";
+  $("#spaces").replaceChildren(...Seek.state.spaces.map(spaceDot));
+  $("#t-spaces").replaceChildren(...(Seek.state.spaces.length > 1 ? Seek.state.spaces.map(spaceDot) : []));
+  $("#strip-tabs").replaceChildren(...pins.map(pinTile), ...loose.map(tabRow));
+
+  const tab = activeTab();
+  for (const a of [$("#address"), $("#t-address")]) {
+    const host = $(".host", a);
+    host.textContent = tab ? (hostOf(tab.url) || tab.url) : "Search or enter address";
+    host.classList.toggle("placeholder", !tab);
+    $(".lock", a).innerHTML = icon(tab ? (tab.url.startsWith("https:") ? "lock" : "globe") : "search", 14);
+    const star = $(".star", a);
+    if (star) {
+      star.innerHTML = tab ? icon("star", 14) : "";
+      star.classList.toggle("on", !!(tab && tab.bookmarked));
+      star.title = tab && tab.bookmarked ? "Remove bookmark (Ctrl+D)" : "Bookmark (Ctrl+D)";
+    }
   }
+  $("#empty").style.display = tab ? "none" : "";
+  drawSplitHandle();
+  document.title = tab ? `${nameOf(tab)} - Seek` : "Seek";
+}
+Seek.draw = draw;
+Seek.activeTab = activeTab;
+Seek.currentSpace = currentSpace;
+Seek.el = el;
+
+function drawSplitHandle() {
+  const h = $("#split-handle");
+  const s = currentSpace();
+  const pair = splitPair();
+  if (!pair || !pair.includes(Seek.state.active) || Seek.overlayOpen) { h.style.display = "none"; return; }
+  const share = s.split[2] || 0.5;
+  const w = Seek.area[2];
+  const left = Math.round((w - 6) * Math.min(0.8, Math.max(0.2, share)));
+  Object.assign(h.style, { display: "block", left: left + "px" });
 }
 
-function openField(newTab) {
-  mode = newTab || !activeTab() ? "new" : "edit";
-  field.value = mode === "new" ? "" : activeTab().url;
-  field.focus();
-  field.select();
+// ------------------------------------------------------------ static icons
+function paintIcons() {
+  for (const [sel, name] of [
+    ["#back", "back"], ["#forward", "forward"], ["#reload", "reload"],
+    ["#t-back", "back"], ["#t-forward", "forward"], ["#t-reload", "reload"],
+    ["#open-settings", "settings"], ["#t-settings", "settings"], ["#add-space", "plus"], ["#t-new", "plus"],
+  ]) $(sel).innerHTML = icon(name, 16);
+  document.querySelectorAll("[data-win]").forEach((b) => {
+    b.innerHTML = icon(b.dataset.win === "close" ? "close" : b.dataset.win, b.dataset.win === "maximize" ? 12 : 14);
+  });
+  $("#new-tab .fav").innerHTML = icon("plus", 15);
 }
 
-field.addEventListener("focus", () => {
-  if (mode !== "new") mode = "edit";
-});
-field.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    const input = field.value.trim();
-    if (!input) return;
-    invoke(mode === "new" || !activeTab() ? "open_url" : "navigate", { input });
-    mode = "edit";
-    field.blur();
-  } else if (e.key === "Escape") {
-    mode = "edit";
-    field.blur();
-    draw();
-    invoke("focus_page");
+// ------------------------------------------------------------ clicks
+function tabClick(e) {
+  const row = e.target.closest("[data-id]");
+  if (!row) return;
+  const id = Number(row.dataset.id);
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  if (act === "close") invoke("close_tab", { id });
+  else if (act === "mute") invoke("toggle_mute", { id });
+  else invoke("select_tab", { id });
+}
+for (const list of ["#tabs", "#pins", "#strip-tabs"]) {
+  const l = $(list);
+  l.addEventListener("click", tabClick);
+  l.addEventListener("auxclick", (e) => {
+    const row = e.target.closest("[data-id]");
+    if (row && e.button === 1) invoke("close_tab", { id: Number(row.dataset.id) });
+  });
+  l.addEventListener("contextmenu", (e) => {
+    const row = e.target.closest("[data-id]");
+    if (!row) return;
+    e.preventDefault();
+    tabMenu(Number(row.dataset.id), e.clientX, e.clientY);
+  });
+}
+for (const s of ["#spaces", "#t-spaces"]) {
+  $(s).addEventListener("click", (e) => {
+    const d = e.target.closest("[data-space]");
+    if (d) invoke("switch_space", { id: Number(d.dataset.space) });
+  });
+  $(s).addEventListener("contextmenu", (e) => {
+    const d = e.target.closest("[data-space]");
+    if (!d) return;
+    e.preventDefault();
+    spaceMenu(Number(d.dataset.space), e.clientX, e.clientY);
+  });
+}
+// Two fingers sideways on the column (or Shift+wheel) moves between spaces.
+let wheelAcc = 0, wheelTimer;
+$("#column").addEventListener("wheel", (e) => {
+  const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
+  if (!dx || Seek.state.spaces.length < 2) return;
+  wheelAcc += dx;
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => (wheelAcc = 0), 250);
+  if (Math.abs(wheelAcc) > 120) {
+    invoke("shortcut", { name: wheelAcc > 0 ? "next-space" : "previous-space" });
+    wheelAcc = 0;
   }
+}, { passive: true });
+
+$("#new-tab").addEventListener("click", () => Seek.openPalette("new"));
+$("#t-new").addEventListener("click", () => Seek.openPalette("new"));
+$("#big-field").addEventListener("click", () => Seek.openPalette("new"));
+$("#address").addEventListener("click", (e) => {
+  if (e.target.closest(".star")) {
+    const t = activeTab();
+    if (t) invoke("toggle_bookmark", { url: t.url, title: t.title }).then((on) => toast(on ? "Bookmarked" : "Bookmark removed"));
+    return;
+  }
+  Seek.openPalette(activeTab() ? "edit" : "new");
 });
-field.addEventListener("blur", () => { mode = "edit"; });
+$("#address").addEventListener("contextmenu", (e) => { e.preventDefault(); pageMenu(e.clientX, e.clientY); });
+$("#t-address").addEventListener("click", () => Seek.openPalette(activeTab() ? "edit" : "new"));
+for (const [a, b, to] of [["#back", "#t-back", "back"], ["#forward", "#t-forward", "forward"], ["#reload", "#t-reload", "reload"]]) {
+  $(a).addEventListener("click", () => invoke("go", { to }));
+  $(b).addEventListener("click", () => invoke("go", { to }));
+}
+$("#open-settings").addEventListener("click", () => Seek.openPanel("settings"));
+$("#t-settings").addEventListener("click", () => Seek.openPanel("settings"));
+$("#add-space").addEventListener("click", () => invoke("add_space", { name: "", color: "" }));
+document.querySelectorAll("[data-win]").forEach((b) => b.addEventListener("click", () => invoke("window_action", { action: b.dataset.win })));
+document.querySelectorAll("[data-tauri-drag-region]").forEach((d) =>
+  d.addEventListener("dblclick", (e) => { if (e.target === d) invoke("window_action", { action: "maximize" }); }));
 
-document.getElementById("new").addEventListener("click", () => openField(true));
-document.getElementById("back").addEventListener("click", () => invoke("go", { to: "back" }));
-document.getElementById("forward").addEventListener("click", () => invoke("go", { to: "forward" }));
-document.getElementById("reload").addEventListener("click", () => invoke("go", { to: "reload" }));
+// Folded column: the strip at the edge brings it out while the pointer is there.
+let peekTimer;
+$("#fold-strip").addEventListener("mouseenter", () => {
+  peekTimer = setTimeout(() => { root.classList.add("peek"); invoke("peek", { on: true }); }, 120);
+});
+$("#fold-strip").addEventListener("mouseleave", () => clearTimeout(peekTimer));
+$("#column").addEventListener("mouseleave", () => {
+  if (root.classList.contains("peek") && !Seek.menuOpen) { root.classList.remove("peek"); invoke("peek", { on: false }); }
+});
 
-// The same shortcuts as in a page (see webview2.rs), for when the column has the keyboard.
+// Split view divider.
+(function splitDrag() {
+  const h = $("#split-handle");
+  h.addEventListener("pointerdown", (e) => {
+    h.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      const share = (ev.clientX - Seek.area[0]) / Seek.area[2];
+      h.style.left = Math.round(ev.clientX - Seek.area[0] - 3) + "px";
+      invoke("split_share", { share });
+    };
+    const up = () => { h.removeEventListener("pointermove", move); h.removeEventListener("pointerup", up); };
+    h.addEventListener("pointermove", move);
+    h.addEventListener("pointerup", up);
+  });
+})();
+
+// ------------------------------------------------------------ drag and drop in the column
+(function dragTabs() {
+  let dragId = null;
+  function clearMarks() { document.querySelectorAll(".drop-before").forEach((x) => x.classList.remove("drop-before")); }
+  for (const list of ["#tabs", "#pins"]) {
+    const l = $(list);
+    l.addEventListener("dragstart", (e) => {
+      const row = e.target.closest("[data-id]");
+      if (!row) return;
+      dragId = Number(row.dataset.id);
+      e.dataTransfer.effectAllowed = "move";
+    });
+    l.addEventListener("dragover", (e) => {
+      if (dragId == null) return;
+      e.preventDefault();
+      clearMarks();
+      const row = e.target.closest("[data-id]");
+      if (row) row.classList.add("drop-before");
+    });
+    l.addEventListener("drop", (e) => {
+      e.preventDefault();
+      clearMarks();
+      if (dragId == null) return;
+      const row = e.target.closest("[data-id]");
+      invoke("move_tab", { id: dragId, before: row ? Number(row.dataset.id) : null, pinned: list === "#pins" });
+      dragId = null;
+    });
+    l.addEventListener("dragend", () => { dragId = null; clearMarks(); });
+  }
+  // Rows are draggable once drawn.
+  new MutationObserver(() => document.querySelectorAll("#tabs .row, #pins .pin").forEach((r) => (r.draggable = true)))
+    .observe(document.body, { childList: true, subtree: true });
+  // Dropping on the pins area when it's empty pins the tab.
+  $("#column").addEventListener("dragover", (e) => { if (dragId != null) e.preventDefault(); });
+  $(".space-title").addEventListener("drop", (e) => {
+    e.preventDefault();
+    if (dragId != null) invoke("move_tab", { id: dragId, before: null, pinned: true });
+    dragId = null;
+  });
+})();
+
+// ------------------------------------------------------------ menus
+function closeMenu() {
+  const m = $("#menu");
+  if (m.hidden) return;
+  m.hidden = true;
+  Seek.menuOpen = false;
+  if (Seek.menuCovered && !Seek.overlayOpen) invoke("cover", { on: false });
+  Seek.menuCovered = false;
+}
+Seek.closeMenu = closeMenu;
+
+function openMenu(items, x, y) {
+  const m = $("#menu");
+  m.replaceChildren();
+  for (const it of items) {
+    if (it === "-") { m.append(el("hr")); continue; }
+    if (it.custom) { m.append(it.custom); continue; }
+    const b = el("button", it.danger ? "danger" : "", `${icon(it.icon || "arrowright", 15)}<span>${esc(it.label)}</span>${it.key ? `<span class="k">${esc(it.key)}</span>` : ""}`);
+    b.addEventListener("click", () => { closeMenu(); it.run(); });
+    m.append(b);
+  }
+  m.hidden = false;
+  Seek.menuOpen = true;
+  const r = m.getBoundingClientRect();
+  const left = Math.min(x, innerWidth - r.width - 8);
+  const top = Math.min(y, innerHeight - r.height - 8);
+  m.style.left = Math.max(8, left) + "px";
+  m.style.top = Math.max(8, top) + "px";
+  // A menu reaching over the page needs the page out of the way.
+  const [ax, ay, aw, ah] = Seek.area;
+  const overlaps = !(left + r.width < ax || left > ax + aw || top + r.height < ay || top > ay + ah);
+  if (overlaps && !Seek.overlayOpen && activeTab()) { Seek.menuCovered = true; invoke("cover", { on: true }); }
+}
+Seek.openMenu = openMenu;
+document.addEventListener("mousedown", (e) => { if (!e.target.closest("#menu")) closeMenu(); });
+addEventListener("blur", closeMenu);
+
+function tabMenu(id, x, y) {
+  const t = Seek.state.tabs.find((t) => t.id === id);
+  if (!t) return;
+  const others = Seek.state.spaces.filter((s) => s.id !== t.space);
+  const pair = splitPair();
+  const items = [
+    { label: t.pinned ? "Unpin" : "Pin", icon: "pin", run: () => invoke("toggle_pin", { id }) },
+    { label: "Duplicate", icon: "copy", key: "Ctrl+Shift+D", run: () => invoke("duplicate_tab", { id }) },
+    { label: "Copy link", icon: "copy", run: () => { navigator.clipboard.writeText(t.url); toast("Link copied"); } },
+    { label: t.bookmarked ? "Remove bookmark" : "Bookmark", icon: "star", run: () => invoke("toggle_bookmark", { url: t.url, title: t.title }) },
+    "-",
+    pair && pair.includes(id)
+      ? { label: "Separate split view", icon: "split", run: () => invoke("unsplit") }
+      : { label: "Open beside current tab", icon: "split", run: () => invoke("split_with", { id: id === Seek.state.active ? null : id }) },
+    { label: t.muted ? "Unmute" : "Mute", icon: t.muted ? "sound" : "muted", run: () => invoke("toggle_mute", { id }) },
+    { label: t.keepAwake ? "Let it sleep" : "Keep awake", icon: "bolt", run: () => invoke("toggle_keep_awake", { id }) },
+    ...(t.state === "hidden" || t.state === "suspended" ? [{ label: "Put to sleep now", icon: "zzz", run: () => invoke("sleep_tab", { id }) }] : []),
+    ...others.map((s) => ({ label: `Move to ${s.name}`, icon: "arrowright", run: () => invoke("move_to_space", { id, space: s.id }) })),
+    "-",
+    { label: "Close tabs below", icon: "close", run: () => invoke("close_others", { id, below: true }) },
+    { label: "Close other tabs", icon: "close", run: () => invoke("close_others", { id, below: false }) },
+    { label: "Close", icon: "close", key: "Ctrl+W", danger: true, run: () => invoke("close_tab", { id }) },
+  ];
+  openMenu(items, x, y);
+}
+
+const SPACE_COLORS = ["#5b6cff", "#e5484d", "#30a46c", "#f76b15", "#8e4ec6", "#0091ff", "#d6409f", "#978365", "#12a594", "#6e6e73"];
+const SPACE_ICONS = ["", "🏠", "💼", "🎮", "🎵", "📚", "🛒", "✈️", "💡", "🎨", "🧪", "⭐"];
+
+function spaceMenu(id, x, y) {
+  const s = Seek.state.spaces.find((s) => s.id === id);
+  if (!s) return;
+  const name = el("input", "text-in");
+  name.value = s.name;
+  name.placeholder = "Space name";
+  name.addEventListener("keydown", (e) => { if (e.key === "Enter") { invoke("edit_space", { id, name: name.value }); closeMenu(); } });
+  name.addEventListener("change", () => invoke("edit_space", { id, name: name.value }));
+  const colors = el("div", "colors");
+  for (const c of SPACE_COLORS) {
+    const sw = el("button", "swatch" + (c === s.color ? " on" : ""));
+    sw.style.setProperty("--c", c);
+    sw.addEventListener("click", () => { invoke("edit_space", { id, color: c }); closeMenu(); });
+    colors.append(sw);
+  }
+  const icons = el("div", "colors");
+  for (const i of SPACE_ICONS) {
+    const b = el("button", "dot", i ? `<span class="emoji">${i}</span>` : "<i></i>");
+    b.style.setProperty("--c", s.color);
+    b.title = i ? "Use this icon" : "No icon, just the colour";
+    b.addEventListener("click", () => { invoke("edit_space", { id, icon: i }); closeMenu(); });
+    icons.append(b);
+  }
+  openMenu([
+    { custom: name }, { custom: colors }, { custom: icons }, "-",
+    { label: "New space", icon: "plus", run: () => invoke("add_space", { name: "", color: "" }) },
+    ...(Seek.state.spaces.length > 1 ? [{ label: "Delete space and its tabs", icon: "trash", danger: true, run: () => invoke("delete_space", { id }) }] : []),
+  ], x, y);
+  setTimeout(() => name.focus(), 0);
+}
+
+function pageMenu(x, y) {
+  const t = activeTab();
+  if (!t) return;
+  openMenu([
+    { label: "Copy link", icon: "copy", key: "Ctrl+Shift+C", run: () => { navigator.clipboard.writeText(t.url); toast("Link copied"); } },
+    { label: "Reading mode", icon: "reader", key: "Ctrl+Shift+R", run: () => invoke("shortcut", { name: "reader" }) },
+    { label: "Hide something on this page", icon: "eyeoff", key: "Ctrl+Shift+H", run: () => invoke("shortcut", { name: "hide" }) },
+    { label: "Floating video", icon: "pip", key: "Ctrl+Shift+P", run: () => invoke("shortcut", { name: "float" }) },
+    { label: "Split view", icon: "split", key: "Ctrl+Shift+/", run: () => invoke("shortcut", { name: "split" }) },
+    "-",
+    { label: `Site settings for ${hostOf(t.url)}`, icon: "shield", run: () => Seek.openPanel("settings", "sites", hostOf(t.url)) },
+  ], x, y);
+}
+Seek.pageMenu = pageMenu;
+
+// ------------------------------------------------------------ keys while the interface has the keyboard
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    if (!$("#menu").hidden) { closeMenu(); e.preventDefault(); return; }
+    if (Seek.overlayOpen) { Seek.closeOverlay(); e.preventDefault(); return; }
+    invoke("focus_page");
+    return;
+  }
+  if (Seek.overlayOpen === "palette") return; // the palette handles its own keys
+  const k = e.key.toLowerCase();
   const tab = activeTab();
   if (e.ctrlKey && !e.altKey) {
-    const k = e.key.toLowerCase();
-    if (k === "t" && e.shiftKey) invoke("reopen_closed");
-    else if (k === "t") openField(true);
-    else if (k === "l") openField(false);
-    else if (k === "w" && tab) invoke("close_tab", { id: tab.id });
-    else if (e.key === "Tab" && state.tabs.length) {
-      const i = state.tabs.findIndex((t) => t.id === state.active);
-      const n = state.tabs.length;
-      invoke("select_tab", { id: state.tabs[(i + (e.shiftKey ? n - 1 : 1)) % n].id });
-    } else return;
-    e.preventDefault();
+    const map = {
+      t: () => (e.shiftKey ? invoke("reopen_closed") : Seek.openPalette("new")),
+      n: () => e.shiftKey && Seek.openPalette("private"),
+      l: () => Seek.openPalette(tab ? "edit" : "new"),
+      k: () => Seek.openPalette("tabs"),
+      w: () => tab && invoke("close_tab", { id: tab.id }),
+      s: () => invoke("shortcut", { name: e.shiftKey ? "layout" : "fold" }),
+      d: () => tab && (e.shiftKey ? invoke("duplicate_tab", { id: tab.id }) : invoke("shortcut", { name: "bookmark" })),
+      r: () => (e.shiftKey ? invoke("shortcut", { name: "reader" }) : invoke("go", { to: "reload" })),
+      h: () => (e.shiftKey ? invoke("shortcut", { name: "hide" }) : Seek.openPanel("history")),
+      y: () => Seek.openPanel("history"),
+      ",": () => Seek.openPanel("settings"),
+      tab: () => invoke("shortcut", { name: e.shiftKey ? "previous-tab" : "next-tab" }),
+    };
+    const run = map[k];
+    if (run) { e.preventDefault(); run(); return; }
+    if (/^[1-9]$/.test(e.key)) {
+      e.preventDefault();
+      const n = Number(e.key);
+      if (e.shiftKey) { const s = Seek.state.spaces[n - 1]; if (s) invoke("switch_space", { id: s.id }); }
+      else { const ts = spaceTabs(); const t = n === 9 ? ts[ts.length - 1] : ts[n - 1]; if (t) invoke("select_tab", { id: t.id }); }
+    }
   } else if (e.altKey && e.key === "ArrowLeft") invoke("go", { to: "back" });
   else if (e.altKey && e.key === "ArrowRight") invoke("go", { to: "forward" });
-  else if (e.key === "F5") invoke("go", { to: "reload" });
+  else if (e.key === "F5") { e.preventDefault(); invoke("go", { to: "reload" }); }
 });
 
-listen("tabs", (e) => { state = e.payload; draw(); });
-listen("focus-field", (e) => openField(e.payload));
-invoke("snapshot").then((s) => {
-  state = s;
+// ------------------------------------------------------------ clock on the empty screen
+function tick() {
+  const d = new Date();
+  $("#clock").textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+setInterval(() => { if ($("#empty").style.display !== "none") tick(); }, 15000);
+
+// ------------------------------------------------------------ events from the app
+listen("tabs", (e) => { Seek.state = e.payload; draw(); if (Seek.onState) Seek.onState(); });
+listen("settings", (e) => { Seek.settings = e.payload; draw(); });
+listen("layout", (e) => placeStage(e.payload));
+listen("palette", (e) => Seek.openPalette(e.payload.mode));
+listen("panel", (e) => Seek.openPanel(e.payload.panel));
+listen("copy", (e) => { navigator.clipboard.writeText(e.payload); toast("Link copied"); });
+listen("sites", () => toast("Hidden on this site. Undo it in Settings › Sites."));
+
+(async function start() {
+  paintIcons();
+  Seek.settings = await invoke("get_settings");
+  Seek.state = await invoke("snapshot");
+  placeStage(await invoke("page_area"));
+  tick();
   draw();
-  if (!state.tabs.length) openField(true);
-});
+  if (!activeTab()) setTimeout(() => Seek.openPalette("new"), 50);
+})();

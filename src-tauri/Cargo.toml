@@ -1,25 +1,37 @@
 [package]
 name = "seek"
-version = "0.0.1"
+version = "0.1.0"
 description = "A small, quiet browser for Windows"
 edition = "2021"
 license = "MIT"
+
+[features]
+default = ["import-history"]
+# Reading other browsers' history (SQLite). Bookmarks import works without it.
+import-history = ["dep:rusqlite"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-# Several webviews in one window (one per tab) is behind Tauri's `unstable`
-# flag. Phase 0 exists to find out whether that is good enough.
+# Several webviews in one window (one per tab) is behind Tauri's `unstable` flag.
 tauri = { version = "2.13", features = ["unstable"] }
+tauri-plugin-single-instance = "2.5"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Brave's ad-block engine: EasyList and EasyPrivacy, checked in-process.
+adblock = { version = "0.13", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
+# Reading Chrome, Edge, Brave and Firefox history files for import.
+rusqlite = { version = "0.43", features = ["bundled"], optional = true }
+# Fetching filter lists. native-tls uses Windows' own TLS, so nothing big is added.
+ureq = { version = "3.5", default-features = false, features = ["native-tls"] }
 
-# Raw WebView2 access for the controls that save memory (suspend, memory
-# level). These versions must match what Tauri's wry uses.
+# Raw WebView2 access for the controls Tauri doesn't wrap. These versions
+# must match what Tauri's wry uses.
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
-windows = { version = "0.62", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+windows = { version = "0.62", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_System_Com", "Win32_Foundation"] }
+windows-core = "0.62"
 
 # Small binary: size over speed, one codegen unit, no unwinding tables.
 [profile.release]

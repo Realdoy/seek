@@ -2,6 +2,12 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "interface",
   "description": "Only Seek's own interface may talk to the app. Web pages in tabs get nothing.",
-  "webviews": ["ui"],
-  "permissions": ["core:default"]
+  "webviews": [
+    "ui"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize"
+  ]
 }
