@@ -47,9 +47,9 @@ $rows = foreach ($p in $found) {
   }
 }
 $rows | Sort-Object Kind, PID | Format-Table -AutoSize
-$browsers = ($rows | Where-Object Kind -eq "webview2 browser").Count
+$browsers = @($rows | Where-Object Kind -eq "webview2 browser").Count
 $total = ($rows | Measure-Object PrivateMB -Sum).Sum
-"{0} processes, {1} WebView2 browser process(es) (should be 1), total private memory {2:N1} MB" -f $rows.Count, $browsers, $total
+"{0} processes, {1} WebView2 browser process(es) (should be 1), total private memory {2:N1} MB" -f @($rows).Count, $browsers, $total
 
 $exe = Get-Item "$PSScriptRoot\..\src-tauri\target\release\$Name.exe" -ErrorAction SilentlyContinue
 if ($exe) { "seek.exe on disk: {0:N1} MB" -f ($exe.Length / 1MB) }

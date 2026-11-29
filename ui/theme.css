@@ -38,6 +38,8 @@
 }
 :root.glass { --frame-bg: color-mix(in srgb, var(--space) 10%, transparent); }
 :root.glass.dark { --frame-bg: color-mix(in srgb, var(--space) 12%, rgba(20,20,22,.35)); }
+:root.glass:not(.dark) { --quiet: #57575d; }
+:root.glass.dark { --quiet: #b4b4ba; }
 :root.compact { --row: 28px; }
 :root.square { --radius: 2px; --radius-s: 2px; }
 :root.serif { --font: Georgia, "Iowan Old Style", serif; }
