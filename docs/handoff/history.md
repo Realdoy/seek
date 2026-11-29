@@ -20,4 +20,7 @@
 8. "Still can't make Seek default": the registration had landed in the Claude Store app's
    private registry. Seek now installs to %LOCALAPPDATA%\Programs\Seek (install.ps1) and
    registers from outside. Settings/History/Bookmarks got their own window.
-- New app icon ("Column"), chosen by the owner from three options.
+- New app icon ("Column"), chosen by the owner from three options. First render was blank;
+  re-rendered from the SVG (0f8f91f).
+9. 0.2.0: real installer + self-updates (tested 0.2.0 → 0.2.1). 0.3.0: Downloads page,
+   site permissions, Chrome extensions (uBlock Origin Lite, Bitwarden tried).

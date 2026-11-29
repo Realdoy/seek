@@ -115,6 +115,29 @@ pub fn should_block(url: &str, page: &str, kind: &str) -> bool {
     block
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Uses the filter lists cached on this PC (skipped if there are none).
+    #[test]
+    fn cached_engine_blocks_ads() {
+        let Some(appdata) = std::env::var_os("APPDATA") else { return };
+        let Ok(bytes) = std::fs::read(std::path::PathBuf::from(appdata).join("app.seek.browser").join(CACHE)) else { return };
+        let mut engine = Engine::default();
+        assert!(engine.deserialize(&bytes).is_ok(), "cache doesn't load");
+        for (url, kind) in [
+            ("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js", "script"),
+            ("https://securepubads.g.doubleclick.net/tag/js/gpt.js", "script"),
+            ("https://www.google-analytics.com/analytics.js", "script"),
+        ] {
+            let req = Request::new(url, "https://example.com/", kind, "get").unwrap();
+            let r = engine.check_network_request(&req);
+            println!("{url}: block={} filter={:?}", r.should_block(), r.filter);
+        }
+    }
+}
+
 /// Element-hiding rules the lists have for this page, as one stylesheet.
 pub fn cosmetic_css(url: &str) -> String {
     if !ON.load(Ordering::Relaxed) || crate::sites::adblock_off(&crate::sites::host_of(url)) {

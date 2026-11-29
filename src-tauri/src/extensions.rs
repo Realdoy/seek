@@ -1,0 +1,241 @@
+// Chrome extensions, through WebView2's own extension support.
+// You paste a Chrome Web Store link (or an extension's ID); Seek downloads the
+// .crx from Google's update server, unpacks it into its folder and hands it to
+// WebView2, which keeps it in Seek's profile. WebView2 has no toolbar, so an
+// extension's popup or options page opens in a small window of its own.
+// WebView2 supports only part of Chrome's extension APIs: some extensions
+// work fully, some partly, some not at all.
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
+
+const FILE: &str = "extensions.json";
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Meta {
+    pub store_id: String,
+    pub dir: String,
+    pub name: String,
+    pub version: String,
+    pub popup: String,
+    pub options: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Extension {
+    pub id: String,
+    pub name: String,
+    pub enabled: bool,
+    pub version: String,
+    pub store_id: String,
+    pub has_popup: bool,
+    pub has_options: bool,
+}
+
+fn metas() -> HashMap<String, Meta> {
+    crate::store::load(FILE)
+}
+
+fn ui<R: Runtime>(app: &AppHandle<R>) -> Result<tauri::Webview<R>, String> {
+    app.get_webview("ui").ok_or_else(|| "Seek's window isn't ready.".to_string())
+}
+
+/// The 32-letter ID in a Chrome Web Store link, or the ID itself.
+fn store_id(input: &str) -> Option<String> {
+    let bytes = input.as_bytes();
+    (0..bytes.len().saturating_sub(31)).find_map(|i| {
+        let s = input.get(i..i + 32)?;
+        let edges = (i == 0 || !bytes[i - 1].is_ascii_alphanumeric()) && (i + 32 == bytes.len() || !bytes[i + 32].is_ascii_alphanumeric());
+        (edges && s.bytes().all(|b| (b'a'..=b'p').contains(&b))).then(|| s.to_string())
+    })
+}
+
+fn download_crx(id: &str) -> Result<Vec<u8>, String> {
+    // Google only hands out an extension to a Chrome new enough for it; an
+    // empty answer means "too old", so ask again as a newer Chrome.
+    for version in ["146.0.0.0", "140.0.0.0", "131.0.0.0"] {
+        let bytes = fetch_crx(id, version)?;
+        if !bytes.is_empty() {
+            return Ok(bytes);
+        }
+    }
+    Err("The Chrome Web Store didn't give Seek that extension.".into())
+}
+
+fn fetch_crx(id: &str, version: &str) -> Result<Vec<u8>, String> {
+    let url = format!(
+        "https://clients2.google.com/service/update2/crx?response=redirect&prodversion={version}&acceptformat=crx2,crx3&x=id%3D{id}%26installsource%3Dondemand%26uc"
+    );
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .tls_config(
+            ureq::tls::TlsConfig::builder()
+                .provider(ureq::tls::TlsProvider::NativeTls)
+                .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+                .build(),
+        )
+        .build()
+        .into();
+    let mut res = agent.get(&url).call().map_err(|e| format!("Couldn't download it: {e}"))?;
+    res.body_mut().with_config().limit(100 * 1024 * 1024).read_to_vec().map_err(|e| e.to_string())
+}
+
+/// The zip inside a .crx (versions 2 and 3).
+fn zip_of(crx: &[u8]) -> Result<&[u8], String> {
+    let u32_at = |i: usize| crx.get(i..i + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
+    if crx.get(..4) != Some(b"Cr24") {
+        return Err("That isn't an extension file (the Web Store may not have it).".into());
+    }
+    let start = match u32_at(4) {
+        Some(3) => 12 + u32_at(8).ok_or("Broken file.")?,
+        Some(2) => 16 + u32_at(8).ok_or("Broken file.")? + u32_at(12).ok_or("Broken file.")?,
+        _ => return Err("Unknown extension file version.".into()),
+    };
+    crx.get(start..).ok_or_else(|| "Broken file.".to_string())
+}
+
+fn read_manifest(dir: &std::path::Path) -> Result<serde_json::Value, String> {
+    let text = std::fs::read_to_string(dir.join("manifest.json")).map_err(|_| "No manifest.json in it.".to_string())?;
+    serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| format!("Bad manifest: {e}"))
+}
+
+/// "__MSG_appName__" → the English (or default) name.
+fn localized(dir: &std::path::Path, manifest: &serde_json::Value, s: &str) -> String {
+    let Some(key) = s.strip_prefix("__MSG_").and_then(|k| k.strip_suffix("__")) else { return s.to_string() };
+    let locale = manifest["default_locale"].as_str().unwrap_or("en");
+    for loc in [locale, "en", "en_US"] {
+        if let Ok(text) = std::fs::read_to_string(dir.join("_locales").join(loc).join("messages.json")) {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(text.trim_start_matches('\u{feff}')) {
+                if let Some((_, m)) = v.as_object().and_then(|o| o.iter().find(|(k, _)| k.eq_ignore_ascii_case(key))) {
+                    if let Some(msg) = m["message"].as_str() {
+                        return msg.to_string();
+                    }
+                }
+            }
+        }
+    }
+    s.to_string()
+}
+
+/// Adds an extension from a Chrome Web Store link or ID.
+pub fn add<R: Runtime>(app: &AppHandle<R>, input: &str) -> Result<Extension, String> {
+    let id = store_id(input).ok_or("Paste a Chrome Web Store link, or an extension's 32-letter ID.")?;
+    let crx = download_crx(&id)?;
+    let zip = zip_of(&crx)?;
+    let root = crate::store::path("extensions");
+    let dir = root.join(&id);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let zip_path = root.join(format!("{id}.zip"));
+    std::fs::write(&zip_path, zip).map_err(|e| e.to_string())?;
+    // Windows' own tar unpacks zip files.
+    let mut tar = std::process::Command::new("tar");
+    tar.arg("-xf").arg(&zip_path).arg("-C").arg(&dir);
+    #[cfg(windows)]
+    tar.creation_flags(0x0800_0000);
+    let ok = tar
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    let _ = std::fs::remove_file(&zip_path);
+    if !ok {
+        return Err("Couldn't unpack the extension.".into());
+    }
+    let _ = std::fs::remove_dir_all(dir.join("_metadata"));
+    let manifest = read_manifest(&dir)?;
+    let installed = crate::webview2::add_extension(&ui(app)?, dir.to_string_lossy().to_string())?;
+    let page = |a: &str, b: &str| manifest[a][b].as_str().unwrap_or("").to_string();
+    let mut popup = page("action", "default_popup");
+    if popup.is_empty() {
+        popup = page("browser_action", "default_popup");
+    }
+    let mut options = page("options_ui", "page");
+    if options.is_empty() {
+        options = manifest["options_page"].as_str().unwrap_or("").to_string();
+    }
+    let name = localized(&dir, &manifest, manifest["name"].as_str().unwrap_or(&installed.name));
+    let meta = Meta {
+        store_id: id,
+        dir: dir.to_string_lossy().to_string(),
+        name,
+        version: manifest["version"].as_str().unwrap_or("").to_string(),
+        popup,
+        options,
+    };
+    let mut all = metas();
+    all.insert(installed.id.clone(), meta);
+    crate::store::save(FILE, &all);
+    list(app)?.into_iter().find(|e| e.id == installed.id).ok_or_else(|| "Added, but WebView2 doesn't list it.".to_string())
+}
+
+pub fn list<R: Runtime>(app: &AppHandle<R>) -> Result<Vec<Extension>, String> {
+    let all = metas();
+    Ok(crate::webview2::list_extensions(&ui(app)?)?
+        .into_iter()
+        // WebView2's own built-ins (PDF viewer, clipboard) aren't yours to manage.
+        .filter(|e| all.contains_key(&e.id))
+        .map(|e| {
+            let m = all.get(&e.id).cloned().unwrap_or_default();
+            Extension {
+                name: if m.name.is_empty() || m.name.starts_with("__MSG_") { e.name.clone() } else { m.name.clone() },
+                id: e.id,
+                enabled: e.enabled,
+                version: m.version,
+                store_id: m.store_id,
+                has_popup: !m.popup.is_empty(),
+                has_options: !m.options.is_empty(),
+            }
+        })
+        .collect())
+}
+
+pub fn remove<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<(), String> {
+    crate::webview2::remove_extension(&ui(app)?, id.to_string())?;
+    let mut all = metas();
+    if let Some(m) = all.remove(id) {
+        let _ = std::fs::remove_dir_all(&m.dir);
+    }
+    crate::store::save(FILE, &all);
+    Ok(())
+}
+
+pub fn enable<R: Runtime>(app: &AppHandle<R>, id: &str, on: bool) -> Result<(), String> {
+    crate::webview2::enable_extension(&ui(app)?, id.to_string(), on)
+}
+
+/// Opens an extension's popup or options page in a small window.
+pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, which: &str) -> Result<(), String> {
+    let m = metas().get(id).cloned().ok_or("Seek doesn't know that extension's pages.")?;
+    let page = if which == "options" { &m.options } else { &m.popup };
+    if page.is_empty() {
+        return Err("This extension has no such page.".into());
+    }
+    let label = format!("ext-{}", &id[..id.len().min(20)]);
+    if let Some(w) = app.get_webview_window(&label) {
+        let _ = w.close();
+    }
+    let url: tauri::Url = format!("chrome-extension://{id}/{}", page.trim_start_matches('/')).parse().map_err(|e| format!("{e}"))?;
+    let (w, h) = if which == "options" { (900.0, 700.0) } else { (400.0, 600.0) };
+    WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
+        .title(&m.name)
+        .inner_size(w, h)
+        .browser_extensions_enabled(true)
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn finds_ids() {
+        let id = "ddkjiahejlhfcafbddmgiahcphecmpfh";
+        assert_eq!(super::store_id(&format!("https://chromewebstore.google.com/detail/ublock-origin-lite/{id}")).as_deref(), Some(id));
+        assert_eq!(super::store_id(id).as_deref(), Some(id));
+        assert_eq!(super::store_id("hello"), None);
+    }
+}

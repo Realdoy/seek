@@ -51,6 +51,7 @@ pub async fn open_settings_window(app: AppHandle, panel: Option<String>, section
     let place: WindowPlace = crate::store::load(SETTINGS_PLACE);
     let mut b = tauri::WebviewWindowBuilder::new(&app, "settings", tauri::WebviewUrl::App(url.into()))
         .title("Seek Settings")
+        .browser_extensions_enabled(true)
         .min_inner_size(640.0, 460.0)
         .inner_size(if place.w > 300.0 { place.w } else { 980.0 }, if place.h > 300.0 { place.h } else { 700.0 });
     b = if place.w > 300.0 { b.position(place.x, place.y) } else { b.center() };
@@ -66,6 +67,109 @@ pub async fn open_settings_window(app: AppHandle, panel: Option<String>, section
         }
     });
     Ok(())
+}
+
+// ---- downloads
+
+#[tauri::command]
+pub async fn downloads_list() -> Vec<crate::downloads::Download> {
+    crate::downloads::list()
+}
+
+#[tauri::command]
+pub async fn download_cancel(app: AppHandle, id: u64) {
+    let _ = app.run_on_main_thread(move || webview2::cancel_download(id));
+}
+
+#[cfg(windows)]
+fn run_hidden(cmd: &str, args: &[&str]) {
+    use std::os::windows::process::CommandExt;
+    let _ = std::process::Command::new(cmd).args(args).creation_flags(0x0800_0000).spawn();
+}
+
+/// Opens a downloaded file with its usual app.
+#[tauri::command]
+pub async fn download_open(id: u64) -> Res<()> {
+    let d = crate::downloads::get(id).ok_or("It's gone from the list.")?;
+    if !std::path::Path::new(&d.file).exists() {
+        return Err("The file isn't there any more.".into());
+    }
+    #[cfg(windows)]
+    run_hidden("explorer", &[&d.file]);
+    Ok(())
+}
+
+/// Shows a downloaded file in File Explorer.
+#[tauri::command]
+pub async fn download_show(id: u64) -> Res<()> {
+    let d = crate::downloads::get(id).ok_or("It's gone from the list.")?;
+    #[cfg(windows)]
+    {
+        if std::path::Path::new(&d.file).exists() {
+            let _ = std::process::Command::new("explorer").arg(format!("/select,{}", d.file)).spawn();
+        } else if let Some(dir) = std::path::Path::new(&d.file).parent() {
+            run_hidden("explorer", &[&dir.to_string_lossy()]);
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn downloads_clear(app: AppHandle) {
+    crate::downloads::clear();
+    crate::downloads::changed(&app);
+}
+
+#[tauri::command]
+pub async fn download_remove(app: AppHandle, id: u64) {
+    crate::downloads::remove(id);
+    crate::downloads::changed(&app);
+}
+
+// ---- site permissions
+
+/// The column's "github.com wants to use your camera" card.
+#[tauri::command]
+pub async fn permission_answer(app: AppHandle, id: u64, allow: bool, remember: bool) {
+    let Some(p) = crate::permissions::take(id) else { return };
+    if remember {
+        crate::permissions::remember(&p.host, &p.kind, allow);
+    }
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || webview2::answer_permission(&handle, id, allow, &p.host, &p.kind, p.tab));
+}
+
+/// Settings › Sites: "ask", "allow" or "block".
+#[tauri::command]
+pub async fn permission_set(host: String, kind: String, value: String) {
+    crate::permissions::set(&host, &kind, &value);
+}
+
+// ---- extensions
+
+#[tauri::command]
+pub async fn extensions_list(app: AppHandle) -> Res<Vec<crate::extensions::Extension>> {
+    tauri::async_runtime::spawn_blocking(move || crate::extensions::list(&app)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn extension_add(app: AppHandle, input: String) -> Res<crate::extensions::Extension> {
+    tauri::async_runtime::spawn_blocking(move || crate::extensions::add(&app, &input)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn extension_remove(app: AppHandle, id: String) -> Res<()> {
+    tauri::async_runtime::spawn_blocking(move || crate::extensions::remove(&app, &id)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn extension_enable(app: AppHandle, id: String, on: bool) -> Res<()> {
+    tauri::async_runtime::spawn_blocking(move || crate::extensions::enable(&app, &id, on)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn extension_open(app: AppHandle, id: String, page: String) -> Res<()> {
+    crate::extensions::open(&app, &id, &page)
 }
 
 /// Settings › About: "Check for updates". Downloads a new version if there is one.

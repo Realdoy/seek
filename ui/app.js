@@ -199,7 +199,7 @@ function paintIcons() {
     ["#back", "back"], ["#forward", "forward"], ["#reload", "reload"],
     ["#t-back", "back"], ["#t-forward", "forward"], ["#t-reload", "reload"],
     ["#open-settings", "settings"], ["#t-settings", "settings"], ["#add-space", "plus"], ["#t-new", "plus"],
-    ["#claude", "claude"], ["#t-claude", "claude"],
+    ["#claude", "claude"], ["#t-claude", "claude"], ["#exts", "puzzle"],
   ]) $(sel).innerHTML = icon(name, 16);
   document.querySelectorAll("[data-win]").forEach((b) => {
     b.innerHTML = icon(b.dataset.win === "close" ? "close" : b.dataset.win, b.dataset.win === "maximize" ? 12 : 14);
@@ -495,7 +495,7 @@ document.addEventListener("keydown", (e) => {
       n: () => e.shiftKey && Seek.openPalette("private"),
       l: () => Seek.openPalette(tab ? "edit" : "new"),
       k: () => Seek.openPalette("tabs"),
-      j: () => invoke("open_claude"),
+      j: () => (e.shiftKey ? Seek.openPanel("downloads") : invoke("open_claude")),
       w: () => tab && invoke("close_tab", { id: tab.id }),
       s: () => invoke("shortcut", { name: e.shiftKey ? "layout" : "fold" }),
       d: () => tab && (e.shiftKey ? invoke("duplicate_tab", { id: tab.id }) : invoke("shortcut", { name: "bookmark" })),

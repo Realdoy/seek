@@ -1,45 +1,46 @@
 # To do
 
 ## Now
-- [ ] Owner to click "Set default" on Windows' Default apps page for Seek (registration is
-      now real; see decisions: Store-app registry virtualisation).
-- [ ] Owner to confirm the Claude plugin in a normal chat of the Claude desktop app. It
-      loads: the Claude Code session on this PC saw the `seek` tools after Claude restarted.
+- [ ] Add repo secrets TAURI_SIGNING_PRIVATE_KEY (contents of %USERPROFILE%\.seek-keys\seek-updater.key
+      on the owner's PC) and TAURI_SIGNING_PRIVATE_KEY_PASSWORD (password.txt there) so the
+      GitHub Actions release workflow can build releases. Setting secrets from the Claude session
+      was blocked by its permission check; until then releases are made with release.ps1 on the PC.
+- [ ] Owner to click "Set default" on Windows' Default apps page for Seek.
+- [ ] Owner to confirm the Claude plugin in a normal chat of the Claude desktop app.
       The Store build of Claude reads %LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc\
       claude_desktop_config.json (backup: claude_desktop_config.json.before-seek.bak).
+- [ ] Extension popups open in a standalone window, so popups that act on "the current tab"
+      (uBlock Lite's per-site switch, Bitwarden autofill from the popup) don't know the tab.
+      Bitwarden's in-page autofill wasn't seen on a test page; needs a look with a real login.
 - [ ] Maybe package seek-mcp as a Claude Desktop extension (.mcpb) for one-click install.
 
 ## How to ship a build on the owner's PC
-`cargo build --release` in src-tauri, then `powershell -ExecutionPolicy Bypass -File install.ps1`
-at the repo root: closes Seek, copies seek.exe/seek-mcp.exe to %LOCALAPPDATA%\Programs\Seek,
-Start menu + desktop shortcuts, re-registers with Windows via WMI (outside any app container)
-and starts Seek. The owner now runs Seek from there, not from target\release.
+1. Bump `version` in src-tauri/tauri.conf.json and Cargo.toml.
+2. `powershell -ExecutionPolicy Bypass -File release.ps1` at the repo root: builds seek-mcp, the signed
+   NSIS installer and latest.json, and publishes the GitHub Release (installed Seeks update from it
+   within a day, or at once via Settings › About › Check for updates). `-NoPublish` only builds.
+3. To install on the PC right away: `install.ps1` (runs the installer silently via WMI, outside the
+   Claude app's container; Seek lives in %LOCALAPPDATA%\Seek).
+Changing only icon files doesn't make cargo rebuild: touch build.rs.
 
-## Done 2026-11-29 (default browser fix, Settings window)
-- [x] Default browser: registration had gone into the Claude app's private registry. Added
-      `seek.exe --register-browser`, install.ps1, more associations (ftp, .shtml, .xhtml,
-      .svg, .webp). Verified in the real HKCU from outside the container.
-- [x] Settings, History and Bookmarks open in their own window (label `settings`, same
-      index.html with `?window=settings`), one at a time, size/position remembered in
-      settings-window.json, theme follows Seek, closes with Esc/Ctrl+W or with Seek.
-
-## Done 2026-11-29 (Claude plugin)
-- [x] Control endpoint in Seek (control.rs): off by default, 127.0.0.1 random port, token in
-      control.json, Host check, Origin/Sec-Fetch rejected, private tabs excluded, no password typing.
-- [x] seek-mcp.exe (src/bin/seek-mcp.rs, 0.6 MB): stdio MCP with list_tabs, open_url, select_tab,
-      close_tab, navigate, go, read_page (numbered elements), click, type, scroll, screenshot.
-- [x] Settings › Claude: "Let Claude control Seek" + "Connect to the Claude app" (copies
-      seek-mcp.exe to %APPDATA%\app.seek.browser so rebuilds don't hit a locked file).
-
-## Done 2026-11-29 (owner's list)
-- [x] Passwords page, key button, Seek's own save prompt (WebView2 autosave turned off)
-- [x] Credit cards (never CVV, DPAPI, card button, Settings page)
-- [x] New-tab shortcut tiles + Chrome `custom_links` import
-- [x] Default browser: HKCU registration + ms-settings:defaultapps?registeredAppUser=Seek,
-      button in Settings › Browsing, one-time card in the column
-- [x] Claude button + Ctrl+J (split view)
-- [x] More settings: page zoom, clear history on exit, fill/save passwords toggles,
-      offer cards, show shortcuts, Claude button / beside / address
+## Done 2026-11-29 (0.2.0 – 0.3.0)
+- [x] Auto-update: tauri-plugin-updater (native-tls), check 25 s after start + daily, background
+      download, "Restart to update" card, Settings › About. Tested: installed 0.2.0 found 0.2.1,
+      installed it and restarted itself; default-browser registration kept (installer hook).
+- [x] Real installer (NSIS, per-user, %LOCALAPPDATA%\Seek) with seek-mcp.exe as a resource and
+      hooks that register/unregister the browser. Seek re-registers itself if moved.
+- [x] Downloads: DownloadStarting handled (WebView2 bubble hidden), Settings › Downloads page
+      (progress, open, show in folder, cancel, remove, clear), column indicator with progress
+      ring, toasts, "Ask where to save" (Windows' Save dialog), Ctrl+Shift+J. Tested with a zip.
+- [x] Site permissions: PermissionRequested → card in the column (Allow / Block, remember),
+      stored per site in sites.json, editable in Settings › Sites; red camera icon in the field
+      after camera/mic is allowed (WebView2 has no "in use" event). Tested with geolocation.
+- [x] Chrome extensions: browser_extensions_enabled on every webview; add by Web Store link/ID
+      (CRX from Google's update server, prodversion fallback 146/140/131, unpacked with Windows
+      tar), list/enable/remove in Settings › Extensions, popup/options in a small window, puzzle
+      button in the column. Tested: uBlock Origin Lite installs and blocks/neuters ad scripts;
+      Bitwarden installs and its popup works.
+- [x] Default browser, Settings window, Claude plugin, passwords, cards, tiles: see history.md.
 
 ## Known issues
 - GPU process memory grows (400→510 MB in 4 min with 5 tabs): investigate.
@@ -48,11 +49,7 @@ and starts Seek. The owner now runs Seek from there, not from target\release.
 - doc.js (site CSS, dark pages) is still registered after a tab's first navigation starts,
   so it misses a tab's first page; fill.js was moved to `initialization_script` for this.
 - Tauri injects `__TAURI_INTERNALS__` into web pages too; capabilities limit commands to the
-  `ui` webview, but keep it in mind.
+  `ui`/`settings` webviews, but keep it in mind.
 - Spaces share cookies.
 - Multi-webview is Tauri-unstable: watch Tauri updates.
-
-## Later
-- Installer (`cargo tauri build`, NSIS) and auto-update. Default-browser registration
-  points at `target\release\seek.exe`; an installer should re-register its own path.
-- Extensions? (WebView2 supports some via AddBrowserExtension.)
+- `SEEK_DEBUG_BLOCK=1` makes Seek log every request and the blocker's decision to stderr.

@@ -40,6 +40,18 @@
   (`seek-mcp`), rather than an MCP server inside seek.exe: Claude starts its own process,
   Seek stays the only thing touching webviews. Page access goes through WebView2's
   `CallDevToolsProtocolMethod` (Runtime.evaluate, Page.captureScreenshot), run off the main thread.
+- **Updates**: GitHub Releases + tauri-plugin-updater, signed with a minisign key kept in
+  %USERPROFILE%\.seek-keys on the owner's PC (never in the repo). latest.json is a release
+  asset at releases/latest/download/latest.json. Installer is NSIS per-user
+  (%LOCALAPPDATA%\Seek); install.ps1 uses the same installer so dev installs = real installs.
+- **Downloads** go through WebView2's DownloadStarting with Handled=true (no WebView2 bubble);
+  the list lives in Rust (downloads.rs), COM download objects stay on the main thread.
+- **Permissions** are asked by Seek (card in the column), not WebView2's dialog; per-site
+  choices in sites.json. Deferral + args are held on the main thread until answered.
+- **Extensions** use WebView2's profile API (AddBrowserExtension etc.), which needs
+  `browser_extensions_enabled(true)` on *every* webview sharing the environment (ui, tabs,
+  settings window, popups) or creation fails. Extensions persist in the WebView2 profile;
+  their unpacked files live in %APPDATA%\app.seek.browser\extensions\<store id>.
 - **Spaces share cookies** (Tauri doesn't expose per-space WebView2 profiles). Private
   tabs use incognito.
 - Repo: github.com/Realdoy/seek, push straight to `main`, commits authored as Realdoy.

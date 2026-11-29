@@ -46,6 +46,10 @@ const ICON_PATHS = {
   card: "M3 6h18v12H3zM3 10h18M7 15h3",
   claude: "M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
+  puzzle: "M10 4a2 2 0 1 1 4 0v2h4v4h-2a2 2 0 1 0 0 4h2v4h-4v-2a2 2 0 1 0-4 0v2H6v-4h2a2 2 0 1 0 0-4H6V6h4z",
+  camera: "M3 7h12v10H3zM15 10l6-3v10l-6-3",
+  mic: "M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zM6 11a6 6 0 0 0 12 0M12 17v4",
+  folder: "M3 6h6l2 2h10v11H3z",
 };
 
 function icon(name, size = 16, stroke = 1.75) {

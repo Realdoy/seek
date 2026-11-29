@@ -7,6 +7,7 @@
   const $ = (s, e = document) => e.querySelector(s);
 
   // ------------------------------------------------------------ shortcut tiles
+  Seek.pages = {}; // Settings pages defined in this file (filled in below)
   Seek.tiles = { custom: false, list: [] };
   let saveTilesHook = null; // the Settings page's list, while it's open
   async function loadTiles() {
@@ -157,6 +158,18 @@
       btn(p.update ? "Update" : "Save", "primary", async () => { await invoke("password_answer", { tabId: p.tabId, action: "save" }); dropPrompt(p); Seek.refreshPw(); Seek.toast("Password saved in Seek"); });
       btn("Never here", "", async () => { await invoke("password_answer", { tabId: p.tabId, action: "never" }); dropPrompt(p); });
       x.addEventListener("click", () => { invoke("password_answer", { tabId: p.tabId, action: "dismiss" }); dropPrompt(p); });
+    } else if (p.kind === "perm") {
+      c.append(el("div", "pt", `${icon({ camera: "camera", microphone: "mic", location: "globe" }[p.perm] || "shield", 15)}<span><b>${esc(p.host)}</b> wants to ${esc(p.what)}</span>`));
+      const rem = el("label", "check small");
+      const cb = el("input");
+      cb.type = "checkbox";
+      cb.checked = true;
+      rem.append(cb, el("span", "", "Remember for this site"));
+      c.append(rem);
+      const answer = (allow) => { invoke("permission_answer", { id: p.id, allow, remember: cb.checked }); dropPrompt(p); };
+      btn("Allow", "primary", () => answer(true));
+      btn("Block", "", () => answer(false));
+      x.addEventListener("click", () => answer(false));
     } else if (p.kind === "update") {
       c.append(el("div", "pt", `${icon("download", 15)}<span>Seek ${esc(p.version)} is ready</span>`));
       c.append(el("div", "ps", "Your tabs come back after the restart."));
@@ -184,6 +197,159 @@
   }
   listen("pwsave", (e) => addPrompt({ kind: "pw", ...e.payload }));
   listen("update-ready", (e) => addPrompt({ kind: "update", tabId: null, version: e.payload.version }));
+
+  // ------------------------------------------------------------ downloads
+  let dlList = [];
+  const size = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : b >= 1e3 ? Math.round(b / 1e3) + " KB" : b + " B");
+  let dlSeen = new Set(), dlDrawPage = null;
+  function drawDlButton() {
+    const b = $("#dl");
+    if (!b) return;
+    const active = dlList.filter((d) => d.state === "in_progress");
+    const recent = dlList.some((d) => d.started > Seek.startedAt);
+    b.hidden = !active.length && !recent;
+    const pct = active.length ? Math.round(100 * active.reduce((a, d) => a + d.received, 0) / Math.max(1, active.reduce((a, d) => a + (d.total || 0), 0))) : 100;
+    b.innerHTML = icon("download", 15) + (active.length ? `<svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="${pct} 100"/></svg>` : "");
+    b.classList.toggle("busy", !!active.length);
+    b.title = active.length ? `Downloading ${active.length} file${active.length > 1 ? "s" : ""}… (Ctrl+Shift+J)` : "Downloads (Ctrl+Shift+J)";
+  }
+  Seek.startedAt = Math.floor(Date.now() / 1000);
+  function onDownloads(list) {
+    for (const d of list) {
+      const key = d.id + d.state;
+      if (dlSeen.has(key)) continue;
+      const fresh = d.started >= Seek.startedAt;
+      if (fresh && d.state === "in_progress" && !Seek.windowed) Seek.toast(`Downloading ${d.name}`);
+      if (fresh && d.state === "done" && dlSeen.size && !Seek.windowed) Seek.toast(`Downloaded ${d.name}`);
+      dlSeen.add(key);
+    }
+    dlList = list;
+    drawDlButton();
+    if (dlDrawPage && $(".panel")) dlDrawPage();
+  }
+  listen("downloads", (e) => onDownloads(e.payload));
+  invoke("downloads_list").then((l) => { l.forEach((d) => dlSeen.add(d.id + d.state)); onDownloads(l); });
+  $("#dl") && $("#dl").addEventListener("click", () => Seek.openPanel("downloads"));
+
+  Seek.pages.downloads = function (body) {
+    const { head, group, opt, toggle } = U();
+    const list = el("div", "list-rows");
+    const clear = el("button", "btn", "Clear list");
+    clear.addEventListener("click", () => invoke("downloads_clear"));
+    const top = el("div", "opt");
+    top.append(el("small", "", "Clearing the list keeps the files."), el("div"));
+    top.lastChild.append(clear);
+    body.append(
+      head("Downloads", "Files you downloaded in Seek. Ctrl+Shift+J opens this page."),
+      group("", opt("Ask where to save each file", "Off: files go to your Downloads folder.", toggle("askWhereToSave"))),
+      group("", top, list),
+    );
+    function row(d) {
+      const pct = d.total ? Math.min(100, Math.round((100 * d.received) / d.total)) : 0;
+      const status = d.state === "in_progress" ? (d.total ? `${size(d.received)} of ${size(d.total)}` : size(d.received))
+        : d.state === "done" ? size(d.received || d.total) : d.state === "cancelled" ? "Cancelled" : "Failed";
+      const r = el("div", "lrow dl " + d.state, `<span class="fav">${icon(d.state === "done" ? "download" : d.state === "in_progress" ? "download" : "close", 16)}</span>
+        <span class="t"><span class="n">${esc(d.name)}</span>${d.state === "in_progress" ? `<span class="bar"><i style="width:${pct}%"></i></span>` : ""}</span>
+        <span class="u">${esc(status)}</span>`);
+      r.title = d.url;
+      const add = (ic, title, run) => { const b = el("button", "ib", icon(ic, 14)); b.title = title; b.style.visibility = "visible"; b.addEventListener("click", (e) => { e.stopPropagation(); run(); }); r.append(b); };
+      if (d.state === "in_progress") add("close", "Cancel", () => invoke("download_cancel", { id: d.id }));
+      else {
+        if (d.state === "done") add("arrowright", "Open", () => invoke("download_open", { id: d.id }).catch((e) => Seek.toast(String(e))));
+        add("folder", "Show in folder", () => invoke("download_show", { id: d.id }));
+        add("trash", "Remove from list", () => invoke("download_remove", { id: d.id }));
+      }
+      if (d.state === "done") r.addEventListener("dblclick", () => invoke("download_open", { id: d.id }));
+      return r;
+    }
+    dlDrawPage = () => {
+      list.replaceChildren(...dlList.map(row));
+      if (!dlList.length) list.append(el("p", "lead", "Nothing downloaded yet."));
+    };
+    dlDrawPage();
+  };
+
+  // ------------------------------------------------------------ site permissions
+  const mediaTabs = new Map(); // tab id -> host where camera/mic was allowed
+  listen("permission", (e) => addPrompt({ ...e.payload, perm: e.payload.kind, kind: "perm" }));
+  listen("media", (e) => { mediaTabs.set(e.payload.tabId, e.payload.host); Seek.draw(); });
+
+  // ------------------------------------------------------------ extensions
+  let extList = [];
+  async function refreshExts() {
+    try { extList = await invoke("extensions_list"); } catch { extList = []; }
+    const b = $("#exts");
+    if (b) b.hidden = Seek.windowed || !extList.some((x) => x.enabled && (x.hasPopup || x.hasOptions));
+  }
+  $("#exts") && $("#exts").addEventListener("click", (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    Seek.openMenu([
+      { custom: el("div", "menu-title", "Extensions") },
+      ...extList.filter((x) => x.enabled && (x.hasPopup || x.hasOptions)).map((x) => ({
+        label: x.name, icon: "puzzle", run: () => invoke("extension_open", { id: x.id, page: x.hasPopup ? "popup" : "options" }).catch((err) => Seek.toast(String(err))),
+      })),
+      "-",
+      { label: "Manage extensions", icon: "settings", run: () => Seek.openPanel("settings", "extensions") },
+    ], r.left, r.top - 8);
+  });
+
+  Seek.pages.extensions = async function (body) {
+    const { head, group } = U();
+    const input = el("input", "text-in");
+    input.placeholder = "Paste a Chrome Web Store link or extension ID";
+    input.style.flex = "1";
+    const add = el("button", "btn primary", "Add");
+    const msg = el("small");
+    const addRow = el("div", "opt");
+    addRow.style.gap = "8px";
+    addRow.append(input, add);
+    const list = el("div", "list-rows");
+    body.append(
+      head("Extensions", "Chrome extensions, run by WebView2. Many work; some only partly, because WebView2 doesn't have every Chrome extension feature. Each one uses a little extra memory."),
+      group("Add an extension", addRow, msg),
+      group("Installed", list),
+    );
+    async function go() {
+      if (!input.value.trim()) return;
+      add.disabled = true;
+      add.textContent = "Adding…";
+      msg.textContent = "";
+      try {
+        const x = await invoke("extension_add", { input: input.value });
+        msg.textContent = `Added ${x.name}.` + (x.hasPopup ? " Click the puzzle button at the bottom of the column to open it." : "");
+        input.value = "";
+      } catch (e) { msg.textContent = String(e); }
+      add.disabled = false;
+      add.textContent = "Add";
+      draw();
+    }
+    add.addEventListener("click", go);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    async function draw() {
+      await refreshExts();
+      list.replaceChildren(...extList.map((x) => {
+        const r = el("div", "lrow", `<span class="fav">${icon("puzzle", 16)}</span><span class="t">${esc(x.name)}</span><span class="u">${esc(x.version ? "v" + x.version : "")}</span>`);
+        const sw = el("button", "switch" + (x.enabled ? " on" : ""));
+        sw.title = x.enabled ? "Turn off" : "Turn on";
+        sw.addEventListener("click", async () => { await invoke("extension_enable", { id: x.id, on: !x.enabled }); draw(); });
+        const btns = [];
+        if (x.hasPopup) btns.push(["arrowright", "Open", () => invoke("extension_open", { id: x.id, page: "popup" })]);
+        if (x.hasOptions) btns.push(["settings", "Options", () => invoke("extension_open", { id: x.id, page: "options" })]);
+        btns.push(["trash", "Remove", async () => { if (confirm(`Remove ${x.name}?`)) { await invoke("extension_remove", { id: x.id }); draw(); } }]);
+        for (const [ic, t, run] of btns) {
+          const b = el("button", "ib", icon(ic, 14));
+          b.title = t;
+          b.style.visibility = "visible";
+          b.addEventListener("click", () => Promise.resolve(run()).catch((e) => Seek.toast(String(e))));
+          r.append(b);
+        }
+        r.append(sw);
+        return r;
+      }));
+      if (!extList.length) list.append(el("p", "lead", "None yet. Try uBlock Origin Lite: chromewebstore.google.com/detail/ddkjiahejlhfcafbddmgiahcphecmpfh"));
+    }
+    draw();
+  };
 
   Seek.pages.about = async function (body) {
     const { head, group, opt, toggle } = U();
@@ -214,6 +380,9 @@
     const keys = tab ? loginsFor(tab.url) : [];
     const cardHost = tab && cardTabs.get(tab.id);
     const showCard = !!(tab && cardHost && cardHost === hostOf(tab.url) && Seek.settings.offerCards !== false);
+    const media = tab && mediaTabs.get(tab.id) === hostOf(tab.url);
+    const m = $("#address .media");
+    if (m) { m.hidden = !media; m.innerHTML = media ? icon("camera", 14) : ""; }
     for (const a of [$("#address"), $("#t-address")]) {
       const k = $(".key", a), c = $(".card", a);
       k.hidden = !keys.length;
@@ -229,7 +398,6 @@
   };
 
   // ------------------------------------------------------------ Settings pages
-  Seek.pages = {};
   const U = () => Seek.ui;
 
   Seek.pages.newtab = function (body) {
@@ -478,7 +646,7 @@
   (async function start() {
     // Wait for app.js to have the settings.
     for (let i = 0; i < 50 && !Object.keys(Seek.settings).length; i++) await new Promise((r) => setTimeout(r, 40));
-    await Promise.all([loadTiles(), Seek.refreshPw(), refreshCards()]);
+    await Promise.all([loadTiles(), Seek.refreshPw(), refreshCards(), refreshExts()]);
     if (!Seek.windowed) {
       const st = await invoke("update_status");
       if (st.ready) addPrompt({ kind: "update", tabId: null, version: st.ready });

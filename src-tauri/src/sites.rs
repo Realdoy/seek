@@ -14,6 +14,13 @@ pub struct Site {
     pub hidden: Vec<String>,
     pub css: String,
     pub adblock_off: bool,
+    /// Camera, microphone, location... : "allow" or "block". Missing = ask.
+    pub permissions: HashMap<String, String>,
+}
+
+/// What you decided for a site and a kind of permission, if anything.
+pub fn permission(host: &str, kind: &str) -> Option<String> {
+    cell().lock().unwrap().get(host).and_then(|s| s.permissions.get(kind).cloned())
 }
 
 static SITES: OnceLock<Mutex<HashMap<String, Site>>> = OnceLock::new();
@@ -43,7 +50,7 @@ pub fn edit(host: &str, f: impl FnOnce(&mut Site)) {
     let mut m = cell().lock().unwrap();
     let site = m.entry(host.to_string()).or_default();
     f(site);
-    if site.hidden.is_empty() && site.css.trim().is_empty() && !site.adblock_off {
+    if site.hidden.is_empty() && site.css.trim().is_empty() && !site.adblock_off && site.permissions.is_empty() {
         m.remove(host);
     }
     crate::store::save(FILE, &*m);

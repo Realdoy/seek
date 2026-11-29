@@ -116,6 +116,8 @@
     passwords: { t: "Passwords", i: "key" },
     cards: { t: "Payment cards", i: "card" },
     claude: { t: "Claude", i: "claude" },
+    extensions: { t: "Extensions", i: "puzzle" },
+    downloads: { t: "Downloads", i: "download" },
     privacy: { t: "Privacy and blocking", i: "shield" },
     sites: { t: "Sites", i: "eyeoff" },
     import: { t: "Import", i: "import" },
@@ -232,6 +234,8 @@
     passwords: (body, arg) => Seek.pages.passwords(body, arg),
     cards: (body) => Seek.pages.cards(body),
     claude: (body) => Seek.pages.claude(body),
+    extensions: (body) => Seek.pages.extensions(body),
+    downloads: (body) => Seek.pages.downloads(body),
     privacy(body) {
       const refresh = el("button", "btn", "Update lists now");
       refresh.addEventListener("click", async () => {
@@ -250,7 +254,7 @@
       );
     },
     async sites(body, focusHost) {
-      body.append(head("Sites", "What you changed per site: hidden elements, your own CSS, and the ad blocker."));
+      body.append(head("Sites", "What you changed per site: camera, microphone and other permissions, hidden elements, your own CSS, and the ad blocker."));
       const all = await invoke("sites");
       const t = Seek.activeTab();
       const current = focusHost || (t ? hostOf(t.url) : "");
@@ -288,7 +292,22 @@
         const hiddenRow = el("div", "opt");
         hiddenRow.style.display = "block";
         hiddenRow.append(el("div", "l", "<span>Hidden elements</span>"), hidden);
-        body.append(group(host, opt("Ad blocker on this site", "", off), hiddenRow, cssRow));
+        // Camera, microphone...: what this site may use.
+        const perms = site.permissions || {};
+        const kinds = [["camera", "Camera"], ["microphone", "Microphone"], ["location", "Location"], ["notifications", "Notifications"], ["clipboard", "Read clipboard"]];
+        for (const k of Object.keys(perms)) if (!kinds.some(([x]) => x === k)) kinds.push([k, k[0].toUpperCase() + k.slice(1)]);
+        const permRows = kinds.map(([k, label]) => {
+          const s = el("select", "text-in");
+          for (const [v, t] of [["ask", "Ask"], ["allow", "Allow"], ["block", "Block"]]) {
+            const o = el("option", "", t);
+            o.value = v;
+            o.selected = (perms[k] || "ask") === v;
+            s.append(o);
+          }
+          s.addEventListener("change", () => invoke("permission_set", { host, kind: k, value: s.value }));
+          return opt(label, "", s);
+        });
+        body.append(group(host, opt("Ad blocker on this site", "", off), ...permRows, hiddenRow, cssRow));
       }
     },
     async import(body) {
@@ -322,7 +341,7 @@
     },
     keys(body) {
       const keys = [
-        ["Claude beside the page", "Ctrl+J"], ["New tab", "Ctrl+T"], ["New private tab", "Ctrl+Shift+N"], ["Address and search", "Ctrl+L"], ["Switch tab", "Ctrl+K"],
+        ["Claude beside the page", "Ctrl+J"], ["Downloads", "Ctrl+Shift+J"], ["New tab", "Ctrl+T"], ["New private tab", "Ctrl+Shift+N"], ["Address and search", "Ctrl+L"], ["Switch tab", "Ctrl+K"],
         ["Close tab", "Ctrl+W"], ["Reopen closed tab", "Ctrl+Shift+T"], ["Next / previous tab", "Ctrl+Tab / Ctrl+Shift+Tab"],
         ["Tab 1 to 8, last tab", "Ctrl+1 … Ctrl+9"], ["Space 1 to 9", "Ctrl+Shift+1 … 9"], ["Next / previous space", "Ctrl+Alt+Down / Up"],
         ["Fold the column", "Ctrl+S"], ["Tabs on the side or top", "Ctrl+Shift+S"], ["Bookmark", "Ctrl+D"], ["Duplicate tab", "Ctrl+Shift+D"],
@@ -384,7 +403,8 @@
     if (!Seek.windowed) {
       return invoke("open_settings_window", { panel: name || "settings", section: section || null, arg: arg || null });
     }
-    document.title = name === "history" ? "History - Seek" : name === "bookmarks" ? "Bookmarks - Seek" : "Seek Settings";
+    document.title = name === "history" ? "History - Seek" : name === "bookmarks" ? "Bookmarks - Seek" : section === "downloads" ? "Downloads - Seek" : "Seek Settings";
+    if (name === "downloads") return Seek.openPanel("settings", "downloads");
     if (name === "history") return history();
     if (name === "bookmarks") return bookmarks();
     const { p, body } = frame(SECTIONS, pick);

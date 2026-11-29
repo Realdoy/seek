@@ -13,6 +13,9 @@ mod cards;
 mod commands;
 mod control;
 mod defaultbrowser;
+mod downloads;
+mod extensions;
+mod permissions;
 mod shortcuts;
 mod history;
 mod import;
@@ -159,6 +162,19 @@ fn main() {
             commands::update_check,
             commands::update_status,
             commands::update_install,
+            commands::downloads_list,
+            commands::download_cancel,
+            commands::download_open,
+            commands::download_show,
+            commands::downloads_clear,
+            commands::download_remove,
+            commands::permission_answer,
+            commands::permission_set,
+            commands::extensions_list,
+            commands::extension_add,
+            commands::extension_remove,
+            commands::extension_enable,
+            commands::extension_open,
         ])
         .setup(|app| {
             store::init(app.path().app_data_dir()?);
@@ -182,7 +198,8 @@ fn main() {
             // where the command bar and settings appear.
             let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
             window.add_child(
-                WebviewBuilder::new("ui", WebviewUrl::App("index.html".into())).transparent(true),
+                // Every webview must agree on extensions (one WebView2 environment).
+                WebviewBuilder::new("ui", WebviewUrl::App("index.html".into())).transparent(true).browser_extensions_enabled(true),
                 LogicalPosition::new(0.0, 0.0),
                 LogicalSize::new(size.width, size.height),
             )?;

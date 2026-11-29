@@ -487,6 +487,7 @@ fn make_webview<R: Runtime>(
         // Set before the first page starts loading (prepare() below comes too
         // late for it), so passwords and cards work on a tab's first page too.
         .initialization_script(webview2::FILL_JS)
+        .browser_extensions_enabled(true)
         .on_document_title_changed(move |_wv, title| {
             let url = with(&on_title, |b| {
                 b.get_mut(id).map(|t| {
@@ -843,6 +844,7 @@ pub enum Shortcut {
     History,
     Settings,
     Claude,
+    Downloads,
 }
 
 /// Claude beside the page you're on (Ctrl+J, or the Claude button). Pressed
@@ -884,6 +886,7 @@ pub fn shortcut<R: Runtime>(app: &AppHandle<R>, key: Shortcut) {
     let active = with(app, |b| b.active);
     match key {
         Claude => claude(app),
+        Downloads => ui_open(app, "panel", serde_json::json!({ "panel": "downloads" })),
         NewTab => ui_open(app, "palette", serde_json::json!({ "mode": "new" })),
         NewPrivateTab => ui_open(app, "palette", serde_json::json!({ "mode": "private" })),
         Field => ui_open(app, "palette", serde_json::json!({ "mode": "edit" })),

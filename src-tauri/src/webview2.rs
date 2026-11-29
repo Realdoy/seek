@@ -125,6 +125,183 @@ mod imp {
         }
     }
 
+    thread_local! {
+        /// Downloads in progress (main thread only: COM objects).
+        static OPS: std::cell::RefCell<HashMap<u64, ICoreWebView2DownloadOperation>> = Default::default();
+        /// Permission requests waiting for Allow / Block.
+        static PERMS: std::cell::RefCell<HashMap<u64, (ICoreWebView2PermissionRequestedEventArgs, ICoreWebView2Deferral)>> = Default::default();
+    }
+
+    fn kind_name(k: COREWEBVIEW2_PERMISSION_KIND) -> Option<&'static str> {
+        Some(match k {
+            COREWEBVIEW2_PERMISSION_KIND_CAMERA => "camera",
+            COREWEBVIEW2_PERMISSION_KIND_MICROPHONE => "microphone",
+            COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION => "location",
+            COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS => "notifications",
+            COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ => "clipboard",
+            COREWEBVIEW2_PERMISSION_KIND_OTHER_SENSORS => "sensors",
+            COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS => "downloads",
+            COREWEBVIEW2_PERMISSION_KIND_FILE_READ_WRITE => "files",
+            COREWEBVIEW2_PERMISSION_KIND_MIDI_SYSTEM_EXCLUSIVE_MESSAGES => "midi",
+            COREWEBVIEW2_PERMISSION_KIND_LOCAL_FONTS => "fonts",
+            COREWEBVIEW2_PERMISSION_KIND_WINDOW_MANAGEMENT => "windows",
+            _ => return None,
+        })
+    }
+
+    /// Camera or microphone allowed for a tab: the field shows an icon.
+    fn media_in_use<R: Runtime>(app: &AppHandle<R>, tab: u64, host: &str, kind: &str) {
+        if kind == "camera" || kind == "microphone" {
+            let _ = tauri::Emitter::emit_to(app, "ui", "media", serde_json::json!({ "tabId": tab, "host": host, "kind": kind }));
+        }
+    }
+
+    /// Windows' own "Save as" box. None if you cancel.
+    fn save_dialog(suggested: &str) -> Option<String> {
+        use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_INPROC_SERVER};
+        use windows::Win32::UI::Shell::{FileSaveDialog, IFileSaveDialog, IShellItem, SHCreateItemFromParsingName, SIGDN_FILESYSPATH};
+        unsafe {
+            let dlg: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+            let path = std::path::Path::new(suggested);
+            if let Some(name) = path.file_name() {
+                let _ = dlg.SetFileName(&HSTRING::from(name.to_string_lossy().as_ref()));
+            }
+            if let Some(dir) = path.parent() {
+                if let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(dir.to_string_lossy().as_ref()), None) {
+                    let _ = dlg.SetFolder(&item);
+                }
+            }
+            dlg.Show(None).ok()?;
+            let item = dlg.GetResult().ok()?;
+            let p = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+            let s = p.to_string().ok();
+            CoTaskMemFree(Some(p.0 as _));
+            s
+        }
+    }
+
+    /// Stops a download (call on the main thread).
+    pub fn cancel_download(id: u64) {
+        OPS.with(|m| {
+            if let Some(op) = m.borrow().get(&id) {
+                let _ = unsafe { op.Cancel() };
+            }
+        });
+    }
+
+    /// Answers a waiting permission request (call on the main thread).
+    pub fn answer_permission<R: Runtime>(app: &AppHandle<R>, id: u64, allow: bool, host: &str, kind: &str, tab: u64) {
+        if let Some((args, deferral)) = PERMS.with(|m| m.borrow_mut().remove(&id)) {
+            unsafe {
+                let _ = args.SetState(if allow { COREWEBVIEW2_PERMISSION_STATE_ALLOW } else { COREWEBVIEW2_PERMISSION_STATE_DENY });
+                let _ = deferral.Complete();
+            }
+            if allow {
+                media_in_use(app, tab, host, kind);
+            }
+        }
+    }
+
+    // ---- browser extensions (one WebView2 profile, shared by every tab)
+
+    fn profile7<R: Runtime>(wv: &Webview<R>, f: impl FnOnce(ICoreWebView2Profile7) + Send + 'static) -> std::result::Result<(), String> {
+        wv.with_webview(move |pw| {
+            if let Some(p) = core(&pw).and_then(|c| c.cast::<ICoreWebView2_13>().ok()).and_then(|c| unsafe { c.Profile() }.ok()).and_then(|p| p.cast::<ICoreWebView2Profile7>().ok()) {
+                f(p);
+            }
+        })
+        .map_err(|e| e.to_string())
+    }
+
+    #[derive(Debug, Clone, serde::Serialize)]
+    pub struct ExtensionInfo {
+        pub id: String,
+        pub name: String,
+        pub enabled: bool,
+    }
+
+    fn info(e: &ICoreWebView2BrowserExtension) -> ExtensionInfo {
+        let id = read(|p| unsafe { e.Id(p) });
+        let name = read(|p| unsafe { e.Name(p) });
+        let mut on = BOOL(0);
+        let _ = unsafe { e.IsEnabled(&mut on) };
+        ExtensionInfo { id, name, enabled: on.as_bool() }
+    }
+
+    /// Installs an unpacked extension folder. Off the main thread only.
+    pub fn add_extension<R: Runtime>(wv: &Webview<R>, dir: String) -> std::result::Result<ExtensionInfo, String> {
+        let (tx, rx) = mpsc::channel();
+        profile7(wv, move |p| {
+            let done = tx.clone();
+            let h = ProfileAddBrowserExtensionCompletedHandler::create(Box::new(move |res, ext| {
+                let _ = done.send(match (res, ext) {
+                    (Ok(()), Some(e)) => Ok(info(&e)),
+                    (Err(e), _) => Err(e.message().to_string()),
+                    _ => Err("WebView2 didn't add it.".to_string()),
+                });
+                Ok(())
+            }));
+            if let Err(e) = unsafe { p.AddBrowserExtension(&HSTRING::from(dir.as_str()), &h) } {
+                let _ = tx.send(Err(e.message().to_string()));
+            }
+        })?;
+        rx.recv_timeout(Duration::from_secs(30)).map_err(|_| "WebView2 didn't answer.".to_string())?
+    }
+
+    fn with_extensions<R: Runtime, T: Send + 'static>(
+        wv: &Webview<R>,
+        f: impl FnOnce(Vec<ICoreWebView2BrowserExtension>) -> T + Send + 'static,
+    ) -> std::result::Result<T, String> {
+        let (tx, rx) = mpsc::channel();
+        profile7(wv, move |p| {
+            let done = tx.clone();
+            let h = ProfileGetBrowserExtensionsCompletedHandler::create(Box::new(move |res, list| {
+                let mut v = vec![];
+                if let (Ok(()), Some(list)) = (res, list) {
+                    let mut n = 0u32;
+                    let _ = unsafe { list.Count(&mut n) };
+                    for i in 0..n {
+                        if let Ok(e) = unsafe { list.GetValueAtIndex(i) } {
+                            v.push(e);
+                        }
+                    }
+                }
+                let _ = done.send(f(v));
+                Ok(())
+            }));
+            if unsafe { p.GetBrowserExtensions(&h) }.is_err() {
+                drop(tx);
+            }
+        })?;
+        rx.recv_timeout(Duration::from_secs(15)).map_err(|_| "Extensions aren't available.".to_string())
+    }
+
+    pub fn list_extensions<R: Runtime>(wv: &Webview<R>) -> std::result::Result<Vec<ExtensionInfo>, String> {
+        with_extensions(wv, |v| v.iter().map(info).collect())
+    }
+
+    pub fn remove_extension<R: Runtime>(wv: &Webview<R>, id: String) -> std::result::Result<(), String> {
+        with_extensions(wv, move |v| {
+            for e in v {
+                if info(&e).id == id {
+                    let h = BrowserExtensionRemoveCompletedHandler::create(Box::new(|_| Ok(())));
+                    let _ = unsafe { e.Remove(&h) };
+                }
+            }
+        })
+    }
+
+    pub fn enable_extension<R: Runtime>(wv: &Webview<R>, id: String, on: bool) -> std::result::Result<(), String> {
+        with_extensions(wv, move |v| {
+            for e in v {
+                if info(&e).id == id {
+                    let h = BrowserExtensionEnableCompletedHandler::create(Box::new(|_| Ok(())));
+                    let _ = unsafe { e.Enable(on, &h) };
+                }
+            }
+        })
+    }
+
     fn doc_ids() -> &'static Mutex<HashMap<String, String>> {
         static IDS: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
         IDS.get_or_init(Default::default)
@@ -314,6 +491,7 @@ mod imp {
             (0x4C, false, false) => Field,           // Ctrl+L
             (0x4B, false, false) => Switcher,        // Ctrl+K
             (0x4A, false, false) => Claude,          // Ctrl+J
+            (0x4A, true, false) => Downloads,        // Ctrl+Shift+J
             (0x09, false, false) => NextTab,         // Ctrl+Tab
             (0x09, true, false) => PreviousTab,      // Ctrl+Shift+Tab
             (0x53, false, false) => Fold,            // Ctrl+S
@@ -368,6 +546,9 @@ mod imp {
                     let mut ctx = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
                     args.ResourceContext(&mut ctx)?;
                     let page = read(|p| sender.Source(p));
+                    if std::env::var_os("SEEK_DEBUG_BLOCK").is_some() {
+                        eprintln!("req {} kind={} page={} block={}", url, kind(ctx), page, crate::shield::should_block(&url, &page, kind(ctx)));
+                    }
                     if crate::shield::should_block(&url, &page, kind(ctx)) {
                         let empty = env.CreateWebResourceResponse(None, 403, &HSTRING::from("Blocked"), &HSTRING::new())?;
                         args.SetResponse(&empty)?;
@@ -387,6 +568,117 @@ mod imp {
                         Ok(())
                     }));
                     let _ = c15.add_FaviconChanged(&handler, &mut token);
+                }
+
+                // Downloads: Seek's own list instead of WebView2's bubble.
+                if let Ok(c4) = c.cast::<ICoreWebView2_4>() {
+                    let app = app.clone();
+                    let handler = DownloadStartingEventHandler::create(Box::new(move |_sender, args| {
+                        let Some(args) = args else { return Ok(()) };
+                        let op = args.DownloadOperation()?;
+                        let mut path = read(|p| args.ResultFilePath(p));
+                        if crate::settings::get().ask_where_to_save {
+                            match save_dialog(&path) {
+                                Some(p) => {
+                                    args.SetResultFilePath(&HSTRING::from(p.as_str()))?;
+                                    path = p;
+                                }
+                                None => {
+                                    args.SetCancel(true)?;
+                                    return Ok(());
+                                }
+                            }
+                        }
+                        args.SetHandled(true)?;
+                        let url = read(|p| op.Uri(p));
+                        let mut total = 0i64;
+                        let _ = op.TotalBytesToReceive(&mut total);
+                        let did = crate::downloads::add(url, path, total.max(0) as u64);
+                        OPS.with(|m| m.borrow_mut().insert(did, op.clone()));
+                        let mut tok = 0i64;
+                        let app_b = app.clone();
+                        let mut last = std::time::Instant::now();
+                        let bytes = BytesReceivedChangedEventHandler::create(Box::new(move |op, _| {
+                            let Some(op) = op else { return Ok(()) };
+                            let (mut r, mut t) = (0i64, 0i64);
+                            let _ = op.BytesReceived(&mut r);
+                            let _ = op.TotalBytesToReceive(&mut t);
+                            crate::downloads::update(did, |d| {
+                                d.received = r.max(0) as u64;
+                                if t > 0 {
+                                    d.total = t as u64;
+                                }
+                            });
+                            if last.elapsed() > Duration::from_millis(400) {
+                                last = std::time::Instant::now();
+                                crate::downloads::changed(&app_b);
+                            }
+                            Ok(())
+                        }));
+                        let _ = op.add_BytesReceivedChanged(&bytes, &mut tok);
+                        let app_s = app.clone();
+                        let state = StateChangedEventHandler::create(Box::new(move |op, _| {
+                            let Some(op) = op else { return Ok(()) };
+                            let mut s = COREWEBVIEW2_DOWNLOAD_STATE::default();
+                            op.State(&mut s)?;
+                            let mut reason = COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON::default();
+                            let _ = op.InterruptReason(&mut reason);
+                            let state = match s {
+                                COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED => "done",
+                                COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED if reason == COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_CANCELED => "cancelled",
+                                COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED => "failed",
+                                _ => "in_progress",
+                            };
+                            let file = read(|p| op.ResultFilePath(p));
+                            let mut r = 0i64;
+                            let _ = op.BytesReceived(&mut r);
+                            crate::downloads::update(did, |d| {
+                                d.state = state.to_string();
+                                d.received = r.max(0) as u64;
+                                if !file.is_empty() {
+                                    d.file = file.clone();
+                                }
+                            });
+                            if state != "in_progress" {
+                                OPS.with(|m| m.borrow_mut().remove(&did));
+                            }
+                            crate::downloads::changed(&app_s);
+                            Ok(())
+                        }));
+                        let _ = op.add_StateChanged(&state, &mut tok);
+                        crate::downloads::changed(&app);
+                        Ok(())
+                    }));
+                    let _ = c4.add_DownloadStarting(&handler, &mut token);
+                }
+
+                // Camera, microphone, location...: Seek asks, per site.
+                {
+                    let app = app.clone();
+                    let handler = PermissionRequestedEventHandler::create(Box::new(move |_sender, args| {
+                        let Some(args) = args else { return Ok(()) };
+                        let host = crate::sites::host_of(&read(|p| args.Uri(p)));
+                        let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
+                        args.PermissionKind(&mut kind)?;
+                        let Some(k) = kind_name(kind) else { return Ok(()) };
+                        match crate::sites::permission(&host, k).as_deref() {
+                            Some("allow") => {
+                                args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
+                                media_in_use(&app, id, &host, k);
+                            }
+                            Some("block") => args.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY)?,
+                            _ => {
+                                let deferral = args.GetDeferral()?;
+                                let rid = crate::permissions::wait(host.clone(), k.to_string(), id);
+                                PERMS.with(|m| m.borrow_mut().insert(rid, (args.clone(), deferral)));
+                                let _ = tauri::Emitter::emit_to(&app, "ui", "permission", serde_json::json!({
+                                    "id": rid, "tabId": id, "host": host, "kind": k, "what": crate::permissions::wording(k)
+                                }));
+                            }
+                        }
+                        Ok(())
+                    }));
+                    let _ = c.add_PermissionRequested(&handler, &mut token);
                 }
 
                 // Sound on or off, for the speaker on the tab and for sleeping.
@@ -505,6 +797,26 @@ mod imp {
     use super::*;
     pub fn lower<R: Runtime>(_: &Webview<R>) {}
     pub fn post_json<R: Runtime>(_: &Webview<R>, _: String) {}
+    pub fn cancel_download(_: u64) {}
+    pub fn answer_permission<R: Runtime>(_: &AppHandle<R>, _: u64, _: bool, _: &str, _: &str, _: u64) {}
+    #[derive(Debug, Clone, serde::Serialize)]
+    pub struct ExtensionInfo {
+        pub id: String,
+        pub name: String,
+        pub enabled: bool,
+    }
+    pub fn add_extension<R: Runtime>(_: &Webview<R>, _: String) -> Result<ExtensionInfo, String> {
+        Err("Only on Windows.".into())
+    }
+    pub fn list_extensions<R: Runtime>(_: &Webview<R>) -> Result<Vec<ExtensionInfo>, String> {
+        Ok(vec![])
+    }
+    pub fn remove_extension<R: Runtime>(_: &Webview<R>, _: String) -> Result<(), String> {
+        Ok(())
+    }
+    pub fn enable_extension<R: Runtime>(_: &Webview<R>, _: String, _: bool) -> Result<(), String> {
+        Ok(())
+    }
     pub fn cdp<R: Runtime>(_: &Webview<R>, _: &str, _: String, _: std::time::Duration) -> Result<String, String> {
         Err("Only on Windows.".into())
     }

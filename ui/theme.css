@@ -386,3 +386,20 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 :root.settings-window #overlay { background: none; }
 :root.settings-window .panel { inset: 0; width: auto; height: auto; border: 0; border-radius: 0; box-shadow: none; }
 :root.settings-window .panel nav { background: color-mix(in srgb, var(--space) 5%, var(--raise)); }
+
+/* ------------------------------------------------ downloads */
+#dl { position: relative; }
+#dl .ring { position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); transform: rotate(-90deg); pointer-events: none; }
+#dl .ring circle { fill: none; stroke: var(--space); stroke-width: 2.5; stroke-linecap: round; }
+#dl.busy { color: var(--space); }
+.lrow.dl { height: auto; min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
+.lrow.dl .t { display: flex; flex-direction: column; gap: 5px; }
+.lrow.dl .t .n { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lrow.dl .bar { display: block; height: 4px; border-radius: 2px; background: var(--hover); overflow: hidden; }
+.lrow.dl .bar i { display: block; height: 100%; background: var(--space); border-radius: 2px; transition: width .3s; }
+.lrow.dl.cancelled .n, .lrow.dl.failed .n { color: var(--quiet); text-decoration: line-through; }
+
+/* ------------------------------------------------ permission card, camera icon */
+.prompt .check.small { display: flex; gap: 6px; align-items: center; margin: 6px 0 0 23px; font-size: 12px; color: var(--quiet); }
+.address .media { display: grid; place-items: center; width: 22px; height: 22px; color: #e5484d; }
+.address .media[hidden] { display: none; }
