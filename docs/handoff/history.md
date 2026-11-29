@@ -1,0 +1,13 @@
+# History
+
+1. Owner shared an old chat about rebuilding Search for Windows; chose Windows only and
+   Tauri. Wrote a plan (Claude Doc on the old account).
+2. Phase 0 (commit fbd1738): tabbed Tauri browser with lazy tabs, suspend and sleep, bench script.
+3. Owner: "nothing like Search, make it better". v0.1 (f1a42a1): command bar, spaces,
+   split view, fold, top tabs, settings page, import from Chrome/Edge/Brave/Vivaldi/Opera/
+   Firefox, ad blocking, reader, PiP, hide elements, per-site CSS, history, bookmarks.
+4. First run on the owner's PC: start-up crash (rustls) fixed (7a22b99). Faint labels on
+   glass theme and measure.ps1 on PowerShell 5.1 fixed (d248e34).
+5. Password import from CSV + autofill (ba995bd).
+6. In progress: passwords page, cards, new-tab shortcut tiles, default-browser setup,
+   Claude panel, more settings, then a Claude plugin that controls Seek.
