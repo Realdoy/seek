@@ -61,8 +61,19 @@ pub fn start() {
 pub fn refresh() -> Result<usize, String> {
     let mut set = FilterSet::new(false);
     let mut got = 0;
+    // ureq defaults to Rustls even when only `native-tls` is compiled in,
+    // and panics on https; pick Windows' TLS and Windows' root store explicitly.
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .tls_config(
+            ureq::tls::TlsConfig::builder()
+                .provider(ureq::tls::TlsProvider::NativeTls)
+                .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+                .build(),
+        )
+        .build()
+        .into();
     for url in LISTS {
-        match ureq::get(*url).call() {
+        match agent.get(*url).call() {
             Ok(mut res) => {
                 let text = res
                     .body_mut()
