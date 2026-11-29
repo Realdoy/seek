@@ -1,0 +1,30 @@
+[package]
+name = "seek"
+version = "0.0.1"
+description = "A small, quiet browser for Windows"
+edition = "2021"
+license = "MIT"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# Several webviews in one window (one per tab) is behind Tauri's `unstable`
+# flag. Phase 0 exists to find out whether that is good enough.
+tauri = { version = "2.13", features = ["unstable"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Raw WebView2 access for the controls that save memory (suspend, memory
+# level). These versions must match what Tauri's wry uses.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+
+# Small binary: size over speed, one codegen unit, no unwinding tables.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

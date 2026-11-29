@@ -1,0 +1,109 @@
+/* Colours as light/dark pairs, nothing else knows which mode it is in.
+   No blur, no shadows, no animation at rest. */
+:root {
+  --bg: #f6f6f4;
+  --page: #ffffff;
+  --ink: #1d1d1f;
+  --quiet: #86868b;
+  --line: #e3e3e0;
+  --hover: #ebebe8;
+  --chosen: #ffffff;
+  --accent: #3b6ef5;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1c1e;
+    --page: #121213;
+    --ink: #f2f2f4;
+    --quiet: #8e8e93;
+    --line: #2c2c2e;
+    --hover: #2a2a2c;
+    --chosen: #333336;
+    --accent: #7c9cff;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  display: flex;
+  font: 13px/1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--page);
+  user-select: none;
+  overflow: hidden;
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: default; }
+
+.column {
+  width: 260px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 8px 8px;
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+}
+
+.controls { display: flex; gap: 2px; }
+.controls button {
+  width: 28px; height: 26px; border-radius: 6px;
+  font-size: 17px; line-height: 1; color: var(--quiet);
+}
+.controls button:hover { background: var(--hover); color: var(--ink); }
+
+#field {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+  user-select: text;
+}
+#field:focus { border-color: var(--accent); }
+
+.tabs { list-style: none; margin: 0; padding: 0; }
+#pins:not(:empty) { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+#tabs { flex: 1; overflow-y: auto; }
+
+.tab {
+  display: flex; align-items: center; gap: 8px;
+  height: 32px; padding: 0 6px 0 10px;
+  border-radius: 7px;
+}
+.tab:hover { background: var(--hover); }
+.tab.active { background: var(--chosen); }
+.tab .dot {
+  width: 7px; height: 7px; flex: none; border-radius: 50%;
+  background: var(--ink);
+}
+.tab[data-state="suspended"] .dot { opacity: .35; }
+.tab[data-state="asleep"] .dot,
+.tab[data-state="unloaded"] .dot { background: none; box-shadow: inset 0 0 0 1px var(--quiet); }
+.tab .title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tab[data-state="asleep"] .title,
+.tab[data-state="unloaded"] .title { color: var(--quiet); }
+.tab .close {
+  width: 20px; height: 20px; border-radius: 5px;
+  color: var(--quiet); visibility: hidden;
+}
+.tab:hover .close { visibility: visible; }
+.tab .close:hover { background: var(--line); color: var(--ink); }
+
+footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#new { padding: 6px 10px; border-radius: 7px; color: var(--quiet); }
+#new:hover { background: var(--hover); color: var(--ink); }
+#summary { color: var(--quiet); font-size: 11.5px; }
+
+.empty {
+  flex: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: var(--quiet);
+}
+.empty .mark { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -.02em; color: var(--line); }
+.empty .hint { margin: 8px 0 0; }

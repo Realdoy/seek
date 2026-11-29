@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Seek</title>
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <aside class="column">
+    <nav class="controls" aria-label="Page">
+      <button id="back" title="Back (Alt+Left)" aria-label="Back">&#x2039;</button>
+      <button id="forward" title="Forward (Alt+Right)" aria-label="Forward">&#x203A;</button>
+      <button id="reload" title="Reload (F5)" aria-label="Reload">&#x21BB;</button>
+    </nav>
+    <input id="field" type="text" spellcheck="false" autocomplete="off"
+           placeholder="Search or enter address" aria-label="Address">
+    <ul id="pins" class="tabs" aria-label="Pinned tabs"></ul>
+    <ul id="tabs" class="tabs" aria-label="Tabs"></ul>
+    <footer>
+      <button id="new">+ New tab</button>
+      <span id="summary" title="Awake, frozen and asleep tabs"></span>
+    </footer>
+  </aside>
+  <main class="empty">
+    <p class="mark">Seek</p>
+    <p class="hint">Type an address or a few words, then press Enter.</p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
