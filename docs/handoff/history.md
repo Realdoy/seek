@@ -14,4 +14,5 @@
    registered after a tab's first page had started loading. Then built the owner's list:
    passwords page + key button + save prompt, saved cards, new-tab shortcut tiles
    (with Chrome import), default-browser registration, Claude button / Ctrl+J, more settings.
-7. Next: a Claude plugin that controls Seek.
+7. Claude plugin: Seek's local control endpoint + seek-mcp.exe, registered with the Claude
+   desktop app. Owner turns it on in Settings › Claude.

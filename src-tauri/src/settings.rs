@@ -48,6 +48,7 @@ pub struct Settings {
     pub show_claude_button: bool,
     pub claude_beside: bool, // Claude opens beside the page (split) or as its own tab
     pub claude_url: String,
+    pub claude_control: bool, // let the Claude app see and use Seek's tabs (control.rs)
     pub asked_default: bool, // the one-time "make Seek your default browser?" was answered
 }
 
@@ -86,6 +87,7 @@ impl Default for Settings {
             show_claude_button: true,
             claude_beside: true,
             claude_url: "https://claude.ai/new".into(),
+            claude_control: false,
             asked_default: false,
         }
     }

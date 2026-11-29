@@ -23,6 +23,11 @@ _Last updated: 2026-11-29 (evening)_
 - **Claude**: Ctrl+J / Claude button opens claude.ai/new beside the page; pressed again it
   closes the split. Owner must sign in to claude.ai inside Seek once.
 - All 13 Settings pages open with no script errors.
+- **Claude plugin** (tested by driving seek-mcp.exe over stdio like the Claude app does):
+  initialize, tools/list, list_tabs, open_url, read_page, click by text, go back,
+  screenshot (~50 KB JPEG), close_tab all work; requests with no/wrong token or an Origin
+  header get 403. Registered in the Claude desktop app's config; "Let Claude control Seek"
+  is on. Not yet seen working inside the Claude app itself (needs Claude restarted).
 
 ## Measurements (owner's PC)
 - One YouTube tab: ~640 MB total (YouTube ~280 MB, GPU ~290 MB, Seek app ~25 MB, WebView2 browser ~48 MB).

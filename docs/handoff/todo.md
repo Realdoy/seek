@@ -1,9 +1,18 @@
 # To do
 
 ## Now
-- [ ] Claude plugin: local control endpoint in Seek (off by default, token, localhost) +
-      stdio MCP server registered in the Claude desktop app (list/open/select/close tabs,
-      read page, screenshot, click/type)
+- [ ] Owner to confirm the Claude plugin works in the Claude desktop app after a full restart
+      of Claude (config written to %APPDATA%\Claude\claude_desktop_config.json, which the
+      Store build of Claude virtualises into its LocalCache\Roaming\Claude folder).
+- [ ] Maybe package seek-mcp as a Claude Desktop extension (.mcpb) for one-click install.
+
+## Done 2026-11-29 (Claude plugin)
+- [x] Control endpoint in Seek (control.rs): off by default, 127.0.0.1 random port, token in
+      control.json, Host check, Origin/Sec-Fetch rejected, private tabs excluded, no password typing.
+- [x] seek-mcp.exe (src/bin/seek-mcp.rs, 0.6 MB): stdio MCP with list_tabs, open_url, select_tab,
+      close_tab, navigate, go, read_page (numbered elements), click, type, scroll, screenshot.
+- [x] Settings › Claude: "Let Claude control Seek" + "Connect to the Claude app" (copies
+      seek-mcp.exe to %APPDATA%\app.seek.browser so rebuilds don't hit a locked file).
 
 ## Done 2026-11-29 (owner's list)
 - [x] Passwords page, key button, Seek's own save prompt (WebView2 autosave turned off)

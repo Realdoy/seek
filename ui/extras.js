@@ -408,6 +408,23 @@
     url.addEventListener("change", () => set({ claudeUrl: url.value.trim() }));
     const tryIt = el("button", "btn primary", "Open Claude now");
     tryIt.addEventListener("click", () => { Seek.closeOverlay(false); invoke("open_claude"); });
+    const connect = el("button", "btn primary", "Connect to the Claude app");
+    const status = el("small", "", "");
+    invoke("claude_app_connected").then((on) => {
+      if (on) { connect.textContent = "Connect again"; connect.classList.remove("primary"); status.textContent = "Connected. In the Claude app, ask: \"What tabs do I have open in Seek?\""; }
+      else status.textContent = "Adds Seek to the Claude desktop app. Then quit Claude fully (tray icon › Quit) and open it again.";
+    });
+    connect.addEventListener("click", async () => {
+      try {
+        await invoke("connect_claude_app");
+        status.textContent = "Done. Quit the Claude app fully (right-click its tray icon › Quit), open it again, then ask: \"What tabs do I have open in Seek?\"";
+        Seek.toast("Seek added to the Claude app");
+        control.classList.add("on");
+      } catch (e) { status.textContent = String(e); }
+    });
+    const control = toggle("claudeControl");
+    const connectRow = opt("Claude app", "", connect);
+    connectRow.querySelector(".l").append(status);
     body.append(
       head("Claude", "Claude one key away: Ctrl+J, or the Claude button at the bottom of the column. Press it again to close the split."),
       group("",
@@ -415,6 +432,10 @@
         opt("Opens", "", seg("claudeBeside", [[true, "Beside the page"], [false, "In its own tab"]])),
         opt("Address", "Where Claude opens. claude.ai/new starts a fresh chat.", url),
         opt("Try it", "", tryIt),
+      ),
+      group("Let Claude use Seek",
+        opt("Let Claude control Seek", "The Claude desktop app can then list, open and close your tabs, read pages, click, type and take screenshots. Only programs on this PC with Seek's secret key can connect; web pages can't. Private tabs, passwords and cards stay out of reach.", control),
+        connectRow,
       ),
     );
   };

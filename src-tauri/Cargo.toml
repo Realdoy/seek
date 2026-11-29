@@ -3,6 +3,7 @@ name = "seek"
 version = "0.1.0"
 description = "A small, quiet browser for Windows"
 edition = "2021"
+default-run = "seek"
 license = "MIT"
 
 [features]

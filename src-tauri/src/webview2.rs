@@ -228,6 +228,29 @@ mod imp {
         });
     }
 
+    /// Runs a DevTools Protocol method in a tab and waits for its JSON answer.
+    /// Never call this on the main thread: the answer arrives there.
+    pub fn cdp<R: Runtime>(wv: &Webview<R>, method: &str, params: String, timeout: Duration) -> std::result::Result<String, String> {
+        let (tx, rx) = mpsc::channel::<std::result::Result<String, String>>();
+        let method = method.to_string();
+        wv.with_webview(move |pw| {
+            let Some(c) = core(&pw) else {
+                let _ = tx.send(Err("This tab has no page.".into()));
+                return;
+            };
+            let done = tx.clone();
+            let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |res, json| {
+                let _ = done.send(res.map(|_| json).map_err(|e| e.message().to_string()));
+                Ok(())
+            }));
+            if let Err(e) = unsafe { c.CallDevToolsProtocolMethod(&HSTRING::from(method), &HSTRING::from(params), &handler) } {
+                let _ = tx.send(Err(e.message().to_string()));
+            }
+        })
+        .map_err(|e| e.to_string())?;
+        rx.recv_timeout(timeout).map_err(|_| "The page didn't answer in time.".to_string())?
+    }
+
     /// Hands a message to Seek's own script in a page (fill.js).
     pub fn post_json<R: Runtime>(wv: &Webview<R>, json: String) {
         let _ = wv.with_webview(move |pw| {
@@ -482,6 +505,9 @@ mod imp {
     use super::*;
     pub fn lower<R: Runtime>(_: &Webview<R>) {}
     pub fn post_json<R: Runtime>(_: &Webview<R>, _: String) {}
+    pub fn cdp<R: Runtime>(_: &Webview<R>, _: &str, _: String, _: std::time::Duration) -> Result<String, String> {
+        Err("Only on Windows.".into())
+    }
     pub fn wake<R: Runtime>(_: &Webview<R>) {}
     pub fn suspend<R: Runtime>(_: &Webview<R>) {}
     pub fn playing_audio<R: Runtime>(_: &Webview<R>) -> bool {

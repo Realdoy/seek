@@ -11,6 +11,7 @@ mod bookmarks;
 mod browser;
 mod cards;
 mod commands;
+mod control;
 mod defaultbrowser;
 mod shortcuts;
 mod history;
@@ -140,6 +141,8 @@ fn main() {
             commands::default_browser_status,
             commands::make_default_browser,
             commands::open_claude,
+            commands::connect_claude_app,
+            commands::claude_app_connected,
         ])
         .setup(|app| {
             store::init(app.path().app_data_dir()?);
@@ -173,6 +176,7 @@ fn main() {
                 WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => browser::layout(&handle),
                 WindowEvent::CloseRequested { .. } => {
                     browser::save_now(&handle);
+                    control::shutdown();
                     if settings::get().clear_history_on_exit {
                         history::clear();
                     }
@@ -193,6 +197,7 @@ fn main() {
             });
 
             lifecycle::start(app.handle().clone());
+            control::sync(app.handle());
             bench::start(app.handle().clone());
             Ok(())
         })

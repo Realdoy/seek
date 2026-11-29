@@ -27,6 +27,10 @@
   is opened on Seek; Windows requires the owner to click "Set default" themselves.
 - **Claude**: Ctrl+J / button opens `claudeUrl` (default claude.ai/new) in split view
   beside the current tab; pressing again closes the split. Ctrl+J was free (no downloads page).
+- **Claude control** = local HTTP endpoint inside Seek + a separate stdio MCP binary
+  (`seek-mcp`), rather than an MCP server inside seek.exe: Claude starts its own process,
+  Seek stays the only thing touching webviews. Page access goes through WebView2's
+  `CallDevToolsProtocolMethod` (Runtime.evaluate, Page.captureScreenshot), run off the main thread.
 - **Spaces share cookies** (Tauri doesn't expose per-space WebView2 profiles). Private
   tabs use incognito.
 - Repo: github.com/Realdoy/seek, push straight to `main`, commits authored as Realdoy.

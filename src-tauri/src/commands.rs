@@ -17,6 +17,7 @@ pub fn apply_settings<R: Runtime>(app: &AppHandle<R>, patch: Value) -> Settings 
     crate::glass(app, s.glass);
     browser::layout(app);
     webview2::refresh_settings(app);
+    crate::control::sync(app);
     let _ = app.emit_to("ui", "settings", s.clone());
     s
 }
@@ -452,4 +453,16 @@ pub async fn make_default_browser(app: AppHandle) -> Res<()> {
 #[tauri::command]
 pub async fn open_claude(app: AppHandle) {
     browser::claude(&app);
+}
+
+/// Turns on "Let Claude control Seek" and registers seek-mcp with the Claude app.
+#[tauri::command]
+pub async fn connect_claude_app(app: AppHandle) -> Res<String> {
+    apply_settings(&app, serde_json::json!({ "claudeControl": true }));
+    tauri::async_runtime::spawn_blocking(crate::control::connect_claude_app).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn claude_app_connected() -> bool {
+    crate::control::claude_app_connected()
 }
