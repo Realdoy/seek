@@ -54,12 +54,24 @@ pub struct Settings {
     // Updates and downloads
     pub auto_update: bool,
     pub ask_where_to_save: bool,
+
+    // Tabs: switch on double-click instead of a single click
+    pub double_click_tabs: bool,
+    /// The welcome tour last finished for this version ("" = never: show it).
+    pub onboarding_done: String,
+
+    // Music
+    pub music_service: String,     // spotify | applemusic | youtubemusic | soundcloud
+    pub pause_other_tabs: bool,    // a tab starting sound pauses the others
+    pub pause_other_apps: bool,    // ...and Spotify / Apple Music desktop apps (Windows media sessions)
+    pub resume_other_apps: bool,   // play those again when Seek goes quiet
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            theme: "system".into(),
+            // New users start in Light; existing settings files keep their choice.
+            theme: "light".into(),
             accent: "#5b6cff".into(),
             glass: false,
             density: "comfortable".into(),
@@ -95,6 +107,12 @@ impl Default for Settings {
             asked_default: false,
             auto_update: true,
             ask_where_to_save: false,
+            double_click_tabs: false,
+            onboarding_done: String::new(),
+            music_service: "spotify".into(),
+            pause_other_tabs: true,
+            pause_other_apps: true,
+            resume_other_apps: true,
         }
     }
 }

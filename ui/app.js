@@ -199,7 +199,7 @@ function paintIcons() {
     ["#back", "back"], ["#forward", "forward"], ["#reload", "reload"],
     ["#t-back", "back"], ["#t-forward", "forward"], ["#t-reload", "reload"],
     ["#open-settings", "settings"], ["#t-settings", "settings"], ["#add-space", "plus"], ["#t-new", "plus"],
-    ["#claude", "claude"], ["#t-claude", "claude"], ["#exts", "puzzle"],
+    ["#claude", "claude"], ["#t-claude", "claude"], ["#exts", "puzzle"], ["#music", "music"],
   ]) $(sel).innerHTML = icon(name, 16);
   document.querySelectorAll("[data-win]").forEach((b) => {
     b.innerHTML = icon(b.dataset.win === "close" ? "close" : b.dataset.win, b.dataset.win === "maximize" ? 12 : 14);
@@ -208,6 +208,10 @@ function paintIcons() {
 }
 
 // ------------------------------------------------------------ clicks
+// Switching happens on mouse-down, not on click: pages redraw the column all
+// the time (titles, icons, loading), and a row redrawn between press and
+// release swallowed the click, so it sometimes took two. "Double-click to
+// switch tabs" in Settings turns the old way back on, deliberately.
 function tabClick(e) {
   const row = e.target.closest("[data-id]");
   if (!row) return;
@@ -215,14 +219,25 @@ function tabClick(e) {
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (act === "close") invoke("close_tab", { id });
   else if (act === "mute") invoke("toggle_mute", { id });
-  else invoke("select_tab", { id });
+}
+function tabPress(e) {
+  if (e.button !== 0 || e.target.closest("[data-act]") || Seek.settings.doubleClickTabs) return;
+  const row = e.target.closest("[data-id]");
+  if (row && Number(row.dataset.id) !== Seek.state.active) invoke("select_tab", { id: Number(row.dataset.id) });
 }
 for (const list of ["#tabs", "#pins", "#strip-tabs"]) {
   const l = $(list);
   l.addEventListener("click", tabClick);
+  l.addEventListener("mousedown", tabPress);
+  l.addEventListener("dblclick", (e) => {
+    const row = e.target.closest("[data-id]");
+    if (row && Seek.settings.doubleClickTabs && !e.target.closest("[data-act]")) invoke("select_tab", { id: Number(row.dataset.id) });
+  });
+  // Middle button: closes a tab row (never a pinned tab), and no autoscroll.
+  l.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
   l.addEventListener("auxclick", (e) => {
     const row = e.target.closest("[data-id]");
-    if (row && e.button === 1) invoke("close_tab", { id: Number(row.dataset.id) });
+    if (row && e.button === 1 && !row.classList.contains("pin")) { e.preventDefault(); invoke("close_tab", { id: Number(row.dataset.id) }); }
   });
   l.addEventListener("contextmenu", (e) => {
     const row = e.target.closest("[data-id]");
@@ -258,6 +273,8 @@ $("#column").addEventListener("wheel", (e) => {
 }, { passive: true });
 
 $("#new-tab").addEventListener("click", () => Seek.openPalette("new"));
+// No middle-click autoscroll anywhere in the column.
+$("#column").addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
 $("#t-new").addEventListener("click", () => Seek.openPalette("new"));
 $("#big-field").addEventListener("click", () => Seek.openPalette("new"));
 // The key and card buttons in the field (extras.js fills their menus).
@@ -281,6 +298,7 @@ $("#address").addEventListener("click", (e) => {
 $("#address").addEventListener("contextmenu", (e) => { e.preventDefault(); pageMenu(e.clientX, e.clientY); });
 $("#t-address").addEventListener("click", (e) => { if (!fieldButton(e)) Seek.openPalette(activeTab() ? "edit" : "new"); });
 for (const b of ["#claude", "#t-claude"]) $(b).addEventListener("click", () => invoke("open_claude"));
+$("#music").addEventListener("click", () => invoke("open_music"));
 for (const [a, b, to] of [["#back", "#t-back", "back"], ["#forward", "#t-forward", "forward"], ["#reload", "#t-reload", "reload"]]) {
   $(a).addEventListener("click", () => invoke("go", { to }));
   $(b).addEventListener("click", () => invoke("go", { to }));

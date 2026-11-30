@@ -351,6 +351,24 @@
     draw();
   };
 
+  Seek.pages.music = function (body) {
+    const { head, group, opt, toggle, seg } = U();
+    const go = el("button", "btn primary", "Open music");
+    go.addEventListener("click", () => { invoke("open_music"); });
+    body.append(
+      head("Music", "Your music service in a pinned tab that keeps playing while you browse; it shows in Now playing at the bottom of the column. The ♪ button opens it."),
+      group("",
+        opt("Service", "", seg("musicService", [["spotify", "Spotify"], ["applemusic", "Apple Music"], ["youtubemusic", "YouTube Music"], ["soundcloud", "SoundCloud"]])),
+        opt("Music tab", Seek.musicNote || "", go),
+      ),
+      group("One thing plays at a time",
+        opt("Pause other tabs", "When a tab starts playing, the others pause.", toggle("pauseOtherTabs")),
+        opt("Pause music apps", "A video in Seek pauses Spotify, Apple Music and other apps that are playing.", toggle("pauseOtherApps")),
+        opt("Play them again afterwards", "When Seek is quiet again, those apps carry on.", toggle("resumeOtherApps")),
+      ),
+    );
+  };
+
   Seek.pages.about = async function (body) {
     const { head, group, opt, toggle } = U();
     const st = await invoke("update_status");
@@ -368,9 +386,15 @@
     if (st.ready) check.dataset.ready = "1";
     const row = opt(`Seek ${st.current}`, "", check);
     row.querySelector(".l").append(note);
+    const tour = el("button", "btn", "Show the welcome tour");
+    tour.addEventListener("click", () => { invoke("close_settings_window"); invoke("open_welcome"); });
+    const logo = el("img", "about-logo");
+    logo.src = "logo.png";
     body.append(
+      logo,
       head(`Seek ${st.current}`, "A small, quiet browser for Windows. It uses the WebView2 engine already on your PC, so the app itself stays tiny."),
       group("Updates", row, opt("Update Seek by itself", "New versions download in the background; you choose when to restart.", toggle("autoUpdate"))),
+      group("", opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour)),
       el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy, and Mozilla's Readability."),
     );
   };
@@ -691,7 +715,9 @@
       const st = await invoke("update_status");
       if (st.ready) addPrompt({ kind: "update", tabId: null, version: st.ready });
     }
-    if (!Seek.windowed && !Seek.settings.askedDefault) {
+    // The welcome tour asks about the default browser itself.
+    const tourDue = !Seek.settings.onboardingDone || Number(Seek.settings.onboardingDone.split(".")[0]) < 1;
+    if (!Seek.windowed && !Seek.settings.askedDefault && !tourDue) {
       const on = await invoke("default_browser_status");
       if (!on) addPrompt({ kind: "default", tabId: null });
       else Seek.ui.set({ askedDefault: true });

@@ -429,6 +429,21 @@ mod imp {
         rx.recv_timeout(timeout).map_err(|_| "The page didn't answer in time.".to_string())?
     }
 
+    /// A popup window closes when its page calls window.close() (otherwise
+    /// WebView2 empties the page and leaves a blank window behind).
+    pub fn close_with_page<R: Runtime>(w: &tauri::WebviewWindow<R>) {
+        let win = w.clone();
+        let _ = w.with_webview(move |pw| {
+            let Some(c) = core(&pw) else { return };
+            let handler = WindowCloseRequestedEventHandler::create(Box::new(move |_, _| {
+                let _ = win.close();
+                Ok(())
+            }));
+            let mut token = 0i64;
+            let _ = unsafe { c.add_WindowCloseRequested(&handler, &mut token) };
+        });
+    }
+
     /// Hands a message to Seek's own script in a page (fill.js).
     pub fn post_json<R: Runtime>(wv: &Webview<R>, json: String) {
         let _ = wv.with_webview(move |pw| {
@@ -590,7 +605,17 @@ mod imp {
                                 }
                             }
                         }
-                        args.SetHandled(true)?;
+                        // Programs and scripts get Windows' own "Keep this file?" check,
+                        // which only WebView2's download box can show: hidden, such a
+                        // download waited for an answer forever. Everything else goes
+                        // straight into Seek's list.
+                        let ext = std::path::Path::new(&path).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+                        let risky = matches!(
+                            ext.as_str(),
+                            "exe" | "msi" | "msix" | "msixbundle" | "appx" | "appinstaller" | "bat" | "cmd" | "com" | "scr" | "ps1"
+                                | "vbs" | "vbe" | "js" | "jse" | "wsf" | "hta" | "jar" | "dll" | "reg" | "lnk" | "cpl" | "msc" | "pif"
+                        );
+                        args.SetHandled(!risky)?;
                         let url = read(|p| op.Uri(p));
                         let mut total = 0i64;
                         let _ = op.TotalBytesToReceive(&mut total);
@@ -691,7 +716,10 @@ mod imp {
                         s8.IsDocumentPlayingAudio(&mut playing)?;
                         let on = playing.as_bool();
                         let app = app.clone();
-                        tauri::async_runtime::spawn(async move { browser::update_tab(&app, id, |t| t.audible = on) });
+                        tauri::async_runtime::spawn(async move {
+                            browser::update_tab(&app, id, |t| t.audible = on);
+                            crate::music::audio_changed(&app, id, on);
+                        });
                         Ok(())
                     }));
                     let _ = c8.add_IsDocumentPlayingAudioChanged(&handler, &mut token);
@@ -812,6 +840,7 @@ mod imp {
     pub fn lower<R: Runtime>(_: &Webview<R>) {}
     pub fn post_json<R: Runtime>(_: &Webview<R>, _: String) {}
     pub fn cancel_download(_: u64) {}
+    pub fn close_with_page<R: Runtime>(_: &tauri::WebviewWindow<R>) {}
     pub fn answer_permission<R: Runtime>(_: &AppHandle<R>, _: u64, _: bool, _: &str, _: &str, _: u64) {}
     #[derive(Debug, Clone, serde::Serialize)]
     pub struct ExtensionInfo {

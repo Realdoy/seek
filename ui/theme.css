@@ -415,3 +415,48 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .nowplaying .np-btns { display: flex; flex: none; }
 .nowplaying .np-btns .ib { width: 24px; height: 24px; }
 :root.top-layout .nowplaying { display: none; }
+
+/* ------------------------------------------------ welcome tour */
+.welcome { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: color-mix(in srgb, var(--frame-bg) 70%, rgba(0,0,0,.35)); backdrop-filter: blur(6px); }
+.wl-panel { position: relative; width: min(620px, calc(100vw - 40px)); min-height: 420px; display: flex; flex-direction: column; padding: 34px 36px 22px; border-radius: 18px; background: var(--raise); color: var(--ink); box-shadow: 0 24px 80px rgba(0,0,0,.25), 0 0 0 1px var(--line); }
+.wl-body { flex: 1; display: flex; }
+.wl-step { flex: 1; display: flex; flex-direction: column; gap: 14px; animation: wl-in .25s ease; }
+@keyframes wl-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.wl-step h1 { margin: 0; font-size: 28px; letter-spacing: -.02em; }
+.wl-step h2 { margin: 0; font-size: 21px; letter-spacing: -.01em; }
+.wl-step p { margin: 0; color: var(--quiet); font-size: 14px; line-height: 1.5; }
+.wl-hello { align-items: center; text-align: center; justify-content: center; }
+.wl-logo { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+.wl-logo.small { width: 64px; height: 64px; border-radius: 15px; }
+.wl-cards { display: flex; gap: 12px; margin-top: 8px; }
+.wl-card { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 10px 12px; border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-weight: 600; }
+.wl-card:hover { background: var(--hover); }
+.wl-card.on { box-shadow: 0 0 0 2px var(--space); background: color-mix(in srgb, var(--space) 7%, transparent); }
+.wl-art .mini { display: block; position: relative; width: 120px; height: 76px; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+.mini b { position: absolute; left: 0; top: 0; bottom: 0; width: 30%; }
+.mini s { position: absolute; right: 6px; top: 6px; bottom: 6px; left: 34%; border-radius: 5px; }
+.mini.light { background: #f3f3f6; } .mini.light b { background: #e6e6ec; } .mini.light s { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.mini.dark { background: #1b1b1f; } .mini.dark b { background: #232328; } .mini.dark s { background: #2c2c31; }
+.mini.half { background: linear-gradient(90deg, #f3f3f6 50%, #1b1b1f 50%); } .mini.half b { background: #e6e6ec; } .mini.half s { background: linear-gradient(90deg, #fff 30%, #2c2c31 30%); }
+.mini.lay { background: color-mix(in srgb, var(--space) 6%, var(--raise)); }
+.mini.lay b { background: color-mix(in srgb, var(--space) 18%, transparent); }
+.mini.lay.top b { width: auto; right: 0; bottom: auto; height: 22%; }
+.mini.lay.top s { left: 6px; top: 28%; }
+.mini.lay s { background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
+.wl-actions { display: flex; gap: 8px; margin-top: 6px; }
+.wl-msg { min-height: 20px; }
+.wl-step > .btn { align-self: flex-start; margin-top: 6px; }
+.wl-opt { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.wl-opt > div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.wl-opt small { color: var(--quiet); }
+.wl-foot { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
+.wl-gap { flex: 1; }
+.wl-dots { display: flex; gap: 6px; }
+.wl-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.wl-dots i.on { background: var(--space); width: 18px; border-radius: 4px; }
+.wl-skip { position: absolute; top: 14px; right: 16px; color: var(--quiet); font-size: 12.5px; padding: 4px 8px; border-radius: 6px; }
+.wl-skip:hover { background: var(--hover); color: var(--ink); }
+
+/* new-tab mark */
+.np-mark { width: 44px; height: 44px; border-radius: 11px; opacity: .9; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.about-logo { width: 64px; height: 64px; border-radius: 15px; margin-bottom: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.14); }

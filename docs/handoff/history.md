@@ -24,3 +24,10 @@
   re-rendered from the SVG (0f8f91f).
 9. 0.2.0: real installer + self-updates (tested 0.2.0 → 0.2.1). 0.3.0: Downloads page,
    site permissions, Chrome extensions (uBlock Origin Lite, Bitwarden tried).
+10. 0.4.0: Now playing card; SEEK_DATA_DIR for comparisons. (Its tag points at 7f10bbb because
+    main moved during the release; release.ps1 now refuses to publish unpushed work and pins --target.)
+11. 1.0.0 (owner: "do everything", onboarding for everyone, new logo): new logo (4f7c975) everywhere,
+    welcome tour (shown once to everyone, onboardingDone="1.0.0"), Light default for new users,
+    single click switches tabs (mousedown; double-click optional), middle-click closes,
+    music auto-pause (tabs + Windows media sessions) + music tab, sign-in popups as real windows,
+    program-file downloads no longer hang. Owner chose "1.0 first", comparison runs after.

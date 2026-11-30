@@ -15,6 +15,8 @@
     { t: "Payment cards", i: "card", run: () => Seek.openPanel("settings", "cards") },
     { t: "Shortcuts on the new tab screen", i: "grid", run: () => Seek.openPanel("settings", "newtab") },
     { t: "Downloads", i: "download", k: "Ctrl+Shift+J", run: () => Seek.openPanel("downloads") },
+    { t: "Music", i: "music", run: () => invoke("open_music") },
+    { t: "Welcome tour", i: "info", run: () => Seek.welcome && Seek.welcome() },
     { t: "Extensions", i: "puzzle", run: () => Seek.openPanel("settings", "extensions") },
     { t: "Check for updates", i: "download", run: () => Seek.openPanel("settings", "about") },
     { t: "History", i: "clock", k: "Ctrl+H", run: () => Seek.openPanel("history") },

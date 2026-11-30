@@ -85,6 +85,18 @@ pub async fn media_action(app: AppHandle, id: u64, action: String) {
     }
 }
 
+/// Settings › About: shows the welcome tour in the main window.
+#[tauri::command]
+pub async fn open_welcome(app: AppHandle) {
+    crate::browser::ui_open(&app, "welcome", serde_json::json!({}));
+}
+
+/// Settings › Music / the music button: opens the music tab.
+#[tauri::command]
+pub async fn open_music(app: AppHandle) {
+    crate::music::open(&app);
+}
+
 // ---- downloads
 
 #[tauri::command]

@@ -116,6 +116,7 @@
     passwords: { t: "Passwords", i: "key" },
     cards: { t: "Payment cards", i: "card" },
     claude: { t: "Claude", i: "claude" },
+    music: { t: "Music", i: "music" },
     extensions: { t: "Extensions", i: "puzzle" },
     downloads: { t: "Downloads", i: "download" },
     privacy: { t: "Privacy and blocking", i: "shield" },
@@ -186,6 +187,7 @@
           opt("Close old tabs", "Tabs you haven't opened for this long close on their own. Pins never do.",
             select("closeOldTabs", [["never", "Never"], ["12h", "After 12 hours"], ["24h", "After a day"], ["7d", "After a week"], ["30d", "After a month"]])),
           opt("New tabs open", "", seg("newTabPosition", [["next", "Next to the current tab"], ["end", "At the end"]])),
+          opt("Double-click to switch tabs", "Off: one click switches. Middle-click (the mouse wheel) closes a tab.", toggle("doubleClickTabs")),
           opt("Reopen last session's tabs", "Restored tabs cost nothing until you click them.", toggle("restoreSession")),
         ),
       );
@@ -234,6 +236,7 @@
     passwords: (body, arg) => Seek.pages.passwords(body, arg),
     cards: (body) => Seek.pages.cards(body),
     claude: (body) => Seek.pages.claude(body),
+    music: (body) => Seek.pages.music(body),
     extensions: (body) => Seek.pages.extensions(body),
     downloads: (body) => Seek.pages.downloads(body),
     privacy(body) {

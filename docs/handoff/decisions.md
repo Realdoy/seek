@@ -52,6 +52,18 @@
   `browser_extensions_enabled(true)` on *every* webview sharing the environment (ui, tabs,
   settings window, popups) or creation fails. Extensions persist in the WebView2 profile;
   their unpacked files live in %APPDATA%\app.seek.browser\extensions\<store id>.
+- **Tab switching on mousedown**: the column redraws on every title/icon/loading change, and a row
+  replaced between mousedown and mouseup loses the click; selecting on mousedown fixes "needs two clicks".
+- **Popups**: window.open with a size, or a sign-in host (accounts.google.com, login.microsoftonline.com,
+  appleid.apple.com...), becomes a real popup window via on_new_window → NewWindowResponse::Create
+  (keeps window.opener; closes on WindowCloseRequested). Other new-window links become tabs.
+- **Downloads of programs/scripts** keep WebView2's own download box (Handled=false): Windows' "keep
+  this file?" check only shows there; hidden, such downloads never finished.
+- **Music**: one thing plays at a time: a tab starting audio pauses other tabs (seekMedia pause via
+  media.js) and Windows media sessions of other apps (GlobalSystemMediaTransportControlsSessionManager,
+  TryPauseAsync), resumed 3 s after Seek goes quiet. Music tab = pinned + keep_awake.
+- **Onboarding**: welcome.js, shown when settings.onboardingDone < 1.0 (so existing users see it once
+  after updating to 1.0); existing choices are pre-selected.
 - **Spaces share cookies** (Tauri doesn't expose per-space WebView2 profiles). Private
   tabs use incognito.
 - Repo: github.com/Realdoy/seek, push straight to `main`, commits authored as Realdoy.

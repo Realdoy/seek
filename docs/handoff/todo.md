@@ -1,6 +1,12 @@
 # To do
 
 ## Now
+- [ ] Run bench/compare.ps1 (3 runs; Seek, Chrome, Brave, Firefox; Edge is removed on this PC) and push
+      bench/results.json + bench/RESULTS.md (EN/DE). The first trial hung in setup output buffering; a
+      Seek-only run started fine; owner chose to release 1.0 first.
+- [ ] Spotify / Apple Music web: Widevine and PlayReady are available in this WebView2
+      (requestMediaKeySystemAccess says yes), the Spotify web player loads; playing needs an account,
+      not verified. Windows media-session pause of desktop apps compiles and runs, not seen with Spotify.
 - [ ] Website is live at https://realdoy.github.io/seek/ (Pages source = GitHub Actions). Once bench/results.json is on main, check the Vergleich section on realdoy.github.io/seek.
 - [ ] Installer isn't Authenticode-signed, so SmartScreen warns on first run (the site explains "More info › Run anyway").
 - [ ] Add repo secrets TAURI_SIGNING_PRIVATE_KEY (contents of %USERPROFILE%\.seek-keys\seek-updater.key

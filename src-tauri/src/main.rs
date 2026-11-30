@@ -15,6 +15,7 @@ mod control;
 mod defaultbrowser;
 mod downloads;
 mod extensions;
+mod music;
 mod permissions;
 mod shortcuts;
 mod history;
@@ -182,6 +183,8 @@ fn main() {
             commands::extension_enable,
             commands::extension_open,
             commands::media_action,
+            commands::open_music,
+            commands::open_welcome,
         ])
         .setup(|app| {
             store::init(bench::data_dir().unwrap_or(app.path().app_data_dir()?));

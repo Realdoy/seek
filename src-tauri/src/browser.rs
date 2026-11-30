@@ -464,6 +464,53 @@ pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
     changed(app);
 }
 
+/// Sign-in pages that are opened as popups and talk back to their opener.
+fn is_sign_in(url: &tauri::Url) -> bool {
+    let host = url.host_str().unwrap_or("").to_ascii_lowercase();
+    [
+        "accounts.google.com",
+        "login.microsoftonline.com",
+        "login.live.com",
+        "appleid.apple.com",
+        "www.facebook.com",
+        "github.com",
+        "discord.com",
+        "api.twitter.com",
+        "x.com",
+        "auth0.com",
+    ]
+    .iter()
+    .any(|h| host == *h || host.ends_with(&format!(".{h}")))
+        && (url.path().contains("auth") || url.path().contains("login") || url.path().contains("signin") || url.path().contains("oauth") || host.starts_with("accounts.") || host.starts_with("login."))
+}
+
+/// A popup window for window.open() that keeps its link to the page that
+/// opened it, closes when the page calls window.close(), and fills passwords.
+fn popup_window<R: Runtime>(app: &AppHandle<R>, url: tauri::Url, features: tauri::webview::NewWindowFeatures, private: bool) -> Result<tauri::WebviewWindow<R>, String> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static N: AtomicU64 = AtomicU64::new(0);
+    let label = format!("popup-{}", N.fetch_add(1, Ordering::Relaxed));
+    let sized = features.size().is_some();
+    let mut b = tauri::WebviewWindowBuilder::new(app, label, WebviewUrl::External("about:blank".parse().map_err(|e| format!("{e}"))?))
+        .window_features(features)
+        .title(url.host_str().unwrap_or("Sign in"))
+        .incognito(private)
+        .browser_extensions_enabled(true)
+        .initialization_script(webview2::FILL_JS)
+        .on_document_title_changed(|w, title| {
+            let _ = w.set_title(&title);
+        });
+    if !sized {
+        b = b.inner_size(520.0, 680.0).center();
+    }
+    if let Some(dir) = crate::bench::webview_dir() {
+        b = b.data_directory(dir);
+    }
+    let w = b.build().map_err(|e| e.to_string())?;
+    webview2::close_with_page(&w);
+    Ok(w)
+}
+
 /// The only place a page's webview is made. All share the app's one WebView2
 /// user-data folder, so they share one browser process.
 fn make_webview<R: Runtime>(
@@ -524,8 +571,18 @@ fn make_webview<R: Runtime>(
             changed(&on_load);
         })
         // Links that ask for a new window open as a new tab beside this one.
-        .on_new_window(move |url, _features| {
+        // Real popups (window.open with a size) and sign-in pages (Google,
+        // Microsoft, Apple...) get a popup window instead: they need to stay
+        // tied to the page that opened them (window.opener), or "Sign in with
+        // Google" ends on a blank white page.
+        .on_new_window(move |url, features| {
             let app = on_new.clone();
+            if features.size().is_some() || is_sign_in(&url) {
+                match popup_window(&app, url.clone(), features, private) {
+                    Ok(window) => return NewWindowResponse::Create { window },
+                    Err(e) => eprintln!("popup: {e}"),
+                }
+            }
             tauri::async_runtime::spawn(async move {
                 open(&app, url.to_string(), false, private);
             });
