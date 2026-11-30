@@ -1,6 +1,7 @@
 # To do
 
 ## Now
+- [ ] Website: when Seek 1.1's UI rework lands with clean screenshots in assets/shots/, update the site's product pictures to match.
 - [ ] Run bench/compare.ps1 (3 runs; Seek, Chrome, Brave, Firefox; Edge is removed on this PC) and push
       bench/results.json + bench/RESULTS.md (EN/DE). The first trial hung in setup output buffering; a
       Seek-only run started fine; owner chose to release 1.0 first.

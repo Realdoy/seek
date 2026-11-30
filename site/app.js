@@ -55,6 +55,10 @@ const P = {
   zap: "M13 3 4 14h7l-1 7 9-11h-7z",
   history: "M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l3 2",
   window: "M3 5h18v14H3zm0 4h18",
+  back: "m14 6-6 6 6 6", fwd: "m10 6 6 6-6 6", reload: "M19 12a7 7 0 1 1-2-5m2-3v4h-4",
+  min: "M6 12h12", max: "M7 7h10v10H7z", close: "m7 7 10 10M17 7 7 17", plus: "M12 5v14M5 12h14",
+  gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2-1.2L14.5 3h-5l-.4 2.6a7.5 7.5 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.5 7.5 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z",
+  asterisk: "M12 4v16M5 8l14 8M19 8 5 16", note: "M9 17V6l10-2v11M9 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zm10-2a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z",
 };
 const svg = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n] || ""}"/></svg>`;
 const paintIcons = (root = document) => $$("i[data-i]", root).forEach(el => el.outerHTML = svg(el.dataset.i));
@@ -151,6 +155,11 @@ $$(".chipset").forEach(set => set.addEventListener("click", ev => {
   const k = set.dataset.k, v = b.dataset.v;
   if (k === "accent") { demo.style.setProperty("--acc", v); $("#yours .panel").style.setProperty("--acc", v); }
   else demo.dataset[k] = v;
+  if (k === "theme") {
+    const panel = $("#yourspanel");
+    panel.classList.remove("art-dawn", "art-night", "art-sea");
+    panel.classList.add({ light: "art-dawn", dark: "art-night", glass: "art-sea" }[v]);
+  }
 }));
 
 // ---- download button + releases ----
