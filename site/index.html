@@ -3,168 +3,282 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Seek, a quiet browser for Windows</title>
-<meta name="description" content="Seek is a small, quiet browser for Windows: a column of tabs that folds away, split view, reading mode, Chrome extensions and ad blocking built in. Free and open source.">
-<meta property="og:title" content="Seek, a quiet browser for Windows">
-<meta property="og:description" content="A column of tabs that folds away, split view, reading mode and ad blocking built in. A 3 MB download.">
+<title>Seek, a small and quiet browser for Windows</title>
+<meta name="description" content="Seek is a small, quiet browser for Windows. A column of tabs that folds away, split view, reading mode, Chrome extensions and ad blocking built in. Free and open source.">
+<meta property="og:title" content="Seek, a small and quiet browser for Windows">
+<meta property="og:description" content="Built on the WebView2 already in Windows, so it's a 3 MB download. Free and open source.">
 <meta property="og:image" content="logo.png">
-<meta name="theme-color" content="#f6f5f1">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <header class="nav">
-  <div class="nav-in">
-    <a class="brand" href="#top"><img src="logo.png" alt="" width="26" height="26">Seek</a>
-    <nav>
-      <a href="#features">Features</a>
-      <a href="#vergleich">Vergleich</a>
-      <a href="https://github.com/Realdoy/seek">GitHub</a>
-    </nav>
-    <a class="pill dl" href="https://github.com/Realdoy/seek/releases/latest">Download</a>
-  </div>
+  <a class="brand" href="#top"><img src="logo.png" alt="" width="22" height="22">Seek</a>
+  <nav class="links">
+    <a href="#features">Features</a>
+    <a href="#yours">Make it yours</a>
+    <a href="#vergleich">Vergleich</a>
+    <a href="#open">Open source</a>
+  </nav>
+  <a class="btn btn-ink btn-sm dl" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="download"></i>Download</a>
 </header>
 
 <main id="top">
 
+<!-- hero -->
 <section class="hero">
-  <div class="aura" aria-hidden="true"><i></i><i></i><i></i></div>
-  <img class="hero-logo" src="logo.png" alt="" width="84" height="84">
-  <h1>The browser that<br><em>gets out of the way.</em></h1>
-  <p class="lede">A column of tabs, the page, and nothing else. Seek is a <span class="js-size">3 MB</span> download for Windows that blocks ads on its own and lets idle tabs sleep.</p>
-  <div class="cta">
-    <a class="btn dl" href="https://github.com/Realdoy/seek/releases/latest">
-      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M2 3.6 8.4 2.7v6.2H2zm7.2-1L18 1.4v7.5H9.2zM2 9.7h6.4v6.2L2 15zm7.2 0H18v7.6l-8.8-1.2z" fill="currentColor"/></svg>
-      Download for Windows
-    </a>
-    <p class="meta"><span class="js-version">Latest version</span> · Windows 10 and 11 · Free and open source</p>
-    <p class="meta notwin" hidden>Seek is made for Windows. Open this page on your PC to install it.</p>
+  <a class="news rv" href="#rest"><span>New</span>Seek 1.0: one thing plays at a time<i data-i="arrow"></i></a>
+  <h1 class="rv">A quiet browser for Windows, made to stay out of the way.</h1>
+  <p class="rv">Seek uses the engine that already comes with Windows, so it's a <span class="js-size">3 MB</span> download. It blocks ads on its own, and it's free and open source.</p>
+  <div class="ctas rv">
+    <a class="btn btn-ink dl" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="windows"></i>Download for Windows</a>
+    <a class="btn btn-soft" href="https://github.com/Realdoy/seek">Source on GitHub</a>
   </div>
+  <p class="fine rv"><span class="js-version">Latest version</span> · <span class="js-size">3 MB</span> · Windows 10 and 11</p>
 
-  <div class="stage" aria-hidden="true">
-    <div class="glass win">
+  <div class="stage rv" id="stage">
+    <div class="win big">
       <aside class="col">
-        <div class="lights"><i></i><i></i><i></i></div>
-        <div class="addr"><svg viewBox="0 0 16 16" width="11" height="11"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Search or enter address</div>
-        <div class="pins"><b style="--c:#e9e4ff">M</b><b style="--c:#ffe5d6">C</b><b style="--c:#dff3ea">N</b><b style="--c:#e2eeff">D</b></div>
-        <p class="lbl">Today</p>
-        <div class="tab on"><s style="--c:#f2c94c">W</s>The quiet web, explained</div>
-        <div class="tab"><s style="--c:#9aa7ff">G</s>Pull requests</div>
-        <div class="tab"><s style="--c:#ff8a65">R</s>r/windows</div>
-        <div class="tab"><s style="--c:#6fcf97">S</s>Weekend playlist</div>
-        <div class="tab dim"><s style="--c:#bdbdbd">V</s>Tech news<em>asleep</em></div>
-        <div class="tab dim"><s style="--c:#bdbdbd">Y</s>Cooking videos<em>asleep</em></div>
-        <div class="np"><span class="art"></span><span><b>Now playing</b>Weekend playlist</span><span class="pp"></span></div>
-        <div class="dots"><i class="on"></i><i></i><i></i></div>
+        <div class="addr"><i data-i="search"></i>fieldnotes.example</div>
+        <div class="pins">
+          <b style="--c:#ececec">M</b><b style="--c:#ececec">C</b><b style="--c:#ececec">N</b><b style="--c:#ececec">F</b>
+        </div>
+        <div class="tab on"><s>F</s>Slow software, a field guide</div>
+        <div class="tab"><s>G</s>seek · Pull requests</div>
+        <div class="tab"><s>W</s>Bauhaus · Wikipedia</div>
+        <div class="tab"><s>M</s>Maps</div>
+        <div class="tab"><s>R</s>Recipes for Sunday</div>
+        <div class="tab zz"><s>N</s>News<em>asleep</em></div>
+        <div class="tab zz"><s>D</s>Docs<em>asleep</em></div>
+        <div class="np"><span class="cover"></span><span class="np-t"><b>Weekend</b>Music · playing</span><i data-i="pause"></i></div>
+        <div class="spaces"><i class="on"></i><i></i><i></i></div>
       </aside>
       <div class="page">
-        <p class="kicker">Essay</p>
-        <h3>The quiet web, explained</h3>
-        <div class="lines"><i></i><i></i><i style="width:82%"></i></div>
-        <div class="img"></div>
-        <div class="lines"><i></i><i style="width:90%"></i><i></i><i style="width:55%"></i></div>
+        <div class="wc"><i></i><i></i><i></i></div>
+        <div class="site">
+          <div class="site-nav"><b>Field Notes</b><span>Essays</span><span>Tools</span><span>About</span></div>
+          <p class="site-k">Essay · 8 min</p>
+          <h2 class="site-h">Slow software,<br>a field guide</h2>
+          <p class="site-p">The best tools disappear while you use them. They open quickly, stay out of the way, and never ask for your attention twice.</p>
+          <div class="site-img"></div>
+          <div class="ln"><i></i><i></i><i style="width:70%"></i></div>
+        </div>
       </div>
     </div>
   </div>
 </section>
 
-<section id="features" class="features">
-  <p class="label">Features</p>
-  <h2>Everything a browser needs. <em>Nothing it doesn't.</em></h2>
+<!-- six features -->
+<section id="features" class="sec">
+  <p class="eyebrow rv">Features</p>
+  <h2 class="rv">The six you'll use every day.</h2>
+  <p class="lead rv">Each one is built in, so there's nothing to install and nothing to set up.</p>
 
-  <div class="tiles">
-    <article class="tile wide">
-      <div class="art t-fold"><div class="glass mini fold"><div class="mcol"><i></i><i></i><i></i><i></i></div><div class="mpage"><i></i><i></i><i></i></div></div></div>
-      <div class="txt"><h3>A column that folds</h3><p>Tabs live in a calm column on the left. Fold it away for the full page; it peeks back out when you need it.</p><kbd>Ctrl</kbd><kbd>S</kbd></div>
-    </article>
-    <article class="tile">
-      <div class="art t-split"><div class="glass mini split"><div class="pane"><i></i><i></i><i></i></div><span class="handle"></span><div class="pane"><i></i><i></i><i></i></div></div></div>
-      <div class="txt"><h3>Split view</h3><p>Two pages side by side in one window. Drag the middle to resize.</p><span class="hint">Right-click a tab</span></div>
-    </article>
-    <article class="tile">
-      <div class="art t-read"><div class="glass mini read"><p class="rk">Reading</p><p class="rh">On slowness</p><div class="rl"><i></i><i></i><i></i><i style="width:60%"></i></div></div></div>
-      <div class="txt"><h3>Reading mode</h3><p>Any article, without the clutter. Just text, set beautifully.</p><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>R</kbd></div>
-    </article>
-    <article class="tile">
-      <div class="art t-ext"><div class="glass mini ext">
-        <div class="row"><s style="--c:#175ddc">B</s><span>Bitwarden</span><u class="on"></u></div>
-        <div class="row"><s style="--c:#800000">u</s><span>uBlock Origin Lite</span><u class="on"></u></div>
-        <div class="row"><s style="--c:#444">D</s><span>Dark Reader</span><u></u></div>
-      </div></div>
-      <div class="txt"><h3>Chrome extensions</h3><p>Paste a Chrome Web Store link and the extension installs. Your favourites come with you.</p></div>
-    </article>
-    <article class="tile">
-      <div class="art t-hide"><div class="glass mini hide"><i></i><div class="target"><span>Hide</span></div><i></i><i style="width:70%"></i></div></div>
-      <div class="txt"><h3>Hide anything</h3><p>Pick any banner, popup or sidebar and it's gone. Seek remembers, per site.</p><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>H</kbd></div>
-    </article>
-    <article class="tile wide full">
-      <div class="art t-ads"><div class="glass mini ads"><div class="ad"><span>Ad</span></div><div class="mtext"><i></i><i></i><i style="width:75%"></i></div><div class="ad sm"><span>Tracker</span></div><span class="badge"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M8 1.5 13.5 3.5v4c0 3.2-2.3 5.8-5.5 7-3.2-1.2-5.5-3.8-5.5-7v-4z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Blocked</span></div></div>
-      <div class="txt"><h3>Ads blocked</h3><p>Ad and tracker blocking is built in and on from the first page. Nothing to install, and the lists update every week.</p><span class="hint">On by default</span></div>
-    </article>
+  <div class="six">
+    <figure class="card rv">
+      <div class="panel dots">
+        <span class="tag"><i data-i="fold"></i>A column that folds</span>
+        <div class="win sm fold"><div class="mcol"><b></b><b></b><b></b><b></b><b></b></div><div class="mpage"><p class="ser">Typography</p><div class="ln"><i></i><i></i><i style="width:60%"></i></div></div></div>
+      </div>
+      <figcaption><b>Fold the column</b> for the whole page with <kbd>Ctrl</kbd><kbd>S</kbd>.</figcaption>
+    </figure>
+    <figure class="card rv">
+      <div class="panel dots">
+        <span class="tag"><i data-i="split"></i>Split view</span>
+        <div class="win sm split"><div class="pane"><p class="ser">The article</p><div class="ln"><i></i><i></i><i></i></div></div><span class="grip"></span><div class="pane"><p class="ser">Notes</p><div class="ln"><i></i><i style="width:50%"></i></div></div></div>
+      </div>
+      <figcaption><b>Two pages side by side,</b> right-click any tab.</figcaption>
+    </figure>
+    <figure class="card rv">
+      <div class="panel dots">
+        <span class="tag"><i data-i="book"></i>Reading mode</span>
+        <div class="win sm read"><p class="ser big">Bauhaus</p><p class="src">en.wikipedia.org</p><div class="ln"><i></i><i></i><i></i><i style="width:55%"></i></div></div>
+      </div>
+      <figcaption><b>Just the article,</b> <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>R</kbd>.</figcaption>
+    </figure>
+    <figure class="card rv">
+      <div class="panel dots">
+        <span class="tag"><i data-i="puzzle"></i>Chrome extensions</span>
+        <div class="win sm ext">
+          <div class="row"><s style="--c:#1f5fd6">B</s><span>Bitwarden<em>Password manager</em></span><u class="on"></u></div>
+          <div class="row"><s style="--c:#7a0e0e">u</s><span>uBlock Origin Lite<em>Content blocker</em></span><u class="on"></u></div>
+          <div class="row"><s style="--c:#2b2b2b">D</s><span>Dark Reader<em>Dark pages</em></span><u></u></div>
+        </div>
+      </div>
+      <figcaption><b>Your extensions come along,</b> paste a Web Store link.</figcaption>
+    </figure>
+    <figure class="card rv">
+      <div class="panel dots">
+        <span class="tag"><i data-i="eyeoff"></i>Hide anything</span>
+        <div class="win sm hide"><div class="ln"><i style="width:40%"></i></div><div class="pick"><span>Cookie banner</span><b>Hide</b></div><div class="ln"><i></i><i></i><i style="width:70%"></i></div></div>
+      </div>
+      <figcaption><b>Point at it and it's gone,</b> for good. <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>H</kbd></figcaption>
+    </figure>
+    <figure class="card rv">
+      <div class="panel dots">
+        <span class="tag"><i data-i="shield"></i>Ads blocked</span>
+        <div class="win sm ads"><div class="ad">Ad</div><div class="ln"><i></i><i></i><i style="width:80%"></i></div><div class="ad">Tracker</div><span class="shield"><i data-i="shield"></i>Blocked</span></div>
+      </div>
+      <figcaption><b>No ads, no trackers,</b> from the very first page.</figcaption>
+    </figure>
   </div>
-
-  <ul class="more">
-    <li><b>Spaces</b> Work, school and home, each with its own tabs and colour.</li>
-    <li><b>Tabs that sleep</b> Idle tabs give their memory back. Music keeps playing.</li>
-    <li><b>Now playing</b> See and pause what's playing, right in the column.</li>
-    <li><b>Claude beside you</b> <kbd>Ctrl</kbd><kbd>J</kbd> opens Claude next to the page.</li>
-    <li><b>Bring it all</b> Bookmarks, history and passwords from Chrome, Edge, Brave or Firefox.</li>
-    <li><b>Passwords and cards</b> Filled for you, locked to your Windows account.</li>
-    <li><b>Make it yours</b> Light, dark or glass, any accent, your own search engine.</li>
-    <li><b>Updates itself</b> Quietly, in the background.</li>
-  </ul>
 </section>
 
-<section id="vergleich" class="compare">
-  <p class="label">Vergleich</p>
-  <h2>Seek, next to the browsers <em>you know.</em></h2>
-  <p class="sub">Measured on a real Windows PC, every browser with a fresh profile and the same sites. Shorter bars are better.</p>
+<!-- rest of the day -->
+<section id="rest" class="sec">
+  <p class="eyebrow rv">And more</p>
+  <h2 class="rv">The small things, done properly.</h2>
+  <p class="lead rv">Tap one to see it. The full list is underneath.</p>
 
-  <div id="bench" class="bench">
-    <div class="pending"><span class="dot"></span><div><b>The test is running.</b> Results appear here as soon as it's finished. No number on this page is guessed.</div></div>
+  <div class="duo rv">
+    <div class="picker" role="tablist">
+      <button class="on" data-p="play"><i data-i="music"></i><span><b>One thing plays at a time</b>Start a video and Spotify pauses. It comes back after.</span></button>
+      <button data-p="spaces"><i data-i="layers"></i><span><b>Spaces</b>Work, school and home, each with its own tabs and colour.</span></button>
+      <button data-p="claude"><i data-i="spark"></i><span><b>Claude beside the page</b><kbd>Ctrl</kbd><kbd>J</kbd> and Claude opens next to what you're reading.</span></button>
+      <button data-p="keys"><i data-i="key"></i><span><b>Passwords and cards</b>Filled in for you, locked to your Windows account.</span></button>
+      <button data-p="import"><i data-i="import"></i><span><b>Bring it all over</b>Bookmarks, history and passwords from Chrome and others.</span></button>
+      <button data-p="sleep"><i data-i="moon"></i><span><b>Tabs that sleep</b>Idle tabs give their memory back. Music keeps playing.</span></button>
+    </div>
+    <div class="show panel dots">
+      <div class="pv on" data-p="play">
+        <div class="win md col-only">
+          <div class="tab on"><s>Y</s>A video you started</div>
+          <div class="tab"><s>W</s>Something to read</div>
+          <div class="np wide"><span class="cover yt"></span><span class="np-t"><b>A video you started</b>YouTube · playing</span><i data-i="pause"></i></div>
+          <div class="np wide dim"><span class="cover"></span><span class="np-t"><b>Weekend</b>Spotify · paused by Seek</span><i data-i="play"></i></div>
+        </div>
+      </div>
+      <div class="pv" data-p="spaces">
+        <div class="win md col-only">
+          <div class="space-h"><span style="--c:#4c6ef5"></span>Work</div>
+          <div class="tab on"><s>G</s>seek · Pull requests</div>
+          <div class="tab"><s>C</s>Calendar</div>
+          <div class="tab"><s>D</s>Docs</div>
+          <div class="sp-list"><span class="on" style="--c:#4c6ef5">Work</span><span style="--c:#f08c00">School</span><span style="--c:#2f9e44">Home</span></div>
+        </div>
+      </div>
+      <div class="pv" data-p="claude">
+        <div class="win md split2"><div class="pane"><p class="ser">Bauhaus</p><div class="ln"><i></i><i></i><i></i><i style="width:60%"></i></div></div><div class="pane chat"><p class="q">Summarise this page</p><p class="a">The Bauhaus was a German art school, open from 1919 to 1933, that joined craft and fine art…</p></div></div>
+      </div>
+      <div class="pv" data-p="keys">
+        <div class="win md list">
+          <div class="row"><s>G</s><span>github.com<em>you@example.com</em></span><code>••••••••</code></div>
+          <div class="row"><s>A</s><span>amazon.de<em>Card · Visa •••• 4242</em></span><code>••••</code></div>
+          <div class="row"><s>S</s><span>spotify.com<em>Saved login</em></span><code>••••••</code></div>
+        </div>
+      </div>
+      <div class="pv" data-p="import">
+        <div class="win md list">
+          <div class="row"><s style="--c:#e8eaed">C</s><span>Chrome<em>Bookmarks, history, shortcuts</em></span><b class="ok">✓</b></div>
+          <div class="row"><s style="--c:#e8eaed">E</s><span>Edge<em>Bookmarks, history</em></span><b class="ok">✓</b></div>
+          <div class="row"><s style="--c:#e8eaed">F</s><span>Firefox<em>Bookmarks, history</em></span><b class="ok dim">○</b></div>
+        </div>
+      </div>
+      <div class="pv" data-p="sleep">
+        <div class="win md col-only">
+          <div class="tab on"><s>F</s>Field Notes</div>
+          <div class="tab"><s>S</s>Spotify<em>playing</em></div>
+          <div class="tab zz"><s>N</s>News<em>asleep</em></div>
+          <div class="tab zz"><s>R</s>Recipes<em>asleep</em></div>
+          <div class="tab zz"><s>M</s>Maps<em>asleep</em></div>
+        </div>
+      </div>
+    </div>
   </div>
-  <p class="bench-note" id="bench-note"></p>
 
-  <div class="table-wrap">
-    <table class="facts">
-      <thead><tr><th></th><th class="me">Seek</th><th>Chrome</th><th>Edge</th><th>Brave</th><th>Firefox</th></tr></thead>
+  <div class="all rv">
+    <ul class="grid" id="allgrid"></ul>
+    <button class="btn btn-soft btn-sm more" id="more"><span id="moretxt">Show <span id="morecount"></span> more</span><i data-i="down"></i></button>
+  </div>
+</section>
+
+<!-- make it yours -->
+<section id="yours" class="sec">
+  <p class="eyebrow rv">Make it yours</p>
+  <h2 class="rv">Light, dark, or see-through.</h2>
+  <p class="lead rv">Pick a look in the welcome tour, change it any time. Try it here.</p>
+  <div class="yours rv">
+    <div class="chips" id="chips">
+      <div class="chipset" data-k="theme"><button class="on" data-v="light">Light</button><button data-v="dark">Dark</button><button data-v="glass">Glass</button></div>
+      <div class="chipset" data-k="layout"><button class="on" data-v="side">Tabs on the side</button><button data-v="top">Tabs on top</button></div>
+      <div class="chipset swatches" data-k="accent"><button class="on" data-v="#4c6ef5" style="--c:#4c6ef5" aria-label="Blue"></button><button data-v="#e8590c" style="--c:#e8590c" aria-label="Orange"></button><button data-v="#2f9e44" style="--c:#2f9e44" aria-label="Green"></button><button data-v="#ae3ec9" style="--c:#ae3ec9" aria-label="Purple"></button><button data-v="#111111" style="--c:#111" aria-label="Black"></button></div>
+    </div>
+    <div class="panel dots tall">
+      <div class="win md demo" id="demo" data-theme="light" data-layout="side">
+        <aside class="col">
+          <div class="addr"><i data-i="search"></i>Search or enter address</div>
+          <div class="tab on"><s>F</s>Field Notes</div><div class="tab"><s>G</s>Pull requests</div><div class="tab"><s>W</s>Wikipedia</div>
+        </aside>
+        <div class="page"><p class="ser big">Make it yours</p><div class="ln"><i></i><i></i><i style="width:65%"></i></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Vergleich -->
+<section id="vergleich" class="sec">
+  <p class="eyebrow rv">Vergleich</p>
+  <h2 class="rv">Seek next to the others.</h2>
+  <p class="lead rv">What's built in, and what you'd have to add yourself.</p>
+  <div class="tbl rv">
+    <table>
+      <thead><tr><th></th><th class="me"><img src="favicon.png" alt="" width="16" height="16">Seek</th><th>Chrome</th><th>Edge</th><th>Brave</th><th>Firefox</th></tr></thead>
       <tbody>
-        <tr><th>Blocks ads out of the box</th><td class="me">●</td><td class="no">–</td><td class="no">–</td><td>●</td><td class="no">–</td></tr>
-        <tr><th>Open source</th><td class="me">●</td><td class="no">–</td><td class="no">–</td><td>●</td><td>●</td></tr>
-        <tr><th>No usage data sent by default</th><td class="me">●</td><td class="no">–</td><td class="no">–</td><td class="no">–</td><td class="no">–</td></tr>
+        <tr><th>Blocks ads out of the box</th><td class="me"><b class="y">Yes</b></td><td><b class="n">No</b></td><td><b class="n">No</b></td><td><b class="y">Yes</b></td><td><b class="n">No</b></td></tr>
+        <tr><th>Hide anything on a page</th><td class="me"><b class="y">Yes</b></td><td><b class="n">No</b></td><td><b class="n">No</b></td><td><b class="y">Yes</b></td><td><b class="n">No</b></td></tr>
+        <tr><th>Reading mode</th><td class="me"><b class="y">Yes</b></td><td><b class="p">Side panel</b></td><td><b class="y">Yes</b></td><td><b class="y">Yes</b></td><td><b class="y">Yes</b></td></tr>
+        <tr><th>Chrome extensions</th><td class="me"><b class="y">Yes</b></td><td><b class="y">Yes</b></td><td><b class="y">Yes</b></td><td><b class="y">Yes</b></td><td><b class="p">Own add-ons</b></td></tr>
+        <tr><th>Open source</th><td class="me"><b class="y">Yes</b></td><td><b class="n">No</b></td><td><b class="n">No</b></td><td><b class="y">Yes</b></td><td><b class="y">Yes</b></td></tr>
+        <tr><th>No usage data sent by default</th><td class="me"><b class="y">Yes</b></td><td><b class="n">No</b></td><td><b class="n">No</b></td><td><b class="n">No</b></td><td><b class="n">No</b></td></tr>
         <tr><th>AI assistant</th><td class="me">Claude</td><td>Gemini</td><td>Copilot</td><td>Leo</td><td>Your choice</td></tr>
         <tr><th>Engine</th><td class="me">Chromium</td><td>Chromium</td><td>Chromium</td><td>Chromium</td><td>Gecko</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="fine">As of November 2026. Seek runs on WebView2, the Chromium engine already built into Windows, so sites work just like in Chrome and Edge.</p>
+  <p class="note rv">As of November 2026. Seek runs on WebView2, the Chromium engine that's part of Windows, so sites work just like in Chrome and Edge.</p>
+
+  <h3 class="sub rv" id="measured">Measured</h3>
+  <p class="lead rv">On a real Windows PC, each browser with a fresh profile and the same sites. Shorter is better.</p>
+  <div id="bench" class="bench rv">
+    <div class="pending"><span class="pulse"></span><span><b>The test is running.</b> Results appear here when it's done. No number on this page is guessed.</span></div>
+  </div>
+  <p class="note" id="bench-note"></p>
 </section>
 
-<section id="download" class="download">
-  <div class="aura small" aria-hidden="true"><i></i><i></i></div>
-  <img src="logo.png" alt="" width="96" height="96">
-  <h2>Try Seek <em>today.</em></h2>
-  <a class="btn dl" href="https://github.com/Realdoy/seek/releases/latest">Download for Windows</a>
-  <p class="meta"><span class="js-version">Latest version</span> · <span class="js-size">3 MB</span> · No admin rights needed</p>
-  <ol class="steps">
-    <li><span>1</span>Open the file you downloaded.</li>
-    <li><span>2</span>If Windows shows “Windows protected your PC”, choose <b>More info</b>, then <b>Run anyway</b>. Seek is new, so Windows doesn't know it yet.</li>
-    <li><span>3</span>Bring your bookmarks and passwords over from Chrome and you're set.</li>
-  </ol>
+<!-- open source -->
+<section id="open" class="sec">
+  <div class="open rv">
+    <div>
+      <p class="eyebrow">Open source</p>
+      <h2>Every line is on GitHub.</h2>
+      <p class="lead">Seek is MIT licensed. Read the code, file an issue, or build it yourself. It updates itself from the releases below.</p>
+      <a class="btn btn-white btn-sm" href="https://github.com/Realdoy/seek"><i data-i="code"></i>Realdoy/seek</a>
+    </div>
+    <ul class="rels" id="rels"><li class="ph">Latest releases</li></ul>
+  </div>
+</section>
+
+<!-- end -->
+<section class="end">
+  <img class="rv" src="logo.png" alt="" width="72" height="72">
+  <h2 class="rv">Give it a day.</h2>
+  <p class="lead rv">Bring your bookmarks over in the welcome tour. If you miss your old browser, it's one click away.</p>
+  <div class="ctas rv"><a class="btn btn-ink dl" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="windows"></i>Download for Windows</a></div>
+  <p class="fine rv"><span class="js-version">Latest version</span> · <span class="js-size">3 MB</span> · No admin rights needed</p>
+  <p class="smart rv">Seek is new, so Windows may say “Windows protected your PC”. Choose <b>More info</b>, then <b>Run anyway</b>.</p>
 </section>
 
 </main>
 
 <footer>
-  <div class="foot-in">
-    <span class="brand"><img src="logo.png" alt="" width="20" height="20">Seek</span>
-    <span>Free and open source, MIT. Inspired by <a href="https://searchbrowser.app/">Search</a> for the Mac.</span>
-    <span><a href="https://github.com/Realdoy/seek">Source</a> · <a href="https://github.com/Realdoy/seek/releases">Releases</a></span>
-  </div>
+  <span class="brand"><img src="logo.png" alt="" width="18" height="18">Seek</span>
+  <span>MIT licensed. Inspired by <a href="https://searchbrowser.app/">Search</a> for the Mac.</span>
+  <span><a href="https://github.com/Realdoy/seek">GitHub</a> · <a href="https://github.com/Realdoy/seek/releases">Releases</a></span>
 </footer>
 
 <script src="app.js" defer></script>

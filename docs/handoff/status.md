@@ -30,9 +30,11 @@ _Last updated: 2026-11-30_
   is on. Not yet seen working inside the Claude app itself (needs Claude restarted).
 
 ## Website
-- Download site in `site/` (plain HTML/CSS/JS; light only, "liquid glass" look asked for by the owner
-  on 2026-11-30 after the first version looked "too AI"; Inter Tight + Instrument Serif; logo.png/favicon.png
-  made from assets/logo/seek-icon-1024.png), published by `.github/workflows/pages.yml` to
+- Download site in `site/` (plain HTML/CSS/JS). Third version (2026-11-30): white, ink and a grey dot grid,
+  small Inter type, drawn product UI, quiet scroll motion; the owner's references were searchbrowser.app,
+  apple.com and nothing.tech (keep Seek's own wording and look, don't copy theirs). Interactive bits: feature
+  picker, "Make it yours" theme demo, full feature list (ALL in app.js), latest releases from GitHub's API.
+  logo.png/favicon.png come from assets/logo/seek-icon-1024.png, published by `.github/workflows/pages.yml` to
   https://realdoy.github.io/seek/ on every push to main that touches site/ or bench/.
 - Download button asks GitHub's API for the latest release's `-setup.exe` (falls back to the releases page).
 - "Vergleich" section draws bars from `bench/results.json` (copied in at deploy, raw main as fallback).

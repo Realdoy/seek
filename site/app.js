@@ -1,92 +1,224 @@
-// Fills in the latest installer link and the measured comparison.
-// No numbers are written into this page: they come from bench/results.json.
+// Seek's site: icons, quiet motion, the little demos, the latest release,
+// and the measured comparison. No numbers are written into the page: they
+// come from GitHub's API and bench/results.json.
 const REPO = "Realdoy/seek";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-// ---- download button ----
-if (!/Windows/i.test(navigator.userAgent)) document.querySelector(".notwin").hidden = false;
+// ---- icons (24px grid, stroked) ----
+const P = {
+  download: "M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14",
+  arrow: "M5 12h14m-5-5 5 5-5 5",
+  down: "m6 9 6 6 6-6",
+  windows: "M3 5.5 10.5 4.4v7.1H3zm8.5-1.2L21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zm8.5 0H21V21l-9.5-1.3z",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 2-4-4",
+  pause: "M9 6v12M15 6v12", play: "M8 5.5v13l10-6.5z",
+  fold: "M4 5h16v14H4zM9 5v14M6 8.5h1M6 11h1",
+  split: "M4 5h16v14H4zM12 5v14",
+  book: "M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5zM12 6v13.5",
+  puzzle: "M9 4h3a2 2 0 1 1 4 0h3v5a2 2 0 1 1 0 4v6h-5a2 2 0 1 0-4 0H5v-5a2 2 0 1 0 0-4V4z",
+  eyeoff: "M3 3l18 18M10.6 6.1A9.7 9.7 0 0 1 12 6c5 0 8.5 4.5 9.5 6a17 17 0 0 1-2.6 3.3M6.6 6.6C4.5 8 3.1 10 2.5 12c1 1.5 4.5 6 9.5 6 1.7 0 3.2-.5 4.5-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2",
+  shield: "M12 3 19.5 6v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z",
+  music: "M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
+  layers: "m12 3 9 5-9 5-9-5zm-9 9 9 5 9-5M3 16l9 5 9-5",
+  spark: "M12 3c.6 4.5 2.5 7.4 7 9-4.5 1.6-6.4 4.5-7 9-.6-4.5-2.5-7.4-7-9 4.5-1.6 6.4-4.5 7-9z",
+  key: "M15 9.5a5.5 5.5 0 1 1-1.6-3.9M15 9.5a1 1 0 1 1-2 0M13.4 13.4 21 21m-4-4 2-2",
+  import: "M12 3v12m0 0-4-4m4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4",
+  moon: "M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z",
+  code: "m9 8-5 4 5 4m6-8 5 4-5 4",
+  command: "M9 9V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V9z",
+  pin: "M12 16v5M8 3h8l-1 6 3 3v2H6v-2l3-3z",
+  pip: "M3 5h18v14H3zm9 6h7v6h-7z",
+  mute: "M4 9h4l5-4v14l-5-4H4zm13 0 4 6m0-6-4 6",
+  mask: "M3 10c3-1 6-1 9 0 3-1 6-1 9 0-.5 4-3 6-6 6-1.5 0-2.5-1-3-2-.5 1-1.5 2-3 2-3 0-5.5-2-6-6z",
+  brush: "M4 20c3 0 5-2 5-4.5a2.5 2.5 0 0 0-5 0V20zm4.5-6.5L19 3l2 2-10.5 10.5",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-13v4l3 2",
+  bookmark: "M6 3h12v18l-6-4-6 4z",
+  card: "M3 6h18v12H3zm0 4h18M7 15h3",
+  tiles: "M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z",
+  check: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm-4-9 3 3 5-6",
+  lock: "M6 11h12v10H6zm3 0V8a3 3 0 0 1 6 0v3",
+  refresh: "M20 11a8 8 0 0 0-14.5-4.5L4 8m0-5v5h5M4 13a8 8 0 0 0 14.5 4.5L20 16m0 5v-5h-5",
+  palette: "M12 3a9 9 0 0 0 0 18c1.5 0 2-1 2-2s-1-2 0-3 4 0 5-1 2-2 2-4c0-4.5-4-8-9-8zM7.5 11h.01M10 7h.01M15 7h.01",
+  type: "M5 6V4h14v2M12 4v16m-3 0h6",
+  globe: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18",
+  contrast: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-18v18",
+  restore: "M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5",
+  coffee: "M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zm12 1h2a2 2 0 0 1 0 4h-2M8 3v3m4-3v3",
+  copy: "M8 8h12v12H8zM16 8V4H4v12h4",
+  mouse: "M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6zm0 3v3",
+  wand: "M4 20 15 9m2-5v2m0 4v2m-4-6h2m4 0h2M19.5 6.5l-1 1",
+  folder: "M3 6h6l2 2h10v11H3z",
+  mic: "M9 11V6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zm-3 0a6 6 0 0 0 12 0m-6 6v4",
+  sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0-15v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
+  zap: "M13 3 4 14h7l-1 7 9-11h-7z",
+  history: "M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l3 2",
+  window: "M3 5h18v14H3zm0 4h18",
+};
+const svg = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n] || ""}"/></svg>`;
+const paintIcons = (root = document) => $$("i[data-i]", root).forEach(el => el.outerHTML = svg(el.dataset.i));
 
-fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
+// ---- everything else ----
+const ALL = [
+  ["command", "Command bar", "Search, tabs, history and every action. Ctrl T"],
+  ["search", "Find a tab", "Jump to any open tab by name. Ctrl K"],
+  ["mouse", "Middle-click closes", "Click a tab with the wheel and it's gone"],
+  ["pin", "Pinned sites", "Your favourites as tiles above the tabs"],
+  ["window", "Tabs on top", "Prefer a strip? Ctrl Shift S switches"],
+  ["tiles", "New-tab shortcuts", "Tiles like Chrome's, brought over from it"],
+  ["music", "Music tab", "Spotify, Apple Music or YouTube Music, kept awake"],
+  ["pip", "Picture in picture", "Videos float above your other windows"],
+  ["mute", "Mute a tab", "Ctrl Shift M, or click the speaker"],
+  ["mask", "Private tabs", "Nothing kept after you close them"],
+  ["brush", "Your own style for a site", "A few lines of CSS, kept for that site"],
+  ["contrast", "Dark pages", "Dark mode for sites that don't have one"],
+  ["history", "History", "Searchable, and yours alone"],
+  ["bookmark", "Bookmarks", "Ctrl D, with folders and import"],
+  ["card", "Saved cards", "Filled in only when you pick one, never the CVV"],
+  ["download", "Downloads", "Progress in the column, a page for the rest"],
+  ["mic", "Site permissions", "Camera, mic and location, asked once per site"],
+  ["check", "Default browser", "Set up in the welcome tour"],
+  ["wand", "Welcome tour", "Look, layout, import and default browser in a minute"],
+  ["refresh", "Updates itself", "Quietly, in the background"],
+  ["spark", "Claude can drive", "Let the Claude app read and use your tabs, if you want"],
+  ["sun", "Light, dark or Windows", "Follows your Windows setting if you like"],
+  ["palette", "Accent colour", "Any colour, and each space can have its own"],
+  ["layers", "Glass", "A see-through window on Windows 11"],
+  ["type", "Fonts and density", "Roomy or compact, round or square corners"],
+  ["globe", "Your search engine", "Any engine, or your own"],
+  ["lock", "HTTPS first", "Upgrades to a secure connection when it can"],
+  ["restore", "Picks up where you left off", "Your tabs come back after a restart"],
+  ["moon", "How fast tabs sleep", "Sooner, normal, later or never"],
+  ["coffee", "Keep a tab awake", "For chats and dashboards"],
+  ["copy", "Copy address", "Ctrl Shift C"],
+  ["history", "Reopen a closed tab", "Ctrl Shift T"],
+  ["folder", "Ask where to save", "Or straight to Downloads"],
+  ["zap", "Small and fast", "Uses the engine already in Windows"],
+];
+(function buildAll() {
+  const shown = 12;
+  $("#allgrid").innerHTML = ALL.map(([i, t, d], n) =>
+    `<li class="${n >= shown ? "extra" : ""}"><span class="ic">${svg(i)}</span><span><b>${esc(t)}</b>${esc(d)}</span></li>`).join("");
+  $("#morecount").textContent = ALL.length - shown;
+  $("#more").addEventListener("click", () => {
+    const box = $(".all"); box.classList.toggle("open");
+    $("#moretxt").innerHTML = box.classList.contains("open") ? "Show fewer" : `Show ${ALL.length - shown} more`;
+  });
+})();
+paintIcons();
+
+// ---- motion ----
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }),
+  { rootMargin: "0px 0px -8% 0px" });
+$$(".rv").forEach(el => io.observe(el));
+
+const nav = $(".nav"), win = $(".win.big");
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let ticking = false;
+function onScroll() {
+  ticking = false;
+  nav.classList.toggle("scrolled", scrollY > 8);
+  if (still || !win) return;
+  const r = $("#stage").getBoundingClientRect();
+  const t = Math.min(1, Math.max(0, 1 - (r.top - 80) / (innerHeight * .7)));
+  win.style.transform = `perspective(1600px) rotateX(${(1 - t) * 7}deg) scale(${.94 + t * .06})`;
+}
+addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+onScroll();
+
+// fold demo: folds by itself when on screen (hover does it too)
+const fold = $(".fold");
+if (fold && !still) {
+  let timer;
+  new IntersectionObserver(([e]) => {
+    clearInterval(timer);
+    if (e.isIntersecting) timer = setInterval(() => fold.classList.toggle("folded"), 2600);
+  }).observe(fold);
+}
+
+// ---- "rest of the day" picker ----
+$$(".picker button").forEach(b => b.addEventListener("click", () => {
+  $$(".picker button").forEach(x => x.classList.toggle("on", x === b));
+  $$(".pv").forEach(v => v.classList.toggle("on", v.dataset.p === b.dataset.p));
+}));
+
+// ---- make it yours ----
+const demo = $("#demo");
+$$(".chipset").forEach(set => set.addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  $$("button", set).forEach(x => x.classList.toggle("on", x === b));
+  const k = set.dataset.k, v = b.dataset.v;
+  if (k === "accent") { demo.style.setProperty("--acc", v); $("#yours .panel").style.setProperty("--acc", v); }
+  else demo.dataset[k] = v;
+}));
+
+// ---- download button + releases ----
+if (!/Windows/i.test(navigator.userAgent)) $$(".fine").forEach(f => f.insertAdjacentHTML("beforeend", " · Made for Windows PCs"));
+fetch(`https://api.github.com/repos/${REPO}/releases?per_page=5`)
   .then(r => r.ok ? r.json() : Promise.reject())
-  .then(rel => {
-    const exe = rel.assets.find(a => /-setup\.exe$/i.test(a.name));
-    if (!exe) return;
-    document.querySelectorAll("a.dl").forEach(a => a.href = exe.browser_download_url);
-    const v = "Version " + rel.tag_name.replace(/^v/, "");
-    const mb = (exe.size / 1048576).toFixed(1) + " MB";
-    document.querySelectorAll(".js-version").forEach(e => e.textContent = v);
-    document.querySelectorAll(".js-size").forEach(e => e.textContent = mb);
+  .then(list => {
+    list = list.filter(r => !r.draft && !r.prerelease);
+    if (!list.length) return;
+    const rel = list[0], exe = rel.assets.find(a => /-setup\.exe$/i.test(a.name));
+    if (exe) {
+      $$("a.dl").forEach(a => a.href = exe.browser_download_url);
+      $$(".js-size").forEach(e => e.textContent = (exe.size / 1048576).toFixed(1) + " MB");
+    }
+    $$(".js-version").forEach(e => e.textContent = "Version " + rel.tag_name.replace(/^v/, ""));
+    const fmt = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    $("#rels").innerHTML = list.slice(0, 4).map(r => {
+      const first = (r.body || "").split("\n").map(s => s.replace(/^[-*#\s]+/, "").trim()).find(Boolean) || r.name || "";
+      return `<li><b>${esc(r.tag_name)}</b><span>${esc(first.slice(0, 90))}</span><span class="d">${fmt(r.published_at)}</span></li>`;
+    }).join("");
   })
-  .catch(() => {}); // the links already point at the latest release page
+  .catch(() => { $("#rels").innerHTML = `<li class="ph"><a href="https://github.com/${REPO}/releases">See all releases on GitHub</a></li>`; });
 
-// ---- Vergleich ----
+// ---- measured comparison ----
 const METRICS = {
   installer_mb:             ["Download size", "The installer you download.", "mb"],
   disk_mb:                  ["Space on disk", "After installing.", "mb"],
   ram_idle_mb:              ["Memory, just opened", "One empty tab.", "mb"],
   ram_5tabs_mb:             ["Memory with 5 sites", "Five popular sites open.", "mb"],
   ram_10tabs_mb:            ["Memory with 10 sites", "Ten popular sites open.", "mb"],
-  ram_10tabs_after_6min_mb: ["10 sites, 6 minutes later", "Time for tabs you aren't using to sleep.", "mb"],
+  ram_10tabs_after_6min_mb: ["10 sites, 6 minutes later", "Time for idle tabs to sleep.", "mb"],
   cpu_idle_10tabs_pct:      ["CPU while idle", "Ten sites open, nobody touching the PC.", "pct"],
   startup_ms:               ["Time to start", "From click to a usable window.", "ms"],
 };
 const ORDER = ["Seek", "Chrome", "Edge", "Brave", "Firefox"];
-
-function num(v) {
-  if (typeof v === "number") return v;
-  if (v && typeof v === "object") for (const k of ["median", "mean", "avg", "value"]) if (typeof v[k] === "number") return v[k];
-  return null;
-}
-function fmt(v, unit) {
-  if (unit === "mb") return v >= 1000 ? (v / 1024).toFixed(2) + " GB" : (v < 10 ? v.toFixed(1) : Math.round(v)) + " MB";
-  if (unit === "ms") return v >= 1000 ? (v / 1000).toFixed(1) + " s" : Math.round(v) + " ms";
-  if (unit === "pct") return v.toFixed(1) + " %";
+const num = v => typeof v === "number" ? v : (v && typeof v === "object" ? ["median", "mean", "avg", "value"].map(k => v[k]).find(x => typeof x === "number") ?? null : null);
+function fmtv(v, u) {
+  if (u === "mb") return v >= 1000 ? (v / 1024).toFixed(2) + " GB" : (v < 10 ? v.toFixed(1) : Math.round(v)) + " MB";
+  if (u === "ms") return v >= 1000 ? (v / 1000).toFixed(1) + " s" : Math.round(v) + " ms";
+  if (u === "pct") return v.toFixed(1) + " %";
   return String(Math.round(v * 10) / 10);
 }
-function label(key) {
-  return key.replace(/_/g, " ").replace(/\b(mb|ms|pct)\b/, "").trim().replace(/^./, c => c.toUpperCase());
-}
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-
 function render(data) {
   const list = (data.browsers || []).filter(b => b && b.name);
   if (!list.length) return;
   const names = [...ORDER.filter(n => list.some(b => b.name === n)), ...list.map(b => b.name).filter(n => !ORDER.includes(n))];
   const by = Object.fromEntries(list.map(b => [b.name, b]));
-
-  // known metrics first, then any other numeric field the test added
   const keys = Object.keys(METRICS).filter(k => list.some(b => num(b[k]) !== null));
   for (const b of list) for (const k of Object.keys(b))
-    if (!keys.includes(k) && k !== "version" && /_(mb|ms|pct)$/.test(k) && num(b[k]) !== null) keys.push(k);
+    if (!keys.includes(k) && /_(mb|ms|pct)$/.test(k) && num(b[k]) !== null) keys.push(k);
   if (!keys.length) return;
-
-  const html = keys.map(k => {
-    const [title, hint, unit] = METRICS[k] || [label(k), "", k.match(/_(mb|ms|pct)$/)[1]];
+  $("#bench").innerHTML = keys.map(k => {
+    const [title, hint, unit] = METRICS[k] || [k.replace(/_(mb|ms|pct)$/, "").replace(/_/g, " ").replace(/^./, c => c.toUpperCase()), "", k.match(/_(mb|ms|pct)$/)[1]];
     const vals = names.map(n => [n, num(by[n][k])]);
     const max = Math.max(...vals.map(([, v]) => v ?? 0)) || 1;
     vals.sort((a, b) => (a[1] ?? Infinity) - (b[1] ?? Infinity));
-    const rows = vals.map(([n, v]) => `
-      <div class="bar${n === "Seek" ? " me" : ""}${v === null ? " none" : ""}">
-        <span>${esc(n)}</span>
-        <span class="track"><span class="fill" style="width:${v === null ? 0 : Math.max(2, v / max * 100)}%"></span></span>
-        <span class="v">${v === null ? "not measured" : fmt(v, unit)}</span>
-      </div>`).join("");
-    return `<div class="metric"><h3>${esc(title)}</h3><p class="hint">${esc(hint)}</p>${rows}</div>`;
+    return `<div class="metric"><h3>${esc(title)}</h3><p class="hint">${esc(hint)}</p>${vals.map(([n, v]) => `
+      <div class="bar${n === "Seek" ? " me" : ""}"><span>${esc(n)}</span>
+      <span class="track"><span class="fill" style="width:${v === null ? 0 : Math.max(2, v / max * 100)}%"></span></span>
+      <span class="v">${v === null ? "not measured" : fmtv(v, unit)}</span></div>`).join("")}</div>`;
   }).join("");
-  document.getElementById("bench").innerHTML = html;
-
   const versions = names.map(n => by[n].version ? `${n} ${by[n].version}` : null).filter(Boolean).join(", ");
-  const bits = [
-    data.measured && `Measured ${data.measured}`,
-    data.machine && `on ${data.machine}`,
-  ].filter(Boolean).join(" ");
-  document.getElementById("bench-note").innerHTML =
-    [bits && esc(bits) + ".", versions && esc(versions) + ".", data.notes && esc(data.notes),
-     `<a href="https://github.com/${REPO}/tree/main/bench">How it was measured</a>`].filter(Boolean).join(" ");
+  const bits = [data.measured && `Measured ${data.measured}`, data.machine && `on ${data.machine}`].filter(Boolean).join(" ");
+  $("#bench-note").innerHTML = [bits && esc(bits) + ".", versions && esc(versions) + ".", data.notes && esc(data.notes),
+    `<a href="https://github.com/${REPO}/tree/main/bench"><u>How it was measured</u></a>`].filter(Boolean).join(" ");
 }
-
-// The copy deployed with the site first, then the live file on main.
 fetch("results.json", { cache: "no-cache" })
   .then(r => r.ok ? r.json() : Promise.reject())
   .catch(() => fetch(`https://raw.githubusercontent.com/${REPO}/main/bench/results.json`).then(r => r.ok ? r.json() : Promise.reject()))
   .then(render)
-  .catch(() => {}); // keep the "measurements are running" note
+  .catch(() => {});
