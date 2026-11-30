@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-11-29 (evening)_
+_Last updated: 2026-11-30_
 
 ## Works on the owner's PC (tested)
 - Builds with no changes needed beyond the rustls fix; seek.exe 7.1 MB.
@@ -28,6 +28,14 @@ _Last updated: 2026-11-29 (evening)_
   screenshot (~50 KB JPEG), close_tab all work; requests with no/wrong token or an Origin
   header get 403. Registered in the Claude desktop app's config; "Let Claude control Seek"
   is on. Not yet seen working inside the Claude app itself (needs Claude restarted).
+
+## Website
+- Download site in `site/` (plain HTML/CSS/JS), published by `.github/workflows/pages.yml` to
+  https://realdoy.github.io/seek/ on every push to main that touches site/ or bench/.
+- Download button asks GitHub's API for the latest release's `-setup.exe` (falls back to the releases page).
+- "Vergleich" section draws bars from `bench/results.json` (copied in at deploy, raw main as fallback).
+  Shows a "measurements are running" note until that file exists. Never put numbers in the HTML by hand.
+  Feature table (ad blocking, open source, usage data, AI assistant, engine) is hand-written: keep it factual.
 
 ## Measurements (owner's PC)
 - One YouTube tab: ~640 MB total (YouTube ~280 MB, GPU ~290 MB, Seek app ~25 MB, WebView2 browser ~48 MB).

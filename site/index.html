@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seek: the quiet browser for Windows</title>
+<meta name="description" content="Seek is a small, fast browser for Windows with a column of tabs, built-in ad blocking and tabs that sleep. A 3 MB download, free and open source.">
+<meta property="og:title" content="Seek: the quiet browser for Windows">
+<meta property="og:description" content="A column of tabs, built-in ad blocking, tabs that sleep. A 3 MB download, free and open source.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="#top"><img src="icon.svg" alt="" width="28" height="28">Seek</a>
+  <nav>
+    <a href="#features">Features</a>
+    <a href="#vergleich">Vergleich</a>
+    <a href="https://github.com/Realdoy/seek">GitHub</a>
+    <a class="btn btn-small dl" href="https://github.com/Realdoy/seek/releases/latest">Download</a>
+  </nav>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="hero-text">
+    <p class="eyebrow">For Windows 10 and 11</p>
+    <h1>The quiet browser.</h1>
+    <p class="lede">A column of tabs on the left, the page on the right, and very little else.
+      Seek blocks ads on its own, puts tabs you aren't using to sleep, and is a
+      <strong class="js-size">3 MB</strong> download.</p>
+    <div class="cta">
+      <a class="btn dl" href="https://github.com/Realdoy/seek/releases/latest">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Download for Windows
+      </a>
+      <p class="meta"><span class="js-version">Latest version</span> · free and open source · updates itself</p>
+      <p class="meta notwin" hidden>Seek runs on Windows only. Open this page on your PC to install it.</p>
+    </div>
+  </div>
+
+  <div class="shot" aria-hidden="true">
+    <div class="win">
+      <aside class="col">
+        <div class="lights"><i></i><i></i><i></i></div>
+        <div class="field">seek or type an address</div>
+        <div class="pins"><b></b><b></b><b></b><b></b></div>
+        <div class="tab on"><s style="--c:#ff4e45"></s>YouTube</div>
+        <div class="tab"><s style="--c:#7c8cff"></s>GitHub</div>
+        <div class="tab"><s style="--c:#e8e8ea"></s>Wikipedia</div>
+        <div class="tab sleep"><s style="--c:#ff6a2b"></s>Reddit <em>asleep</em></div>
+        <div class="tab sleep"><s style="--c:#41c48b"></s>The Verge <em>asleep</em></div>
+        <div class="spaces"><i class="on"></i><i></i><i></i></div>
+      </aside>
+      <div class="page">
+        <div class="ph-hero"></div>
+        <div class="ph-row"><i></i><i></i><i></i></div>
+        <div class="ph-lines"><i></i><i></i><i style="width:60%"></i></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features" class="features">
+  <h2>Everything you use, nothing you don't.</h2>
+  <p class="sub">Seek is built to be a main browser, not a toy: bring your passwords and bookmarks over from Chrome and keep going.</p>
+  <div class="grid">
+    <article><h3>A column of tabs</h3><p>Tabs stack on the left with their full names. Pin sites as tiles, fold the column away with Ctrl+S, or switch to a tab strip on top.</p></article>
+    <article><h3>Tabs that sleep</h3><p>Tabs you aren't looking at are lowered, then frozen, then put to sleep, and give their memory back. Playing and pinned tabs are left alone.</p></article>
+    <article><h3>No ads, no trackers</h3><p>Ad and tracker blocking is built in (EasyList and EasyPrivacy, updated every week). Nothing to install.</p></article>
+    <article><h3>Spaces</h3><p>Keep work, school and fun apart: separate sets of tabs, each with its own name, emoji and colour.</p></article>
+    <article><h3>Split view</h3><p>Two pages side by side in one window. Drag the handle to resize.</p></article>
+    <article><h3>Claude beside every page</h3><p>Press Ctrl+J and Claude opens next to the page you're on. Claude can also read and control Seek's tabs if you let it.</p></article>
+    <article><h3>Bring everything over</h3><p>Import bookmarks, history, passwords and new-tab shortcuts from Chrome, Edge, Brave, Firefox, Opera or Vivaldi.</p></article>
+    <article><h3>Passwords and cards</h3><p>Saved and filled for you, encrypted with your Windows account. Card numbers only go in when you pick one, and the CVV is never stored.</p></article>
+    <article><h3>Chrome extensions</h3><p>Add extensions from the Chrome Web Store by pasting their link, like Bitwarden or uBlock Origin Lite.</p></article>
+    <article><h3>Reader and picture in picture</h3><p>A clean reading view for any article, and videos that float above your other windows.</p></article>
+    <article><h3>Make it yours</h3><p>Light, dark or Mica glass, any accent colour, density, corners, fonts, your own search engine, custom CSS per site, and hide anything on a page.</p></article>
+    <article><h3>Always up to date</h3><p>Seek updates itself quietly in the background. Downloads, site permissions and history work the way you expect.</p></article>
+  </div>
+</section>
+
+<section id="vergleich" class="compare">
+  <p class="eyebrow">Vergleich</p>
+  <h2>Seek next to Chrome, Edge, Brave and Firefox.</h2>
+  <p class="sub">Measured on a real Windows PC, each browser with a fresh profile and the same sites. Lower is better.</p>
+
+  <div id="bench" class="bench">
+    <div class="pending">
+      <span class="dot"></span>
+      <div><strong>Measurements are running right now.</strong>
+      <p>The numbers show up here as soon as the test on a real PC has finished. Nothing on this page is guessed.</p></div>
+    </div>
+  </div>
+  <p class="bench-note" id="bench-note"></p>
+
+  <div class="table-wrap">
+    <table class="facts">
+      <thead><tr><th></th><th class="me">Seek</th><th>Chrome</th><th>Edge</th><th>Brave</th><th>Firefox</th></tr></thead>
+      <tbody>
+        <tr><th>Blocks ads out of the box</th><td class="me y">Yes</td><td class="n">No</td><td class="n">No</td><td class="y">Yes</td><td class="n">No</td></tr>
+        <tr><th>Open source</th><td class="me y">Yes</td><td class="n">No</td><td class="n">No</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+        <tr><th>Sends usage data by default</th><td class="me y">No</td><td class="n">Yes</td><td class="n">Yes</td><td class="n">Yes</td><td class="n">Yes</td></tr>
+        <tr><th>AI assistant</th><td class="me">Claude</td><td>Gemini</td><td>Copilot</td><td>Leo</td><td>Choice of chatbots</td></tr>
+        <tr><th>Engine</th><td class="me">Chromium (WebView2)</td><td>Chromium</td><td>Chromium</td><td>Chromium</td><td>Gecko</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="fine">Feature facts as of November 2026. Seek uses the WebView2 engine that is already part of Windows, so sites work just like in Edge and Chrome.</p>
+</section>
+
+<section id="download" class="download">
+  <img src="icon.svg" alt="" width="88" height="88">
+  <h2>Get Seek.</h2>
+  <a class="btn dl" href="https://github.com/Realdoy/seek/releases/latest">Download for Windows</a>
+  <p class="meta"><span class="js-version">Latest version</span> · <span class="js-size">3 MB</span> · no admin rights needed</p>
+  <ol class="steps">
+    <li><b>1</b><span>Open the file you downloaded.</span></li>
+    <li><b>2</b><span>If Windows says “Windows protected your PC”, click <em>More info</em>, then <em>Run anyway</em>. Seek is new, so Windows doesn't know it yet.</span></li>
+    <li><b>3</b><span>Seek opens. Bring over your Chrome bookmarks and passwords in Settings › Import.</span></li>
+  </ol>
+</section>
+
+</main>
+
+<footer>
+  <p>Seek is free and open source (MIT). Inspired by <a href="https://github.com/driceroland/Search">Search</a> for the Mac.</p>
+  <p><a href="https://github.com/Realdoy/seek">Source code</a> · <a href="https://github.com/Realdoy/seek/releases">All versions</a></p>
+</footer>
+
+<script src="app.js" defer></script>
+</body>
+</html>

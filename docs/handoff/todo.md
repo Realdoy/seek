@@ -1,6 +1,8 @@
 # To do
 
 ## Now
+- [ ] Website: once bench/results.json is on main, check the Vergleich section on realdoy.github.io/seek.
+- [ ] Installer isn't Authenticode-signed, so SmartScreen warns on first run (the site explains "More info › Run anyway").
 - [ ] Add repo secrets TAURI_SIGNING_PRIVATE_KEY (contents of %USERPROFILE%\.seek-keys\seek-updater.key
       on the owner's PC) and TAURI_SIGNING_PRIVATE_KEY_PASSWORD (password.txt there) so the
       GitHub Actions release workflow can build releases. Setting secrets from the Claude session

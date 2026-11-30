@@ -59,3 +59,7 @@
   The first PNG/ICO render (1e1cb57) came out almost empty; re-rendered on the owner's PC with
   headless Chrome (512 px PNG) and downscaled; icon.ico holds PNG frames 16–256. Changing only
   icon files doesn't make cargo rebuild seek.exe: touch build.rs, then run install.ps1.
+- **Website**: static site in `site/`, GitHub Pages via Actions (repo is public, so free). No framework,
+  no build step. Benchmarks only ever come from bench/results.json (schema: measured, machine, notes,
+  browsers[{name, version, installer_mb, disk_mb, ram_idle_mb, ram_5tabs_mb, startup_ms, ...}];
+  any other `*_mb`/`*_ms`/`*_pct` field gets its own chart automatically).
