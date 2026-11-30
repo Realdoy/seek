@@ -55,7 +55,7 @@
 - **Spaces share cookies** (Tauri doesn't expose per-space WebView2 profiles). Private
   tabs use incognito.
 - Repo: github.com/Realdoy/seek, push straight to `main`, commits authored as Realdoy.
-- **App icon**: "Column" design picked by the owner (2026-11-29): dark squircle, tab column + teal-to-indigo page with a magnifier. Source `src-tauri/icons/icon.svg`; PNG/ICO sizes rendered from it.
+- **App icon / logo**: the owner's own logo (2026-11-30): white arrow on a near-black rounded square. Original in `assets/logo/seek-logo-original.png`, cleaned 1024 px icon in `assets/logo/seek-icon-1024.png`; app icons in `src-tauri/icons` are made from it (replaced the earlier "Column" icon).
   The first PNG/ICO render (1e1cb57) came out almost empty; re-rendered on the owner's PC with
   headless Chrome (512 px PNG) and downscaled; icon.ico holds PNG frames 16–256. Changing only
   icon files doesn't make cargo rebuild seek.exe: touch build.rs, then run install.ps1.
