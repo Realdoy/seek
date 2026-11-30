@@ -15,6 +15,7 @@ const READABILITY_JS: &str = include_str!("../scripts/Readability.js");
 const READER_JS: &str = include_str!("../scripts/reader.js");
 const PIP_JS: &str = include_str!("../scripts/pip.js");
 pub const FILL_JS: &str = include_str!("../scripts/fill.js");
+pub const MEDIA_JS: &str = include_str!("../scripts/media.js");
 
 #[derive(Debug, Clone, Copy)]
 pub enum Nav {
@@ -735,6 +736,19 @@ mod imp {
                         if let Some(update) = crate::passwords::offer(id, &host, user, pass) {
                             let _ = tauri::Emitter::emit_to(&app_msg, "ui", "pwsave", serde_json::json!({ "tabId": id, "host": host, "user": user, "update": update }));
                         }
+                        return Ok(());
+                    }
+                    // "Now playing": what the page plays, for the card in the column.
+                    if v["seek"] == "media" {
+                        let s = |k: &str| v[k].as_str().unwrap_or("").chars().take(200).collect::<String>();
+                        let media = crate::tab::Media {
+                            title: s("title"),
+                            artist: s("artist"),
+                            actions: v["actions"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).take(12).collect()).unwrap_or_default(),
+                            state: match v["state"].as_str() { Some("playing") => "playing", Some("paused") => "paused", _ => "" }.to_string(),
+                        };
+                        let app = app_msg.clone();
+                        tauri::async_runtime::spawn(async move { browser::update_tab(&app, id, |t| t.media = media) });
                         return Ok(());
                     }
                     // The page has card fields: Seek's interface offers saved cards.

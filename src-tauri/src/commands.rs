@@ -55,6 +55,9 @@ pub async fn open_settings_window(app: AppHandle, panel: Option<String>, section
         .min_inner_size(640.0, 460.0)
         .inner_size(if place.w > 300.0 { place.w } else { 980.0 }, if place.h > 300.0 { place.h } else { 700.0 });
     b = if place.w > 300.0 { b.position(place.x, place.y) } else { b.center() };
+    if let Some(dir) = crate::bench::webview_dir() {
+        b = b.data_directory(dir);
+    }
     let w = b.build().map_err(|e| e.to_string())?;
     let win = w.clone();
     w.on_window_event(move |e| {
@@ -67,6 +70,19 @@ pub async fn open_settings_window(app: AppHandle, panel: Option<String>, section
         }
     });
     Ok(())
+}
+
+// ---- now playing
+
+/// The "Now playing" card's buttons: play, pause, nexttrack, previoustrack.
+#[tauri::command]
+pub async fn media_action(app: AppHandle, id: u64, action: String) {
+    if !["play", "pause", "nexttrack", "previoustrack"].contains(&action.as_str()) {
+        return;
+    }
+    if let Some(wv) = app.get_webview(&crate::tab::label(id)) {
+        webview2::post_json(&wv, serde_json::json!({ "seekMedia": action }).to_string());
+    }
 }
 
 // ---- downloads

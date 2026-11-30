@@ -50,6 +50,10 @@ const ICON_PATHS = {
   camera: "M3 7h12v10H3zM15 10l6-3v10l-6-3",
   mic: "M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zM6 11a6 6 0 0 0 12 0M12 17v4",
   folder: "M3 6h6l2 2h10v11H3z",
+  play: "M8 5l11 7-11 7z",
+  pause: "M7 5h3v14H7zM14 5h3v14h-3z",
+  next: "M5 5l10 7-10 7zM18 5v14",
+  prev: "M19 5L9 12l10 7zM6 5v14",
 };
 
 function icon(name, size = 16, stroke = 1.75) {

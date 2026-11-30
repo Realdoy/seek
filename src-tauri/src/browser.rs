@@ -487,6 +487,7 @@ fn make_webview<R: Runtime>(
         // Set before the first page starts loading (prepare() below comes too
         // late for it), so passwords and cards work on a tab's first page too.
         .initialization_script(webview2::FILL_JS)
+        .initialization_script(webview2::MEDIA_JS)
         .browser_extensions_enabled(true)
         .on_document_title_changed(move |_wv, title| {
             let url = with(&on_title, |b| {
@@ -509,6 +510,7 @@ fn make_webview<R: Runtime>(
                     t.url = url.clone();
                     if started {
                         t.reader = false;
+                        t.media = Default::default();
                     }
                     (t.title.clone(), t.private)
                 })
@@ -530,6 +532,10 @@ fn make_webview<R: Runtime>(
             NewWindowResponse::Deny
         });
 
+    let builder = match crate::bench::webview_dir() {
+        Some(dir) => builder.data_directory(dir),
+        None => builder,
+    };
     let (x, y, w, h) = area;
     let wv = window
         .add_child(builder, LogicalPosition::new(x, y), LogicalSize::new(w, h))

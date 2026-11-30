@@ -45,6 +45,19 @@ pub struct Tab {
     pub hidden_since: Option<Instant>,
     /// Seconds since 1970 when last looked at (for closing old tabs).
     pub last_seen: u64,
+    /// "Now playing": what the page says it plays (Media Session), and
+    /// which buttons it supports. Cleared when the page changes.
+    pub media: Media,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Media {
+    pub title: String,
+    pub artist: String,
+    pub actions: Vec<String>,
+    /// "playing", "paused" or "" (unknown)
+    pub state: String,
 }
 
 impl Tab {
@@ -65,6 +78,7 @@ impl Tab {
             keep_awake: false,
             hidden_since: None,
             last_seen: crate::history::now(),
+            media: Media::default(),
         }
     }
 }
@@ -91,6 +105,7 @@ pub struct TabView {
     pub reader: bool,
     pub keep_awake: bool,
     pub bookmarked: bool,
+    pub media: Media,
 }
 
 impl From<&Tab> for TabView {
@@ -110,6 +125,7 @@ impl From<&Tab> for TabView {
             reader: t.reader,
             keep_awake: t.keep_awake,
             bookmarked: crate::bookmarks::has(&t.url),
+            media: t.media.clone(),
         }
     }
 }

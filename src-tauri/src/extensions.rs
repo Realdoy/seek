@@ -220,11 +220,14 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, which: &str) -> Result<(),
     }
     let url: tauri::Url = format!("chrome-extension://{id}/{}", page.trim_start_matches('/')).parse().map_err(|e| format!("{e}"))?;
     let (w, h) = if which == "options" { (900.0, 700.0) } else { (400.0, 600.0) };
-    WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
+    let mut b = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
         .title(&m.name)
         .inner_size(w, h)
-        .browser_extensions_enabled(true)
-        .build()
+        .browser_extensions_enabled(true);
+    if let Some(dir) = crate::bench::webview_dir() {
+        b = b.data_directory(dir);
+    }
+    b.build()
         .map_err(|e| e.to_string())?;
     Ok(())
 }

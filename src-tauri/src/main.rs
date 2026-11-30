@@ -71,11 +71,15 @@ fn main() {
         defaultbrowser::unregister();
         std::process::exit(0);
     }
-    std::thread::spawn(defaultbrowser::repair);
-    tauri::Builder::default()
+    let benching = bench::data_dir().is_some();
+    if !benching {
+        std::thread::spawn(defaultbrowser::repair);
+    }
+    let mut builder = tauri::Builder::default();
+    if !benching {
         // A link clicked elsewhere while Seek is open becomes a tab here,
         // not a second Seek.
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if let Some(w) = app.get_window("main") {
                 let _ = w.unminimize();
                 let _ = w.set_focus();
@@ -86,7 +90,9 @@ fn main() {
                     browser::open(&app, url, false, false);
                 });
             }
-        }))
+        }));
+    }
+    builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(browser::Shared::default())
         .invoke_handler(tauri::generate_handler![
@@ -175,9 +181,10 @@ fn main() {
             commands::extension_remove,
             commands::extension_enable,
             commands::extension_open,
+            commands::media_action,
         ])
         .setup(|app| {
-            store::init(app.path().app_data_dir()?);
+            store::init(bench::data_dir().unwrap_or(app.path().app_data_dir()?));
             shield::start();
             let s = settings::get();
 
@@ -197,9 +204,14 @@ fn main() {
             // space behind them doubles as the new-tab screen and the place
             // where the command bar and settings appear.
             let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
+            // Every webview must agree on extensions and the profile folder
+            // (one WebView2 environment).
+            let mut ui = WebviewBuilder::new("ui", WebviewUrl::App("index.html".into())).transparent(true).browser_extensions_enabled(true);
+            if let Some(dir) = bench::webview_dir() {
+                ui = ui.data_directory(dir);
+            }
             window.add_child(
-                // Every webview must agree on extensions (one WebView2 environment).
-                WebviewBuilder::new("ui", WebviewUrl::App("index.html".into())).transparent(true).browser_extensions_enabled(true),
+                ui,
                 LogicalPosition::new(0.0, 0.0),
                 LogicalSize::new(size.width, size.height),
             )?;
@@ -234,7 +246,9 @@ fn main() {
 
             lifecycle::start(app.handle().clone());
             control::sync(app.handle());
-            updater::start(app.handle().clone());
+            if bench::data_dir().is_none() {
+                updater::start(app.handle().clone());
+            }
             bench::start(app.handle().clone());
             Ok(())
         })

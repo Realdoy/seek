@@ -375,8 +375,48 @@
     );
   };
 
+  // ------------------------------------------------------------ now playing
+  // The tab that most recently started playing; a paused one stays until
+  // another plays or it's closed or leaves the page.
+  const playedAt = new Map(); // tab id -> when it last started playing
+  function drawNowPlaying() {
+    const box = $("#nowplaying");
+    if (!box || Seek.windowed) return;
+    const tabs = Seek.state.tabs.filter((t) => !t.private);
+    const playing = (t) => t.audible || (t.media && t.media.state === "playing");
+    for (const t of tabs) if (playing(t) && !playedAt.has(t.id)) playedAt.set(t.id, Date.now());
+    for (const t of tabs) if (!playing(t) && playedAt.has(t.id) && !(t.media && t.media.state === "paused")) playedAt.delete(t.id);
+    for (const id of [...playedAt.keys()]) if (!tabs.some((t) => t.id === id)) playedAt.delete(id);
+    const order = tabs.filter((t) => playedAt.has(t.id)).sort((a, b) => playedAt.get(b.id) - playedAt.get(a.id));
+    const t = order.find(playing) || order[0];
+    if (!t) { box.hidden = true; box.replaceChildren(); return; }
+    const m = t.media || {};
+    const isPlaying = playing(t);
+    const others = order.filter((x) => x.id !== t.id && playing(x)).length;
+    const title = m.title || Seek.nameOf(t);
+    const host = hostOf(t.url);
+    const sub = m.artist || (title === host ? (isPlaying ? "Playing" : "Paused") : host);
+    box.hidden = false;
+    box.innerHTML = `${Seek.favicon(t, 16)}<span class="np-text" title="Go to this tab"><span class="np-title">${esc(title)}</span><span class="np-sub">${esc(sub)}${others ? ` · +${others} more` : ""}</span></span><span class="np-btns"></span>`;
+    const btns = box.querySelector(".np-btns");
+    const add = (ic, label, run, show = true) => {
+      if (!show) return;
+      const b = el("button", "ib", icon(ic, 14));
+      b.title = label;
+      b.addEventListener("click", (e) => { e.stopPropagation(); run(); });
+      btns.append(b);
+    };
+    const acts = m.actions || [];
+    add("prev", "Previous", () => invoke("media_action", { id: t.id, action: "previoustrack" }), acts.includes("previoustrack"));
+    add(isPlaying ? "pause" : "play", isPlaying ? "Pause" : "Play", () => invoke("media_action", { id: t.id, action: isPlaying ? "pause" : "play" }));
+    add("next", "Next", () => invoke("media_action", { id: t.id, action: "nexttrack" }), acts.includes("nexttrack") || /youtube\.com$/.test(hostOf(t.url)));
+    add(t.muted ? "muted" : "sound", t.muted ? "Unmute" : "Mute", () => invoke("toggle_mute", { id: t.id }));
+    box.onclick = () => invoke("select_tab", { id: t.id });
+  }
+
   // ------------------------------------------------------------ after each redraw
   Seek.afterDraw = function (tab) {
+    drawNowPlaying();
     const keys = tab ? loginsFor(tab.url) : [];
     const cardHost = tab && cardTabs.get(tab.id);
     const showCard = !!(tab && cardHost && cardHost === hostOf(tab.url) && Seek.settings.offerCards !== false);

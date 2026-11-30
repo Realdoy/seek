@@ -4,6 +4,18 @@
 
 use tauri::{AppHandle, Runtime};
 
+/// For comparisons (bench/compare.ps1): with SEEK_DATA_DIR set, Seek keeps all
+/// its data and its WebView2 profile there, skips single-instance (so it runs
+/// beside your everyday Seek), and doesn't update or re-register itself.
+pub fn data_dir() -> Option<std::path::PathBuf> {
+    std::env::var_os("SEEK_DATA_DIR").map(std::path::PathBuf::from)
+}
+
+/// The WebView2 profile folder every webview must share.
+pub fn webview_dir() -> Option<std::path::PathBuf> {
+    data_dir().map(|d| d.join("EBWebView"))
+}
+
 pub fn start<R: Runtime>(app: AppHandle<R>) {
     let Ok(path) = std::env::var("SEEK_BENCH_SITES") else { return };
     let Ok(text) = std::fs::read_to_string(&path) else {
