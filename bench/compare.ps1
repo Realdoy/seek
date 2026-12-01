@@ -1,4 +1,4 @@
-# Seek vs other browsers on this PC: memory, idle CPU, start-up time, disk size.
+﻿# Seek vs other browsers on this PC: memory, idle CPU, start-up time, disk size.
 #   powershell -ExecutionPolicy Bypass -File bench\compare.ps1            # 3 runs, ~2 h
 #   powershell -ExecutionPolicy Bypass -File bench\compare.ps1 -Quick     # 1 short run, to try it
 #
@@ -16,13 +16,15 @@ param(
   [int]$SettleSec = 60,
   [int]$LongWaitMin = 6,
   [string]$SeekExe = "",   # default: the installed Seek (needs 0.4.0+ for SEEK_DATA_DIR)
-  [switch]$Quick
+  [switch]$Quick,
+  [switch]$DryRun          # no browsers: fake numbers, to test saving
 )
 $ErrorActionPreference = "Stop"
 if ($Quick) { $Runs = 1; $SettleSec = 15; $LongWaitMin = 1 }
 $root = Split-Path $PSScriptRoot -Parent
 $out = Join-Path $PSScriptRoot "results.json"
-$sites = Get-Content (Join-Path $PSScriptRoot "sites.txt") | Where-Object { $_ -and -not $_.StartsWith("#") } | Select-Object -First 10
+# Plain strings: lines from Get-Content carry hidden provider data that makes ConvertTo-Json hang.
+$sites = @(Get-Content (Join-Path $PSScriptRoot "sites.txt") | Where-Object { $_ -and -not $_.StartsWith("#") } | Select-Object -First 10 | ForEach-Object { [string]$_.ToString() })
 $cores = (Get-CimInstance Win32_ComputerSystem).NumberOfLogicalProcessors
 
 # ---------------------------------------------------------------- the browsers on this PC
@@ -40,7 +42,10 @@ $known = [ordered]@{
   Opera   = First-Existing @("$env:LOCALAPPDATA\Programs\Opera\opera.exe")
   Vivaldi = First-Existing @("$env:LOCALAPPDATA\Vivaldi\Application\vivaldi.exe")
 }
+# "-Browsers Seek,Chrome" arrives as one string when started with -File: split it.
+$Browsers = @($Browsers | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $list = @($Browsers | Where-Object { $known[$_] })
+if (-not $list.Count) { throw "None of these browsers is installed: $($Browsers -join ', ')" }
 $skipped = @($Browsers | Where-Object { -not $known[$_] })
 
 function Info($name) {
@@ -71,6 +76,8 @@ function Info($name) {
 
 # ---------------------------------------------------------------- processes
 function Start-Outside([string]$cmd, [string]$dir = $env:TEMP) {
+  # Store-app aliases (WindowsApps\firefox.exe) can't be started directly: let "start" resolve them.
+  if ($cmd -match '^"([^"]*\\WindowsApps\\[^"]+)"(.*)$') { $cmd = "cmd /c start `"`" `"$($Matches[1])`"$($Matches[2])" }
   $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $dir }
   if ($r.ReturnValue -ne 0) { throw "couldn't start: $cmd" }
   [int]$r.ProcessId
@@ -105,7 +112,7 @@ function Run-One([string]$name) {
   $control = $null
   switch ($name) {
     "Seek" {
-      '{"autoUpdate":false,"askedDefault":true,"restoreSession":false,"claudeControl":true}' | Set-Content (Join-Path $tmp "settings.json") -Encoding ascii
+      '{"autoUpdate":false,"askedDefault":true,"onboardingDone":"9.9.9","restoreSession":false,"claudeControl":true}' | Set-Content (Join-Path $tmp "settings.json") -Encoding ascii
       $shield = Join-Path $env:APPDATA "app.seek.browser\shield.dat"
       if (Test-Path $shield) { Copy-Item $shield $tmp }   # same ad-block lists as the real Seek, without a download
       $launch = "cmd /c set SEEK_DATA_DIR=$tmp&& `"$exe`""
@@ -131,6 +138,8 @@ function Run-One([string]$name) {
   }
 
   $res = [ordered]@{}
+  $rootIds = @()
+  try {
   $sw = [Diagnostics.Stopwatch]::StartNew()
   $rootId = Start-Outside $launch
   $rootIds = @($rootId)
@@ -187,14 +196,15 @@ function Run-One([string]$name) {
   $wait = $tenOpened.AddMinutes($LongWaitMin) - (Get-Date)
   if ($wait.TotalSeconds -gt 0) { Start-Sleep -Seconds ([int]$wait.TotalSeconds) }
   $res.ram_10tabs_after_6min_mb = Mem-MB (Get-Tree $rootIds $tmp)
-
-  # Close only this instance, then remove its temporary profile.
-  $procs = Get-Tree $rootIds $tmp
-  foreach ($p in $procs) { try { [void]$p.CloseMainWindow() } catch {} }
-  Start-Sleep -Seconds 4
-  foreach ($p in (Get-Tree $rootIds $tmp)) { try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch {} }
-  Start-Sleep -Seconds 3
-  for ($i = 0; $i -lt 10 -and (Test-Path $tmp); $i++) { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1 }
+  } finally {
+    # Close only this instance (also after a failure), then remove its temporary profile.
+    $procs = Get-Tree $rootIds $tmp
+    foreach ($p in $procs) { try { [void]$p.CloseMainWindow() } catch {} }
+    Start-Sleep -Seconds 4
+    foreach ($p in (Get-Tree $rootIds $tmp)) { try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch {} }
+    Start-Sleep -Seconds 3
+    for ($i = 0; $i -lt 10 -and (Test-Path $tmp); $i++) { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1 }
+  }
   $res
 }
 
@@ -202,7 +212,8 @@ function Run-One([string]$name) {
 $os = Get-CimInstance Win32_OperatingSystem
 $machine = "{0}, {1} GB RAM, {2} build {3}" -f (Get-CimInstance Win32_Processor).Name.Trim(), [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB), $os.Caption, $os.BuildNumber
 $infos = @{}
-foreach ($n in $list) { $infos[$n] = Info $n }
+foreach ($n in $list) { Write-Output ("[{0}] info {1}" -f (Get-Date -Format "HH:mm:ss"), $n); $infos[$n] = Info $n }
+Write-Output ("[{0}] browsers: {1}" -f (Get-Date -Format "HH:mm:ss"), ($list -join ", "))
 $raw = @{}
 foreach ($n in $list) { $raw[$n] = New-Object System.Collections.ArrayList }
 $metrics = @("startup_ms", "ram_idle_mb", "ram_5tabs_mb", "ram_10tabs_mb", "ram_10tabs_after_6min_mb", "cpu_idle_10tabs_pct", "cpu_idle_10tabs_core_pct")
@@ -224,17 +235,17 @@ function Save {
     [pscustomobject]$o
   })
   $rawOut = [ordered]@{}
-  foreach ($n in $list) { $rawOut[$n] = @($raw[$n] | ForEach-Object { $_ }) }
+  foreach ($n in $list) { $rawOut[$n] = @($raw[$n] | ForEach-Object { $_ }) }; if ($DryRun) { Write-Output "  save: raw ok" }
   $doc = [ordered]@{
     measured = (Get-Date).ToString("yyyy-MM-dd")
     machine = $machine
     notes = "Each browser started with a fresh temporary profile (Seek: SEEK_DATA_DIR) and no extensions, through WMI. Memory is private bytes summed over that instance's processes only. Sites from bench/sites.txt (first 10), opened 3 s apart in front: idle = 1 blank tab after $SettleSec s; 5 and 10 tabs measured $SettleSec s after the last one opened; 'after 6 min' is $LongWaitMin min after the 10th tab (Seek puts hidden tabs to sleep; other browsers use their own defaults). CPU = CPU time over 60 s idle with 10 tabs, as % of all $cores logical cores (core_pct = % of one core). Start-up = launch to first window. Medians of $Runs run(s); run order rotates. Ad blocking is on by default in Seek and Brave, not in Chrome, Edge or Firefox, which changes memory on ad-heavy sites. Seek's disk_mb is Seek alone; it also needs the Microsoft Edge WebView2 Runtime that Windows already has (webview2_runtime_mb). The PC was in normal use, so numbers can wobble."
     skipped = @($skipped | ForEach-Object { "$_ (not installed)" })
-    sites = @($sites)
+    sites = @($sites | ForEach-Object { "$_" })
     browsers = $browsers
     raw = [pscustomobject]$rawOut
   }
-  [IO.File]::WriteAllText($out, ([pscustomobject]$doc | ConvertTo-Json -Depth 8))
+  if ($DryRun) { Write-Output "  save: doc ok" }; $json = [pscustomobject]$doc | ConvertTo-Json -Depth 8; if ($DryRun) { Write-Output "  save: json ok" }; [IO.File]::WriteAllText($out, $json)
 }
 
 for ($r = 0; $r -lt $Runs; $r++) {
@@ -243,13 +254,51 @@ for ($r = 0; $r -lt $Runs; $r++) {
   foreach ($n in $order) {
     Write-Output ("[{0}] run {1}/{2}: {3}" -f (Get-Date -Format "HH:mm:ss"), ($r + 1), $Runs, $n)
     try {
-      $res = Run-One $n
+      $res = if ($DryRun) { [ordered]@{ startup_ms = 500; ram_idle_mb = 200.5; ram_5tabs_mb = 1000; ram_10tabs_mb = 1800; processes_10tabs = 20; cpu_idle_10tabs_pct = 0.1; cpu_idle_10tabs_core_pct = 2; ram_10tabs_after_6min_mb = 1600 } } else { Run-One $n }
       $res.run = $r + 1
       [void]$raw[$n].Add([pscustomobject]$res)
       Write-Output ("    " + (($res.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join "  "))
     } catch { Write-Output "    failed: $_ $($_.ScriptStackTrace)" }
+    Write-Output ("[{0}] saving" -f (Get-Date -Format "HH:mm:ss"))
     Save
+    Write-Output ("[{0}] saved" -f (Get-Date -Format "HH:mm:ss"))
   }
 }
 Save
-Write-Output "Saved $out"
+
+# ---------------------------------------------------------------- RESULTS.md (English + German)
+$doc = Get-Content $out -Raw | ConvertFrom-Json
+function Cell($v, $unit) { if ($null -eq $v) { "–" } else { "$v$unit" } }
+$rows = foreach ($b in $doc.browsers) {
+  "| $($b.name) $($b.version) | $(Cell $b.ram_idle_mb ' MB') | $(Cell $b.ram_5tabs_mb ' MB') | $(Cell $b.ram_10tabs_mb ' MB') | $(Cell $b.ram_10tabs_after_6min_mb ' MB') | $(Cell $b.cpu_idle_10tabs_pct ' %') | $(Cell $b.startup_ms ' ms') | $(Cell $b.disk_mb ' MB') |"
+}
+$md = @"
+# Browser comparison / Browser-Vergleich
+
+Measured $($doc.measured) on $($doc.machine). Medians of $Runs run(s). Lower is better everywhere.
+Gemessen am $($doc.measured) auf $($doc.machine). Median aus $Runs Durchgängen. Überall gilt: weniger ist besser.
+
+## English
+
+| Browser | RAM, 1 blank tab | RAM, 5 tabs | RAM, 10 tabs | RAM, 10 tabs after $LongWaitMin min | CPU idle, 10 tabs | Start-up | Disk |
+|---|---|---|---|---|---|---|---|
+$($rows -join "`n")
+
+How: every browser starts with a fresh, empty profile and no extensions; memory is the private memory of that browser's own processes; the same $($sites.Count) sites open in the same order. CPU is the share of all $cores logical cores used while idle. Start-up is launch to first window.
+
+Caveats: Seek and Brave block ads by default, Chrome and Firefox don't, which lowers memory on ad-heavy sites. Seek's disk size doesn't include the Microsoft Edge WebView2 Runtime that Windows already has ($((($doc.browsers | Where-Object name -eq 'Seek').webview2_runtime_mb)) MB). Each browser's own memory saver was left at its default; Seek puts hidden tabs to sleep after a few minutes. The PC was in normal use. $(if ($doc.skipped.Count) { "Not measured: " + ($doc.skipped -join ', ') + "." })
+
+## Deutsch
+
+| Browser | RAM, 1 leerer Tab | RAM, 5 Tabs | RAM, 10 Tabs | RAM, 10 Tabs nach $LongWaitMin Min. | CPU im Leerlauf, 10 Tabs | Start | Speicherplatz |
+|---|---|---|---|---|---|---|---|
+$($rows -join "`n")
+
+So gemessen: Jeder Browser startet mit einem frischen, leeren Profil ohne Erweiterungen; gemessen wird der private Arbeitsspeicher seiner eigenen Prozesse; dieselben $($sites.Count) Seiten in derselben Reihenfolge. CPU ist der Anteil aller $cores logischen Kerne im Leerlauf. Start = vom Aufruf bis zum ersten Fenster.
+
+Hinweise: Seek und Brave blockieren Werbung von Haus aus, Chrome und Firefox nicht – das senkt den Speicherbedarf auf werbelastigen Seiten. Seeks Speicherplatz enthält nicht die Microsoft-Edge-WebView2-Runtime, die Windows schon mitbringt. Die Speichersparfunktionen der Browser blieben auf Standard; Seek schickt versteckte Tabs nach ein paar Minuten schlafen. Der PC wurde nebenbei normal benutzt.
+
+Raw numbers: [results.json](results.json). Script: [compare.ps1](compare.ps1).
+"@
+[IO.File]::WriteAllText((Join-Path $PSScriptRoot "RESULTS.md"), $md, (New-Object System.Text.UTF8Encoding $false))
+Write-Output "Saved $out and RESULTS.md"
