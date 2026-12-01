@@ -66,6 +66,18 @@ const paintIcons = (root = document) => $$("i[data-i]", root).forEach(el => el.o
 // ---- everything else ----
 const ALL = [
   ["window", "Tabs in their own window", "Move a tab out into a window of its own"],
+  ["window", "Island layout", "The page fills the window, with a small floating dock"],
+  ["layers", "Tab groups", "Named, coloured groups you can fold"],
+  ["search", "Tab search", "Across windows, history and bookmarks"],
+  ["moon", "Sleep all other tabs", "One click frees their memory; see memory per tab"],
+  ["zap", "Battery saver", "Gentler on a laptop's battery"],
+  ["mask", "Separate logins per space", "Work and personal accounts side by side"],
+  ["refresh", "Sync", "Through a folder you choose, passwords encrypted"],
+  ["bookmark", "Reading list", "Save pages for later"],
+  ["globe", "Translate", "Translates a page through Google when you ask"],
+  ["restore", "Crash recovery", "A page that crashes comes back with one click"],
+  ["contrast", "Per-site zoom and dark", "Remembered for each site"],
+  ["palette", "New-tab looks", "Pick a look, or use your own picture"],
   ["music", "Spotify control", "Play, pause and skip the Spotify app from Now playing"],
   ["search", "Find a tab", "Jump to any open tab by name. Ctrl K"],
   ["mouse", "Middle-click closes", "Click a tab with the wheel and it's gone"],

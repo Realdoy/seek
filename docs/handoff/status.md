@@ -66,3 +66,5 @@ _Last updated: 2026-12-01 (1.2.0)_
 ## Built but not yet confirmed by the owner
 - Everything in the list above (owner hasn't tried it yet).
 - Spaces, split view, reader, PiP, element hiding, per-site CSS.
+
+- Website refreshed for Seek 1.4 (2026-12-01): Island chip and screenshots in "Make it yours", a Tab groups card, 12 new items in the feature list, the 1.4 news pill. Island/groups shots are 1280x820 and are shown with object-fit: cover.
