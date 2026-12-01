@@ -100,3 +100,4 @@
   freeze at 15 s, sleep at 5 min.
 - **Payment frames**: fill_card also runs cardframe.js in each first-level frame (FrameCreated, ExecuteScript);
   the script itself checks its frame's own hostname against PAYMENT_HOSTS and that it's https.
+- **UI 1.3**: refinements live in the last block of ui/theme.css ("1.3: refinement pass"); motion is transform/opacity only, on open/hover, never on redraw (rows are rebuilt on every state change, so no row enter animations). prefers-reduced-motion turns all of it off.

@@ -45,3 +45,4 @@
     back on (wry's default switches turned it off). Site styles on a tab's first page, cards into Stripe-type
     payment frames, extension popups see the page you were on, Seek.mcpb for Claude Desktop, perf.ps1 numbers.
     14. 1.2.1: the hover-preview picture used a scaled DevTools capture, which could leave the page drawn tiny in a corner; now a full-size JPEG shrunk by the card.
+15. 1.3.0 (owner: "rework the UI a little"): refinement pass in theme.css (one radius scale, softer shadows, active tab with a space-coloured bar, space dot in the title, search icon and key chips on the new-tab screen, command bar/menus fade in, Settings window grey with white groups, reduced-motion respected); shots.ps1 also takes the new-tab screen; assets/shots refreshed.

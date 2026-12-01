@@ -215,7 +215,10 @@ function paintIcons() {
   document.querySelectorAll("[data-win]").forEach((b) => {
     b.innerHTML = icon(b.dataset.win === "close" ? "close" : b.dataset.win, b.dataset.win === "maximize" ? 12 : 14);
   });
-  $("#new-tab .fav").innerHTML = icon("plus", 15);
+  $("#new-tab .fav").innerHTML = icon("plus", 13, 2);
+  $("#big-field").innerHTML = `${icon("search", 17)}<span>Search or enter address</span>`;
+  $("#empty .hint").innerHTML = [["Ctrl T", "new tab"], ["Ctrl K", "switch tabs"], ["Ctrl J", "Claude"], ["Ctrl ,", "settings"]]
+    .map(([k, w]) => `<span><kbd>${k}</kbd>${w}</span>`).join("");
 }
 
 // ------------------------------------------------------------ clicks
@@ -429,6 +432,7 @@ $("#column").addEventListener("mouseleave", () => {
   let dragId = null;
   function endDrag() {
     Seek.dragging = false;
+    document.querySelectorAll(".dragging").forEach((r) => r.classList.remove("dragging"));
     if (Seek.pendingDraw) { Seek.pendingDraw = false; draw(); }
   }
   function clearMarks() { document.querySelectorAll(".drop-before").forEach((x) => x.classList.remove("drop-before")); }
@@ -439,6 +443,7 @@ $("#column").addEventListener("mouseleave", () => {
       if (!row) return;
       dragId = Number(row.dataset.id);
       Seek.dragging = true;
+      row.classList.add("dragging");
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("text/plain", row.title.split("\n")[1] || "");
     });
