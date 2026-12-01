@@ -53,7 +53,13 @@ $manifest = [ordered]@{
 $out = Join-Path $tauri "target\release\bundle\Seek.mcpb"
 New-Item -ItemType Directory (Split-Path $out) -Force | Out-Null
 if (Test-Path $out) { Remove-Item $out }
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-[IO.Compression.ZipFile]::CreateFromDirectory($work, $out)
+# Entry names with "/" (Windows PowerShell's own zip writes "\", which other tools misread).
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$zip = [IO.Compression.ZipFile]::Open($out, "Create")
+foreach ($f in Get-ChildItem $work -Recurse -File) {
+  $name = $f.FullName.Substring($work.Length + 1).Replace("\", "/")
+  [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $f.FullName, $name)
+}
+$zip.Dispose()
 Remove-Item $work -Recurse -Force
 Write-Host "Packed $out"
