@@ -1,0 +1,169 @@
+// Island layout (Settings › Layout › Island): the page fills the window and
+// Seek's controls float over it: a dock at the bottom (back/forward, the
+// address pill, the tabs as icons, +, Claude, spaces, Now playing) and the
+// window buttons in the top-right corner.
+//
+// Each floating piece is its own small webview (dock.html), shaped with a
+// rounded window region and kept above the page, so the page really shows
+// around it. Only these small areas are drawn; nothing is blurred. The dock
+// tucks itself away after a few seconds of not being used and comes back
+// when the pointer reaches the bottom edge (a cheap cursor check, only while
+// it's away), and stays away while a video is full screen.
+
+use crate::browser;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Runtime, WebviewBuilder, WebviewUrl};
+
+pub const DOCK_H: f64 = 58.0;
+const DOCK_MAX_W: f64 = 860.0;
+const CTL_W: f64 = 112.0;
+const CTL_H: f64 = 36.0;
+
+pub fn dock_label(win: &str) -> String {
+    format!("ui-dock-{win}")
+}
+fn ctl_label(win: &str) -> String {
+    format!("ui-ctl-{win}")
+}
+
+/// Windows whose dock is tucked away, and when the pointer last used it.
+static AWAY: Mutex<Vec<(String, bool, Instant)>> = Mutex::new(Vec::new());
+
+fn is_away(win: &str) -> bool {
+    AWAY.lock().unwrap().iter().any(|(w, away, _)| w == win && *away)
+}
+
+fn set_away(win: &str, away: bool) {
+    let mut a = AWAY.lock().unwrap();
+    a.retain(|(w, _, _)| w != win);
+    a.push((win.to_string(), away, Instant::now()));
+}
+
+pub fn active() -> bool {
+    crate::settings::get().layout == "island"
+}
+
+fn window_logical<R: Runtime>(app: &AppHandle<R>, win: &str) -> Option<(f64, f64, f64)> {
+    let w = app.get_window(win)?;
+    let scale = w.scale_factor().ok()?;
+    let s = w.inner_size().ok()?.to_logical::<f64>(scale);
+    Some((s.width, s.height, scale))
+}
+
+fn build<R: Runtime>(app: &AppHandle<R>, win: &str, label: &str, page: &str, pos: (f64, f64), size: (f64, f64)) -> Option<tauri::Webview<R>> {
+    if let Some(wv) = app.get_webview(label) {
+        return Some(wv);
+    }
+    let window = app.get_window(win)?;
+    let mut b = WebviewBuilder::new(label, WebviewUrl::App(page.into()))
+        .transparent(true)
+        .disable_drag_drop_handler()
+        .browser_extensions_enabled(crate::extensions::enabled())
+        .additional_browser_args(crate::extensions::BROWSER_ARGS);
+    if let Some(dir) = crate::bench::webview_dir() {
+        b = b.data_directory(dir);
+    }
+    window.add_child(b, LogicalPosition::new(pos.0, pos.1), LogicalSize::new(size.0, size.1)).ok()
+}
+
+/// Puts a window's floating controls where they belong, or removes them when
+/// the layout isn't Island. Call after anything that changes the window or
+/// what's on top (a page shown, resize, full screen, settings).
+pub fn sync<R: Runtime>(app: &AppHandle<R>, win: &str) {
+    let full = browser::with(app, |b| b.fullscreen.map_or(false, |id| b.get(id).map_or(false, |t| t.win() == win)));
+    let minimized = app.get_window(win).and_then(|w| w.is_minimized().ok()).unwrap_or(false);
+    if !active() {
+        for l in [dock_label(win), ctl_label(win)] {
+            if let Some(wv) = app.get_webview(&l) {
+                let _ = wv.close();
+            }
+        }
+        return;
+    }
+    let Some((w, h, scale)) = window_logical(app, win) else { return };
+    let dw = (w - 48.0).min(DOCK_MAX_W).max(320.0);
+    let dock_pos = (((w - dw) / 2.0).round(), (h - DOCK_H - 14.0).round());
+    let ctl_pos = ((w - CTL_W - 10.0).round(), 10.0);
+    let hide_dock = full || minimized || is_away(win);
+    let hide_ctl = full || minimized;
+    if let Some(d) = build(app, win, &dock_label(win), "dock.html", dock_pos, (dw, DOCK_H)) {
+        if hide_dock {
+            let _ = d.hide();
+        } else {
+            let _ = d.set_position(LogicalPosition::new(dock_pos.0, dock_pos.1));
+            let _ = d.set_size(LogicalSize::new(dw, DOCK_H));
+            let _ = d.show();
+            crate::webview2::float_on_top(&d, ((dw * scale) as i32, (DOCK_H * scale) as i32), (18.0 * scale) as i32);
+        }
+    }
+    if let Some(c) = build(app, win, &ctl_label(win), "dock.html?part=controls", ctl_pos, (CTL_W, CTL_H)) {
+        if hide_ctl {
+            let _ = c.hide();
+        } else {
+            let _ = c.set_position(LogicalPosition::new(ctl_pos.0, ctl_pos.1));
+            let _ = c.show();
+            crate::webview2::float_on_top(&c, ((CTL_W * scale) as i32, (CTL_H * scale) as i32), (12.0 * scale) as i32);
+        }
+    }
+}
+
+pub fn sync_all<R: Runtime>(app: &AppHandle<R>) {
+    for win in browser::with(app, |b| b.windows()) {
+        sync(app, &win);
+    }
+}
+
+/// The dock was used (pointer on it, a click): it stays out a while longer.
+pub fn touched(win: &str) {
+    set_away(win, false);
+}
+
+/// Tucks docks away after a few idle seconds and brings them back when the
+/// pointer reaches a window's bottom edge. Cheap: one cursor read every 250 ms,
+/// and nothing at all when the layout isn't Island.
+pub fn start<R: Runtime>(app: AppHandle<R>) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_millis(250));
+        if !active() {
+            continue;
+        }
+        let Some((cx, cy)) = cursor() else { continue };
+        for win in browser::with(&app, |b| b.windows()) {
+            let Some(w) = app.get_window(&win) else { continue };
+            let (Ok(p), Ok(s), Ok(scale)) = (w.inner_position(), w.inner_size(), w.scale_factor()) else { continue };
+            let inside_x = cx >= p.x && cx < p.x + s.width as i32;
+            let bottom = p.y + s.height as i32;
+            let dock_zone = ((DOCK_H + 28.0) * scale) as i32;
+            let near = inside_x && cy <= bottom && cy >= bottom - dock_zone;
+            let edge = inside_x && cy <= bottom && cy >= bottom - (6.0 * scale) as i32;
+            let away = is_away(&win);
+            if away && edge {
+                set_away(&win, false);
+                sync(&app, &win);
+            } else if !away && near {
+                touched(&win);
+            } else if !away && crate::settings::get().island_autohide {
+                let idle = AWAY.lock().unwrap().iter().find(|(x, _, _)| *x == win).map_or(true, |(_, _, t)| t.elapsed() > Duration::from_secs(3));
+                if idle && !browser::with(&app, |b| b.state_of_overlay(&win)) {
+                    set_away(&win, true);
+                    sync(&app, &win);
+                }
+            }
+        }
+    });
+}
+
+#[cfg(windows)]
+fn cursor() -> Option<(i32, i32)> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    let mut p = POINT::default();
+    unsafe { GetCursorPos(&mut p) }.ok()?;
+    Some((p.x, p.y))
+}
+
+#[cfg(not(windows))]
+fn cursor() -> Option<(i32, i32)> {
+    None
+}

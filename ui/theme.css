@@ -700,3 +700,85 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 }
 :root.settings-window .panel { background: var(--base); }
 .swatches { flex-wrap: nowrap; }
+
+/* battery saver: nothing moves */
+:root.battery *, :root.battery *::before, :root.battery *::after { transition: none !important; animation: none !important; }
+
+.seg.shelf { margin-bottom: 18px; }
+.lrow.read .t { color: var(--quiet); }
+
+/* tab groups */
+.group-head { width: 100%; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 11px; margin-top: 4px; border-radius: var(--r-s); color: var(--ink); font-size: 12px; font-weight: 600; text-align: left; }
+.group-head:hover { background: var(--hover); }
+.group-head .gdot { width: 9px; height: 9px; border-radius: 3px; background: var(--g); flex: none; }
+.group-head .gname { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.group-head .gcount { color: var(--faint); font-weight: 500; font-size: 11px; }
+.group-head .icon { color: var(--faint); transform: rotate(90deg); transition: transform .16s var(--ease); }
+.group-head.collapsed .icon { transform: none; }
+.group-head.drop-into { box-shadow: inset 0 0 0 2px var(--g); }
+.row.in-group { padding-left: 16px; }
+.row.in-group::after { content: ""; position: absolute; left: 7px; top: 4px; bottom: 4px; width: 2px; border-radius: 1px; background: color-mix(in srgb, var(--g) 70%, transparent); }
+.row.in-group.active::before { left: 10px; }
+
+.address .zoom { font-size: 11px; font-weight: 600; color: var(--quiet); padding: 2px 6px; border-radius: 6px; background: var(--hover); }
+.address .zoom:hover { background: var(--press); color: var(--ink); }
+
+.menu .color-pick { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: default; }
+.menu .color-pick::-webkit-color-swatch-wrapper { padding: 0; }
+.menu .color-pick::-webkit-color-swatch { border: 0; border-radius: 50%; }
+
+/* a crashed page */
+#crashed { position: absolute; inset: 0; display: grid; place-items: center; border-radius: var(--r-m); background: var(--raise); }
+.crash-card { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; max-width: 360px; }
+.crash-title { font-size: 20px; font-weight: 650; letter-spacing: -.01em; }
+.crash-sub { color: var(--quiet); }
+.row .snd.crash { color: #e5484d; font-weight: 800; font-size: 13px; }
+
+/* compact: tuned for small screens (1366 x 768) */
+:root.compact { --row: 28px; }
+:root.compact body { font-size: 12.5px; }
+:root.compact #column { gap: 3px; padding: 4px 6px 6px; }
+:root.compact .top { height: 30px; }
+:root.compact .address { height: 31px; margin-bottom: 2px; }
+:root.compact .space-title { height: 22px; margin-top: 2px; }
+:root.compact .pin { height: 34px; }
+:root.compact .pins { grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; }
+:root.compact .foot .ib { width: 27px; height: 27px; }
+:root.compact .row.active::before { top: 7px; bottom: 7px; }
+:root.compact .group-head { height: 24px; }
+:root.compact .clock { font-size: 52px; }
+:root.compact .big-field { height: 44px; }
+:root.compact .tile { width: 84px; height: 84px; }
+
+.address .translate { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: var(--space); }
+.address .translate:hover { background: var(--tint); }
+.menu-note { font-size: 11.5px; color: var(--quiet); padding: 4px 10px 6px; max-width: 280px; line-height: 1.4; }
+
+/* Island: the page fills the window; the dock floats over it (dock.html) */
+:root.island-layout #column, :root.island-layout #topbar, :root.island-layout #fold-strip { display: none !important; }
+
+/* new-tab looks */
+:root.look-aurora #empty { background:
+  radial-gradient(70% 55% at 15% 0%, color-mix(in srgb, #3ddc97 30%, transparent), transparent 70%),
+  radial-gradient(60% 60% at 85% 20%, color-mix(in srgb, var(--space) 35%, transparent), transparent 70%),
+  radial-gradient(80% 60% at 50% 110%, color-mix(in srgb, #7b5cff 25%, transparent), transparent 70%); }
+:root.look-sunset #empty { background:
+  radial-gradient(80% 60% at 50% 115%, color-mix(in srgb, #ff7a45 38%, transparent), transparent 70%),
+  radial-gradient(70% 60% at 10% 10%, color-mix(in srgb, #ff4d8d 22%, transparent), transparent 70%),
+  linear-gradient(180deg, color-mix(in srgb, #ffc56b 10%, transparent), transparent); }
+:root.look-paper #empty { background-color: color-mix(in srgb, #f3e9d2 55%, var(--raise));
+  background-image: radial-gradient(color-mix(in srgb, #8a6d3b 14%, transparent) .6px, transparent .6px); background-size: 4px 4px; }
+:root.dark.look-paper #empty { background-color: color-mix(in srgb, #3a3326 60%, var(--raise)); }
+:root.look-image #empty { background: var(--nt-image, none) center / cover no-repeat; }
+:root.look-image .clock, :root.look-image .hint { color: #fff; text-shadow: 0 1px 12px rgba(0,0,0,.45); opacity: 1; }
+.looks { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 430px; }
+.look-swatch { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--quiet); }
+.look-swatch i { width: 52px; height: 34px; border-radius: 8px; box-shadow: var(--shadow); background: var(--raise); }
+.look-swatch.on i { box-shadow: 0 0 0 2px var(--space); }
+.look-swatch.on span { color: var(--ink); font-weight: 600; }
+.look-gradient i { background: radial-gradient(60% 60% at 20% 10%, color-mix(in srgb, var(--space) 40%, transparent), transparent 70%), var(--raise); }
+.look-dots i { background-image: radial-gradient(color-mix(in srgb, var(--space) 45%, transparent) 1px, transparent 1px); background-size: 6px 6px; }
+.look-aurora i { background: radial-gradient(70% 70% at 15% 0%, #3ddc9766, transparent 70%), radial-gradient(70% 70% at 85% 30%, color-mix(in srgb, var(--space) 50%, transparent), transparent 70%), var(--raise); }
+.look-sunset i { background: radial-gradient(90% 70% at 50% 120%, #ff7a4599, transparent 70%), radial-gradient(70% 70% at 10% 10%, #ff4d8d44, transparent 70%), var(--raise); }
+.look-paper i { background: #efe5cc; }
+.look-image i { background: linear-gradient(135deg, #8fb3ff, #ffb38f); }

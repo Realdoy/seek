@@ -5,7 +5,7 @@
 // own handlers (titles, keys, icons) take the lock too.
 
 use crate::session::{self, Session};
-use crate::tab::{self, Space, State, Tab, TabView};
+use crate::tab::{self, Group, Space, State, Tab, TabView};
 use crate::webview2;
 use serde::Serialize;
 use std::sync::Mutex;
@@ -63,6 +63,10 @@ pub struct Browser {
     /// The other Seek windows.
     others: Vec<WinState>,
     next_win: u64,
+    /// Tab groups (each in one space).
+    pub groups: Vec<Group>,
+    /// The tab whose page is full screen (a video), if any.
+    pub fullscreen: Option<u64>,
 }
 
 #[derive(Default)]
@@ -79,6 +83,7 @@ pub struct Snapshot {
     /// This window's label, and all Seek windows (main first).
     pub window: String,
     pub windows: Vec<String>,
+    pub groups: Vec<Group>,
 }
 
 impl Browser {
@@ -139,6 +144,11 @@ impl Browser {
         }
     }
 
+    /// Whether a window's interface is showing over its page (command bar...).
+    pub fn state_of_overlay(&self, win: &str) -> bool {
+        self.state_of(win).map_or(false, |w| w.covered)
+    }
+
     /// Whether a tab is in front in some window (or beside the one in front).
     pub fn on_screen(&self, id: u64) -> bool {
         let fronts = std::iter::once(self.active).chain(self.others.iter().map(|w| w.active));
@@ -159,7 +169,28 @@ impl Browser {
                 s.active = Some(a);
             }
         }
-        session::build(&spaces, space, &self.tabs, &others)
+        session::build(&spaces, space, &self.tabs, &others, &self.groups)
+    }
+
+    /// Groups with no tab left go away.
+    fn prune_groups(&mut self) {
+        let tabs = &self.tabs;
+        self.groups.retain(|g| tabs.iter().any(|t| t.group == Some(g.id)));
+    }
+
+    /// Puts a tab into a group (or out of it), keeping each group's tabs
+    /// together: it moves next to the group's last tab.
+    fn set_group(&mut self, id: u64, group: Option<u64>) {
+        let Some(i) = self.tabs.iter().position(|t| t.id == id) else { return };
+        let mut t = self.tabs.remove(i);
+        let old = t.group;
+        t.group = group.filter(|g| self.groups.iter().any(|x| x.id == *g && x.space == t.space));
+        t.pinned = t.pinned && t.group.is_none();
+        // Into a group: after its last tab. Out of one: just after it.
+        let after = |g: u64| self.tabs.iter().rposition(|x| x.group == Some(g)).map(|p| p + 1);
+        let at = t.group.or(old).and_then(after).unwrap_or(i.min(self.tabs.len()));
+        self.tabs.insert(at, t);
+        self.prune_groups();
     }
 
     fn add(&mut self, url: String, title: String, private: bool) -> u64 {
@@ -176,6 +207,12 @@ impl Browser {
                 .map(|i| (i + 1).max(self.tabs.iter().take_while(|t| t.pinned).count()))
                 .unwrap_or(self.tabs.len())
         };
+        // Opened right after a tab in a group: it joins that group.
+        if !at_end {
+            if let Some(g) = self.active.and_then(|a| self.get(a)).filter(|a| a.space == tab.space).and_then(|a| a.group) {
+                tab.group = Some(g);
+            }
+        }
         self.tabs.insert(at, tab);
         id
     }
@@ -221,6 +258,7 @@ impl Browser {
             blocked: crate::shield::blocked_count(),
             window: win.to_string(),
             windows: self.windows(),
+            groups: self.groups.clone(),
         }
     }
 }
@@ -263,6 +301,7 @@ pub fn changed<R: Runtime>(app: &AppHandle<R>) {
         }
     }
     for snap in all {
+        let _ = app.emit_to(crate::island::dock_label(&snap.window).as_str(), "tabs", snap.clone());
         let _ = app.emit_to(ui_of(&snap.window).as_str(), "tabs", snap);
     }
     let app = app.clone();
@@ -273,6 +312,7 @@ pub fn changed<R: Runtime>(app: &AppHandle<R>) {
 pub fn emit_all<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, event: &str, payload: S) {
     for w in with(app, |b| b.windows()) {
         let _ = app.emit_to(ui_of(&w).as_str(), event, payload.clone());
+        let _ = app.emit_to(crate::island::dock_label(&w).as_str(), event, payload.clone());
     }
     let _ = app.emit_to("settings", event, payload);
 }
@@ -320,12 +360,20 @@ pub fn page_area_of<R: Runtime>(app: &AppHandle<R>, win: &str) -> (f64, f64, f64
     let s = crate::settings::get();
     let size = window_size(app, win);
     let peek = with(app, |b| b.state_of(win).map_or(false, |w| w.peek));
+    // A video (or page) gone full screen gets the whole window.
+    if with(app, |b| b.fullscreen.map_or(false, |id| b.get(id).map_or(false, |t| t.win() == win))) {
+        return (0.0, 0.0, size.width.max(1.0), size.height.max(1.0));
+    }
     let inset = if s.page_inset { 8.0 } else { 0.0 };
+    // Island: the page fills the window; the dock floats over it (island.rs).
+    if s.layout == "island" {
+        return (inset, inset, (size.width - 2.0 * inset).max(1.0), (size.height - 2.0 * inset).max(1.0));
+    }
     if s.layout == "top" {
         let (x, y) = (inset, TOP_BAR);
         return (x, y, (size.width - 2.0 * inset).max(1.0), (size.height - y - inset).max(1.0));
     }
-    let column = if s.folded && !peek { FOLD_STRIP.max(inset) } else { s.column_width };
+    let column = if s.folded && !peek { FOLD_STRIP.max(inset) } else { s.column() };
     let w = (size.width - column - inset).max(1.0);
     let h = (size.height - 2.0 * inset).max(1.0);
     let x = if s.column_right { inset } else { column };
@@ -390,6 +438,7 @@ pub fn layout_window<R: Runtime>(app: &AppHandle<R>, win: &str) {
         }
     }
     let _ = app.emit_to(ui_label.as_str(), "layout", page_area_of(app, win));
+    crate::island::sync(app, win);
 }
 
 // ---------------------------------------------------------------- spaces
@@ -424,6 +473,7 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, saved: Session) {
                 icon: String::new(),
                 active: None,
                 split: None,
+                separate: false,
             });
         }
         b.next_id = b.spaces.iter().map(|s| s.id).max().unwrap_or(1);
@@ -441,6 +491,7 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, saved: Session) {
             remap.insert(t.id, id);
             let mut tab = Tab::new(id, space, t.url, t.title);
             tab.window = label_for(t.window);
+            tab.group = t.group;
             tab.favicon = t.favicon;
             tab.pinned = t.pinned;
             if t.last_seen > 0 {
@@ -448,6 +499,20 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, saved: Session) {
             }
             b.tabs.push(tab);
         }
+        // Groups get fresh ids too (they share the id counter with tabs).
+        let mut gmap = std::collections::HashMap::new();
+        for g in saved.groups.iter().cloned() {
+            if !b.spaces.iter().any(|s| s.id == g.space) {
+                continue;
+            }
+            let id = b.new_id();
+            gmap.insert(g.id, id);
+            b.groups.push(Group { id, ..g });
+        }
+        for t in b.tabs.iter_mut() {
+            t.group = t.group.and_then(|g| gmap.get(&g).copied());
+        }
+        b.prune_groups();
         for s in b.spaces.iter_mut() {
             s.active = s.active.and_then(|a| remap.get(&a).copied());
             s.split = s.split.and_then(|(x, y, r)| Some((*remap.get(&x)?, *remap.get(&y)?, r)));
@@ -528,13 +593,37 @@ pub fn add_space<R: Runtime>(app: &AppHandle<R>, name: String, color: String) {
         let id = b.new_id();
         let color = if color.is_empty() { SPACE_COLORS[b.spaces.len() % SPACE_COLORS.len()].to_string() } else { color };
         let name = if name.trim().is_empty() { format!("Space {}", b.spaces.len() + 1) } else { name };
-        b.spaces.push(Space { id, name, color, icon: String::new(), active: None, split: None });
+        b.spaces.push(Space { id, name, color, icon: String::new(), active: None, split: None, separate: false });
         id
     });
     switch_space(app, id);
 }
 
-pub fn edit_space<R: Runtime>(app: &AppHandle<R>, id: u64, name: Option<String>, color: Option<String>, icon: Option<String>) {
+pub fn edit_space<R: Runtime>(app: &AppHandle<R>, id: u64, name: Option<String>, color: Option<String>, icon: Option<String>, separate: Option<bool>) {
+    // Separate logins on or off: the space's open pages restart in the other
+    // profile (they reload when you open them).
+    let restart: Vec<u64> = with(app, |b| {
+        let Some(sep) = separate else { return vec![] };
+        let changed = b.space_mut(id).map_or(false, |s| std::mem::replace(&mut s.separate, sep) != sep);
+        if !changed {
+            return vec![];
+        }
+        b.tabs.iter().filter(|t| t.space == id && t.state.has_webview()).map(|t| t.id).collect()
+    });
+    for t in &restart {
+        if let Some(wv) = app.get_webview(&tab::label(*t)) {
+            let _ = wv.close();
+        }
+        with(app, |b| {
+            if let Some(x) = b.get_mut(*t) {
+                x.state = State::Asleep;
+                x.hidden_since = None;
+            }
+        });
+    }
+    if let Some(front) = with(app, |b| b.active.filter(|a| restart.contains(a))) {
+        select(app, front);
+    }
     with(app, |b| {
         if let Some(s) = b.space_mut(id) {
             if let Some(n) = name.filter(|n| !n.trim().is_empty()) {
@@ -595,6 +684,23 @@ pub fn delete_space<R: Runtime>(app: &AppHandle<R>, id: u64) {
 }
 
 pub fn move_to_space<R: Runtime>(app: &AppHandle<R>, id: u64, space: u64) {
+    // Into a space with other logins: the page restarts in that profile.
+    let restart = with(app, |b| {
+        let prof = |s: u64| b.spaces.iter().find(|x| x.id == s).and_then(|x| x.profile());
+        let t = b.get(id)?;
+        (t.state.has_webview() && prof(t.space) != prof(space)).then_some(())
+    });
+    if restart.is_some() {
+        if let Some(wv) = app.get_webview(&tab::label(id)) {
+            let _ = wv.close();
+        }
+        with(app, |b| {
+            if let Some(t) = b.get_mut(id) {
+                t.state = State::Asleep;
+                t.hidden_since = None;
+            }
+        });
+    }
     let was_front = with(app, |b| {
         if !b.spaces.iter().any(|s| s.id == space) {
             return false;
@@ -603,7 +709,9 @@ pub fn move_to_space<R: Runtime>(app: &AppHandle<R>, id: u64, space: u64) {
         if let Some(t) = b.get_mut(id) {
             t.space = space;
             t.pinned = false;
+            t.group = None;
         }
+        b.prune_groups();
         if let Some(s) = b.space_mut(space) {
             s.active = Some(id);
         }
@@ -698,6 +806,7 @@ pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
             .filter_map(|tid| {
                 let t = b.get_mut(tid)?;
                 let wake = if t.state.has_webview() { None } else { Some(t.url.clone()) };
+                t.crashed = false;
                 t.state = State::Awake;
                 t.hidden_since = None;
                 t.last_seen = crate::history::now();
@@ -727,6 +836,10 @@ pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
         let _ = wv.set_focus();
     }
     changed(app);
+    // The floating dock stays above the page just shown.
+    if let Some(win) = with(app, |b| b.get(id).map(|t| t.win().to_string())) {
+        crate::island::sync(app, &win);
+    }
     picture_soon(app, id, 1500);
 }
 
@@ -775,7 +888,7 @@ fn is_sign_in(url: &tauri::Url) -> bool {
 
 /// A popup window for window.open() that keeps its link to the page that
 /// opened it, closes when the page calls window.close(), and fills passwords.
-fn popup_window<R: Runtime>(app: &AppHandle<R>, url: tauri::Url, features: tauri::webview::NewWindowFeatures, private: bool) -> Result<tauri::WebviewWindow<R>, String> {
+fn popup_window<R: Runtime>(app: &AppHandle<R>, url: tauri::Url, features: tauri::webview::NewWindowFeatures, private: bool, profile: Option<[u8; 16]>) -> Result<tauri::WebviewWindow<R>, String> {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
     let label = format!("popup-{}", N.fetch_add(1, Ordering::Relaxed));
@@ -791,6 +904,10 @@ fn popup_window<R: Runtime>(app: &AppHandle<R>, url: tauri::Url, features: tauri
         });
     if !sized {
         b = b.inner_size(520.0, 680.0).center();
+    }
+    // Same logins as the page that opened it (a space with separate logins).
+    if let Some(p) = profile {
+        b = b.profile_identifier(p);
     }
     if let Some(dir) = crate::bench::webview_dir() {
         b = b.data_directory(dir);
@@ -809,7 +926,11 @@ fn make_webview<R: Runtime>(
     area: (f64, f64, f64, f64),
     private: bool,
 ) -> Result<Webview<R>, String> {
-    let win = with(app, |b| b.get(id).map_or(MAIN.to_string(), |t| t.win().to_string()));
+    let (win, profile) = with(app, |b| {
+        let t = b.get(id);
+        let profile = t.and_then(|t| b.spaces.iter().find(|s| s.id == t.space)).and_then(|s| s.profile());
+        (t.map_or(MAIN.to_string(), |t| t.win().to_string()), profile)
+    });
     let window = app.get_window(&win).ok_or("no window")?;
     if let Some(old) = app.get_webview(&tab::label(id)) {
         let _ = old.close();
@@ -861,9 +982,13 @@ fn make_webview<R: Runtime>(
                 }
             }
             webview2::page_css(&wv, &url);
+            if started {
+                webview2::apply_zoom(&wv, &url);
+            }
             changed(&on_load);
             if !started {
                 picture_soon(&on_load, id, 1200);
+                page_language(&on_load, id);
             }
         })
         // Links that ask for a new window open as a new tab beside this one.
@@ -874,7 +999,7 @@ fn make_webview<R: Runtime>(
         .on_new_window(move |url, features| {
             let app = on_new.clone();
             if features.size().is_some() || is_sign_in(&url) {
-                match popup_window(&app, url.clone(), features, private) {
+                match popup_window(&app, url.clone(), features, private, profile) {
                     Ok(window) => return NewWindowResponse::Create { window },
                     Err(e) => eprintln!("popup: {e}"),
                 }
@@ -887,6 +1012,12 @@ fn make_webview<R: Runtime>(
 
     let builder = match crate::bench::webview_dir() {
         Some(dir) => builder.data_directory(dir),
+        None => builder,
+    };
+    // A space with separate logins: its own WebView2 profile (same browser
+    // process, its own cookies and storage). Private tabs stay incognito.
+    let builder = match profile.filter(|_| !private) {
+        Some(p) => builder.profile_identifier(p),
         None => builder,
     };
     let (x, y, w, h) = area;
@@ -1092,6 +1223,7 @@ pub fn move_to_window<R: Runtime>(app: &AppHandle<R>, id: u64, target: &str) -> 
         let t = b.get_mut(id)?;
         t.window = (target != MAIN).then(|| target.to_string());
         t.pinned = false;
+        t.group = None;
         if !was_front {
             return None;
         }
@@ -1159,11 +1291,15 @@ pub fn attach<R: Runtime>(app: &AppHandle<R>, id: u64) {
 }
 
 pub fn close<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    if with(app, |b| b.fullscreen == Some(id)) {
+        page_fullscreen(app, id, false);
+    }
     // A tab of another window: that window shows its next tab.
     focus_tab_window(app, id);
     let next = with(app, |b| {
         let Some(i) = b.tabs.iter().position(|t| t.id == id) else { return None };
         let t = b.tabs.remove(i);
+        b.prune_groups();
         if !t.private {
             b.closed.push((t.url, t.title, t.space));
             if b.closed.len() > 50 {
@@ -1194,6 +1330,75 @@ pub fn close<R: Runtime>(app: &AppHandle<R>, id: u64) {
         Some(n) => select(app, n),
         None => changed(app),
     }
+}
+
+/// The page's own language (<html lang="...">), read once it has loaded, so
+/// the field can offer Translate when it isn't yours.
+fn page_language<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let Some(wv) = app.get_webview(&tab::label(id)) else { return };
+        let params = serde_json::json!({ "expression": "document.documentElement.lang || \"\"", "returnByValue": true }).to_string();
+        let Ok(json) = webview2::cdp(&wv, "Runtime.evaluate", params, std::time::Duration::from_secs(3)) else { return };
+        let lang = serde_json::from_str::<serde_json::Value>(&json)
+            .ok()
+            .and_then(|v| v["result"]["value"].as_str().map(|s| s.chars().take(20).collect::<String>()))
+            .unwrap_or_default();
+        if with(&app, |b| b.get(id).map_or(false, |t| t.lang != lang)) {
+            update_tab(&app, id, |t| t.lang = lang);
+        }
+    });
+}
+
+/// A page went full screen (a video's full-screen button) or left it: its
+/// window goes full screen too and the page gets all of it.
+pub fn page_fullscreen<R: Runtime>(app: &AppHandle<R>, id: u64, on: bool) {
+    let win = with(app, |b| {
+        let w = b.get(id)?.win().to_string();
+        if on {
+            b.fullscreen = Some(id);
+        } else if b.fullscreen == Some(id) {
+            b.fullscreen = None;
+        }
+        Some(w)
+    });
+    let Some(win) = win else { return };
+    if let Some(w) = app.get_window(&win) {
+        let _ = w.set_fullscreen(on);
+    }
+    layout_window(app, &win);
+    crate::island::sync(app, &win);
+    let _ = app.emit_to(ui_of(&win).as_str(), "fullscreen", on);
+}
+
+/// A tab's page crashed (or stopped responding): its webview goes, the tab
+/// keeps its place and shows "This page crashed" until reloaded.
+pub fn page_crashed<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    let known = with(app, |b| {
+        let t = b.get_mut(id)?;
+        t.crashed = true;
+        t.state = State::Asleep;
+        t.loading = false;
+        t.hidden_since = None;
+        Some(())
+    });
+    if known.is_none() {
+        return;
+    }
+    if let Some(wv) = app.get_webview(&tab::label(id)) {
+        let _ = wv.close();
+    }
+    crate::preview::forget(id);
+    changed(app);
+}
+
+/// Puts every tab that isn't on screen (in any window) to sleep. Returns how many.
+pub fn sleep_others<R: Runtime>(app: &AppHandle<R>) -> usize {
+    let ids: Vec<u64> = with(app, |b| b.tabs.iter().filter(|t| t.state.has_webview() && !b.on_screen(t.id) && !t.audible && !t.keep_awake).map(|t| t.id).collect());
+    for id in &ids {
+        crate::lifecycle::sleep_now(app, *id);
+    }
+    ids.len()
 }
 
 pub fn reopen_closed<R: Runtime>(app: &AppHandle<R>) {
@@ -1229,15 +1434,80 @@ pub fn toggle_pin<R: Runtime>(app: &AppHandle<R>, id: u64) {
 }
 
 /// Drag and drop in the column: `id` goes before `before` (or to the end).
-pub fn move_tab<R: Runtime>(app: &AppHandle<R>, id: u64, before: Option<u64>, pinned: bool) {
+/// `group`: the group of the row it was dropped on (dragging into or out of
+/// a group), or None to leave it as it is.
+pub fn move_tab<R: Runtime>(app: &AppHandle<R>, id: u64, before: Option<u64>, pinned: bool, group: Option<Option<u64>>) {
     with(app, |b| {
         let Some(i) = b.tabs.iter().position(|t| t.id == id) else { return };
         let mut t = b.tabs.remove(i);
         t.pinned = pinned;
+        if let Some(g) = group {
+            t.group = if pinned { None } else { g };
+        }
         let at = before.and_then(|x| b.tabs.iter().position(|t| t.id == x)).unwrap_or(b.tabs.len());
         b.tabs.insert(at, t);
+        b.prune_groups();
     });
     changed(app);
+}
+
+// ---------------------------------------------------------------- tab groups
+
+/// A new group in the tab's space, with that tab in it. Returns its id.
+pub fn group_new<R: Runtime>(app: &AppHandle<R>, tab: u64, name: String) -> Option<u64> {
+    let id = with(app, |b| {
+        let space = b.get(tab)?.space;
+        let id = b.new_id();
+        let n = b.groups.iter().filter(|g| g.space == space).count();
+        let color = SPACE_COLORS[(n + 1) % SPACE_COLORS.len()].to_string();
+        let name = if name.trim().is_empty() { format!("Group {}", n + 1) } else { name };
+        b.groups.push(Group { id, space, name, color, collapsed: false });
+        b.set_group(tab, Some(id));
+        Some(id)
+    });
+    changed(app);
+    id
+}
+
+/// Puts a tab into a group, or out of its group (None).
+pub fn group_set<R: Runtime>(app: &AppHandle<R>, tab: u64, group: Option<u64>) {
+    with(app, |b| b.set_group(tab, group));
+    changed(app);
+}
+
+pub fn group_edit<R: Runtime>(app: &AppHandle<R>, id: u64, name: Option<String>, color: Option<String>, collapsed: Option<bool>) {
+    with(app, |b| {
+        if let Some(g) = b.groups.iter_mut().find(|g| g.id == id) {
+            if let Some(n) = name.filter(|n| !n.trim().is_empty()) {
+                g.name = n;
+            }
+            if let Some(c) = color {
+                g.color = c;
+            }
+            if let Some(c) = collapsed {
+                g.collapsed = c;
+            }
+        }
+    });
+    changed(app);
+}
+
+/// Ungroups (keeps the tabs) or closes the group's tabs.
+pub fn group_delete<R: Runtime>(app: &AppHandle<R>, id: u64, close_tabs: bool) {
+    let ids: Vec<u64> = with(app, |b| b.tabs.iter().filter(|t| t.group == Some(id)).map(|t| t.id).collect());
+    if close_tabs {
+        for t in ids {
+            close(app, t);
+        }
+    } else {
+        with(app, |b| {
+            for t in b.tabs.iter_mut().filter(|t| t.group == Some(id)) {
+                t.group = None;
+            }
+            b.prune_groups();
+        });
+        changed(app);
+    }
 }
 
 pub fn close_others<R: Runtime>(app: &AppHandle<R>, keep: u64, below_only: bool) {
@@ -1445,6 +1715,12 @@ pub enum Shortcut {
     Claude,
     Downloads,
     NewWindow,
+    SaveForLater,
+}
+
+/// The tab in front's address and title, for "Save for later".
+pub fn save_for_later_info<R: Runtime>(app: &AppHandle<R>) -> Option<(String, String)> {
+    with(app, |b| b.active.and_then(|id| b.get(id)).filter(|t| !t.private).map(|t| (t.url.clone(), t.title.clone())))
 }
 
 /// Claude beside the page you're on (Ctrl+J, or the Claude button). Pressed
@@ -1486,6 +1762,13 @@ pub fn shortcut<R: Runtime>(app: &AppHandle<R>, key: Shortcut) {
     let active = with(app, |b| b.active);
     match key {
         Claude => claude(app),
+        SaveForLater => {
+            let msg = match save_for_later_info(app) {
+                Some((url, title)) if crate::readlist::add(&url, &title) => "Saved to your reading list",
+                _ => "This page can't be saved for later",
+            };
+            emit_here(app, "toast", msg);
+        }
         NewWindow => {
             let app = app.clone();
             // Making a window waits on the main thread; shortcuts may come from it.

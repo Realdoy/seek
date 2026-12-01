@@ -36,6 +36,10 @@ pub struct Settings {
     pub fill_passwords: bool, // fill saved passwords on sign-in pages
     pub offer_cards: bool,    // offer saved cards on payment forms
     pub tab_previews: bool,   // a picture card when you hover a tab
+    pub battery_saver: bool,  // on battery: tabs sleep sooner, no animations
+    pub sync_folder: String,  // folder for seek-sync.json (OneDrive...), empty = no sync
+    pub sync_history: bool,   // also sync history
+    pub island_autohide: bool, // Island layout: the dock tucks away when not used
     pub restore_session: bool,
     pub page_zoom: f64,       // 50..200, percent, for every page
     pub clear_history_on_exit: bool,
@@ -97,6 +101,10 @@ impl Default for Settings {
             fill_passwords: true,
             offer_cards: true,
             tab_previews: true,
+            battery_saver: true,
+            sync_folder: String::new(),
+            sync_history: false,
+            island_autohide: true,
             restore_session: true,
             page_zoom: 100.0,
             clear_history_on_exit: false,
@@ -133,6 +141,12 @@ impl Settings {
             "custom" if self.custom_search.contains("%s") => self.custom_search.clone(),
             _ => "https://www.google.com/search?q=%s".into(),
         }
+    }
+
+    /// The column's width: compact makes the default one narrower (for small
+    /// screens like 1366 x 768); a width you set yourself stays.
+    pub fn column(&self) -> f64 {
+        if self.density == "compact" && (self.column_width - 260.0).abs() < 0.5 { 224.0 } else { self.column_width }
     }
 
     /// (suspend after, sleep after) in seconds; None means never.

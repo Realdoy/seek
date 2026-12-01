@@ -18,6 +18,9 @@ pub const FILL_JS: &str = include_str!("../scripts/fill.js");
 pub const MEDIA_JS: &str = include_str!("../scripts/media.js");
 const CARDFRAME_JS: &str = include_str!("../scripts/cardframe.js");
 
+/// Each tab's main frame id (tab id -> frame id), for memory per tab.
+static MAIN_FRAMES: Mutex<Option<HashMap<u64, u32>>> = Mutex::new(None);
+
 /// Payment companies whose card boxes Seek may fill inside a shop page
 /// (also listed in fill.js, which only uses it to notice such a box).
 pub const PAYMENT_HOSTS: &[&str] = &[
@@ -49,7 +52,8 @@ fn picker_keys() -> &'static Mutex<HashMap<u64, u64>> {
 pub fn doc_script() -> String {
     let map = serde_json::to_string(&crate::sites::css_by_host()).unwrap_or_else(|_| "{}".into());
     let dark = crate::settings::get().dark_pages;
-    format!("({DOC_JS})({map}, {dark});")
+    let dark_sites = serde_json::to_string(&crate::sites::dark_hosts()).unwrap_or_else(|_| "[]".into());
+    format!("({DOC_JS})({map}, {dark}, {dark_sites});")
 }
 
 fn js_string(s: &str) -> String {
@@ -101,6 +105,8 @@ pub fn refresh_site_styles<R: Runtime>(app: &AppHandle<R>) {
             continue;
         }
         set_doc_script(&wv, label.clone(), script.clone());
+        // Dark switched on or off for a site: the open page follows now.
+        let _ = wv.eval(script.clone());
         let _ = wv.eval(format!(
             "(()=>{{const m={};const c=m[location.hostname.replace(/^www\\./,'')]||'';let s=document.getElementById('seek-site');if(!s){{s=document.createElement('style');s.id='seek-site';(document.head||document.documentElement).appendChild(s)}}s.textContent=c}})()",
             serde_json::to_string(&crate::sites::css_by_host()).unwrap_or_else(|_| "{}".into())
@@ -468,6 +474,89 @@ mod imp {
         });
     }
 
+    /// A small floating webview (the Island dock): rounded to `radius` and kept
+    /// above the pages. `size` in physical pixels.
+    pub fn float_on_top<R: Runtime>(wv: &Webview<R>, size: (i32, i32), radius: i32) {
+        let _ = wv.with_webview(move |pw| unsafe {
+            use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, SetWindowRgn};
+            use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
+            let mut hwnd = windows::Win32::Foundation::HWND::default();
+            if pw.controller().ParentWindow(&mut hwnd).is_err() || hwnd.0.is_null() {
+                return;
+            }
+            let rgn = CreateRoundRectRgn(0, 0, size.0 + 1, size.1 + 1, radius * 2, radius * 2);
+            let _ = SetWindowRgn(hwnd, Some(rgn), true);
+            let _ = SetWindowPos(hwnd, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        });
+    }
+
+    /// Which WebView2 page process draws each tab (by the tab's main frame),
+    /// from WebView2's own process list. Never call on the main thread.
+    pub fn page_processes<R: Runtime>(app: &AppHandle<R>) -> HashMap<u64, u32> {
+        let frames: HashMap<u32, u64> = MAIN_FRAMES.lock().unwrap().iter().flatten().map(|(t, f)| (*f, *t)).collect();
+        let Some(ui) = app.get_webview("ui") else { return HashMap::new() };
+        let (tx, rx) = mpsc::channel::<HashMap<u64, u32>>();
+        let _ = ui.with_webview(move |pw| {
+            let Ok(env) = pw.environment().cast::<ICoreWebView2Environment13>() else {
+                let _ = tx.send(HashMap::new());
+                return;
+            };
+            let done = tx.clone();
+            let handler = GetProcessExtendedInfosCompletedHandler::create(Box::new(move |_res, list| {
+                let mut out = HashMap::new();
+                if let Some(list) = list { unsafe {
+                    let mut n = 0u32;
+                    let _ = list.Count(&mut n);
+                    for i in 0..n {
+                        let Ok(info) = list.GetValueAtIndex(i) else { continue };
+                        let mut pid = 0i32;
+                        if info.ProcessInfo().and_then(|p| p.ProcessId(&mut pid)).is_err() {
+                            continue;
+                        }
+                        // The collection stays alive while its iterator is used
+                        // (the iterator doesn't keep it: dropping it first crashed).
+                        let Ok(frames_of) = info.AssociatedFrameInfos() else { continue };
+                        let Ok(it) = frames_of.GetIterator() else { continue };
+                        let mut has = BOOL(0);
+                        while it.HasCurrent(&mut has).is_ok() && has.as_bool() {
+                            if let Some(f2) = it.GetCurrent().ok().and_then(|f| f.cast::<ICoreWebView2FrameInfo2>().ok()) {
+                                let mut id = 0u32;
+                                if f2.FrameId(&mut id).is_ok() {
+                                    if let Some(tab) = frames.get(&id) {
+                                        out.insert(*tab, pid as u32);
+                                    }
+                                }
+                            }
+                            let mut more = BOOL(0);
+                            if it.MoveNext(&mut more).is_err() || !more.as_bool() {
+                                break;
+                            }
+                        }
+                    }
+                } }
+                let _ = done.send(out);
+                Ok(())
+            }));
+            if unsafe { env.GetProcessExtendedInfos(&handler) }.is_err() {
+                let _ = tx.send(HashMap::new());
+            }
+        });
+        rx.recv_timeout(Duration::from_secs(3)).unwrap_or_default()
+    }
+
+    /// A process's private memory in bytes (what Task Manager shows).
+    pub fn process_memory(pid: u32) -> u64 {
+        use windows::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX};
+        use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_VM_READ};
+        unsafe {
+            let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, false, pid) else { return 0 };
+            let mut c = PROCESS_MEMORY_COUNTERS_EX { cb: std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32, ..Default::default() };
+            let ok = K32GetProcessMemoryInfo(h, &mut c as *mut _ as *mut PROCESS_MEMORY_COUNTERS, c.cb).as_bool();
+            let _ = windows::Win32::Foundation::CloseHandle(h);
+            if ok { c.PrivateUsage as u64 } else { 0 }
+        }
+    }
+
     /// Runs a DevTools Protocol method in a tab and waits for its JSON answer.
     /// Never call this on the main thread: the answer arrives there.
     pub fn cdp<R: Runtime>(wv: &Webview<R>, method: &str, params: String, timeout: Duration) -> std::result::Result<String, String> {
@@ -514,8 +603,40 @@ mod imp {
         });
     }
 
+    /// Tells the tab its zoom (WebView2 only reports changes the person makes).
+    fn note_zoom<R: Runtime>(wv: &Webview<R>, z: f64) {
+        let Some(id) = wv.label().strip_prefix("tab-").and_then(|n| n.parse::<u64>().ok()) else { return };
+        let app = wv.app_handle().clone();
+        tauri::async_runtime::spawn(async move {
+            if browser::with(&app, |b| b.get(id).map_or(false, |t| (t.zoom - z).abs() > 0.001)) {
+                browser::update_tab(&app, id, |t| t.zoom = z);
+            }
+        });
+    }
+
+    /// The zoom a page gets: its site's remembered zoom, or Seek's default.
+    pub fn zoom_for(url: &str) -> f64 {
+        crate::sites::zoom(&crate::sites::host_of(url)).unwrap_or(crate::settings::get().page_zoom / 100.0)
+    }
+
+    /// Sets a tab's zoom for the site it's on (after it moved to another site).
+    pub fn apply_zoom<R: Runtime>(wv: &Webview<R>, url: &str) {
+        let z = zoom_for(url);
+        note_zoom(wv, z);
+        let _ = wv.with_webview(move |pw| {
+            let mut now = 0f64;
+            unsafe {
+                if pw.controller().ZoomFactor(&mut now).is_ok() && (now - z).abs() > 0.001 {
+                    let _ = pw.controller().SetZoomFactor(z);
+                }
+            }
+        });
+    }
+
     pub fn apply_settings<R: Runtime>(wv: &Webview<R>) {
         let s = crate::settings::get();
+        let zoom = wv.url().map(|u| zoom_for(u.as_str())).unwrap_or(s.page_zoom / 100.0);
+        note_zoom(wv, zoom);
         let _ = wv.with_webview(move |pw| {
             let Some(c) = core(&pw) else { return };
             unsafe {
@@ -525,7 +646,7 @@ mod imp {
                     let _ = set.SetIsPasswordAutosaveEnabled(false);
                     let _ = set.SetIsGeneralAutofillEnabled(true);
                 }
-                let _ = pw.controller().SetZoomFactor(s.page_zoom / 100.0);
+                let _ = pw.controller().SetZoomFactor(zoom);
                 if let Ok(profile) = c.cast::<ICoreWebView2_13>().and_then(|c| c.Profile()) {
                     let scheme = match s.theme.as_str() {
                         "dark" => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK,
@@ -568,6 +689,7 @@ mod imp {
             (0x4E, false, false) => NewWindow,       // Ctrl+N
             (0x57, false, false) => CloseTab,        // Ctrl+W
             (0x4C, false, false) => Field,           // Ctrl+L
+            (0x4C, true, false) => SaveForLater,     // Ctrl+Shift+L
             (0x4B, false, false) => Switcher,        // Ctrl+K
             (0x4A, false, false) => Claude,          // Ctrl+J
             (0x4A, true, false) => Downloads,        // Ctrl+Shift+J
@@ -597,6 +719,15 @@ mod imp {
     /// Everything a page's webview needs once, right after it is made.
     pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
         apply_settings(wv);
+        // Its main frame's id, to find which process draws it (memory per tab).
+        let _ = wv.with_webview(move |pw| {
+            if let Some(c20) = core(&pw).and_then(|c| c.cast::<ICoreWebView2_20>().ok()) {
+                let mut f = 0u32;
+                if unsafe { c20.FrameId(&mut f) }.is_ok() {
+                    MAIN_FRAMES.lock().unwrap().get_or_insert_with(HashMap::new).insert(id, f);
+                }
+            }
+        });
         set_doc_script(wv, wv.label().to_string(), doc_script());
         let _ = wv.with_webview(move |pw| {
             let controller = pw.controller();
@@ -898,6 +1029,65 @@ mod imp {
                     let _ = c4.add_FrameCreated(&handler, &mut token);
                 }
 
+                // Full screen (a video's button): the window goes full screen too.
+                {
+                    let app = app.clone();
+                    let handler = ContainsFullScreenElementChangedEventHandler::create(Box::new(move |sender, _| {
+                        let Some(c) = sender else { return Ok(()) };
+                        let mut on = BOOL(0);
+                        c.ContainsFullScreenElement(&mut on)?;
+                        let on = on.as_bool();
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move { browser::page_fullscreen(&app, id, on) });
+                        Ok(())
+                    }));
+                    let _ = c.add_ContainsFullScreenElementChanged(&handler, &mut token);
+                }
+
+                // The page's process crashed or hung: instead of a white page, the
+                // tab shows "This page crashed" with Reload (browser::page_crashed).
+                {
+                    let app = app.clone();
+                    let handler = ProcessFailedEventHandler::create(Box::new(move |_sender, args| {
+                        let Some(args) = args else { return Ok(()) };
+                        let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+                        args.ProcessFailedKind(&mut kind)?;
+                        if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
+                            || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE
+                        {
+                            let app = app.clone();
+                            tauri::async_runtime::spawn(async move { browser::page_crashed(&app, id) });
+                        }
+                        Ok(())
+                    }));
+                    let _ = c.add_ProcessFailed(&handler, &mut token);
+                }
+
+                // Ctrl+plus/minus/0 or Ctrl+wheel: the zoom is remembered for the site.
+                {
+                    let app = app.clone();
+                    let handler = ZoomFactorChangedEventHandler::create(Box::new(move |sender, _| {
+                        let Some(ctl) = sender else { return Ok(()) };
+                        let mut z = 1.0f64;
+                        ctl.ZoomFactor(&mut z)?;
+                        let page = ctl.CoreWebView2().map(|c| read(|p| c.Source(p))).unwrap_or_default();
+                        let host = crate::sites::host_of(&page);
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if !host.is_empty() && !page.starts_with("tauri:") {
+                                let default = crate::settings::get().page_zoom / 100.0;
+                                let keep = if (z - default).abs() < 0.01 { 0.0 } else { (z * 100.0).round() / 100.0 };
+                                if crate::sites::zoom(&host).unwrap_or(0.0) != keep {
+                                    crate::sites::edit(&host, |s| s.zoom = keep);
+                                }
+                            }
+                            browser::update_tab(&app, id, |t| t.zoom = z);
+                        });
+                        Ok(())
+                    }));
+                    let _ = controller.add_ZoomFactorChanged(&handler, &mut token);
+                }
+
                 // Keys.
                 let app_keys = app.clone();
                 let keys = AcceleratorKeyPressedEventHandler::create(Box::new(move |_sender, args| {
@@ -932,6 +1122,10 @@ mod imp {
     pub fn lower<R: Runtime>(_: &Webview<R>) {}
     pub fn post_json<R: Runtime>(_: &Webview<R>, _: String) {}
     pub fn thumbnail<R: Runtime>(_: &Webview<R>, _: u64, _: f64, _: f64) {}
+    pub fn page_processes<R: Runtime>(_: &AppHandle<R>) -> HashMap<u64, u32> { HashMap::new() }
+    pub fn process_memory(_: u32) -> u64 { 0 }
+    pub fn apply_zoom<R: Runtime>(_: &Webview<R>, _: &str) {}
+    pub fn float_on_top<R: Runtime>(_: &Webview<R>, _: (i32, i32), _: i32) {}
     pub fn run_in_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String) {}
     pub fn cancel_download(_: u64) {}
     pub fn close_with_page<R: Runtime>(_: &tauri::WebviewWindow<R>) {}

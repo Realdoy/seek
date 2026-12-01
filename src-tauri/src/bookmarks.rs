@@ -47,6 +47,13 @@ pub fn remove(url: &str) {
     crate::store::save(FILE, &*m);
 }
 
+/// Replaces the whole list (sync).
+pub fn replace(items: Vec<Bookmark>) {
+    let mut m = cell().lock().unwrap();
+    *m = items;
+    crate::store::save(FILE, &*m);
+}
+
 pub fn import(items: Vec<Bookmark>) -> usize {
     let mut m = cell().lock().unwrap();
     let mut n = 0;

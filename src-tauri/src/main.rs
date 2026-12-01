@@ -18,6 +18,9 @@ mod extensions;
 mod music;
 mod permissions;
 mod preview;
+mod readlist;
+mod island;
+mod sync;
 mod shortcuts;
 mod history;
 mod import;
@@ -208,12 +211,30 @@ fn main() {
             commands::move_to_window,
             commands::tab_preview,
             commands::picture_front,
+            commands::tab_memory,
+            commands::sleep_others,
+            commands::all_tabs,
+            commands::power_saving,
+            commands::readlist,
+            commands::sync_status,
+            commands::newtab_image_set,
+            commands::newtab_image_get,
+            commands::sync_now,
+            commands::sync_passphrase,
+            commands::sync_onedrive,
+            commands::group_new,
+            commands::group_set,
+            commands::group_edit,
+            commands::group_delete,
+            commands::readlist_add,
+            commands::readlist_mark,
+            commands::readlist_remove,
         ];
             // The window whose column you used becomes the current one, so
             // "the tab in front" means that window's. Not for things that
             // happen without you acting there (hover, reads).
             move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
-                const PASSIVE: &[&str] = &["peek", "snapshot", "page_area", "get_settings", "tab_preview", "picture_front", "downloads_list", "update_status"];
+                const PASSIVE: &[&str] = &["peek", "snapshot", "page_area", "get_settings", "tab_preview", "tab_memory", "sync_status", "power_saving", "picture_front", "downloads_list", "update_status"];
                 if !PASSIVE.contains(&invoke.message.command()) {
                     let wv = invoke.message.webview();
                     browser::focus_window(wv.app_handle(), wv.window().label());
@@ -304,7 +325,9 @@ fn main() {
             if bench::data_dir().is_none() {
                 updater::start(app.handle().clone());
                 music::watch_apps(app.handle().clone());
+                sync::start(app.handle().clone());
             }
+            island::start(app.handle().clone());
             bench::start(app.handle().clone());
             Ok(())
         })

@@ -1,0 +1,55 @@
+﻿{
+    "label":  "1.4",
+    "exe":  "C:\\Users\\numah\\AppData\\Local\\Temp\\claude\\be856ffbdfc1fe7f\\5b1d47ce-9068-4fcb-bd32-f2995ca7fbc6\\scratchpad\\v14\\seek.exe",
+    "version":  "1.4.0",
+    "args":  "",
+    "when":  "2026-12-01T18:08:49",
+    "empty":  {
+                  "total_mb":  210.1,
+                  "seek_mb":  16.2,
+                  "browser_mb":  33.7,
+                  "gpu_mb":  98.5,
+                  "renderer_mb":  33,
+                  "helper_mb":  23.1,
+                  "processes":  9
+              },
+    "empty_cpu":  {
+                      "total_core_pct":  2.19,
+                      "seek_core_pct":  0,
+                      "browser_core_pct":  1.35,
+                      "gpu_core_pct":  0.16,
+                      "renderer_core_pct":  0.36
+                  },
+    "tabs10":  {
+                   "total_mb":  1750.4,
+                   "seek_mb":  21.4,
+                   "browser_mb":  73.4,
+                   "gpu_mb":  463,
+                   "renderer_mb":  1139.7,
+                   "helper_mb":  47.5,
+                   "processes":  24
+               },
+    "tabs10_cpu":  {
+                       "total_core_pct":  6.3,
+                       "seek_core_pct":  0.08,
+                       "browser_core_pct":  0.68,
+                       "gpu_core_pct":  0.23,
+                       "renderer_core_pct":  3.59
+                   },
+    "tabs10_after":  {
+                         "total_mb":  1664.8,
+                         "seek_mb":  21,
+                         "browser_mb":  73.7,
+                         "gpu_mb":  439.1,
+                         "renderer_mb":  1078.6,
+                         "helper_mb":  47,
+                         "processes":  24
+                     },
+    "tabs10_after_cpu":  {
+                             "total_core_pct":  5.1,
+                             "seek_core_pct":  0.03,
+                             "browser_core_pct":  0.44,
+                             "gpu_core_pct":  0,
+                             "renderer_core_pct":  2.99
+                         }
+}

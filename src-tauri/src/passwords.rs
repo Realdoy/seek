@@ -36,6 +36,35 @@ fn save(list: &[Login]) {
     }
 }
 
+/// Every saved login (for sync, encrypted there with your passphrase).
+pub fn all_logins() -> Vec<Login> {
+    cell().lock().unwrap().clone()
+}
+
+/// Logins from another PC: new ones are added; a changed password for the
+/// same site and user is taken. Returns how many changed.
+pub fn merge(list: Vec<Login>) -> usize {
+    let mut v = cell().lock().unwrap();
+    let mut n = 0;
+    for l in list {
+        match v.iter_mut().find(|x| x.host == l.host && x.user == l.user) {
+            Some(x) if x.pass != l.pass => {
+                x.pass = l.pass;
+                n += 1;
+            }
+            Some(_) => {}
+            None => {
+                v.push(l);
+                n += 1;
+            }
+        }
+    }
+    if n > 0 {
+        save(&v);
+    }
+    n
+}
+
 pub fn count() -> usize {
     cell().lock().unwrap().len()
 }

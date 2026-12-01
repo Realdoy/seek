@@ -77,12 +77,132 @@ pub async fn open_settings_window(app: AppHandle, panel: Option<String>, section
 /// The "Now playing" card's buttons: play, pause, nexttrack, previoustrack.
 #[tauri::command]
 pub async fn media_action(app: AppHandle, id: u64, action: String) {
-    if !["play", "pause", "nexttrack", "previoustrack"].contains(&action.as_str()) {
+    if !["play", "pause", "nexttrack", "previoustrack", "pip"].contains(&action.as_str()) {
         return;
     }
     if let Some(wv) = app.get_webview(&crate::tab::label(id)) {
+        if action == "pip" {
+            webview2::picture_in_picture(&wv);
+            return;
+        }
         webview2::post_json(&wv, serde_json::json!({ "seekMedia": action }).to_string());
     }
+}
+
+/// The hover card's memory line: the page process's memory, and how many
+/// open tabs share that process (same site), or None when it has none.
+#[tauri::command]
+pub async fn tab_memory(app: AppHandle, id: u64) -> Option<serde_json::Value> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let procs = webview2::page_processes(&app);
+        let pid = *procs.get(&id)?;
+        let shared = procs.values().filter(|p| **p == pid).count();
+        let mb = webview2::process_memory(pid) as f64 / 1_048_576.0;
+        Some(serde_json::json!({ "mb": mb.round(), "shared": shared }))
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+/// Every open tab in every window and space, for tab search (Ctrl+K).
+/// Private tabs are left out.
+#[tauri::command]
+pub async fn all_tabs(app: AppHandle) -> Vec<serde_json::Value> {
+    browser::with(&app, |b| {
+        let wins = b.windows();
+        b.tabs
+            .iter()
+            .filter(|t| !t.private)
+            .map(|t| {
+                let n = wins.iter().position(|w| w == t.win()).unwrap_or(0) + 1;
+                serde_json::json!({ "id": t.id, "title": t.title, "url": t.url, "favicon": t.favicon, "space": t.space, "window": n, "state": t.state })
+            })
+            .collect()
+    })
+}
+
+// ---- new-tab picture
+
+/// Your new-tab picture (made small by the interface first), kept in Seek's folder.
+#[tauri::command]
+pub async fn newtab_image_set(app: AppHandle, data: String) -> Res<()> {
+    if !data.starts_with("data:image/jpeg;base64,") || data.len() > 4_000_000 {
+        return Err("That picture can't be used.".into());
+    }
+    crate::store::write(&crate::store::path("newtab-image.txt"), data.as_bytes());
+    let _ = tauri::Emitter::emit(&app, "newtab-image", ());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn newtab_image_get() -> Option<String> {
+    std::fs::read_to_string(crate::store::path("newtab-image.txt")).ok()
+}
+
+// ---- sync between PCs
+
+#[tauri::command]
+pub async fn sync_status() -> crate::sync::Status {
+    crate::sync::status()
+}
+
+#[tauri::command]
+pub async fn sync_now(app: AppHandle) -> Res<String> {
+    let r = tauri::async_runtime::spawn_blocking(crate::sync::sync_now).await.map_err(|e| e.to_string())?;
+    browser::changed(&app);
+    r
+}
+
+/// Sets the sync passphrase ("" removes it).
+#[tauri::command]
+pub async fn sync_passphrase(passphrase: String) -> Res<()> {
+    crate::sync::set_passphrase(&passphrase)
+}
+
+/// OneDrive's Seek folder on this PC, if OneDrive is set up.
+#[tauri::command]
+pub async fn sync_onedrive() -> Option<String> {
+    crate::sync::onedrive()
+}
+
+// ---- reading list
+
+#[tauri::command]
+pub async fn readlist() -> Vec<crate::readlist::Item> {
+    crate::readlist::all()
+}
+
+/// Saves a page for later: the given one, or the tab in front.
+#[tauri::command]
+pub async fn readlist_add(app: AppHandle, url: Option<String>, title: Option<String>) -> Res<()> {
+    let (url, title) = match url {
+        Some(u) => (u, title.unwrap_or_default()),
+        None => browser::save_for_later_info(&app).ok_or("Open a page first.")?,
+    };
+    if crate::readlist::add(&url, &title) { Ok(()) } else { Err("This page can't be saved for later.".into()) }
+}
+
+#[tauri::command]
+pub async fn readlist_mark(url: String, read: bool) {
+    crate::readlist::mark(&url, read);
+}
+
+#[tauri::command]
+pub async fn readlist_remove(url: String) {
+    crate::readlist::remove(&url);
+}
+
+/// Whether battery saver is working now (the interface stops animations).
+#[tauri::command]
+pub async fn power_saving() -> bool {
+    crate::lifecycle::saving_battery()
+}
+
+/// "Sleep all other tabs": every tab not on screen gives its memory back now.
+#[tauri::command]
+pub async fn sleep_others(app: AppHandle) -> usize {
+    browser::sleep_others(&app)
 }
 
 /// The hover preview's picture of a tab, if Seek has one.
@@ -337,8 +457,29 @@ pub async fn toggle_pin(app: AppHandle, id: u64) {
 }
 
 #[tauri::command]
-pub async fn move_tab(app: AppHandle, id: u64, before: Option<u64>, pinned: bool) {
-    browser::move_tab(&app, id, before, pinned);
+/// `setGroup`: also put it in `group` (none = out of any group), from a drop.
+pub async fn move_tab(app: AppHandle, id: u64, before: Option<u64>, pinned: bool, set_group: Option<bool>, group: Option<u64>) {
+    browser::move_tab(&app, id, before, pinned, set_group.unwrap_or(false).then_some(group));
+}
+
+#[tauri::command]
+pub async fn group_new(app: AppHandle, tab: u64, name: Option<String>) -> Option<u64> {
+    browser::group_new(&app, tab, name.unwrap_or_default())
+}
+
+#[tauri::command]
+pub async fn group_set(app: AppHandle, tab: u64, group: Option<u64>) {
+    browser::group_set(&app, tab, group);
+}
+
+#[tauri::command]
+pub async fn group_edit(app: AppHandle, id: u64, name: Option<String>, color: Option<String>, collapsed: Option<bool>) {
+    browser::group_edit(&app, id, name, color, collapsed);
+}
+
+#[tauri::command]
+pub async fn group_delete(app: AppHandle, id: u64, close_tabs: bool) {
+    browser::group_delete(&app, id, close_tabs);
 }
 
 #[tauri::command]
@@ -386,6 +527,11 @@ pub async fn shortcut(app: AppHandle, name: String) {
         "previous-tab" => PreviousTab,
         "reopen" => ReopenClosed,
         "new-window" => NewWindow,
+        "save-for-later" => SaveForLater,
+        "new-tab" => NewTab,
+        "switcher" => Switcher,
+        "field" => Field,
+        "settings" => Settings,
         _ => return,
     };
     browser::shortcut(&app, key);
@@ -447,8 +593,8 @@ pub async fn add_space(app: AppHandle, name: String, color: String) {
 }
 
 #[tauri::command]
-pub async fn edit_space(app: AppHandle, id: u64, name: Option<String>, color: Option<String>, icon: Option<String>) {
-    browser::edit_space(&app, id, name, color, icon);
+pub async fn edit_space(app: AppHandle, id: u64, name: Option<String>, color: Option<String>, icon: Option<String>, separate: Option<bool>) {
+    browser::edit_space(&app, id, name, color, icon, separate);
 }
 
 #[tauri::command]
@@ -507,8 +653,15 @@ pub async fn sites() -> std::collections::HashMap<String, crate::sites::Site> {
 }
 
 #[tauri::command]
-pub async fn edit_site(app: AppHandle, host: String, hidden: Option<Vec<String>>, css: Option<String>, adblock_off: Option<bool>) {
+pub async fn edit_site(app: AppHandle, host: String, hidden: Option<Vec<String>>, css: Option<String>, adblock_off: Option<bool>, dark: Option<bool>, zoom: Option<f64>) {
+    let rezoom = zoom.is_some();
     crate::sites::edit(&host, |s| {
+        if let Some(d) = dark {
+            s.dark = d;
+        }
+        if let Some(z) = zoom {
+            s.zoom = z;
+        }
         if let Some(h) = hidden {
             s.hidden = h;
         }
@@ -520,6 +673,9 @@ pub async fn edit_site(app: AppHandle, host: String, hidden: Option<Vec<String>>
         }
     });
     webview2::refresh_site_styles(&app);
+    if rezoom {
+        webview2::refresh_settings(&app);
+    }
 }
 
 // ---- import and the blocker

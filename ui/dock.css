@@ -1,0 +1,34 @@
+/* The Island dock and corner buttons (dock.html). Small solid surfaces with a
+   soft tint of the space colour; no blur, so they cost next to nothing. */
+html, body.dock-body { background: transparent; height: 100%; overflow: hidden; }
+.dock {
+  position: fixed; inset: 0; display: flex; align-items: center; gap: 4px; padding: 0 10px;
+  background: color-mix(in srgb, var(--space) 7%, var(--raise));
+  border-radius: 18px; color: var(--ink);
+}
+:root.dark .dock { background: color-mix(in srgb, var(--space) 10%, #1d1d20); }
+.dock.controls { padding: 0 4px; gap: 2px; border-radius: 12px; justify-content: center; }
+.dock .ib { width: 32px; height: 32px; border-radius: 10px; }
+.dock .logo { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+.dock .logo img { width: 26px; height: 26px; border-radius: 7px; }
+.dock .logo:hover { background: var(--hover); }
+.dock .pill {
+  flex: 0 1 230px; min-width: 120px; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  border-radius: 12px; background: var(--hover); color: var(--quiet); text-align: left; margin: 0 4px;
+}
+.dock .pill span { color: var(--ink); font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dock .pill:hover { background: var(--press); }
+.dock .favs { flex: 1; min-width: 40px; display: flex; gap: 2px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 0 2px; }
+.dock .favs::-webkit-scrollbar { display: none; }
+.dock .tabfav { position: relative; flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; transition: background-color .14s var(--ease), transform .14s var(--ease); }
+.dock .tabfav:hover { background: var(--hover); transform: translateY(-1px); }
+.dock .tabfav img, .dock .tabfav .letter { width: 18px; height: 18px; border-radius: 5px; }
+.dock .tabfav .letter { display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; background: var(--space); }
+.dock .tabfav.on { background: var(--raise); box-shadow: var(--lift); }
+.dock .tabfav.on::after { content: ""; position: absolute; bottom: 2px; left: 50%; width: 14px; height: 3px; margin-left: -7px; border-radius: 2px; background: var(--space); }
+.dock .tabfav.sleepy img, .dock .tabfav.sleepy .letter { opacity: .45; filter: saturate(.6); }
+.dock .tabfav .snd { position: absolute; top: 2px; right: 2px; width: 13px; height: 13px; border-radius: 50%; display: grid; place-items: center; background: var(--space); color: #fff; }
+.dock .np { flex: none; height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 10px; background: var(--tint); color: var(--space); }
+.dock .np img, .dock .np .letter { width: 16px; height: 16px; border-radius: 4px; }
+.dock .spaces { display: flex; gap: 2px; padding: 0 4px; flex: none; }
+.dock .dot { width: 24px; height: 24px; }

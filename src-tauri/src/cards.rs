@@ -132,6 +132,29 @@ pub fn upsert(mut card: Card) -> Result<u64, String> {
     Ok(card.id)
 }
 
+/// Every saved card (for sync, encrypted there with your passphrase).
+pub fn all_cards() -> Vec<Card> {
+    cell().lock().unwrap().clone()
+}
+
+/// Cards from another PC: ones with a new number are added. Returns how many.
+pub fn merge(list: Vec<Card>) -> usize {
+    let mut v = cell().lock().unwrap();
+    let mut n = 0;
+    for mut c in list {
+        if v.iter().any(|x| x.number == c.number) {
+            continue;
+        }
+        c.id = v.iter().map(|x| x.id).max().unwrap_or(0) + 1;
+        v.push(c);
+        n += 1;
+    }
+    if n > 0 {
+        save(&v);
+    }
+    n
+}
+
 pub fn delete(id: u64) {
     let mut v = cell().lock().unwrap();
     v.retain(|c| c.id != id);

@@ -2,7 +2,7 @@
 // pin and space. Private tabs are never written. Saved a moment after each
 // change, so a burst of changes is one write.
 
-use crate::tab::{Space, Tab};
+use crate::tab::{Group, Space, Tab};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -16,6 +16,7 @@ pub struct Session {
     pub tabs: Vec<SavedTab>,
     /// Seek windows besides the main one (a tab's `window` is 1 for the first).
     pub windows: Vec<SavedWindow>,
+    pub groups: Vec<Group>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -37,11 +38,12 @@ pub struct SavedTab {
     pub last_seen: u64,
     /// 0: the main window; n: the nth of `Session::windows`.
     pub window: usize,
+    pub group: Option<u64>,
 }
 
 impl Default for SavedTab {
     fn default() -> Self {
-        SavedTab { id: 0, space: 0, url: String::new(), title: String::new(), favicon: String::new(), pinned: false, last_seen: 0, window: 0 }
+        SavedTab { id: 0, space: 0, url: String::new(), title: String::new(), favicon: String::new(), pinned: false, last_seen: 0, window: 0, group: None }
     }
 }
 
@@ -64,12 +66,13 @@ pub fn save_soon(snapshot: impl FnOnce() -> Session + Send + 'static) {
 }
 
 /// `windows`: the other windows' labels with their space and tab in front.
-pub fn build(spaces: &[Space], active_space: u64, tabs: &[Tab], windows: &[(String, u64, Option<u64>)]) -> Session {
+pub fn build(spaces: &[Space], active_space: u64, tabs: &[Tab], windows: &[(String, u64, Option<u64>)], groups: &[Group]) -> Session {
     let index = |t: &Tab| t.window.as_ref().and_then(|w| windows.iter().position(|(l, _, _)| l == w)).map_or(0, |i| i + 1);
     Session {
         spaces: spaces.to_vec(),
         active_space,
         windows: windows.iter().map(|(_, s, a)| SavedWindow { active_space: *s, active: *a }).collect(),
+        groups: groups.to_vec(),
         tabs: tabs
             .iter()
             .filter(|t| !t.private)
@@ -82,6 +85,7 @@ pub fn build(spaces: &[Space], active_space: u64, tabs: &[Tab], windows: &[(Stri
                 pinned: t.pinned,
                 last_seen: t.last_seen,
                 window: index(t),
+                group: t.group,
             })
             .collect(),
     }

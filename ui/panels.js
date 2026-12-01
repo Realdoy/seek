@@ -14,6 +14,45 @@
     row.append(control);
     return row;
   }
+  // The new-tab screen's look: built-in backgrounds, or your own picture
+  // (made small first and kept in Seek's folder, so it costs little memory).
+  function newTabGallery() {
+    const looks = [["plain", "Plain"], ["gradient", "Gradient"], ["dots", "Dots"], ["aurora", "Aurora"], ["sunset", "Sunset"], ["paper", "Paper"], ["image", "Your picture"]];
+    const box = el("div", "looks");
+    const draw = () => {
+      box.replaceChildren(...looks.map(([v, t]) => {
+        const b = el("button", "look-swatch look-" + v + (Seek.settings.newTabLook === v ? " on" : ""), `<i></i><span>${esc(t)}</span>`);
+        b.addEventListener("click", async () => {
+          if (v === "image") {
+            const f = el("input");
+            f.type = "file";
+            f.accept = "image/*";
+            f.addEventListener("change", async () => {
+              const file = f.files[0];
+              if (!file) return;
+              const img = await createImageBitmap(file);
+              const scale = Math.min(1, 1600 / img.width, 1000 / img.height);
+              const c = el("canvas");
+              c.width = Math.round(img.width * scale);
+              c.height = Math.round(img.height * scale);
+              c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+              await invoke("newtab_image_set", { data: c.toDataURL("image/jpeg", 0.82) });
+              await set({ newTabLook: "image" });
+              draw();
+            });
+            f.click();
+            return;
+          }
+          await set({ newTabLook: v });
+          draw();
+        });
+        return b;
+      }));
+    };
+    draw();
+    return box;
+  }
+
   function seg(key, choices) {
     const s = el("div", "seg");
     for (const [value, text] of choices) {
@@ -122,6 +161,7 @@
     privacy: { t: "Privacy and blocking", i: "shield" },
     sites: { t: "Sites", i: "eyeoff" },
     import: { t: "Import", i: "import" },
+    sync: { t: "Sync", i: "reload" },
     keys: { t: "Shortcuts", i: "keyboard" },
     about: { t: "About Seek", i: "info" },
   };
@@ -155,7 +195,7 @@
           opt("Corners", "", seg("corners", [["rounded", "Rounded"], ["square", "Square"]])),
           opt("Density", "", seg("density", [["comfortable", "Comfortable"], ["compact", "Compact"]])),
           opt("Font", "", seg("font", [["system", "Segoe"], ["serif", "Serif"], ["mono", "Mono"]])),
-          opt("New tab screen", "", seg("newTabLook", [["plain", "Plain"], ["gradient", "Gradient"], ["dots", "Dots"]])),
+          opt("New tab screen", "", newTabGallery()),
         ),
         group("",
           opt("Close buttons on tabs", "Off: they show only when you point at a tab.", toggle("showCloseButtons")),
@@ -171,7 +211,8 @@
       body.append(
         head("Layout", "Where the tabs go and how much room the page gets."),
         group("",
-          opt("Tabs", "Ctrl+Shift+S switches.", seg("layout", [["side", "Down the side"], ["top", "Across the top"]])),
+          opt("Tabs", "Ctrl+Shift+S switches.", seg("layout", [["side", "Down the side"], ["top", "Across the top"], ["island", "Island"]])),
+          opt("Island: hide the dock when not used", "In the Island layout the page fills the window and the tabs sit in a floating dock at the bottom. Point at the bottom edge to bring it back.", toggle("islandAutohide")),
           opt("Column side", "", seg("columnRight", [[false, "Left"], [true, "Right"]])),
           opt("Column width", "", width),
           opt("Fold the column away", "Ctrl+S. Point at the window's edge to bring it back for a moment.", toggle("folded")),
@@ -189,6 +230,7 @@
             select("closeOldTabs", [["never", "Never"], ["12h", "After 12 hours"], ["24h", "After a day"], ["7d", "After a week"], ["30d", "After a month"]])),
           opt("New tabs open", "", seg("newTabPosition", [["next", "Next to the current tab"], ["end", "At the end"]])),
           opt("Double-click to switch tabs", "Off: one click switches. Middle-click (the mouse wheel) closes a tab.", toggle("doubleClickTabs")),
+          opt("Battery saver", "On battery: background tabs freeze after 30 s and sleep after 5 min, and Seek stops its animations.", toggle("batterySaver")),
           opt("Preview tabs on hover", "Rest the pointer on a tab in the column to see a picture of it and whether it's asleep.", toggle("tabPreviews")),
           opt("Reopen last session's tabs", "Restored tabs cost nothing until you click them.", toggle("restoreSession")),
         ),
@@ -259,7 +301,7 @@
       );
     },
     async sites(body, focusHost) {
-      body.append(head("Sites", "What you changed per site: camera, microphone and other permissions, hidden elements, your own CSS, and the ad blocker."));
+      body.append(head("Sites", "What you changed per site: permissions, always dark, zoom, hidden elements, your own CSS, and the ad blocker."));
       const all = await invoke("sites");
       const t = Seek.activeTab();
       const current = focusHost || (t ? hostOf(t.url) : "");
@@ -312,8 +354,64 @@
           s.addEventListener("change", () => invoke("permission_set", { host, kind: k, value: s.value }));
           return opt(label, "", s);
         });
-        body.append(group(host, opt("Ad blocker on this site", "", off), ...permRows, hiddenRow, cssRow));
+        const dark = el("button", "switch" + (site.dark ? " on" : ""));
+        dark.addEventListener("click", () => {
+          site.dark = !site.dark;
+          dark.classList.toggle("on", site.dark);
+          invoke("edit_site", { host, dark: site.dark });
+        });
+        const zoomRows = site.zoom > 0 ? [opt("Zoom", `${Math.round(site.zoom * 100)} % on this site (Ctrl+plus / minus).`, (() => {
+          const b = el("button", "btn", "Reset");
+          b.addEventListener("click", () => { invoke("edit_site", { host, zoom: 0 }); b.closest(".opt").remove(); });
+          return b;
+        })())] : [];
+        body.append(group(host, opt("Ad blocker on this site", "", off), opt("Always dark", "Seek darkens this site when it has no dark look of its own.", dark), ...zoomRows, ...permRows, hiddenRow, cssRow));
       }
+    },
+    async sync(body) {
+      body.append(head("Sync", "Keep bookmarks, reading list, shortcuts and settings the same on your PCs, through a folder both can see (OneDrive is easiest). Nothing goes to Seek or anyone else."));
+      const st = await invoke("sync_status");
+      const folder = el("input", "text-in");
+      folder.placeholder = "C:\\Users\\you\\OneDrive\\Seek";
+      folder.value = st.folder || "";
+      folder.style.minWidth = "320px";
+      folder.addEventListener("change", () => invoke("set_settings", { patch: { syncFolder: folder.value.trim() } }));
+      const od = await invoke("sync_onedrive");
+      const useOd = el("button", "btn", "Use OneDrive");
+      useOd.hidden = !od;
+      useOd.addEventListener("click", async () => { folder.value = od; await invoke("set_settings", { patch: { syncFolder: od } }); status.textContent = "Folder set. Do the same on your other PC."; });
+      const status = el("small", "", st.last ? `Last synced ${new Date(st.last * 1000).toLocaleString()}` : "Not synced yet.");
+      if (st.error) status.textContent = st.error;
+      const now = el("button", "btn primary", "Sync now");
+      now.addEventListener("click", async () => {
+        now.disabled = true; status.textContent = "Syncing…";
+        try { status.textContent = await invoke("sync_now"); } catch (e) { status.textContent = String(e); }
+        now.disabled = false;
+      });
+      const folderBox = el("div", "");
+      folderBox.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap";
+      folderBox.append(folder, useOd);
+      const nowBox = el("div", "");
+      nowBox.style.cssText = "display:flex;gap:10px;align-items:center";
+      nowBox.append(now, status);
+      const pass = el("input", "text-in");
+      pass.type = "password";
+      pass.placeholder = st.hasPassphrase ? "Passphrase set (type a new one to change)" : "At least 8 characters";
+      const passBtn = el("button", "btn", st.hasPassphrase ? "Change" : "Set");
+      const passMsg = el("small", "");
+      passBtn.addEventListener("click", async () => {
+        try { await invoke("sync_passphrase", { passphrase: pass.value }); passMsg.textContent = pass.value ? "Saved. Use the same passphrase on your other PC." : "Removed: passwords and cards stay on this PC."; pass.value = ""; }
+        catch (e) { passMsg.textContent = String(e); }
+      });
+      const passBox = el("div", "");
+      passBox.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap";
+      passBox.append(pass, passBtn, passMsg);
+      body.append(
+        group("Folder", opt("Sync folder", "The same folder on every PC (OneDrive, Dropbox, a network drive). Syncs about once a minute.", folderBox), opt("Now", "", nowBox)),
+        group("What syncs", opt("Bookmarks, reading list, new-tab shortcuts, look and browsing settings", "Always, once a folder is set.", el("span", "", "")),
+          opt("History", "Sites you visited.", toggle("syncHistory"))),
+        group("Passwords and cards", opt("Sync passphrase", "Only with a passphrase are passwords and cards synced, encrypted with it (AES-256). Without it they never leave this PC. If you forget it, nothing is lost here; just set a new one on both PCs.", passBox)),
+      );
     },
     async import(body) {
       body.append(head("Import", "Bring bookmarks and history from another browser on this PC. It works while that browser is open, and nothing leaves your PC."));
@@ -411,7 +509,7 @@
     document.title = name === "history" ? "History - Seek" : name === "bookmarks" ? "Bookmarks - Seek" : section === "downloads" ? "Downloads - Seek" : "Seek Settings";
     if (name === "downloads") return Seek.openPanel("settings", "downloads");
     if (name === "history") return history();
-    if (name === "bookmarks") return bookmarks();
+    if (name === "bookmarks") return section === "reading" ? readingList() : bookmarks();
     const { p, body } = frame(SECTIONS, pick);
     async function pick(key) {
       p.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.key === key));
@@ -464,8 +562,50 @@
     load();
   }
 
+  // Bookmarks and the reading list sit side by side: a switch at the top.
+  function shelfSwitch(body, on) {
+    const s = el("div", "seg shelf");
+    for (const [key, label] of [["bookmarks", "Bookmarks"], ["reading", "Reading list"]]) {
+      const b = el("button", key === on ? "on" : "", label);
+      b.addEventListener("click", () => key !== on && Seek.openPanel("bookmarks", key === "reading" ? "reading" : undefined));
+      s.append(b);
+    }
+    body.append(s);
+  }
+
+  async function readingList() {
+    const { body } = frame(null);
+    document.title = "Reading list - Seek";
+    shelfSwitch(body, "reading");
+    const list = el("div", "list-rows");
+    body.append(head("Reading list", "Pages you saved for later (Ctrl+Shift+L, or right-click a tab). Opening one marks it read."), list);
+    async function draw() {
+      const all = await invoke("readlist");
+      list.replaceChildren();
+      for (const [title, items] of [["To read", all.filter((i) => !i.read)], ["Read", all.filter((i) => i.read)]]) {
+        if (!items.length) continue;
+        list.append(el("div", "day", title));
+        for (const it of items) {
+          const r = el("div", "lrow" + (it.read ? " read" : ""), `${siteIcon(it.url)}<span class="t">${esc(it.title || it.url)}</span><span class="u">${esc(hostOf(it.url))}</span>`);
+          const mark = el("button", "ib", icon(it.read ? "reload" : "check", 14));
+          mark.title = it.read ? "Mark as unread" : "Mark as read";
+          mark.addEventListener("click", async (e) => { e.stopPropagation(); await invoke("readlist_mark", { url: it.url, read: !it.read }); draw(); });
+          const x = el("button", "ib", icon("trash", 14));
+          x.title = "Remove";
+          x.addEventListener("click", async (e) => { e.stopPropagation(); await invoke("readlist_remove", { url: it.url }); draw(); });
+          r.append(mark, x);
+          r.addEventListener("click", async () => { await invoke("readlist_mark", { url: it.url, read: true }); invoke("open_url", { input: it.url }); draw(); });
+          list.append(r);
+        }
+      }
+      if (!all.length) list.append(el("p", "lead", "Nothing saved yet. On any page press Ctrl+Shift+L to save it for later."));
+    }
+    draw();
+  }
+
   async function bookmarks() {
     const { body } = frame(null);
+    shelfSwitch(body, "bookmarks");
     const search = el("input", "text-in");
     search.placeholder = "Search bookmarks";
     search.style.width = "100%";

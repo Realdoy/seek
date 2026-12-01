@@ -1,6 +1,9 @@
 # To do
 
 ## Now
+- [ ] PDF notes/highlights: WebView2's PDF viewer has no ink or highlighter (checked 1.4); would need a pdf.js-based viewer (big). Not built.
+- [ ] Island: spaces are dots inside the dock, Now playing is a small pill in the dock (not separate floating pieces).
+- [ ] Sync: tested with a temp folder on one PC (merge, deletions, encryption, wrong passphrase); not yet between two real PCs.
 - [ ] 1.2 follow-ups: hover preview only in the side column (in tabs-on-top mode the page would cover the card);
       Bitwarden's in-page autofill still not seen with a real login; extension popups get the page you were on
       through a chrome.tabs.query shim (tab id -1 if WebView2 lists no match), so messaging that tab may fail.

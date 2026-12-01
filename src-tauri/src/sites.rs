@@ -16,6 +16,20 @@ pub struct Site {
     pub adblock_off: bool,
     /// Camera, microphone, location... : "allow" or "block". Missing = ask.
     pub permissions: HashMap<String, String>,
+    /// Zoom for this site (1.0 = 100 %), remembered from Ctrl+plus/minus; 0 = Seek's default.
+    pub zoom: f64,
+    /// Always show this site dark (Seek darkens it if it has no dark look).
+    pub dark: bool,
+}
+
+/// The zoom remembered for a site, if any.
+pub fn zoom(host: &str) -> Option<f64> {
+    cell().lock().unwrap().get(host).map(|s| s.zoom).filter(|z| *z > 0.0)
+}
+
+/// Sites set to "always dark".
+pub fn dark_hosts() -> Vec<String> {
+    cell().lock().unwrap().iter().filter(|(_, s)| s.dark).map(|(h, _)| h.clone()).collect()
 }
 
 /// What you decided for a site and a kind of permission, if anything.
@@ -50,7 +64,7 @@ pub fn edit(host: &str, f: impl FnOnce(&mut Site)) {
     let mut m = cell().lock().unwrap();
     let site = m.entry(host.to_string()).or_default();
     f(site);
-    if site.hidden.is_empty() && site.css.trim().is_empty() && !site.adblock_off && site.permissions.is_empty() {
+    if site.hidden.is_empty() && site.css.trim().is_empty() && !site.adblock_off && site.permissions.is_empty() && site.zoom <= 0.0 && !site.dark {
         m.remove(host);
     }
     crate::store::save(FILE, &*m);

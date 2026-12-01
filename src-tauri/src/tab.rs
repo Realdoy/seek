@@ -50,6 +50,14 @@ pub struct Tab {
     pub media: Media,
     /// The Seek window this tab lives in ("win-2" ...), or None for the main one.
     pub window: Option<String>,
+    /// The tab group it belongs to (within its space), if any.
+    pub group: Option<u64>,
+    /// The page's zoom (1.0 = 100 %), shown in the field when not the default.
+    pub zoom: f64,
+    /// Its page crashed; it reloads when you open it (or press Reload).
+    pub crashed: bool,
+    /// The page's language as it says itself (<html lang>), for Translate.
+    pub lang: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
@@ -82,6 +90,10 @@ impl Tab {
             last_seen: crate::history::now(),
             media: Media::default(),
             window: None,
+            group: None,
+            zoom: 0.0,
+            crashed: false,
+            lang: String::new(),
         }
     }
 }
@@ -116,6 +128,10 @@ pub struct TabView {
     pub keep_awake: bool,
     pub bookmarked: bool,
     pub media: Media,
+    pub group: Option<u64>,
+    pub zoom: f64,
+    pub crashed: bool,
+    pub lang: String,
 }
 
 impl From<&Tab> for TabView {
@@ -136,8 +152,24 @@ impl From<&Tab> for TabView {
             keep_awake: t.keep_awake,
             bookmarked: crate::bookmarks::has(&t.url),
             media: t.media.clone(),
+            group: t.group,
+            zoom: t.zoom,
+            crashed: t.crashed,
+            lang: t.lang.clone(),
         }
     }
+}
+
+/// A named, coloured bunch of tabs inside a space; folds away in the column.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Group {
+    pub id: u64,
+    pub space: u64,
+    pub name: String,
+    pub color: String,
+    #[serde(default)]
+    pub collapsed: bool,
 }
 
 /// A set of tabs with its own name and colour (Ctrl+1..9 / Alt+1..9).
@@ -155,4 +187,19 @@ pub struct Space {
     /// Two tabs side by side: (left, right, left share of the width).
     #[serde(default)]
     pub split: Option<(u64, u64, f64)>,
+    /// Its own logins and cookies (a separate WebView2 profile), so you can be
+    /// signed in to another account here. Off by default: it costs memory.
+    #[serde(default)]
+    pub separate: bool,
+}
+
+impl Space {
+    /// The WebView2 profile of a space with separate logins.
+    pub fn profile(&self) -> Option<[u8; 16]> {
+        self.separate.then(|| {
+            let mut id = *b"seek-space-00000";
+            id[8..].copy_from_slice(&self.id.to_be_bytes());
+            id
+        })
+    }
 }

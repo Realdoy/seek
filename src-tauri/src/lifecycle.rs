@@ -14,6 +14,7 @@
 // (Settings › Tabs › Close old tabs). Pins are never closed.
 //
 // When the PC runs short of memory (85 % in use), tabs pause and sleep sooner.
+// Battery saver (on battery, Settings › Tabs): freeze after 30 s, sleep after 5 min.
 //
 // SEEK_SUSPEND_SECS and SEEK_SLEEP_SECS override the waits, for testing.
 
@@ -42,6 +43,24 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
     });
 }
 
+/// Whether the PC runs on its battery right now (false on desktops).
+pub fn on_battery() -> bool {
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+        let mut s = SYSTEM_POWER_STATUS::default();
+        if unsafe { GetSystemPowerStatus(&mut s) }.is_ok() {
+            return s.ACLineStatus == 0;
+        }
+    }
+    false
+}
+
+/// Battery saver is working: on battery and turned on in Settings.
+pub fn saving_battery() -> bool {
+    crate::settings::get().battery_saver && on_battery()
+}
+
 /// How full the PC's memory is, in percent (0 if unknown).
 fn memory_load() -> u32 {
     #[cfg(windows)]
@@ -66,8 +85,19 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
     // (except Never).
     let pace = match pace {
         Some((a, b)) if memory_load() >= 85 => Some((a.min(15), b.min(300))),
+        // Battery saver: freeze after 30 s, sleep after 5 min.
+        Some((a, b)) if saving_battery() => Some((a.min(30), b.min(300))),
         p => p,
     };
+    // The interfaces stop their animations while saving battery.
+    {
+        use std::sync::atomic::{AtomicU8, Ordering};
+        static LAST: AtomicU8 = AtomicU8::new(2);
+        let now = saving_battery() as u8;
+        if LAST.swap(now, Ordering::Relaxed) != now {
+            browser::emit_all(app, "power", now == 1);
+        }
+    }
     let close_after = s.close_after_secs();
     let now = Instant::now();
     let wall = crate::history::now();

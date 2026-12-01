@@ -1,0 +1,106 @@
+// The Island layout's floating pieces (island.rs): the dock at the bottom
+// (dock.html) and the window buttons in the corner (dock.html?part=controls).
+// Each is a tiny page of its own; it shows this window's tabs and asks the
+// app to do things, like the column does in the other layouts.
+(function () {
+  const { invoke } = window.__TAURI__.core;
+  const listen = (ev, fn) => window.__TAURI__.webview.getCurrentWebview().listen(ev, fn);
+  const root = document.documentElement;
+  const dock = document.getElementById("dock");
+  const part = new URLSearchParams(location.search).get("part") || "dock";
+  let state = { tabs: [], spaces: [], active: null, activeSpace: 0 };
+  let settings = {};
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+  const nameOf = (t) => (t.title && t.title !== t.url ? t.title : hostOf(t.url) || "New Tab");
+  const btn = (cls, html, title, run) => {
+    const b = document.createElement("button");
+    b.className = cls;
+    b.innerHTML = html;
+    if (title) b.title = title;
+    if (run) b.addEventListener("click", (e) => { e.stopPropagation(); run(e); });
+    return b;
+  };
+  function fav(t) {
+    const letter = esc((hostOf(t.url) || "?")[0].toUpperCase());
+    if (t.favicon && /^(https?:|data:)/.test(t.favicon)) return `<img src="${esc(t.favicon)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'letter',textContent:'${letter}'}))">`;
+    return `<span class="letter">${letter}</span>`;
+  }
+
+  function applyLook() {
+    const s = settings;
+    const dark = s.theme === "dark" || (s.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+    root.classList.toggle("dark", dark);
+    const space = state.spaces.find((x) => x.id === state.activeSpace);
+    root.style.setProperty("--space", (space && space.color) || s.accent || "#5b6cff");
+  }
+
+  function drawControls() {
+    dock.className = "dock controls";
+    dock.replaceChildren(
+      btn("ib", icon("minimize", 14), "Minimise", () => invoke("window_action", { action: "minimize" })),
+      btn("ib", icon("maximize", 12), "Maximise", () => invoke("window_action", { action: "maximize" })),
+      btn("ib close", icon("close", 14), "Close", () => invoke("window_action", { action: "close" })),
+    );
+  }
+
+  function drawDock() {
+    applyLook();
+    const tabs = state.tabs.filter((t) => t.space === state.activeSpace);
+    const active = state.tabs.find((t) => t.id === state.active);
+    const items = [];
+    const logo = btn("logo", `<img src="logo.png" alt="">`, "Search or switch (Ctrl+K)", () => invoke("shortcut", { name: "switcher" }));
+    items.push(logo);
+    items.push(btn("ib", icon("back", 16), "Back", () => invoke("go", { to: "back" })));
+    items.push(btn("ib", icon("forward", 16), "Forward", () => invoke("go", { to: "forward" })));
+    const pill = btn("pill", `${icon(active ? (active.url.startsWith("https:") ? "lock" : "globe") : "search", 13)}<span>${esc(active ? hostOf(active.url) || active.url : "Search or enter address")}</span>`,
+      "Ctrl+L", () => invoke("shortcut", { name: active ? "field" : "new-tab" }));
+    items.push(pill);
+    const strip = document.createElement("div");
+    strip.className = "favs";
+    for (const t of tabs) {
+      const b = btn("tabfav" + (t.id === state.active ? " on" : "") + (t.state === "asleep" || t.state === "unloaded" ? " sleepy" : ""),
+        fav(t) + (t.audible ? `<i class="snd">${icon(t.muted ? "muted" : "sound", 9)}</i>` : ""), nameOf(t), () => invoke("select_tab", { id: t.id }));
+      b.addEventListener("auxclick", (e) => { if (e.button === 1) { e.preventDefault(); invoke("close_tab", { id: t.id }); } });
+      b.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
+      strip.append(b);
+    }
+    items.push(strip);
+    items.push(btn("ib", icon("plus", 16), "New tab (Ctrl+T)", () => invoke("shortcut", { name: "new-tab" })));
+    if (settings.showClaudeButton !== false) items.push(btn("ib", icon("claude", 16), "Claude (Ctrl+J)", () => invoke("open_claude")));
+    // Now playing: a small play/pause for the tab that plays.
+    const playing = state.tabs.find((t) => t.audible || (t.media && t.media.state === "playing"));
+    if (playing && playing.id !== state.active) {
+      const isOn = playing.audible || (playing.media && playing.media.state === "playing");
+      items.push(btn("np", `${fav(playing)}${icon(isOn ? "pause" : "play", 12)}`, `${nameOf(playing)}: ${isOn ? "pause" : "play"}`,
+        () => invoke("media_action", { id: playing.id, action: isOn ? "pause" : "play" })));
+    }
+    if (state.spaces.length > 1) {
+      const sp = document.createElement("div");
+      sp.className = "spaces";
+      for (const s of state.spaces) {
+        const d = btn("dot" + (s.id === state.activeSpace ? " on" : ""), s.icon ? `<span class="emoji">${esc(s.icon)}</span>` : "<i></i>", s.name, () => invoke("switch_space", { id: s.id }));
+        d.style.setProperty("--c", s.color);
+        sp.append(d);
+      }
+      items.push(sp);
+    }
+    items.push(btn("ib", icon("settings", 16), "Settings (Ctrl+,)", () => invoke("shortcut", { name: "settings" })));
+    dock.className = "dock";
+    dock.replaceChildren(...items);
+    const on = strip.querySelector(".on");
+    if (on) on.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }
+
+  const draw = () => (part === "controls" ? drawControls() : drawDock());
+  listen("tabs", (e) => { state = e.payload; draw(); });
+  listen("settings", (e) => { settings = e.payload; applyLook(); draw(); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyLook(); });
+  Promise.all([invoke("snapshot"), invoke("get_settings")]).then(([s, st]) => { state = s; settings = st; applyLook(); draw(); });
+  // Wheel over the tab icons scrolls them sideways.
+  dock.addEventListener("wheel", (e) => {
+    const f = dock.querySelector(".favs");
+    if (f && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { f.scrollLeft += e.deltaY; e.preventDefault(); }
+  }, { passive: false });
+})();

@@ -21,9 +21,14 @@
     { t: "Check for updates", i: "download", run: () => Seek.openPanel("settings", "about") },
     { t: "History", i: "clock", k: "Ctrl+H", run: () => Seek.openPanel("history") },
     { t: "Bookmarks", i: "star", run: () => Seek.openPanel("bookmarks") },
+    { t: "Reading list", i: "reader", run: () => Seek.openPanel("bookmarks", "reading") },
+    { t: "Translate this page (with Google)", i: "globe", tab: true, run: () => Seek.translateActive() },
+    { t: "Save for later (reading list)", i: "reader", k: "Ctrl+Shift+L", tab: true, run: () => invoke("shortcut", { name: "save-for-later" }) },
     { t: "Import from Chrome, Edge, Brave, Firefox", i: "import", run: () => Seek.openPanel("settings", "import") },
     { t: "New private tab", i: "incognito", k: "Ctrl+Shift+N", run: () => Seek.openPalette("private") },
     { t: "Reopen closed tab", i: "reload", k: "Ctrl+Shift+T", run: () => invoke("reopen_closed") },
+    { t: "Sleep all other tabs (free memory)", i: "zzz", run: async () => { const n = await invoke("sleep_others"); Seek.toast(n ? `${n} tab${n > 1 ? "s" : ""} put to sleep` : "No other tabs to put to sleep"); } },
+    { t: "New window", i: "pip", k: "Ctrl+N", run: () => invoke("new_window") },
     { t: "Reading mode", i: "reader", k: "Ctrl+Shift+R", tab: true, run: () => invoke("shortcut", { name: "reader" }) },
     { t: "Hide something on this page", i: "eyeoff", k: "Ctrl+Shift+H", tab: true, run: () => invoke("shortcut", { name: "hide" }) },
     { t: "Floating video", i: "pip", k: "Ctrl+Shift+P", tab: true, run: () => invoke("shortcut", { name: "float" }) },
@@ -31,12 +36,38 @@
     { t: "Bookmark this page", i: "star", k: "Ctrl+D", tab: true, run: () => invoke("shortcut", { name: "bookmark" }) },
     { t: "Fold the column", i: "sidebar", k: "Ctrl+S", run: () => invoke("shortcut", { name: "fold" }) },
     { t: "Tabs on the side or on top", i: "layout", k: "Ctrl+Shift+S", run: () => invoke("shortcut", { name: "layout" }) },
+    { t: "Island layout (floating dock)", i: "layout", run: () => invoke("set_settings", { patch: { layout: "island" } }) },
+    { t: "Tabs down the side (column)", i: "sidebar", run: () => invoke("set_settings", { patch: { layout: "side" } }) },
     { t: "New space", i: "plus", run: () => invoke("add_space", { name: "", color: "" }) },
     { t: "Dark theme", i: "moon", run: () => invoke("set_settings", { patch: { theme: "dark" } }) },
     { t: "Light theme", i: "sun", run: () => invoke("set_settings", { patch: { theme: "light" } }) },
     { t: "Theme follows Windows", i: "palette", run: () => invoke("set_settings", { patch: { theme: "system" } }) },
     { t: "Ad blocker on or off", i: "shield", run: async () => { const s = await invoke("set_settings", { patch: { adblock: !Seek.settings.adblock } }); Seek.toast(s.adblock ? "Ad blocker on" : "Ad blocker off"); } },
     { t: "Make Seek the default browser", i: "globe", run: () => invoke("open_default_apps") },
+  ];
+
+  // Every setting can be reached from here: switches flip at once, the rest
+  // open their page in Settings. (Keep in step with panels.js.)
+  const SETTING_PAGES = [["look", "Look"], ["layout", "Layout"], ["tabs", "Tabs and memory"], ["browsing", "Browsing"], ["newtab", "New tab and shortcuts"],
+    ["passwords", "Passwords"], ["cards", "Payment cards"], ["claude", "Claude"], ["music", "Music"], ["extensions", "Extensions"], ["downloads", "Downloads"],
+    ["privacy", "Privacy and blocking"], ["sites", "Sites"], ["import", "Import"], ["sync", "Sync between PCs"], ["keys", "Shortcuts"], ["about", "About Seek"]];
+  const SETTINGS = [
+    ["look", "Theme"], ["look", "Colour of this space"], ["look", "Glass", "glass"], ["look", "Glass style"], ["look", "Corners"], ["look", "Density (compact)"],
+    ["look", "Font"], ["look", "New tab screen"], ["look", "Close buttons on tabs", "showCloseButtons"], ["look", "Back, forward and reload buttons", "showControls"],
+    ["layout", "Tabs on the side or on top"], ["layout", "Column side"], ["layout", "Column width"], ["layout", "Fold the column away", "folded"], ["layout", "Page as a card", "pageInset"],
+    ["tabs", "Sleep (when tabs sleep)"], ["tabs", "Close old tabs"], ["tabs", "New tabs open"], ["tabs", "Double-click to switch tabs", "doubleClickTabs"],
+    ["tabs", "Battery saver", "batterySaver"], ["tabs", "Preview tabs on hover", "tabPreviews"], ["tabs", "Reopen last session's tabs", "restoreSession"],
+    ["browsing", "Default browser"], ["browsing", "Search engine"], ["browsing", "Try HTTPS first", "httpsFirst"], ["browsing", "Page zoom"],
+    ["browsing", "Dark pages", "darkPages"], ["browsing", "Clear history when Seek closes", "clearHistoryOnExit"],
+    ["privacy", "Block ads and trackers", "adblock"], ["privacy", "Filter lists"], ["newtab", "Shortcut tiles"], ["passwords", "Offer to save passwords"],
+    ["passwords", "Import passwords (CSV)"], ["cards", "Saved cards"], ["claude", "Let Claude control Seek"], ["claude", "Claude beside the page"],
+    ["music", "Pause music when another tab plays"], ["sync", "Sync folder (OneDrive)"], ["sync", "Sync passphrase for passwords"], ["sync", "Sync history", "syncHistory"], ["downloads", "Ask where to save downloads"], ["sites", "Site permissions (camera, microphone...)"],
+  ];
+  const settingActions = () => [
+    ...SETTINGS.map(([sec, t, key]) => key
+      ? { t: `${t}: turn ${Seek.settings[key] ? "off" : "on"}`, i: "settings", run: async () => { const s = await invoke("set_settings", { patch: { [key]: !Seek.settings[key] } }); Seek.toast(`${t}: ${s[key] ? "on" : "off"}`); } }
+      : { t: `Setting: ${t}`, i: "settings", run: () => Seek.openPanel("settings", sec) }),
+    ...SETTING_PAGES.map(([sec, t]) => ({ t: `Settings › ${t}`, i: "settings", run: () => Seek.openPanel("settings", sec) })),
   ];
 
   let mode = "new", items = [], sel = 0, query = "", seq = 0;
@@ -55,7 +86,27 @@
     return icon(item.kind === "bookmark" ? "star" : item.kind === "history" ? "clock" : "tab", 16);
   }
 
+  // Loose matching: every typed letter appears in order. Higher is better:
+  // whole-word and early matches win; -1 when it doesn't match at all.
+  function fuzzy(q, text) {
+    q = q.toLowerCase().trim();
+    if (!q) return 0;
+    text = (text || "").toLowerCase();
+    const at = text.indexOf(q);
+    if (at >= 0) return 1000 - at + (at === 0 || /\W/.test(text[at - 1]) ? 200 : 0);
+    let score = 0, last = -1, run = 0;
+    for (const ch of q.replace(/\s+/g, "")) {
+      const i = text.indexOf(ch, last + 1);
+      if (i < 0) return -1;
+      run = i === last + 1 ? run + 1 : 0;
+      score += 10 + run * 8 - Math.min(9, i - last - 1);
+      last = i;
+    }
+    return score;
+  }
+
   function label(item) {
+    if (item.kind === "tab" && item.k) return item.k;
     return { tab: "Switch to tab", bookmark: "Bookmark", history: "", go: "Open", search: "Search", action: item.k || "" }[item.kind] ?? "";
   }
 
@@ -93,15 +144,29 @@
     const q = query.trim();
     const tabsById = new Map(Seek.state.tabs.map((t) => [t.id, t]));
     const hasTab = !!Seek.activeTab();
-    const actions = (q ? ACTIONS.filter((a) => a.t.toLowerCase().includes(q.toLowerCase())) : [])
+    const actions = (q ? [...ACTIONS, ...settingActions()].map((a) => [fuzzy(q, a.t), a]).filter(([s]) => s >= 500 || (q.length >= 4 && s >= q.length * 14)).sort((x, y) => y[0] - x[0]).map(([, a]) => a) : [])
       .filter((a) => hasTab || !a.tab)
-      .slice(0, 4)
+      .slice(0, 6)
       .map((a) => ({ ...a, kind: "action", title: a.t, section: "Actions" }));
 
     if (mode === "tabs") {
-      const all = Seek.state.tabs.filter((t) => !q || (t.title + " " + t.url).toLowerCase().includes(q.toLowerCase()));
+      // Every open tab (all windows and spaces), then bookmarks and history,
+      // matched loosely ("gthb" finds GitHub), best matches first.
+      const [tabs, marks, hist] = await Promise.all([
+        invoke("all_tabs"), q ? invoke("bookmarks") : [], q ? invoke("history", { query: "", limit: 400 }) : [],
+      ]);
+      if (my !== seq) return;
       const spaceName = (id) => (Seek.state.spaces.find((s) => s.id === id) || {}).name || "";
-      items = all.map((t) => ({ kind: "tab", title: Seek.nameOf(t), url: t.url, tabId: t.id, favicon: t.favicon, section: Seek.state.spaces.length > 1 ? spaceName(t.space) : "Open tabs" }));
+      const many = (Seek.state.windows || []).length > 1;
+      const where = (t) => [many ? `Window ${t.window}` : "", Seek.state.spaces.length > 1 ? spaceName(t.space) : ""].filter(Boolean).join(" · ");
+      const min = q.replace(/\s/g, "").length * 11;
+      const rank = (list, f) => list.map((x) => [fuzzy(q, f(x)), x]).filter(([s]) => s >= Math.min(500, min)).sort((a, b) => b[0] - a[0]).map(([, x]) => x);
+      const openUrls = new Set(tabs.map((t) => t.url));
+      items = [
+        ...rank(tabs, (t) => t.title + " " + t.url).map((t) => ({ kind: "tab", title: t.title || t.url, url: t.url, tabId: t.id, favicon: t.favicon, section: "Open tabs", k: where(t) })),
+        ...rank(marks.filter((m) => !openUrls.has(m.url)), (m) => m.title + " " + m.url).slice(0, 6).map((m) => ({ kind: "bookmark", title: m.title || m.url, url: m.url, section: "Bookmarks" })),
+        ...rank(hist.filter((h) => !openUrls.has(h.url)), (h) => h.title + " " + h.url).slice(0, 8).map((h) => ({ kind: "history", title: h.title || h.url, url: h.url, section: "History" })),
+      ];
       sel = Math.min(sel, Math.max(0, items.length - 1));
       return render();
     }

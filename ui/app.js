@@ -94,12 +94,20 @@ function applyLook() {
   root.classList.toggle("serif", s.font === "serif");
   root.classList.toggle("mono", s.font === "mono");
   root.classList.toggle("top-layout", s.layout === "top");
+  root.classList.toggle("island-layout", s.layout === "island");
   root.classList.toggle("folded", !!s.folded && s.layout !== "top");
   root.classList.toggle("right", !!s.columnRight);
   root.classList.toggle("no-inset", !s.pageInset);
   root.classList.toggle("no-close", !s.showCloseButtons);
-  for (const look of ["plain", "gradient", "dots"]) root.classList.toggle("look-" + look, s.newTabLook === look);
-  root.style.setProperty("--column", (s.columnWidth || 260) + "px");
+  for (const look of ["plain", "gradient", "dots", "aurora", "sunset", "paper", "image"]) root.classList.toggle("look-" + look, s.newTabLook === look);
+  // Your own picture: read once from Seek's folder, then kept.
+  if (s.newTabLook === "image" && !Seek.ntImage) {
+    Seek.ntImage = "loading";
+    invoke("newtab_image_get").then((d) => { Seek.ntImage = d || ""; if (d) root.style.setProperty("--nt-image", `url("${d}")`); });
+  }
+  // Compact: the default column is narrower (small screens); a set width stays.
+  const col = s.columnWidth || 260;
+  root.style.setProperty("--column", (s.density === "compact" && col === 260 ? 224 : col) + "px");
   $(".top .nav").style.visibility = s.showControls === false ? "hidden" : "";
   const space = currentSpace();
   root.style.setProperty("--space", (space && space.color) || s.accent || "#5b6cff");
@@ -125,12 +133,71 @@ function tabRow(tab) {
   const sound = tab.audible || tab.muted
     ? `<span class="snd" data-act="mute" title="${tab.muted ? "Unmute" : "Mute"} (Ctrl+Shift+M)">${icon(tab.muted ? "muted" : "sound", 14)}</span>`
     : "";
-  const zz = tab.state === "asleep" ? `<span class="snd zz" title="Asleep: reloads when opened">${icon("zzz", 12)}</span>` : "";
+  const zz = tab.crashed ? `<span class="snd crash" title="This page crashed: open it to reload">!</span>`
+    : tab.state === "asleep" ? `<span class="snd zz" title="Asleep: reloads when opened">${icon("zzz", 12)}</span>` : "";
   b.innerHTML = `${favicon(tab)}<span class="title">${esc(nameOf(tab))}</span>
     ${badge ? `<span class="badge" style="position:static">${esc(badge)}</span>` : ""}
     <span class="end">${sound}${zz}<span class="x" data-act="close" title="Close (Ctrl+W)">${icon("close", 13, 2)}</span></span>`;
   b.title = `${nameOf(tab)}\n${tab.url}`;
+  if (tab.group != null) {
+    const g = groupOf(tab.group);
+    if (g) { b.dataset.group = g.id; b.classList.add("in-group"); b.style.setProperty("--g", g.color); }
+  }
   return b;
+}
+
+// ------------------------------------------------------------ tab groups
+function groupOf(id) { return (Seek.state.groups || []).find((g) => g.id === id); }
+function groupHead(g, count, hasActive) {
+  const b = el("button", "group-head" + (g.collapsed ? " collapsed" : ""));
+  b.dataset.groupHead = g.id;
+  b.style.setProperty("--g", g.color);
+  b.innerHTML = `<i class="gdot"></i><span class="gname">${esc(g.name)}</span><span class="gcount">${count}</span>${icon("forward", 12, 2)}`;
+  b.title = g.collapsed ? "Show this group's tabs" : "Fold this group";
+  if (hasActive && g.collapsed) b.classList.add("has-active");
+  return b;
+}
+// Rows for the column: groups get a header, their tabs follow; a folded
+// group shows only its header (and the tab you're on, if it's in there).
+function rowsWithGroups(loose) {
+  const out = [];
+  let i = 0;
+  while (i < loose.length) {
+    const t = loose[i];
+    const g = t.group != null ? groupOf(t.group) : null;
+    if (!g) { out.push(tabRow(t)); i++; continue; }
+    const run = [];
+    while (i < loose.length && loose[i].group === g.id) run.push(loose[i++]);
+    const hasActive = run.some((x) => x.id === Seek.state.active);
+    out.push(groupHead(g, run.length, hasActive));
+    for (const x of run) if (!g.collapsed || x.id === Seek.state.active) out.push(tabRow(x));
+  }
+  return out;
+}
+function groupMenu(id, x, y) {
+  const g = groupOf(id);
+  if (!g) return;
+  const name = el("input", "text-in");
+  name.value = g.name;
+  name.addEventListener("keydown", (e) => { if (e.key === "Enter") { invoke("group_edit", { id, name: name.value }); closeMenu(); } });
+  const colors = el("div", "colors");
+  for (const c of ["#5b6cff", "#e5484d", "#30a46c", "#f76b15", "#8e4ec6", "#0091ff", "#d6409f", "#978365"]) {
+    const s = el("button", "swatch" + (c === g.color ? " on" : ""));
+    s.style.setProperty("--c", c);
+    s.addEventListener("click", () => { invoke("group_edit", { id, color: c }); closeMenu(); });
+    colors.append(s);
+  }
+  Seek.openMenu([
+    { custom: name }, { custom: colors }, "-",
+    { label: g.collapsed ? "Show tabs" : "Fold group", icon: "forward", run: () => invoke("group_edit", { id, collapsed: !g.collapsed }) },
+    { label: "New tab in this group", icon: "plus", run: async () => {
+      const first = Seek.state.tabs.find((t) => t.group === id);
+      if (first) { await invoke("select_tab", { id: first.id }); Seek.openPalette("new"); }
+    } },
+    { label: "Ungroup", icon: "close", run: () => invoke("group_delete", { id, closeTabs: false }) },
+    { label: "Close the group's tabs", icon: "trash", danger: true, run: () => invoke("group_delete", { id, closeTabs: true }) },
+  ], x, y);
+  setTimeout(() => name.focus(), 0);
 }
 
 function pinTile(tab) {
@@ -161,7 +228,19 @@ function draw() {
   const pins = tabs.filter((t) => t.pinned);
   const loose = tabs.filter((t) => !t.pinned);
   $("#pins").replaceChildren(...pins.map(pinTile));
-  $("#tabs").replaceChildren(...loose.map(tabRow));
+  // Rows glide to their new place (opened, closed, moved) instead of jumping:
+  // first/last/invert/play with transforms only, and new rows fade in.
+  const before = new Map([...document.querySelectorAll("#tabs [data-id], #tabs [data-group-head]")].map((r) => [r.dataset.id || "g" + r.dataset.groupHead, r.getBoundingClientRect().top]));
+  $("#tabs").replaceChildren(...rowsWithGroups(loose));
+  if (before.size && !root.classList.contains("battery") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    for (const r of document.querySelectorAll("#tabs [data-id], #tabs [data-group-head]")) {
+      const key = r.dataset.id || "g" + r.dataset.groupHead;
+      const was = before.get(key);
+      if (was == null) { r.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration: 160, easing: "cubic-bezier(.2,.7,.2,1)" }); continue; }
+      const dy = was - r.getBoundingClientRect().top;
+      if (Math.abs(dy) > 1) r.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 180, easing: "cubic-bezier(.2,.7,.2,1)" });
+    }
+  }
   const space = currentSpace();
   $("#space-name").textContent = space ? space.name : "";
   $("#spaces").replaceChildren(...Seek.state.spaces.map(spaceDot));
@@ -174,6 +253,21 @@ function draw() {
     host.textContent = tab ? (hostOf(tab.url) || tab.url) : "Search or enter address";
     host.classList.toggle("placeholder", !tab);
     $(".lock", a).innerHTML = icon(tab ? (tab.url.startsWith("https:") ? "lock" : "globe") : "search", 14);
+    // A page in another language: a Translate button (only on a click does
+    // anything go to Google).
+    let tb = $(".translate", a);
+    if (tab && canTranslate(tab)) {
+      if (!tb) { tb = el("span", "translate", icon("globe", 14)); tb.title = "Translate this page"; a.insertBefore(tb, $(".host", a).nextSibling); }
+      tb.onclick = (e) => { e.stopPropagation(); const r = tb.getBoundingClientRect(); translateMenu(tab, r.left, r.bottom + 4); };
+    } else if (tb) tb.remove();
+    // Zoomed page: its zoom shows in the field; a click puts it back.
+    let zb = $(".zoom", a);
+    const zoomed = tab && tab.zoom && Math.abs(tab.zoom - (Seek.settings.pageZoom || 100) / 100) > 0.01;
+    if (zoomed) {
+      if (!zb) { zb = el("span", "zoom"); zb.title = "Zoom for this site (Ctrl+0 to reset). Click to reset."; a.insertBefore(zb, $(".host", a).nextSibling); }
+      zb.textContent = Math.round(tab.zoom * 100) + "%";
+      zb.onclick = (e) => { e.stopPropagation(); invoke("edit_site", { host: hostOf(tab.url), zoom: 0 }); };
+    } else if (zb) zb.remove();
     const star = $(".star", a);
     if (star) {
       star.innerHTML = tab ? icon("star", 14) : "";
@@ -181,6 +275,9 @@ function draw() {
       star.title = tab && tab.bookmarked ? "Remove bookmark (Ctrl+D)" : "Bookmark (Ctrl+D)";
     }
   }
+  // The tab in front crashed: a card with Reload instead of a white page.
+  $("#crashed").hidden = !(tab && tab.crashed);
+  if (tab && tab.crashed) $("#crashed .crash-sub").textContent = `${nameOf(tab)} stopped working. Your other tabs are fine.`;
   const wasHidden = $("#empty").style.display === "none";
   $("#empty").style.display = tab ? "none" : "";
   if (!tab && wasHidden && Seek.reloadTiles) Seek.reloadTiles();
@@ -227,6 +324,12 @@ function paintIcons() {
 // release swallowed the click, so it sometimes took two. "Double-click to
 // switch tabs" in Settings turns the old way back on, deliberately.
 function tabClick(e) {
+  const head = e.target.closest("[data-group-head]");
+  if (head) {
+    const g = groupOf(Number(head.dataset.groupHead));
+    if (g) invoke("group_edit", { id: g.id, collapsed: !g.collapsed });
+    return;
+  }
   const row = e.target.closest("[data-id]");
   if (!row) return;
   const id = Number(row.dataset.id);
@@ -268,6 +371,8 @@ for (const list of ["#tabs", "#pins", "#strip-tabs"]) {
     if (row && e.button === 1 && !row.classList.contains("pin")) { e.preventDefault(); invoke("close_tab", { id: Number(row.dataset.id) }); }
   });
   l.addEventListener("contextmenu", (e) => {
+    const head = e.target.closest("[data-group-head]");
+    if (head) { e.preventDefault(); groupMenu(Number(head.dataset.groupHead), e.clientX, e.clientY); return; }
     const row = e.target.closest("[data-id]");
     if (!row) return;
     e.preventDefault();
@@ -301,6 +406,7 @@ $("#column").addEventListener("wheel", (e) => {
 }, { passive: true });
 
 $("#new-tab").addEventListener("click", () => Seek.openPalette("new"));
+$("#crash-reload").addEventListener("click", () => { const t = activeTab(); if (t) invoke("select_tab", { id: t.id }); });
 // No middle-click autoscroll anywhere in the column.
 $("#column").addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
 $("#t-new").addEventListener("click", () => Seek.openPalette("new"));
@@ -387,12 +493,17 @@ $("#column").addEventListener("mouseleave", () => {
     const t = Seek.state.tabs.find((x) => x.id === id);
     if (!t || Seek.dragging || Seek.menuOpen || Seek.overlayOpen) return;
     shown = id;
-    const pic = id === Seek.state.active ? null : await invoke("tab_preview", { id }).catch(() => null);
+    const awake = ["awake", "hidden", "suspended"].includes(t.state);
+    const [pic, mem] = await Promise.all([
+      id === Seek.state.active ? null : invoke("tab_preview", { id }).catch(() => null),
+      awake ? invoke("tab_memory", { id }).catch(() => null) : null,
+    ]);
     if (shown !== id) return;
+    const memText = mem ? `${mem.mb} MB${mem.shared > 1 ? ` (shared by ${mem.shared} tabs of this site)` : ""}` : "";
     card.innerHTML = `${pic ? `<img class="shot" src="${pic}" alt="">` : ""}
       <div class="meta">${favicon(t)}<div class="txt"><div class="name">${esc(nameOf(t))}</div>
       <div class="site">${esc(hostOf(t.url) || t.url)}</div></div></div>
-      <div class="st">${esc(t.muted ? "Muted" : t.audible ? "Playing sound" : stateText[t.state] || "")}</div>`;
+      <div class="st">${esc(t.muted ? "Muted" : t.audible ? "Playing sound" : stateText[t.state] || "")}${memText ? `<br>Memory: ${esc(memText)}` : ""}</div>`;
     const col = $("#column").getBoundingClientRect(), r = row.getBoundingClientRect();
     card.style.left = col.left + 8 + "px";
     card.style.width = Math.max(180, col.width - 16) + "px";
@@ -435,7 +546,7 @@ $("#column").addEventListener("mouseleave", () => {
     document.querySelectorAll(".dragging").forEach((r) => r.classList.remove("dragging"));
     if (Seek.pendingDraw) { Seek.pendingDraw = false; draw(); }
   }
-  function clearMarks() { document.querySelectorAll(".drop-before").forEach((x) => x.classList.remove("drop-before")); }
+  function clearMarks() { document.querySelectorAll(".drop-before, .drop-into").forEach((x) => x.classList.remove("drop-before", "drop-into")); }
   for (const list of ["#tabs", "#pins", "#strip-tabs"]) {
     const l = $(list);
     l.addEventListener("dragstart", (e) => {
@@ -451,6 +562,8 @@ $("#column").addEventListener("mouseleave", () => {
       if (dragId == null) return;
       e.preventDefault();
       clearMarks();
+      const head = e.target.closest("[data-group-head]");
+      if (head) { head.classList.add("drop-into"); return; }
       const row = e.target.closest("[data-id]");
       if (row) row.classList.add("drop-before");
     });
@@ -458,10 +571,19 @@ $("#column").addEventListener("mouseleave", () => {
       e.preventDefault();
       clearMarks();
       if (dragId == null) return;
+      const head = e.target.closest("[data-group-head]");
+      if (head) {
+        // Onto a group's header: the tab joins that group.
+        invoke("group_set", { tab: dragId, group: Number(head.dataset.groupHead) });
+        dragId = null;
+        return;
+      }
       const row = e.target.closest("[data-id]");
       // In the top strip, pins and tabs share one row: dropping onto a pin pins.
       const pinned = list === "#pins" || (list === "#strip-tabs" && !!row && row.classList.contains("pin"));
-      invoke("move_tab", { id: dragId, before: row ? Number(row.dataset.id) : null, pinned });
+      // Dropped before a row: it takes that row's group (or leaves its own).
+      const group = row && row.dataset.group ? Number(row.dataset.group) : null;
+      invoke("move_tab", { id: dragId, before: row ? Number(row.dataset.id) : null, pinned, setGroup: list === "#tabs" || pinned, group });
       dragId = null;
     });
     l.addEventListener("dragend", (e) => {
@@ -536,6 +658,17 @@ Seek.openMenu = openMenu;
 document.addEventListener("mousedown", (e) => { if (!e.target.closest("#menu")) closeMenu(); });
 addEventListener("blur", closeMenu);
 
+// "Add to group" in a tab's menu: a new group, or one of this space's groups.
+function groupItems(t) {
+  if (t.pinned) return [];
+  const here = (Seek.state.groups || []).filter((g) => g.space === t.space && g.id !== t.group);
+  return [
+    { label: "Add to new group", icon: "plus", run: () => invoke("group_new", { tab: t.id }) },
+    ...here.map((g) => ({ label: `Add to "${g.name}"`, icon: "arrowright", run: () => invoke("group_set", { tab: t.id, group: g.id }) })),
+    ...(t.group != null ? [{ label: "Remove from group", icon: "close", run: () => invoke("group_set", { tab: t.id, group: null }) }] : []),
+  ];
+}
+
 function tabMenu(id, x, y) {
   const t = Seek.state.tabs.find((t) => t.id === id);
   if (!t) return;
@@ -552,6 +685,8 @@ function tabMenu(id, x, y) {
     })),
     { label: "Copy link", icon: "copy", run: () => { navigator.clipboard.writeText(t.url); toast("Link copied"); } },
     { label: t.bookmarked ? "Remove bookmark" : "Bookmark", icon: "star", run: () => invoke("toggle_bookmark", { url: t.url, title: t.title }) },
+    ...groupItems(t),
+    { label: "Save for later", icon: "reader", key: "Ctrl+Shift+L", run: () => invoke("readlist_add", { url: t.url, title: t.title }).then(() => toast("Saved to your reading list"), (e) => toast(String(e))) },
     "-",
     pair && pair.includes(id)
       ? { label: "Separate split view", icon: "split", run: () => invoke("unsplit") }
@@ -559,6 +694,7 @@ function tabMenu(id, x, y) {
     { label: t.muted ? "Unmute" : "Mute", icon: t.muted ? "sound" : "muted", run: () => invoke("toggle_mute", { id }) },
     { label: t.keepAwake ? "Let it sleep" : "Keep awake", icon: "bolt", run: () => invoke("toggle_keep_awake", { id }) },
     ...(t.state === "hidden" || t.state === "suspended" ? [{ label: "Put to sleep now", icon: "zzz", run: () => invoke("sleep_tab", { id }) }] : []),
+    { label: "Sleep all other tabs", icon: "zzz", run: async () => { const n = await invoke("sleep_others"); toast(n ? `${n} tab${n > 1 ? "s" : ""} put to sleep` : "No other tabs to put to sleep"); } },
     ...others.map((s) => ({ label: `Move to ${s.name}`, icon: "arrowright", run: () => invoke("move_to_space", { id, space: s.id }) })),
     "-",
     { label: "Close tabs below", icon: "close", run: () => invoke("close_others", { id, below: true }) },
@@ -594,24 +730,68 @@ function spaceMenu(id, x, y) {
     b.addEventListener("click", () => { invoke("edit_space", { id, icon: i }); closeMenu(); });
     icons.append(b);
   }
+  // Any emoji or symbol you like (Win+. opens Windows' emoji picker).
+  const own = el("input", "text-in");
+  own.placeholder = "Or type any emoji or symbol (Win+.)";
+  own.maxLength = 8;
+  own.addEventListener("keydown", (e) => { if (e.key === "Enter" && own.value.trim()) { invoke("edit_space", { id, icon: [...own.value.trim()].slice(0, 2).join("") }); closeMenu(); } });
+  // Any colour: Windows' colour picker.
+  const pick = el("input");
+  pick.type = "color";
+  pick.value = /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : "#5b6cff";
+  pick.title = "Any colour";
+  pick.className = "color-pick";
+  pick.addEventListener("change", () => invoke("edit_space", { id, color: pick.value }));
+  colors.append(pick);
   openMenu([
-    { custom: name }, { custom: colors }, { custom: icons }, "-",
+    { custom: name }, { custom: colors }, { custom: icons }, { custom: own }, "-",
+    { label: s.separate ? "Separate logins: on (turn off)" : "Separate logins for this space", icon: "key",
+      run: () => invoke("edit_space", { id, separate: !s.separate }).then(() => toast(s.separate
+        ? "This space shares logins with the others again"
+        : "This space now has its own logins and cookies. Sign in here with another account. Uses a bit more memory (about 30–60 MB) while its tabs are open.")) },
     { label: "New space", icon: "plus", run: () => invoke("add_space", { name: "", color: "" }) },
     ...(Seek.state.spaces.length > 1 ? [{ label: "Delete space and its tabs", icon: "trash", danger: true, run: () => invoke("delete_space", { id }) }] : []),
   ], x, y);
   setTimeout(() => name.focus(), 0);
 }
 
-function pageMenu(x, y) {
+// ------------------------------------------------------------ translate
+const myLang = (navigator.language || "en").split("-")[0].toLowerCase();
+function canTranslate(t) {
+  const l = (t.lang || "").split("-")[0].toLowerCase();
+  return !!l && l !== myLang && /^https?:/.test(t.url) && !/\.translate\.goog$/.test(hostOf(t.url));
+}
+function translateUrl(t) {
+  return `https://translate.google.com/translate?sl=auto&tl=${encodeURIComponent(navigator.language || "en")}&u=${encodeURIComponent(t.url)}`;
+}
+function translateMenu(t, x, y) {
+  const names = new Intl.DisplayNames(["en"], { type: "language" });
+  const from = (() => { try { return names.of((t.lang || "").split("-")[0]); } catch { return t.lang; } })();
+  openMenu([
+    { custom: el("div", "menu-title", esc(`This page is in ${from}.`)) },
+    { label: `Translate into ${names.of(myLang)} with Google`, icon: "globe", run: () => invoke("navigate", { input: translateUrl(t) }) },
+    { custom: el("div", "menu-note", "Google gets this page's address and translates what it sees there. Pages behind a sign-in may not translate.") },
+  ], x, y);
+}
+Seek.translateActive = () => { const t = activeTab(); if (t && /^https?:/.test(t.url)) invoke("navigate", { input: translateUrl(t) }); };
+
+async function pageMenu(x, y) {
   const t = activeTab();
   if (!t) return;
+  const host = hostOf(t.url);
+  const site = host ? ((await invoke("sites").catch(() => ({})))[host] || {}) : {};
+  const zoomed = t.zoom && Math.abs(t.zoom - (Seek.settings.pageZoom || 100) / 100) > 0.01;
   openMenu([
     { label: "Copy link", icon: "copy", key: "Ctrl+Shift+C", run: () => { navigator.clipboard.writeText(t.url); toast("Link copied"); } },
     { label: "Reading mode", icon: "reader", key: "Ctrl+Shift+R", run: () => invoke("shortcut", { name: "reader" }) },
     { label: "Hide something on this page", icon: "eyeoff", key: "Ctrl+Shift+H", run: () => invoke("shortcut", { name: "hide" }) },
     { label: "Floating video", icon: "pip", key: "Ctrl+Shift+P", run: () => invoke("shortcut", { name: "float" }) },
     { label: "Split view", icon: "split", key: "Ctrl+Shift+/", run: () => invoke("shortcut", { name: "split" }) },
+    { label: "Save for later", icon: "reader", key: "Ctrl+Shift+L", run: () => invoke("shortcut", { name: "save-for-later" }) },
+    ...(/^https?:/.test(t.url) ? [{ label: "Translate with Google", icon: "globe", run: () => invoke("navigate", { input: translateUrl(t) }) }] : []),
     "-",
+    ...(host ? [{ label: site.dark ? `Stop making ${host} dark` : `Always dark on ${host}`, icon: "moon", run: () => invoke("edit_site", { host, dark: !site.dark }) }] : []),
+    ...(host && zoomed ? [{ label: `Reset zoom (${Math.round(t.zoom * 100)} %)`, icon: "search", key: "Ctrl+0", run: () => invoke("edit_site", { host, zoom: 0 }) }] : []),
     { label: `Site settings for ${hostOf(t.url)}`, icon: "shield", run: () => Seek.openPanel("settings", "sites", hostOf(t.url)) },
   ], x, y);
 }
@@ -639,7 +819,7 @@ document.addEventListener("keydown", (e) => {
     const map = {
       t: () => (e.shiftKey ? invoke("reopen_closed") : Seek.openPalette("new")),
       n: () => (e.shiftKey ? Seek.openPalette("private") : invoke("new_window")),
-      l: () => Seek.openPalette(tab ? "edit" : "new"),
+      l: () => (e.shiftKey ? invoke("shortcut", { name: "save-for-later" }) : Seek.openPalette(tab ? "edit" : "new")),
       k: () => Seek.openPalette("tabs"),
       j: () => (e.shiftKey ? Seek.openPanel("downloads") : invoke("open_claude")),
       w: () => tab && invoke("close_tab", { id: tab.id }),
@@ -682,9 +862,14 @@ listen("tabs", (e) => {
   Seek.state = e.payload; draw(); if (Seek.onState) Seek.onState();
 });
 listen("settings", (e) => { Seek.settings = e.payload; draw(); });
+// Battery saver: no animations while the PC runs on battery.
+listen("power", (e) => root.classList.toggle("battery", !!e.payload));
+invoke("power_saving").then((on) => root.classList.toggle("battery", !!on)).catch(() => {});
 listen("layout", (e) => placeStage(e.payload));
 listen("palette", (e) => Seek.openPalette(e.payload.mode));
 listen("panel", (e) => Seek.openPanel(e.payload.panel));
+listen("toast", (e) => toast(String(e.payload)));
+listen("newtab-image", () => { Seek.ntImage = null; applyLook(); });
 listen("copy", (e) => { navigator.clipboard.writeText(e.payload); toast("Link copied"); });
 listen("sites", () => toast("Hidden on this site. Undo it in Settings › Sites."));
 

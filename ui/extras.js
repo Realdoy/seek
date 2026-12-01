@@ -478,6 +478,8 @@
     add(isPlaying ? "pause" : "play", isPlaying ? "Pause" : "Play", () => invoke("media_action", { id: t.id, action: isPlaying ? "pause" : "play" }));
     add("next", "Next", () => invoke("media_action", { id: t.id, action: "nexttrack" }), acts.includes("nexttrack") || /youtube\.com$/.test(hostOf(t.url)));
     add(t.muted ? "muted" : "sound", t.muted ? "Unmute" : "Mute", () => invoke("toggle_mute", { id: t.id }));
+    // Floating video, without going to the tab (only when it plays something).
+    add("pip", "Floating video", () => invoke("media_action", { id: t.id, action: "pip" }), isPlaying && t.id !== Seek.state.active);
     box.onclick = () => invoke("select_tab", { id: t.id });
   }
 
