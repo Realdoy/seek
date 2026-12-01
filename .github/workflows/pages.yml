@@ -28,7 +28,9 @@ jobs:
       - name: Assemble
         run: |
           cp -r site _site
-          if [ -f bench/results.json ]; then cp bench/results.json _site/results.json; fi
+          # The site shows site/results.json, a reviewed copy of a benchmark run. bench/results.json is
+          # only used when no reviewed copy exists, so a new or partial run never goes live by itself.
+          if [ ! -f _site/results.json ] && [ -f bench/results.json ]; then cp bench/results.json _site/results.json; fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

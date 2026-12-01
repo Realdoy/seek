@@ -1,0 +1,222 @@
+{
+    "measured":  "2026-12-01",
+    "machine":  "12th Gen Intel(R) Core(TM) i7-12700, 32 GB RAM, Microsoft Windows 11 Home build 26300",
+    "notes":  "Each browser started with a fresh temporary profile (Seek: SEEK_DATA_DIR) and no extensions, through WMI. Memory is private bytes summed over that instance\u0027s processes only. Sites from bench/sites.txt (first 10), opened 3 s apart in front: idle = 1 blank tab after 60 s; 5 and 10 tabs measured 60 s after the last one opened; \u0027after 6 min\u0027 is 6 min after the 10th tab (Seek puts hidden tabs to sleep; other browsers use their own defaults). CPU = CPU time over 60 s idle with 10 tabs, as % of all 20 logical cores (core_pct = % of one core). Start-up = launch to first window. Medians of 3 run(s); run order rotates. Ad blocking is on by default in Seek and Brave, not in Chrome, Edge or Firefox, which changes memory on ad-heavy sites. Seek\u0027s disk_mb is Seek alone; it also needs the Microsoft Edge WebView2 Runtime that Windows already has (webview2_runtime_mb). The PC was in normal use, so numbers can wobble. Also running in the background during the test: a third-party idle-mining helper (RBXIDLE) whose stuck scripts kept 3-4 of the 20 cores busy; this hit every browser the same way. Firefox is the Microsoft Store version (MSIX); a brand-new Firefox profile does extra first-start work, which raises its numbers.",
+    "skipped":  [
+
+                ],
+    "sites":  [
+                  "https://www.youtube.com",
+                  "https://www.reddit.com",
+                  "https://www.nytimes.com",
+                  "https://www.theguardian.com",
+                  "https://www.bbc.com/news",
+                  "https://github.com/tauri-apps/tauri",
+                  "https://en.wikipedia.org/wiki/Web_browser",
+                  "https://www.amazon.com",
+                  "https://www.twitch.tv",
+                  "https://x.com"
+              ],
+    "browsers":  [
+                     {
+                         "name":  "Seek",
+                         "version":  "1.0.0",
+                         "installer_mb":  3,
+                         "disk_mb":  8.8,
+                         "webview2_version":  "158.0.4370.45",
+                         "webview2_runtime_mb":  1151.2,
+                         "startup_ms":  768,
+                         "ram_idle_mb":  200.1,
+                         "ram_5tabs_mb":  1079.2,
+                         "ram_10tabs_mb":  1849,
+                         "ram_10tabs_after_6min_mb":  1720.9,
+                         "cpu_idle_10tabs_pct":  0.22,
+                         "cpu_idle_10tabs_core_pct":  4.5,
+                         "runs":  3
+                     },
+                     {
+                         "name":  "Chrome",
+                         "version":  "158.0.8127.37",
+                         "installer_mb":  null,
+                         "disk_mb":  524.8,
+                         "startup_ms":  309,
+                         "ram_idle_mb":  306.4,
+                         "ram_5tabs_mb":  1656.6,
+                         "ram_10tabs_mb":  2452.4,
+                         "ram_10tabs_after_6min_mb":  2241.5,
+                         "cpu_idle_10tabs_pct":  2.6,
+                         "cpu_idle_10tabs_core_pct":  51.9,
+                         "runs":  3
+                     },
+                     {
+                         "name":  "Brave",
+                         "version":  "158.1.100.59",
+                         "installer_mb":  null,
+                         "disk_mb":  1099.8,
+                         "startup_ms":  711,
+                         "ram_idle_mb":  259.5,
+                         "ram_5tabs_mb":  1517.5,
+                         "ram_10tabs_mb":  2188.6,
+                         "ram_10tabs_after_6min_mb":  1943.8,
+                         "cpu_idle_10tabs_pct":  2.51,
+                         "cpu_idle_10tabs_core_pct":  50.3,
+                         "runs":  3
+                     },
+                     {
+                         "name":  "Firefox",
+                         "version":  "137.0.1.0",
+                         "installer_mb":  null,
+                         "disk_mb":  302.9,
+                         "startup_ms":  2322,
+                         "ram_idle_mb":  910.3,
+                         "ram_5tabs_mb":  2269.5,
+                         "ram_10tabs_mb":  3166,
+                         "ram_10tabs_after_6min_mb":  3049.1,
+                         "cpu_idle_10tabs_pct":  3.98,
+                         "cpu_idle_10tabs_core_pct":  79.6,
+                         "runs":  3
+                     }
+                 ],
+    "raw":  {
+                "Seek":  [
+                             {
+                                 "startup_ms":  768,
+                                 "ram_idle_mb":  200.1,
+                                 "ram_5tabs_mb":  1079.2,
+                                 "ram_10tabs_mb":  1943.7,
+                                 "processes_10tabs":  25,
+                                 "cpu_idle_10tabs_pct":  0.04,
+                                 "cpu_idle_10tabs_core_pct":  0.8,
+                                 "ram_10tabs_after_6min_mb":  1720.9,
+                                 "run":  1
+                             },
+                             {
+                                 "startup_ms":  796,
+                                 "ram_idle_mb":  201.1,
+                                 "ram_5tabs_mb":  1081.6,
+                                 "ram_10tabs_mb":  1849,
+                                 "processes_10tabs":  25,
+                                 "cpu_idle_10tabs_pct":  0.22,
+                                 "cpu_idle_10tabs_core_pct":  4.5,
+                                 "ram_10tabs_after_6min_mb":  1731.9,
+                                 "run":  2
+                             },
+                             {
+                                 "startup_ms":  403,
+                                 "ram_idle_mb":  200,
+                                 "ram_5tabs_mb":  962.7,
+                                 "ram_10tabs_mb":  1847.1,
+                                 "processes_10tabs":  25,
+                                 "cpu_idle_10tabs_pct":  1.23,
+                                 "cpu_idle_10tabs_core_pct":  24.6,
+                                 "ram_10tabs_after_6min_mb":  1605.3,
+                                 "run":  3
+                             }
+                         ],
+                "Chrome":  [
+                               {
+                                   "startup_ms":  291,
+                                   "ram_idle_mb":  246.2,
+                                   "ram_5tabs_mb":  1689,
+                                   "ram_10tabs_mb":  2388.5,
+                                   "processes_10tabs":  27,
+                                   "cpu_idle_10tabs_pct":  2.43,
+                                   "cpu_idle_10tabs_core_pct":  48.7,
+                                   "ram_10tabs_after_6min_mb":  2241.5,
+                                   "run":  1
+                               },
+                               {
+                                   "startup_ms":  309,
+                                   "ram_idle_mb":  421.3,
+                                   "ram_5tabs_mb":  1241.5,
+                                   "ram_10tabs_mb":  2452.4,
+                                   "processes_10tabs":  30,
+                                   "cpu_idle_10tabs_pct":  3.02,
+                                   "cpu_idle_10tabs_core_pct":  60.5,
+                                   "ram_10tabs_after_6min_mb":  2270.5,
+                                   "run":  2
+                               },
+                               {
+                                   "startup_ms":  371,
+                                   "ram_idle_mb":  306.4,
+                                   "ram_5tabs_mb":  1656.6,
+                                   "ram_10tabs_mb":  2466.8,
+                                   "processes_10tabs":  28,
+                                   "cpu_idle_10tabs_pct":  2.6,
+                                   "cpu_idle_10tabs_core_pct":  51.9,
+                                   "ram_10tabs_after_6min_mb":  2140.4,
+                                   "run":  3
+                               }
+                           ],
+                "Brave":  [
+                              {
+                                  "startup_ms":  678,
+                                  "ram_idle_mb":  313.7,
+                                  "ram_5tabs_mb":  1450.5,
+                                  "ram_10tabs_mb":  2288.3,
+                                  "processes_10tabs":  29,
+                                  "cpu_idle_10tabs_pct":  2.53,
+                                  "cpu_idle_10tabs_core_pct":  50.7,
+                                  "ram_10tabs_after_6min_mb":  2155.2,
+                                  "run":  1
+                              },
+                              {
+                                  "startup_ms":  711,
+                                  "ram_idle_mb":  259.5,
+                                  "ram_5tabs_mb":  1554.8,
+                                  "ram_10tabs_mb":  2188.6,
+                                  "processes_10tabs":  24,
+                                  "cpu_idle_10tabs_pct":  1.98,
+                                  "cpu_idle_10tabs_core_pct":  39.6,
+                                  "ram_10tabs_after_6min_mb":  1915.3,
+                                  "run":  2
+                              },
+                              {
+                                  "startup_ms":  731,
+                                  "ram_idle_mb":  246.4,
+                                  "ram_5tabs_mb":  1517.5,
+                                  "ram_10tabs_mb":  2179.7,
+                                  "processes_10tabs":  25,
+                                  "cpu_idle_10tabs_pct":  2.51,
+                                  "cpu_idle_10tabs_core_pct":  50.3,
+                                  "ram_10tabs_after_6min_mb":  1943.8,
+                                  "run":  3
+                              }
+                          ],
+                "Firefox":  [
+                                {
+                                    "startup_ms":  2030,
+                                    "ram_idle_mb":  896.1,
+                                    "ram_5tabs_mb":  2242.8,
+                                    "ram_10tabs_mb":  3151.5,
+                                    "processes_10tabs":  24,
+                                    "cpu_idle_10tabs_pct":  3.97,
+                                    "cpu_idle_10tabs_core_pct":  79.5,
+                                    "ram_10tabs_after_6min_mb":  2982.2,
+                                    "run":  1
+                                },
+                                {
+                                    "startup_ms":  2575,
+                                    "ram_idle_mb":  914.9,
+                                    "ram_5tabs_mb":  2269.5,
+                                    "ram_10tabs_mb":  3166,
+                                    "processes_10tabs":  25,
+                                    "cpu_idle_10tabs_pct":  4.3,
+                                    "cpu_idle_10tabs_core_pct":  86,
+                                    "ram_10tabs_after_6min_mb":  3049.1,
+                                    "run":  2
+                                },
+                                {
+                                    "startup_ms":  2322,
+                                    "ram_idle_mb":  910.3,
+                                    "ram_5tabs_mb":  2391,
+                                    "ram_10tabs_mb":  3427.6,
+                                    "processes_10tabs":  29,
+                                    "cpu_idle_10tabs_pct":  3.98,
+                                    "cpu_idle_10tabs_core_pct":  79.6,
+                                    "ram_10tabs_after_6min_mb":  3226.6,
+                                    "run":  3
+                                }
+                            ]
+            }
+}

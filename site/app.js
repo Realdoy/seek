@@ -258,6 +258,5 @@ function render(data) {
 }
 fetch("results.json", { cache: "no-cache" })
   .then(r => r.ok ? r.json() : Promise.reject())
-  .catch(() => fetch(`https://raw.githubusercontent.com/${REPO}/main/bench/results.json`).then(r => r.ok ? r.json() : Promise.reject()))
   .then(render)
   .catch(() => {});
