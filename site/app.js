@@ -197,7 +197,7 @@ const METRICS = {
 const ORDER = ["Seek", "Chrome", "Edge", "Brave", "Firefox"];
 const num = v => typeof v === "number" ? v : (v && typeof v === "object" ? ["median", "mean", "avg", "value"].map(k => v[k]).find(x => typeof x === "number") ?? null : null);
 function fmtv(v, u) {
-  if (u === "mb") return v >= 1000 ? (v / 1024).toFixed(2) + " GB" : (v < 10 ? v.toFixed(1) : Math.round(v)) + " MB";
+  if (u === "mb") return (v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString("en-US")) + " MB";
   if (u === "ms") return v >= 1000 ? (v / 1000).toFixed(1) + " s" : Math.round(v) + " ms";
   if (u === "pct") return v.toFixed(1) + " %";
   return String(Math.round(v * 10) / 10);
@@ -207,24 +207,54 @@ function render(data) {
   if (!list.length) return;
   const names = [...ORDER.filter(n => list.some(b => b.name === n)), ...list.map(b => b.name).filter(n => !ORDER.includes(n))];
   const by = Object.fromEntries(list.map(b => [b.name, b]));
-  const keys = Object.keys(METRICS).filter(k => list.some(b => num(b[k]) !== null));
-  for (const b of list) for (const k of Object.keys(b))
-    if (!keys.includes(k) && /_(mb|ms|pct)$/.test(k) && num(b[k]) !== null) keys.push(k);
+  // only charts at least two browsers were measured on
+  const keys = Object.keys(METRICS).filter(k => list.filter(b => num(b[k]) !== null).length >= 2);
   if (!keys.length) return;
-  $("#bench").innerHTML = keys.map(k => {
-    const [title, hint, unit] = METRICS[k] || [k.replace(/_(mb|ms|pct)$/, "").replace(/_/g, " ").replace(/^./, c => c.toUpperCase()), "", k.match(/_(mb|ms|pct)$/)[1]];
+
+  // headline: Seek against Chrome (or the first other browser), computed from the data
+  const seek = by.Seek, rival = by.Chrome || list.find(b => b.name !== "Seek");
+  const heads = [];
+  if (seek && rival) {
+    const cmp = (k, label) => {
+      const a = num(seek[k]), b = num(rival[k]);
+      if (a === null || b === null || !(a < b)) return;
+      const r = b / a;
+      heads.push(`<div class="head"><b>${r >= 2 ? (r >= 10 ? Math.round(r) : r.toFixed(1)) + "×" : Math.round((1 - a / b) * 100) + " %"}</b><span>less ${esc(label)} than ${esc(rival.name)}</span></div>`);
+    };
+    cmp("ram_10tabs_mb", "memory with 10 sites open");
+    cmp("cpu_idle_10tabs_pct", "CPU while idle");
+    cmp("ram_idle_mb", "memory with one tab open");
+  }
+
+  const hints = {
+    disk_mb: "After installing. Seek also uses the WebView2 that's part of Windows.",
+    startup_ms: "From click to the first window. Chrome starts fastest here; we're working on Seek's start.",
+  };
+  const charts = keys.map(k => {
+    const [title, hint, unit] = METRICS[k];
     const vals = names.map(n => [n, num(by[n][k])]);
     const max = Math.max(...vals.map(([, v]) => v ?? 0)) || 1;
     vals.sort((a, b) => (a[1] ?? Infinity) - (b[1] ?? Infinity));
-    return `<div class="metric"><h3>${esc(title)}</h3><p class="hint">${esc(hint)}</p>${vals.map(([n, v]) => `
+    return `<div class="metric"><h3>${esc(title)}</h3><p class="hint">${esc(hints[k] || hint)}</p>${vals.map(([n, v]) => `
       <div class="bar${n === "Seek" ? " me" : ""}"><span>${esc(n)}</span>
       <span class="track"><span class="fill" style="width:${v === null ? 0 : Math.max(2, v / max * 100)}%"></span></span>
       <span class="v">${v === null ? "not measured" : fmtv(v, unit)}</span></div>`).join("")}</div>`;
   }).join("");
-  const versions = names.map(n => by[n].version ? `${n} ${by[n].version}` : null).filter(Boolean).join(", ");
-  const bits = [data.measured && `Measured ${data.measured}`, data.machine && `on ${data.machine}`].filter(Boolean).join(" ");
-  $("#bench-note").innerHTML = [bits && esc(bits) + ".", versions && esc(versions) + ".", data.notes && esc(data.notes),
-    `<a href="https://github.com/${REPO}/tree/main/bench"><u>How it was measured</u></a>`].filter(Boolean).join(" ");
+  $("#bench").innerHTML = (heads.length ? `<div class="heads">${heads.join("")}</div>` : "") + charts;
+
+  const versions = names.map(n => by[n].version ? `${n} ${by[n].version}` : n).join(", ");
+  const missing = ORDER.filter(n => !by[n]);
+  const caveats = [
+    `${esc(data.measured || "")} on ${esc(data.machine || "a Windows PC")}. ${esc(versions)}. Medians of ${esc(String(seek?.runs || 3))} runs, each with a fresh profile and no extensions, the same ten popular sites.`,
+    "Seek and Brave block ads by default, Chrome and Firefox don't, which lowers memory on ad-heavy sites.",
+    `Seek's size doesn't include the WebView2 engine that Windows already has${seek && num(seek.webview2_runtime_mb) ? ` (${fmtv(num(seek.webview2_runtime_mb), "mb")})` : ""}.`,
+    "Every browser kept its own memory saver at the default; Seek puts hidden tabs to sleep after a few minutes.",
+    "The PC was in normal use, and a background program kept 3 to 4 of its 20 cores busy for every browser.",
+    "Firefox is the Microsoft Store version, and a brand-new Firefox profile does extra work on first start.",
+    missing.length ? `${missing.join(" and ")} ${missing.length > 1 ? "weren't" : "wasn't"} installed on the test PC, so ${missing.length > 1 ? "they aren't" : "it isn't"} shown.` : "",
+  ].filter(Boolean);
+  $("#bench-note").innerHTML = `<ul class="cav">${caveats.map(c => `<li>${c}</li>`).join("")}</ul>
+    <a class="btn btn-soft btn-sm" href="https://github.com/${REPO}/blob/main/bench/RESULTS.md">Full results and method</a>`;
 }
 fetch("results.json", { cache: "no-cache" })
   .then(r => r.ok ? r.json() : Promise.reject())

@@ -40,7 +40,9 @@ _Last updated: 2026-11-30_
   https://realdoy.github.io/seek/ on every push to main that touches site/ or bench/.
 - Download button asks GitHub's API for the latest release's `-setup.exe` (falls back to the releases page).
 - "Vergleich" section draws bars from `bench/results.json` (copied in at deploy, raw main as fallback).
-  Shows a "measurements are running" note until that file exists. Never put numbers in the HTML by hand.
+  Shows a "measurements are running" note until that file exists. Since 2026-12-01 it shows the real run
+  (Seek, Chrome, Brave, Firefox; Edge not installed): headline cards computed vs Chrome (memory, idle CPU; not disk,
+  since Seek's disk excludes WebView2), charts only for metrics with 2+ browsers, and the caveats from RESULTS.md. Never put numbers in the HTML by hand.
   Feature table (ad blocking, open source, usage data, AI assistant, engine) is hand-written: keep it factual.
 
 ## Measurements (owner's PC)

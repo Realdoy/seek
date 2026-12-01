@@ -8,7 +8,7 @@
 - [ ] Spotify / Apple Music web: Widevine and PlayReady are available in this WebView2
       (requestMediaKeySystemAccess says yes), the Spotify web player loads; playing needs an account,
       not verified. Windows media-session pause of desktop apps compiles and runs, not seen with Spotify.
-- [ ] Website is live at https://realdoy.github.io/seek/ (Pages source = GitHub Actions). Once bench/results.json is on main, check the Vergleich section on realdoy.github.io/seek.
+- [x] Website is live at https://realdoy.github.io/seek/ (Pages source = GitHub Actions) and shows bench/results.json.
 - [ ] Installer isn't Authenticode-signed, so SmartScreen warns on first run (the site explains "More info › Run anyway").
 - [ ] Add repo secrets TAURI_SIGNING_PRIVATE_KEY (contents of %USERPROFILE%\.seek-keys\seek-updater.key
       on the owner's PC) and TAURI_SIGNING_PRIVATE_KEY_PASSWORD (password.txt there) so the

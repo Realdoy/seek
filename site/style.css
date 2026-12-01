@@ -322,3 +322,10 @@ footer .brand { color: var(--ink); font-size: 13.5px; } footer a:hover { color: 
   .open { padding: 24px; }
   footer { flex-direction: column; text-align: center; }
 }
+
+.heads { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.head { background: var(--ink); color: #fff; border-radius: 22px; padding: 22px 24px; }
+.head b { display: block; font-size: 34px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; }
+.head span { color: rgba(255,255,255,.65); font-size: 13.5px; }
+.cav { margin: 18px 0 16px; padding-left: 18px; color: var(--grey); font-size: 12.5px; line-height: 1.6; max-width: 760px; }
+@media (max-width: 640px) { .heads { grid-template-columns: 1fr; } }
