@@ -1,13 +1,10 @@
 // Small pictures of tabs, for the card that shows when you hover a tab.
 // A tab's picture is taken when it leaves the screen (and once its page has
 // loaded), so even a tab that has since gone to sleep still has one. Kept in
-// memory only, about 15 KB each, never written to disk.
+// memory only (a page-sized JPEG, roughly 60-150 KB each), never written to disk.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
-
-/// Picture width in pixels.
-pub const WIDTH: f64 = 360.0;
 
 static THUMBS: Mutex<Option<HashMap<u64, String>>> = Mutex::new(None);
 

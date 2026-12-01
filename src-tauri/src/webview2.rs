@@ -450,11 +450,10 @@ mod imp {
         if w < 50.0 || h < 50.0 {
             return;
         }
-        let params = serde_json::json!({
-            "format": "jpeg", "quality": 62, "optimizeForSpeed": true, "captureBeyondViewport": false,
-            "clip": { "x": 0, "y": 0, "width": w, "height": h, "scale": (crate::preview::WIDTH / w).min(1.0) }
-        })
-        .to_string();
+        // No "clip"/"scale": a scaled capture makes Chromium shrink the page for a
+        // moment, and that could stay on screen (the page drawn tiny in a corner).
+        // The full-size picture is shrunk by the card instead.
+        let params = serde_json::json!({ "format": "jpeg", "quality": 45, "optimizeForSpeed": true, "captureBeyondViewport": false }).to_string();
         let _ = wv.with_webview(move |pw| {
             let Some(c) = core(&pw) else { return };
             let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |res, json| {

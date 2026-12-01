@@ -1,10 +1,10 @@
-﻿# Clean screenshots of Seek for the website: no personal tabs or data.
+# Clean screenshots of Seek for the website: no personal tabs or data.
 #   powershell -ExecutionPolicy Bypass -File bench\shots.ps1
 # Runs the installed Seek with a throwaway profile (SEEK_DATA_DIR) and demo
 # tabs, in Light and Dark, side and top layout, plus the command bar, split
 # view, Settings and the welcome tour. Saves PNGs to assets\shots.
 # The window is captured from the screen, so keep it uncovered while it runs.
-param([string]$SeekExe = "$env:LOCALAPPDATA\Seek\seek.exe")
+param([string]$SeekExe = "$env:LOCALAPPDATA\Seek\seek.exe", [string]$OutDir = "")
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
@@ -25,7 +25,7 @@ public static class W {
 }
 "@
 $root = Split-Path $PSScriptRoot -Parent
-$out = Join-Path $root "assets\shots"
+$out = if ($OutDir) { $OutDir } else { Join-Path $root "assets\shots" }
 New-Item -ItemType Directory -Force $out | Out-Null
 $demo = @("https://en.wikipedia.org/wiki/Web_browser", "https://github.com/tauri-apps/tauri", "https://www.theverge.com", "https://www.youtube.com", "https://news.ycombinator.com")
 
@@ -82,6 +82,7 @@ foreach ($theme in "light", "dark") {
     $s = Start-Seek @{ theme = $theme; layout = $layout; glass = $false; newTabLook = "gradient" }
     $h = (Get-Process -Id $s.pid).MainWindowHandle
     [W]::MoveWindow($h, 80, 40, 1440, 900, $true) | Out-Null
+    if ($layout -eq "side") { Start-Sleep 3; Ui "Seek.closeOverlay && Seek.closeOverlay(true)"; Shot $s "$theme-new-tab" }
     foreach ($u in $demo) { Call $s "open_url" @{ url = $u; background = $false }; Start-Sleep 2 }
     Call $s "select_tab" @{ tabId = 2 }
     Start-Sleep 5
