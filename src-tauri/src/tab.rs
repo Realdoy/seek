@@ -48,12 +48,11 @@ pub struct Tab {
     /// "Now playing": what the page says it plays (Media Session), and
     /// which buttons it supports. Cleared when the page changes.
     pub media: Media,
-    /// The label of the window this tab was moved into ("Move to new window"),
-    /// or None while it lives in Seek's main window.
+    /// The Seek window this tab lives in ("win-2" ...), or None for the main one.
     pub window: Option<String>,
 }
 
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Media {
     pub title: String,
@@ -87,6 +86,13 @@ impl Tab {
     }
 }
 
+impl Tab {
+    /// Label of the Seek window this tab is in.
+    pub fn win(&self) -> &str {
+        self.window.as_deref().unwrap_or("main")
+    }
+}
+
 pub fn label(id: u64) -> String {
     format!("tab-{id}")
 }
@@ -110,7 +116,6 @@ pub struct TabView {
     pub keep_awake: bool,
     pub bookmarked: bool,
     pub media: Media,
-    pub detached: bool,
 }
 
 impl From<&Tab> for TabView {
@@ -131,7 +136,6 @@ impl From<&Tab> for TabView {
             keep_awake: t.keep_awake,
             bookmarked: crate::bookmarks::has(&t.url),
             media: t.media.clone(),
-            detached: t.window.is_some(),
         }
     }
 }

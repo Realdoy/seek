@@ -199,7 +199,7 @@ pub fn watch_apps<R: Runtime>(app: AppHandle<R>) {
             #[cfg(not(windows))]
             let now: Option<AppMedia> = None;
             if now != last {
-                let _ = tauri::Emitter::emit_to(&app, "ui", "appmedia", &now);
+                crate::browser::emit_all(&app, "appmedia", &now);
                 last = now;
             }
             std::thread::sleep(Duration::from_secs(3));

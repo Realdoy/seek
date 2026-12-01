@@ -16,6 +16,21 @@ const READER_JS: &str = include_str!("../scripts/reader.js");
 const PIP_JS: &str = include_str!("../scripts/pip.js");
 pub const FILL_JS: &str = include_str!("../scripts/fill.js");
 pub const MEDIA_JS: &str = include_str!("../scripts/media.js");
+const CARDFRAME_JS: &str = include_str!("../scripts/cardframe.js");
+
+/// Payment companies whose card boxes Seek may fill inside a shop page
+/// (also listed in fill.js, which only uses it to notice such a box).
+pub const PAYMENT_HOSTS: &[&str] = &[
+    "stripe.com", "braintreegateway.com", "braintree-api.com", "adyen.com", "checkout.com", "squareup.com",
+    "squarecdn.com", "paypal.com", "recurly.com", "mollie.com", "worldpay.com", "authorize.net",
+    "cybersource.com", "chargebee.com", "paddle.com", "klarna.com", "shopifycs.com", "shopify.com",
+];
+
+/// The script that fills a card into the payment frames of a page.
+pub fn card_frame_script(card: &serde_json::Value) -> String {
+    let hosts = serde_json::to_string(PAYMENT_HOSTS).unwrap_or_else(|_| "[]".into());
+    format!("({CARDFRAME_JS})({card}, {hosts});")
+}
 
 #[derive(Debug, Clone, Copy)]
 pub enum Nav {
@@ -131,6 +146,29 @@ mod imp {
         static OPS: std::cell::RefCell<HashMap<u64, ICoreWebView2DownloadOperation>> = Default::default();
         /// Permission requests waiting for Allow / Block.
         static PERMS: std::cell::RefCell<HashMap<u64, (ICoreWebView2PermissionRequestedEventArgs, ICoreWebView2Deferral)>> = Default::default();
+        /// Each tab's frames (iframes), for card boxes from payment companies.
+        static FRAMES: std::cell::RefCell<HashMap<u64, Vec<ICoreWebView2Frame>>> = Default::default();
+    }
+
+    /// Runs a script in every frame of a tab that is still there. The script
+    /// itself decides whether a frame is one it may touch (cardframe.js).
+    pub fn run_in_frames<R: Runtime>(wv: &Webview<R>, id: u64, script: String) {
+        let _ = wv.with_webview(move |_pw| {
+            FRAMES.with(|f| {
+                let mut f = f.borrow_mut();
+                let Some(list) = f.get_mut(&id) else { return };
+                list.retain(|fr| {
+                    let mut gone = BOOL(0);
+                    unsafe { fr.IsDestroyed(&mut gone) }.is_ok() && !gone.as_bool()
+                });
+                for fr in list.iter() {
+                    if let Ok(f2) = fr.cast::<ICoreWebView2Frame2>() {
+                        let done = ExecuteScriptCompletedHandler::create(Box::new(|_, _| Ok(())));
+                        let _ = unsafe { f2.ExecuteScript(&HSTRING::from(script.as_str()), &done) };
+                    }
+                }
+            });
+        });
     }
 
     fn kind_name(k: COREWEBVIEW2_PERMISSION_KIND) -> Option<&'static str> {
@@ -153,7 +191,7 @@ mod imp {
     /// Camera or microphone allowed for a tab: the field shows an icon.
     fn media_in_use<R: Runtime>(app: &AppHandle<R>, tab: u64, host: &str, kind: &str) {
         if kind == "camera" || kind == "microphone" {
-            let _ = tauri::Emitter::emit_to(app, "ui", "media", serde_json::json!({ "tabId": tab, "host": host, "kind": kind }));
+            browser::emit_tab(app, tab, "media", serde_json::json!({ "tabId": tab, "host": host, "kind": kind }));
         }
     }
 
@@ -406,6 +444,31 @@ mod imp {
         });
     }
 
+    /// Takes a small picture of a tab's page for the hover preview, without
+    /// waiting (crate::preview keeps it). `w`, `h`: the page's size in CSS pixels.
+    pub fn thumbnail<R: Runtime>(wv: &Webview<R>, id: u64, w: f64, h: f64) {
+        if w < 50.0 || h < 50.0 {
+            return;
+        }
+        let params = serde_json::json!({
+            "format": "jpeg", "quality": 62, "optimizeForSpeed": true, "captureBeyondViewport": false,
+            "clip": { "x": 0, "y": 0, "width": w, "height": h, "scale": (crate::preview::WIDTH / w).min(1.0) }
+        })
+        .to_string();
+        let _ = wv.with_webview(move |pw| {
+            let Some(c) = core(&pw) else { return };
+            let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |res, json| {
+                if res.is_ok() {
+                    if let Some(data) = serde_json::from_str::<serde_json::Value>(&json).ok().and_then(|v| v["data"].as_str().map(String::from)) {
+                        crate::preview::keep(id, data);
+                    }
+                }
+                Ok(())
+            }));
+            let _ = unsafe { c.CallDevToolsProtocolMethod(&HSTRING::from("Page.captureScreenshot"), &HSTRING::from(params), &done) };
+        });
+    }
+
     /// Runs a DevTools Protocol method in a tab and waits for its JSON answer.
     /// Never call this on the main thread: the answer arrives there.
     pub fn cdp<R: Runtime>(wv: &Webview<R>, method: &str, params: String, timeout: Duration) -> std::result::Result<String, String> {
@@ -503,6 +566,7 @@ mod imp {
             (0x54, false, false) => NewTab,          // Ctrl+T
             (0x54, true, false) => ReopenClosed,     // Ctrl+Shift+T
             (0x4E, true, false) => NewPrivateTab,    // Ctrl+Shift+N
+            (0x4E, false, false) => NewWindow,       // Ctrl+N
             (0x57, false, false) => CloseTab,        // Ctrl+W
             (0x4C, false, false) => Field,           // Ctrl+L
             (0x4B, false, false) => Switcher,        // Ctrl+K
@@ -697,7 +761,7 @@ mod imp {
                                 let deferral = args.GetDeferral()?;
                                 let rid = crate::permissions::wait(host.clone(), k.to_string(), id);
                                 PERMS.with(|m| m.borrow_mut().insert(rid, (args.clone(), deferral)));
-                                let _ = tauri::Emitter::emit_to(&app, "ui", "permission", serde_json::json!({
+                                browser::emit_tab(&app, id, "permission", serde_json::json!({
                                     "id": rid, "tabId": id, "host": host, "kind": k, "what": crate::permissions::wording(k)
                                 }));
                             }
@@ -762,7 +826,7 @@ mod imp {
                         }
                         let (user, pass) = (v["user"].as_str().unwrap_or(""), v["pass"].as_str().unwrap_or(""));
                         if let Some(update) = crate::passwords::offer(id, &host, user, pass) {
-                            let _ = tauri::Emitter::emit_to(&app_msg, "ui", "pwsave", serde_json::json!({ "tabId": id, "host": host, "user": user, "update": update }));
+                            browser::emit_tab(&app_msg, id, "pwsave", serde_json::json!({ "tabId": id, "host": host, "user": user, "update": update }));
                         }
                         return Ok(());
                     }
@@ -776,14 +840,20 @@ mod imp {
                             state: match v["state"].as_str() { Some("playing") => "playing", Some("paused") => "paused", _ => "" }.to_string(),
                         };
                         let app = app_msg.clone();
-                        tauri::async_runtime::spawn(async move { browser::update_tab(&app, id, |t| t.media = media) });
+                        tauri::async_runtime::spawn(async move {
+                            // Unchanged (a page re-reporting the same song): no redraw.
+                            if browser::with(&app, |b| b.get(id).map_or(true, |t| t.media == media)) {
+                                return;
+                            }
+                            browser::update_tab(&app, id, |t| t.media = media)
+                        });
                         return Ok(());
                     }
                     // The page has card fields: Seek's interface offers saved cards.
                     // The page itself never gets a card unless you pick one there.
                     if v["seek"] == "cardfields" {
                         if secure && crate::settings::get().offer_cards {
-                            let _ = tauri::Emitter::emit_to(&app_msg, "ui", "cardfields", serde_json::json!({ "tabId": id, "host": host }));
+                            browser::emit_tab(&app_msg, id, "cardfields", serde_json::json!({ "tabId": id, "host": host }));
                         }
                         return Ok(());
                     }
@@ -804,11 +874,30 @@ mod imp {
                             }
                         });
                         refresh_site_styles(&app);
-                        let _ = tauri::Emitter::emit_to(&app, "ui", "sites", ());
+                        browser::emit_tab(&app, id, "sites", ());
                     });
                     Ok(())
                 }));
                 let _ = c.add_WebMessageReceived(&messages, &mut token);
+
+                // Frames, so a card can go into a payment company's box.
+                if let Ok(c4) = c.cast::<ICoreWebView2_4>() {
+                    let handler = FrameCreatedEventHandler::create(Box::new(move |_sender, args| {
+                        let Some(args) = args else { return Ok(()) };
+                        let frame = args.Frame()?;
+                        FRAMES.with(|f| {
+                            let mut f = f.borrow_mut();
+                            let list = f.entry(id).or_default();
+                            list.retain(|fr| {
+                                let mut gone = BOOL(0);
+                                fr.IsDestroyed(&mut gone).is_ok() && !gone.as_bool()
+                            });
+                            list.push(frame);
+                        });
+                        Ok(())
+                    }));
+                    let _ = c4.add_FrameCreated(&handler, &mut token);
+                }
 
                 // Keys.
                 let app_keys = app.clone();
@@ -824,7 +913,11 @@ mod imp {
                     let Some(key) = shortcut_for(vk, down(VK_SHIFT), down(VK_MENU)) else { return Ok(()) };
                     args.SetHandled(true)?;
                     let app = app_keys.clone();
-                    tauri::async_runtime::spawn(async move { browser::shortcut(&app, key) });
+                    // The key was pressed in this tab's window: that window is the one meant.
+                    tauri::async_runtime::spawn(async move {
+                        browser::focus_tab_window(&app, id);
+                        browser::shortcut(&app, key)
+                    });
                     Ok(())
                 }));
                 let _ = controller.add_AcceleratorKeyPressed(&keys, &mut token);
@@ -839,6 +932,8 @@ mod imp {
     use super::*;
     pub fn lower<R: Runtime>(_: &Webview<R>) {}
     pub fn post_json<R: Runtime>(_: &Webview<R>, _: String) {}
+    pub fn thumbnail<R: Runtime>(_: &Webview<R>, _: u64, _: f64, _: f64) {}
+    pub fn run_in_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String) {}
     pub fn cancel_download(_: u64) {}
     pub fn close_with_page<R: Runtime>(_: &tauri::WebviewWindow<R>) {}
     pub fn answer_permission<R: Runtime>(_: &AppHandle<R>, _: u64, _: bool, _: &str, _: &str, _: u64) {}

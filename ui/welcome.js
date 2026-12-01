@@ -145,7 +145,7 @@
     show();
   };
 
-  window.__TAURI__.event.listen("welcome", () => Seek.welcome());
+  window.__TAURI__.webview.getCurrentWebview().listen("welcome", () => Seek.welcome());
 
   // Once for everyone on 1.0, after Seek has its settings.
   (async function () {

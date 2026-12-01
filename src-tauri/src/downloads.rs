@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, OnceLock};
-use tauri::{AppHandle, Emitter, Runtime};
+use tauri::{AppHandle, Runtime};
 
 const FILE: &str = "downloads.json";
 
@@ -88,6 +88,5 @@ pub fn remove(id: u64) {
 /// Tells the interface (column indicator and the Downloads page).
 pub fn changed<R: Runtime>(app: &AppHandle<R>) {
     let v = list();
-    let _ = app.emit_to("ui", "downloads", &v);
-    let _ = app.emit_to("settings", "downloads", &v);
+    crate::browser::emit_all(app, "downloads", &v);
 }

@@ -14,6 +14,15 @@ pub struct Session {
     pub spaces: Vec<Space>,
     pub active_space: u64,
     pub tabs: Vec<SavedTab>,
+    /// Seek windows besides the main one (a tab's `window` is 1 for the first).
+    pub windows: Vec<SavedWindow>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SavedWindow {
+    pub active_space: u64,
+    pub active: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -26,11 +35,13 @@ pub struct SavedTab {
     pub favicon: String,
     pub pinned: bool,
     pub last_seen: u64,
+    /// 0: the main window; n: the nth of `Session::windows`.
+    pub window: usize,
 }
 
 impl Default for SavedTab {
     fn default() -> Self {
-        SavedTab { id: 0, space: 0, url: String::new(), title: String::new(), favicon: String::new(), pinned: false, last_seen: 0 }
+        SavedTab { id: 0, space: 0, url: String::new(), title: String::new(), favicon: String::new(), pinned: false, last_seen: 0, window: 0 }
     }
 }
 
@@ -52,10 +63,13 @@ pub fn save_soon(snapshot: impl FnOnce() -> Session + Send + 'static) {
     });
 }
 
-pub fn build(spaces: &[Space], active_space: u64, tabs: &[Tab]) -> Session {
+/// `windows`: the other windows' labels with their space and tab in front.
+pub fn build(spaces: &[Space], active_space: u64, tabs: &[Tab], windows: &[(String, u64, Option<u64>)]) -> Session {
+    let index = |t: &Tab| t.window.as_ref().and_then(|w| windows.iter().position(|(l, _, _)| l == w)).map_or(0, |i| i + 1);
     Session {
         spaces: spaces.to_vec(),
         active_space,
+        windows: windows.iter().map(|(_, s, a)| SavedWindow { active_space: *s, active: *a }).collect(),
         tabs: tabs
             .iter()
             .filter(|t| !t.private)
@@ -67,6 +81,7 @@ pub fn build(spaces: &[Space], active_space: u64, tabs: &[Tab]) -> Session {
                 favicon: t.favicon.clone(),
                 pinned: t.pinned,
                 last_seen: t.last_seen,
+                window: index(t),
             })
             .collect(),
     }

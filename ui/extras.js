@@ -2,7 +2,7 @@
 // "default browser?" cards in the column, and the Settings pages for them.
 (function () {
   const { invoke } = window.__TAURI__.core;
-  const { listen } = window.__TAURI__.event;
+  const listen = (ev, fn) => window.__TAURI__.webview.getCurrentWebview().listen(ev, fn);
   const { el, esc, hostOf } = Seek;
   const $ = (s, e = document) => e.querySelector(s);
 

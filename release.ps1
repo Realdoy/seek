@@ -41,6 +41,9 @@ $latest = [ordered]@{
 $latestPath = Join-Path $nsis "latest.json"
 [IO.File]::WriteAllText($latestPath, ($latest | ConvertTo-Json -Depth 5))
 Write-Host "Built $($setup.Name) and latest.json"
+# The Claude Desktop extension (seek-mcp), as its own download.
+& (Join-Path $root "tools\pack-mcpb.ps1")
+$mcpb = Join-Path $tauri "target\release\bundle\Seek.mcpb"
 
 if (-not $NoPublish) {
   # The tag must point at exactly what was built: refuse unless HEAD is pushed.
@@ -48,7 +51,7 @@ if (-not $NoPublish) {
   $head = (git -C $root rev-parse HEAD).Trim()
   git -C $root merge-base --is-ancestor $head origin/main
   if ($LASTEXITCODE) { throw "Push your commits to main first (HEAD $head isn't on origin/main)." }
-  gh release create $tag $setup.FullName "$($setup.FullName).sig" $latestPath -R Realdoy/seek --target $head --title "Seek $version" --notes $latest.notes
+  gh release create $tag $setup.FullName "$($setup.FullName).sig" $latestPath $mcpb -R Realdoy/seek --target $head --title "Seek $version" --notes $latest.notes
   if ($LASTEXITCODE) { throw "gh release create failed" }
   Write-Host "Published $tag"
 }

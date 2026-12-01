@@ -105,9 +105,22 @@
     exp: (i) => /^cc-exp$/.test(i.autocomplete) || /expir|exp.?date|mm.?\/.?yy|ablauf/i.test(text(i)),
   };
   const formFields = () => [...document.querySelectorAll("input, select")].filter((i) => visible(i) && i.type !== "hidden");
+  // Card boxes a payment company shows in a frame (same list as webview2.rs).
+  const PAY = ["stripe.com", "braintreegateway.com", "braintree-api.com", "adyen.com", "checkout.com", "squareup.com",
+    "squarecdn.com", "paypal.com", "recurly.com", "mollie.com", "worldpay.com", "authorize.net",
+    "cybersource.com", "chargebee.com", "paddle.com", "klarna.com", "shopifycs.com", "shopify.com"];
+  const payFrame = (f) => {
+    try {
+      const h = new URL(f.src, location.href).hostname;
+      return f.offsetParent !== null && PAY.some((d) => h === d || h.endsWith("." + d)) && f.getBoundingClientRect().height > 20;
+    } catch (e) { return false; }
+  };
   function checkCards() {
     if (cardsTold) return;
-    if (formFields().some(CARD.number)) { cardsTold = true; post({ seek: "cardfields" }); }
+    if (formFields().some(CARD.number) || [...document.querySelectorAll("iframe[src]")].some(payFrame)) {
+      cardsTold = true;
+      post({ seek: "cardfields" });
+    }
   }
   function fillCard(c) {
     const all = formFields();

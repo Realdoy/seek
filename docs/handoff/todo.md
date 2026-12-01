@@ -1,14 +1,19 @@
 # To do
 
 ## Now
+- [ ] 1.2 follow-ups: hover preview only in the side column (in tabs-on-top mode the page would cover the card);
+      Bitwarden's in-page autofill still not seen with a real login; extension popups get the page you were on
+      through a chrome.tabs.query shim (tab id -1 if WebView2 lists no match), so messaging that tab may fail.
+- [ ] Seek.mcpb (Claude Desktop extension) is built by tools\pack-mcpb.ps1 and attached to each release; not yet
+      installed in the owner's Claude app (they have the config-file registration already).
+- [ ] Goal 'under 100 MB at rest' isn't met: empty Seek is ~205 MB (GPU ~97 MB, WebView2 browser ~33 MB, UI
+      renderer ~30 MB, helpers ~23 MB, seek.exe ~16 MB). Most of it is WebView2's own processes.
 - [ ] Website: use the 1.1 screenshots in assets/shots/ (light/dark × side, top, command-bar, split,
       settings, welcome; made by bench/shots.ps1 with demo tabs, no personal data).
 - [ ] Owner's PC: RBXIDLE (idle-mining app) helper scripts get stuck and burn 3–4 cores while idle;
       asked the owner whether to disable its 3 scheduled tasks (idlr, netidlr, netstartup). Untouched.
 - [ ] Owner's PC: a Windows Firewall prompt for Brave (from the benchmark runs) may still be open;
       it's a Windows security prompt, left for the owner (Cancel is fine).
-- [ ] Multi-window is "a tab in its own window" (page moved without reload, closes back into the
-      column), not a second full Seek window with its own column; Ctrl+N not done.
 - [x] Benchmark done (ffb90a0): 3 runs, Seek/Chrome/Brave/Firefox. Re-run: bench\compare.ps1.
 - [ ] Spotify / Apple Music web: Widevine and PlayReady are available in this WebView2
       (requestMediaKeySystemAccess says yes), the Spotify web player loads; playing needs an account,
@@ -23,10 +28,6 @@
 - [ ] Owner to confirm the Claude plugin in a normal chat of the Claude desktop app.
       The Store build of Claude reads %LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc\
       claude_desktop_config.json (backup: claude_desktop_config.json.before-seek.bak).
-- [ ] Extension popups open in a standalone window, so popups that act on "the current tab"
-      (uBlock Lite's per-site switch, Bitwarden autofill from the popup) don't know the tab.
-      Bitwarden's in-page autofill wasn't seen on a test page; needs a look with a real login.
-- [ ] Maybe package seek-mcp as a Claude Desktop extension (.mcpb) for one-click install.
 
 ## How to ship a build on the owner's PC
 1. Bump `version` in src-tauri/tauri.conf.json and Cargo.toml.
@@ -57,11 +58,10 @@ Changing only icon files doesn't make cargo rebuild: touch build.rs.
 - [x] Default browser, Settings window, Claude plugin, passwords, cards, tiles: see history.md.
 
 ## Known issues
-- GPU process memory grows (400→510 MB in 4 min with 5 tabs): investigate.
-- Confirm background tabs actually suspend/sleep on the real PC and measure the saving.
-- Card fields inside payment iframes (Stripe etc.) aren't seen: fill.js runs in the top frame only.
-- doc.js (site CSS, dark pages) is still registered after a tab's first navigation starts,
-  so it misses a tab's first page; fill.js was moved to `initialization_script` for this.
+- Freezing (TrySuspend) saves little memory (~6 %); real savings come from sleep (webview closed): 10 tabs
+  1.84 GB -> 1.05 GB with 9 asleep. GPU memory doesn't grow over time (427 -> 424 MB in 6 min); it's mostly
+  set by the heaviest visible page.
+- Closing the main window closes every Seek window (session keeps them).
 - Tauri injects `__TAURI_INTERNALS__` into web pages too; capabilities limit commands to the
   `ui`/`settings` webviews, but keep it in mind.
 - Spaces share cookies.

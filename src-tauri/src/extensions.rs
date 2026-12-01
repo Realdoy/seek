@@ -22,6 +22,12 @@ pub fn enabled() -> bool {
     *ON.get_or_init(|| std::env::var_os("SEEK_NO_EXT").is_none())
 }
 
+/// WebView2's start-up switches, the same for every webview (one shared
+/// browser process). Tauri's default also turns off SmartScreen, Microsoft's
+/// check for dangerous sites and downloads; a browser keeps it on. Only the
+/// selection mini-menu and the PDF one are turned off.
+pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI";
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Meta {
@@ -228,10 +234,16 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, which: &str) -> Result<(),
     }
     let url: tauri::Url = format!("chrome-extension://{id}/{}", page.trim_start_matches('/')).parse().map_err(|e| format!("{e}"))?;
     let (w, h) = if which == "options" { (900.0, 700.0) } else { (400.0, 600.0) };
+    // The page you were on, so the popup's "current tab" is that page.
+    let front = crate::browser::active_webview(app)
+        .and_then(|(tid, _)| crate::browser::with(app, |b| b.get(tid).map(|t| (t.url.clone(), t.title.clone(), t.favicon.clone()))))
+        .unwrap_or_default();
+    let front = serde_json::json!({ "url": front.0, "title": front.1, "favicon": front.2 });
     let mut b = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
         .title(&m.name)
         .inner_size(w, h)
-        .browser_extensions_enabled(crate::extensions::enabled());
+        .initialization_script(format!("({})({front});", include_str!("../scripts/extpopup.js")))
+        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::BROWSER_ARGS);
     if let Some(dir) = crate::bench::webview_dir() {
         b = b.data_directory(dir);
     }

@@ -37,3 +37,10 @@
     light/glass fixed (window theme follows Seek; Acrylic "Frosted" or Mica "Subtle"), calmer UI,
     tile names/icons, Spotify app in Now playing (Windows media sessions), hidden tabs freeze after
     2 min, old updater temp folders tidied, screenshots in assets/shots.
+13. 1.2.0 (owner: "drag out like on Google", "I cannot reorder tabs", "show tabs when I hover", "faster, less
+    RAM/GPU/CPU"): full Seek windows (Ctrl+N; a tab dragged out gets its own window with column and tabs,
+    dropped on another Seek window it joins it; windows come back with the session). Tab dragging was broken
+    by Tauri's file-drop handler on the interface webview (Windows swallows HTML drag and drop); turned off,
+    reordering and drag-out tested with real mouse input. Hover card with a page picture. SmartScreen turned
+    back on (wry's default switches turned it off). Site styles on a tab's first page, cards into Stripe-type
+    payment frames, extension popups see the page you were on, Seek.mcpb for Claude Desktop, perf.ps1 numbers.

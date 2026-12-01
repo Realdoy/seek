@@ -24,6 +24,28 @@ pub const FOLD_STRIP: f64 = 6.0;
 pub const SPACE_COLORS: &[&str] =
     &["#5b6cff", "#e5484d", "#30a46c", "#f76b15", "#8e4ec6", "#0091ff", "#d6409f", "#978365"];
 
+/// Seek's first window. Others are "win-2", "win-3" ... (Ctrl+N, or a tab
+/// dragged out), each with its own column, tabs and tab in front.
+pub const MAIN: &str = "main";
+
+/// The interface webview of a Seek window.
+pub fn ui_of(win: &str) -> String {
+    if win == MAIN { "ui".into() } else { format!("ui-{win}") }
+}
+
+/// What each Seek window has of its own. The window you're using is "current":
+/// its values live in `Browser` itself (active, active_space, covered, peek),
+/// so everything that acts on "the tab in front" acts on that window. The
+/// other windows' values wait here until one of them becomes current.
+#[derive(Clone)]
+struct WinState {
+    label: String,
+    active_space: u64,
+    active: Option<u64>,
+    covered: bool,
+    peek: bool,
+}
+
 #[derive(Default)]
 pub struct Browser {
     pub tabs: Vec<Tab>,
@@ -36,6 +58,11 @@ pub struct Browser {
     covered: bool,
     /// The folded column is out because the pointer is on it.
     peek: bool,
+    /// The current window's label ("" = main).
+    cur: String,
+    /// The other Seek windows.
+    others: Vec<WinState>,
+    next_win: u64,
 }
 
 #[derive(Default)]
@@ -49,6 +76,9 @@ pub struct Snapshot {
     pub active_space: u64,
     pub active: Option<u64>,
     pub blocked: u64,
+    /// This window's label, and all Seek windows (main first).
+    pub window: String,
+    pub windows: Vec<String>,
 }
 
 impl Browser {
@@ -57,10 +87,86 @@ impl Browser {
         self.next_id
     }
 
+    /// The current window's label.
+    pub fn cur(&self) -> &str {
+        if self.cur.is_empty() { MAIN } else { &self.cur }
+    }
+
+    /// Whether a tab is in the current window.
+    fn here(&self, t: &Tab) -> bool {
+        t.win() == self.cur()
+    }
+
+    /// All Seek windows, main first.
+    pub fn windows(&self) -> Vec<String> {
+        let mut v: Vec<String> = std::iter::once(self.cur().to_string()).chain(self.others.iter().map(|w| w.label.clone())).collect();
+        let n = |l: &str| if l == MAIN { 0 } else { l.trim_start_matches("win-").parse::<u64>().unwrap_or(u64::MAX) };
+        v.sort_by_key(|l| n(l));
+        v
+    }
+
+    fn state_of(&self, win: &str) -> Option<WinState> {
+        if win == self.cur() {
+            return Some(WinState { label: win.into(), active_space: self.active_space, active: self.active, covered: self.covered, peek: self.peek });
+        }
+        self.others.iter().find(|w| w.label == win).cloned()
+    }
+
+    /// Makes `win` the current window. False if it isn't a Seek window or
+    /// already is current.
+    fn focus(&mut self, win: &str) -> bool {
+        if win == self.cur() {
+            return false;
+        }
+        let Some(i) = self.others.iter().position(|w| w.label == win) else { return false };
+        let next = self.others.remove(i);
+        let cur = WinState { label: self.cur().to_string(), active_space: self.active_space, active: self.active, covered: self.covered, peek: self.peek };
+        self.others.push(cur);
+        self.cur = if next.label == MAIN { String::new() } else { next.label.clone() };
+        self.active_space = next.active_space;
+        self.active = next.active;
+        self.covered = next.covered;
+        self.peek = next.peek;
+        true
+    }
+
+    /// Sets the tab in front of any window.
+    fn set_active_of(&mut self, win: &str, id: Option<u64>) {
+        if win == self.cur() {
+            self.active = id;
+        } else if let Some(w) = self.others.iter_mut().find(|w| w.label == win) {
+            w.active = id;
+        }
+    }
+
+    /// Whether a tab is in front in some window (or beside the one in front).
+    pub fn on_screen(&self, id: u64) -> bool {
+        let fronts = std::iter::once(self.active).chain(self.others.iter().map(|w| w.active));
+        fronts.flatten().any(|a| a == id || self.partner(a).map_or(false, |(x, y, _)| x == id || y == id))
+    }
+
+    /// What is saved for next time.
+    pub fn session(&self) -> Session {
+        let main = self.state_of(MAIN);
+        let (space, others): (u64, Vec<(String, u64, Option<u64>)>) = (
+            main.as_ref().map_or(self.active_space, |m| m.active_space),
+            self.windows().iter().skip(1).filter_map(|l| self.state_of(l)).map(|w| (w.label, w.active_space, w.active)).collect(),
+        );
+        let mut spaces = self.spaces.clone();
+        // The main window's tab in front, for its space.
+        if let (Some(m), Some(a)) = (main.as_ref(), main.as_ref().and_then(|m| m.active)) {
+            if let Some(s) = spaces.iter_mut().find(|s| s.id == m.active_space) {
+                s.active = Some(a);
+            }
+        }
+        session::build(&spaces, space, &self.tabs, &others)
+    }
+
     fn add(&mut self, url: String, title: String, private: bool) -> u64 {
         let id = self.new_id();
         let mut tab = Tab::new(id, self.active_space, url, title);
         tab.private = private;
+        tab.window = (self.cur() != MAIN).then(|| self.cur().to_string());
         let at_end = crate::settings::get().new_tab_position == "end";
         let at = if at_end {
             self.tabs.len()
@@ -86,24 +192,35 @@ impl Browser {
         self.spaces.iter_mut().find(|s| s.id == id)
     }
 
+    /// A space's tabs in the current window.
     fn space_tabs(&self, space: u64) -> Vec<u64> {
-        self.tabs.iter().filter(|t| t.space == space).map(|t| t.id).collect()
+        self.tabs.iter().filter(|t| t.space == space && self.here(t)).map(|t| t.id).collect()
     }
 
-    /// The tab shown beside `id` in a split, if any.
+    /// The tab shown beside `id` in a split, if any (both in one window).
     fn partner(&self, id: u64) -> Option<(u64, u64, f64)> {
         let t = self.get(id)?;
         let s = self.spaces.iter().find(|s| s.id == t.space)?;
-        s.split.filter(|(a, b, _)| *a == id || *b == id)
+        s.split.filter(|(a, b, _)| {
+            (*a == id || *b == id) && self.get(*a).zip(self.get(*b)).map_or(false, |(x, y)| x.win() == y.win())
+        })
     }
 
     fn snapshot(&self) -> Snapshot {
+        self.snapshot_for(&self.cur().to_string())
+    }
+
+    /// What one window's column shows: its own tabs only.
+    fn snapshot_for(&self, win: &str) -> Snapshot {
+        let st = self.state_of(win);
         Snapshot {
-            tabs: self.tabs.iter().map(TabView::from).collect(),
+            tabs: self.tabs.iter().filter(|t| t.win() == win).map(TabView::from).collect(),
             spaces: self.spaces.clone(),
-            active_space: self.active_space,
-            active: self.active,
+            active_space: st.as_ref().map_or(self.active_space, |s| s.active_space),
+            active: st.and_then(|s| s.active),
             blocked: crate::shield::blocked_count(),
+            window: win.to_string(),
+            windows: self.windows(),
         }
     }
 }
@@ -120,19 +237,77 @@ pub fn snapshot<R: Runtime>(app: &AppHandle<R>) -> Snapshot {
     with(app, |b| b.snapshot())
 }
 
-/// Tells the interface what changed and saves the session soon.
+/// One window's snapshot (the interface asks for its own).
+pub fn snapshot_for<R: Runtime>(app: &AppHandle<R>, win: &str) -> Snapshot {
+    with(app, |b| b.snapshot_for(win))
+}
+
+/// Tells the interfaces what changed and saves the session soon.
 pub fn changed<R: Runtime>(app: &AppHandle<R>) {
-    let snap = snapshot(app);
-    let _ = app.emit_to("settings", "tabs", snap.clone());
-    let _ = app.emit_to("ui", "tabs", snap);
+    let (cur, all): (Snapshot, Vec<Snapshot>) = with(app, |b| (b.snapshot(), b.windows().iter().map(|w| b.snapshot_for(w)).collect()));
+    let _ = app.emit_to("settings", "tabs", cur);
+    // Each window's title (taskbar, Alt+Tab) is its tab in front.
+    static TITLES: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+    for snap in &all {
+        let front = snap.active.and_then(|a| snap.tabs.iter().find(|t| t.id == a)).map(|t| t.title.clone()).unwrap_or_default();
+        let title = if front.is_empty() { "Seek".to_string() } else { format!("{front} - Seek") };
+        let mut seen = TITLES.lock().unwrap();
+        if seen.iter().any(|(w, t)| *w == snap.window && *t == title) {
+            continue;
+        }
+        seen.retain(|(w, _)| *w != snap.window);
+        seen.push((snap.window.clone(), title.clone()));
+        drop(seen);
+        if let Some(w) = app.get_window(&snap.window) {
+            let _ = w.set_title(&title);
+        }
+    }
+    for snap in all {
+        let _ = app.emit_to(ui_of(&snap.window).as_str(), "tabs", snap);
+    }
     let app = app.clone();
-    session::save_soon(move || with(&app, |b| session::build(&b.spaces, b.active_space, &b.tabs)));
+    session::save_soon(move || with(&app, |b| b.session()));
+}
+
+/// Sends an event to every window's interface and the Settings window.
+pub fn emit_all<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, event: &str, payload: S) {
+    for w in with(app, |b| b.windows()) {
+        let _ = app.emit_to(ui_of(&w).as_str(), event, payload.clone());
+    }
+    let _ = app.emit_to("settings", event, payload);
+}
+
+/// Sends an event to the current window's interface.
+pub fn emit_here<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, event: &str, payload: S) {
+    let ui = ui_of(&with(app, |b| b.cur().to_string()));
+    let _ = app.emit_to(ui.as_str(), event, payload);
+}
+
+/// Sends an event to the interface of the window a tab is in.
+pub fn emit_tab<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, id: u64, event: &str, payload: S) {
+    let ui = ui_of(&with(app, |b| b.get(id).map_or(MAIN.to_string(), |t| t.win().to_string())));
+    let _ = app.emit_to(ui.as_str(), event, payload);
+}
+
+/// The window you're now using becomes current (focus, a click in its
+/// column, a key in its page).
+pub fn focus_window<R: Runtime>(app: &AppHandle<R>, win: &str) {
+    with(app, |b| b.focus(win));
+}
+
+/// The window a tab lives in becomes current.
+pub fn focus_tab_window<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    with(app, |b| {
+        if let Some(w) = b.get(id).map(|t| t.win().to_string()) {
+            b.focus(&w);
+        }
+    });
 }
 
 // ---------------------------------------------------------------- layout
 
-fn window_size<R: Runtime>(app: &AppHandle<R>) -> LogicalSize<f64> {
-    app.get_window("main")
+fn window_size<R: Runtime>(app: &AppHandle<R>, win: &str) -> LogicalSize<f64> {
+    app.get_window(win)
         .and_then(|w| {
             let scale = w.scale_factor().ok()?;
             Some(w.inner_size().ok()?.to_logical::<f64>(scale))
@@ -140,11 +315,11 @@ fn window_size<R: Runtime>(app: &AppHandle<R>) -> LogicalSize<f64> {
         .unwrap_or(LogicalSize::new(1280.0, 800.0))
 }
 
-/// The area pages get, from the layout settings.
-pub fn page_area<R: Runtime>(app: &AppHandle<R>) -> (f64, f64, f64, f64) {
+/// The area pages get in one window.
+pub fn page_area_of<R: Runtime>(app: &AppHandle<R>, win: &str) -> (f64, f64, f64, f64) {
     let s = crate::settings::get();
-    let size = window_size(app);
-    let peek = with(app, |b| b.peek);
+    let size = window_size(app, win);
+    let peek = with(app, |b| b.state_of(win).map_or(false, |w| w.peek));
     let inset = if s.page_inset { 8.0 } else { 0.0 };
     if s.layout == "top" {
         let (x, y) = (inset, TOP_BAR);
@@ -164,7 +339,8 @@ fn place<R: Runtime>(wv: &Webview<R>, area: (f64, f64, f64, f64)) {
 
 /// Where each visible page goes: one, or two side by side.
 fn page_slots<R: Runtime>(app: &AppHandle<R>, active: u64) -> Vec<(u64, (f64, f64, f64, f64))> {
-    let area = page_area(app);
+    let win = with(app, |b| b.get(active).map_or(MAIN.to_string(), |t| t.win().to_string()));
+    let area = page_area_of(app, &win);
     match with(app, |b| b.partner(active)) {
         Some((a, b, share)) => {
             let gap = 6.0;
@@ -180,27 +356,64 @@ fn page_slots<R: Runtime>(app: &AppHandle<R>, active: u64) -> Vec<(u64, (f64, f6
 
 /// Puts the interface and the pages in front back where they belong.
 pub fn layout<R: Runtime>(app: &AppHandle<R>) {
-    if let (Some(window), Some(ui)) = (app.get_window("main"), app.get_webview("ui")) {
+    for win in with(app, |b| b.windows()) {
+        layout_window(app, &win);
+    }
+}
+
+/// Lays out one Seek window: its interface, and its page(s) in front.
+pub fn layout_window<R: Runtime>(app: &AppHandle<R>, win: &str) {
+    let ui_label = ui_of(win);
+    if let (Some(window), Some(ui)) = (app.get_window(win), app.get_webview(&ui_label)) {
         if let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) {
             let _ = ui.set_position(LogicalPosition::new(0.0, 0.0));
             let _ = ui.set_size(size.to_logical::<f64>(scale));
         }
     }
-    let (active, covered) = with(app, |b| (b.active, b.covered));
-    if let (Some(id), false) = (active, covered) {
+    let st = with(app, |b| b.state_of(win));
+    // Minimized: its pages and interface stop drawing (no graphics work for
+    // a window nobody sees); they come back with the window.
+    let minimized = app.get_window(win).and_then(|w| w.is_minimized().ok()).unwrap_or(false);
+    if let Some(ui) = app.get_webview(&ui_label) {
+        let _ = if minimized { ui.hide() } else { ui.show() };
+    }
+    if let Some(WinState { active: Some(id), covered: false, .. }) = st {
         for (tid, area) in page_slots(app, id) {
             if let Some(wv) = app.get_webview(&tab::label(tid)) {
-                place(&wv, area);
+                if minimized {
+                    let _ = wv.hide();
+                } else {
+                    place(&wv, area);
+                    let _ = wv.show();
+                }
             }
         }
     }
-    let _ = app.emit_to("ui", "layout", page_area(app));
+    let _ = app.emit_to(ui_label.as_str(), "layout", page_area_of(app, win));
 }
 
 // ---------------------------------------------------------------- spaces
 
 pub fn restore<R: Runtime>(app: &AppHandle<R>, saved: Session) {
     let restore_tabs = crate::settings::get().restore_session;
+    // The other windows come back too (with their tabs), if tabs come back.
+    let extra: Vec<(String, session::SavedWindow)> = if restore_tabs {
+        saved
+            .windows
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| saved.tabs.iter().any(|t| t.window == i + 1))
+            .filter_map(|(_, w)| new_window(app, None, Some(w.active_space)).ok().map(|l| (l, w.clone())))
+            .collect()
+    } else {
+        vec![]
+    };
+    let label_for = |i: usize| -> Option<String> {
+        if i == 0 { return None; }
+        let n = saved.windows.iter().enumerate().filter(|(j, _)| saved.tabs.iter().any(|t| t.window == j + 1)).position(|(j, _)| j + 1 == i)?;
+        extra.get(n).map(|(l, _)| l.clone())
+    };
+    let mut remap = std::collections::HashMap::new();
     let active = with(app, |b| {
         b.spaces = saved.spaces;
         if b.spaces.is_empty() {
@@ -219,8 +432,7 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, saved: Session) {
         } else {
             b.spaces[0].id
         };
-        let mut remap = std::collections::HashMap::new();
-        for t in saved.tabs {
+        for t in saved.tabs.iter().cloned() {
             if !restore_tabs && !t.pinned {
                 continue;
             }
@@ -228,6 +440,7 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, saved: Session) {
             let id = b.new_id();
             remap.insert(t.id, id);
             let mut tab = Tab::new(id, space, t.url, t.title);
+            tab.window = label_for(t.window);
             tab.favicon = t.favicon;
             tab.pinned = t.pinned;
             if t.last_seen > 0 {
@@ -240,11 +453,31 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, saved: Session) {
             s.split = s.split.and_then(|(x, y, r)| Some((*remap.get(&x)?, *remap.get(&y)?, r)));
         }
         let space = b.active_space;
-        b.spaces.iter().find(|s| s.id == space).and_then(|s| s.active)
+        b.spaces.iter().find(|s| s.id == space).and_then(|s| s.active).map(|a| match b.get(a) {
+            Some(t) if t.window.is_none() => Some(a),
+            _ => b.tabs.iter().find(|t| t.window.is_none() && t.space == space).map(|t| t.id),
+        }).flatten()
     });
     match active {
         Some(id) => select(app, id),
         None => changed(app),
+    }
+    // Each other window: its tab in front.
+    for (label, w) in &extra {
+        let front = w.active.and_then(|a| remap.get(&a).copied()).or_else(|| {
+            with(app, |b| b.tabs.iter().find(|t| t.win() == label && t.space == w.active_space).map(|t| t.id))
+        });
+        focus_window(app, label);
+        match front {
+            Some(id) => select(app, id),
+            None => changed(app),
+        }
+    }
+    if !extra.is_empty() {
+        focus_window(app, MAIN);
+        if let Some(w) = app.get_window(MAIN) {
+            let _ = w.set_focus();
+        }
     }
 }
 
@@ -259,7 +492,9 @@ pub fn switch_space<R: Runtime>(app: &AppHandle<R>, space: u64) {
             s.active = active;
         }
         b.active_space = space;
-        Some(b.spaces.iter().find(|s| s.id == space).and_then(|s| s.active))
+        // The space's last tab in front if it's in this window, else its first one here.
+        let last = b.spaces.iter().find(|s| s.id == space).and_then(|s| s.active).filter(|a| b.get(*a).map_or(false, |t| b.here(t)));
+        Some(last.or_else(|| b.space_tabs(space).first().copied()))
     });
     match target {
         None => {}
@@ -275,7 +510,7 @@ pub fn switch_space<R: Runtime>(app: &AppHandle<R>, space: u64) {
 /// Next or previous space (Ctrl+Alt+Down/Up, or a swipe on the column).
 pub fn step_space<R: Runtime>(app: &AppHandle<R>, forward: bool) {
     let target = with(app, |b| {
-        let n = b.spaces.len();
+        let n = b.spaces.len().max(1);
         let i = b.spaces.iter().position(|s| s.id == b.active_space).unwrap_or(0);
         b.spaces[if forward { (i + 1) % n } else { (i + n - 1) % n }].id
     });
@@ -322,7 +557,8 @@ pub fn delete_space<R: Runtime>(app: &AppHandle<R>, id: u64) {
             return (vec![], None);
         }
         b.spaces.retain(|s| s.id != id);
-        let closing: Vec<u64> = b.space_tabs(id);
+        // Its tabs in every window.
+        let closing: Vec<u64> = b.tabs.iter().filter(|t| t.space == id).map(|t| t.id).collect();
         (closing, Some(b.spaces[0].id))
     });
     let Some(fallback) = fallback else { return };
@@ -336,7 +572,25 @@ pub fn delete_space<R: Runtime>(app: &AppHandle<R>, id: u64) {
         if b.active_space == id {
             b.active = None;
         }
+        for w in b.others.iter_mut() {
+            if w.active_space == id {
+                w.active_space = fallback;
+                w.active = None;
+            }
+        }
     });
+    // Other windows that showed that space show the fallback's first tab.
+    for w in with(app, |b| b.windows()) {
+        if with(app, |b| b.cur() != w && b.state_of(&w).map_or(false, |s| s.active.is_none())) {
+            let first = with(app, |b| b.tabs.iter().find(|t| t.win() == w && t.space == fallback).map(|t| t.id));
+            if let Some(first) = first {
+                let back = with(app, |b| b.cur().to_string());
+                focus_window(app, &w);
+                select(app, first);
+                focus_window(app, &back);
+            }
+        }
+    }
     switch_space(app, fallback);
 }
 
@@ -404,13 +658,16 @@ fn hide_front<R: Runtime>(app: &AppHandle<R>) {
 
 /// Brings a tab to the front (and its split partner), making webviews as needed.
 pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
-    // A tab in its own window: bring that window forward instead.
-    if let Some(label) = with(app, |b| b.get(id).and_then(|t| t.window.clone())) {
+    // A tab in another Seek window: that window comes forward and shows it.
+    let elsewhere = with(app, |b| {
+        let w = b.get(id)?.win().to_string();
+        b.focus(&w).then_some(w)
+    });
+    if let Some(label) = elsewhere {
         if let Some(w) = app.get_window(&label) {
             let _ = w.unminimize();
             let _ = w.set_focus();
         }
-        return;
     }
     let Some((space, already)) = with(app, |b| b.get(id).map(|t| (t.space, b.active == Some(id)))) else { return };
     let same_pair = with(app, |b| {
@@ -470,6 +727,30 @@ pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
         let _ = wv.set_focus();
     }
     changed(app);
+    picture_soon(app, id, 1500);
+}
+
+/// The hover preview's picture of a tab, taken a moment from now if the tab
+/// is still on screen then (a hidden page draws nothing to take).
+pub fn picture_soon<R: Runtime>(app: &AppHandle<R>, id: u64, ms: u64) {
+    if !crate::settings::get().tab_previews {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+        let visible = with(&app, |b| b.on_screen(id) && !b.state_of(b.get(id).map_or(MAIN, |t| t.win())).map_or(true, |w| w.covered));
+        if !visible {
+            return;
+        }
+        if let Some(wv) = app.get_webview(&tab::label(id)) {
+            if let Ok(size) = wv.size() {
+                let scale = wv.window().scale_factor().unwrap_or(1.0);
+                let s = size.to_logical::<f64>(scale);
+                webview2::thumbnail(&wv, id, s.width, s.height);
+            }
+        }
+    });
 }
 
 /// Sign-in pages that are opened as popups and talk back to their opener.
@@ -503,7 +784,7 @@ fn popup_window<R: Runtime>(app: &AppHandle<R>, url: tauri::Url, features: tauri
         .window_features(features)
         .title(url.host_str().unwrap_or("Sign in"))
         .incognito(private)
-        .browser_extensions_enabled(crate::extensions::enabled())
+        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::BROWSER_ARGS)
         .initialization_script(webview2::FILL_JS)
         .on_document_title_changed(|w, title| {
             let _ = w.set_title(&title);
@@ -528,7 +809,8 @@ fn make_webview<R: Runtime>(
     area: (f64, f64, f64, f64),
     private: bool,
 ) -> Result<Webview<R>, String> {
-    let window = app.get_window("main").ok_or("no window")?;
+    let win = with(app, |b| b.get(id).map_or(MAIN.to_string(), |t| t.win().to_string()));
+    let window = app.get_window(&win).ok_or("no window")?;
     if let Some(old) = app.get_webview(&tab::label(id)) {
         let _ = old.close();
     }
@@ -543,7 +825,10 @@ fn make_webview<R: Runtime>(
         // late for it), so passwords and cards work on a tab's first page too.
         .initialization_script(webview2::FILL_JS)
         .initialization_script(webview2::MEDIA_JS)
-        .browser_extensions_enabled(crate::extensions::enabled())
+        // Site CSS, hidden elements, dark pages: also on the tab's first page
+        // (prepare() re-registers it with fresh styles when they change).
+        .initialization_script(&webview2::doc_script())
+        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::BROWSER_ARGS)
         .on_document_title_changed(move |_wv, title| {
             let url = with(&on_title, |b| {
                 b.get_mut(id).map(|t| {
@@ -553,12 +838,6 @@ fn make_webview<R: Runtime>(
             });
             if let Some((url, false)) = url {
                 crate::history::retitle(&url, &title);
-            }
-            // A tab in its own window: that window's title follows the page.
-            if let Some(label) = with(&on_title, |b| b.get(id).and_then(|t| t.window.clone())) {
-                if let Some(w) = on_title.get_window(&label) {
-                    let _ = w.set_title(&format!("{title} - Seek"));
-                }
             }
             changed(&on_title);
         })
@@ -583,6 +862,9 @@ fn make_webview<R: Runtime>(
             }
             webview2::page_css(&wv, &url);
             changed(&on_load);
+            if !started {
+                picture_soon(&on_load, id, 1200);
+            }
         })
         // Links that ask for a new window open as a new tab beside this one.
         // Real popups (window.open with a size) and sign-in pages (Google,
@@ -645,102 +927,240 @@ pub fn navigate<R: Runtime>(app: &AppHandle<R>, input: &str) {
     }
 }
 
-/// "Move to new window" / dragging a tab out: the tab's page moves, as it is
-/// (no reload), into a window of its own. Closing that window brings the
-/// tab back into Seek's column.
-pub fn detach<R: Runtime>(app: &AppHandle<R>, id: u64, at: Option<(f64, f64)>) -> Result<(), String> {
-    let Some((title, has_view, private)) = with(app, |b| b.get(id).map(|t| (t.title.clone(), t.state.has_webview(), t.private))) else {
-        return Err("No such tab.".into());
+// ---------------------------------------------------------------- windows
+
+/// Opens a new Seek window, with its own column and no tabs yet (it shows the
+/// new-tab screen). `at`: a screen point (physical pixels) to put it near,
+/// e.g. where a tab was dropped. Off the main thread only: it waits on it.
+pub fn new_window<R: Runtime>(app: &AppHandle<R>, at: Option<(f64, f64)>, space: Option<u64>) -> Result<String, String> {
+    let label = with(app, |b| {
+        b.next_win = b.next_win.max(1) + 1;
+        format!("win-{}", b.next_win)
+    });
+    let main = app.get_window(MAIN);
+    let scale = main.as_ref().and_then(|w| w.scale_factor().ok()).unwrap_or(1.0);
+    let size = main
+        .as_ref()
+        .and_then(|w| w.inner_size().ok())
+        .map(|s| s.to_logical::<f64>(scale))
+        .unwrap_or(LogicalSize::new(1180.0, 780.0));
+    let mut wb = tauri::window::WindowBuilder::new(app, &label)
+        .title("Seek")
+        .inner_size(size.width.max(800.0), size.height.max(560.0))
+        .min_inner_size(640.0, 420.0)
+        .decorations(false)
+        .transparent(true)
+        .shadow(true);
+    wb = match (at, main.as_ref().and_then(|w| w.outer_position().ok())) {
+        // Under the pointer, the way the tab was held.
+        (Some((x, y)), _) => {
+            // Kept on the screen it was dropped on.
+            let (mut lx, mut ly) = ((x / scale - 120.0).max(0.0), (y / scale - 24.0).max(0.0));
+            if let Ok(Some(m)) = app.monitor_from_point(x, y) {
+                let (mp, ms, ms_scale) = (m.position(), m.size(), m.scale_factor());
+                let (mx, my) = (mp.x as f64 / ms_scale, mp.y as f64 / ms_scale);
+                let (mw, mh) = (ms.width as f64 / ms_scale, ms.height as f64 / ms_scale);
+                lx = lx.min(mx + mw - size.width.max(800.0)).max(mx);
+                ly = ly.min(my + mh - size.height.max(560.0) - 40.0).max(my);
+            }
+            wb.position(lx, ly)
+        }
+        // A little down and right of the main window.
+        (None, Some(p)) => {
+            let p = p.to_logical::<f64>(scale);
+            let n = with(app, |b| b.others.len()) as f64;
+            wb.position(p.x + 32.0 * (n + 1.0), p.y + 32.0 * (n + 1.0))
+        }
+        _ => wb.center(),
     };
-    if with(app, |b| b.get(id).map_or(false, |t| t.window.is_some())) {
+    let window = wb.build().map_err(|e| e.to_string())?;
+    with(app, |b| {
+        let active_space = space.filter(|s| b.spaces.iter().any(|x| x.id == *s)).unwrap_or(b.active_space);
+        b.others.push(WinState { label: label.clone(), active_space, active: None, covered: false, peek: false });
+    });
+    crate::glass(app, crate::settings::get().glass);
+    let inner = window.inner_size().map(|s| s.to_logical::<f64>(window.scale_factor().unwrap_or(1.0))).unwrap_or(size);
+    let mut ui = WebviewBuilder::new(ui_of(&label), WebviewUrl::App("index.html".into()))
+        .transparent(true)
+        // Tabs are dragged with the page's own drag and drop (see main.rs).
+        .disable_drag_drop_handler()
+        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::BROWSER_ARGS);
+    if let Some(dir) = crate::bench::webview_dir() {
+        ui = ui.data_directory(dir);
+    }
+    window
+        .add_child(ui, LogicalPosition::new(0.0, 0.0), LogicalSize::new(inner.width, inner.height))
+        .map_err(|e| e.to_string())?;
+    let app2 = app.clone();
+    let l2 = label.clone();
+    window.on_window_event(move |e| match e {
+        tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. } => layout_window(&app2, &l2),
+        tauri::WindowEvent::Focused(true) => focus_window(&app2, &l2),
+        tauri::WindowEvent::CloseRequested { api, .. } => {
+            // Its tabs close first (Ctrl+Shift+T brings them back), then the window.
+            api.prevent_close();
+            let app = app2.clone();
+            let l = l2.clone();
+            tauri::async_runtime::spawn(async move { close_window(&app, &l) });
+        }
+        _ => {}
+    });
+    let _ = window.set_focus();
+    changed(app);
+    Ok(label)
+}
+
+/// Closes a Seek window other than the main one, with its tabs.
+pub fn close_window<R: Runtime>(app: &AppHandle<R>, win: &str) {
+    if win == MAIN {
+        return;
+    }
+    let ids: Vec<u64> = with(app, |b| b.tabs.iter().filter(|t| t.win() == win).map(|t| t.id).collect());
+    with(app, |b| {
+        if b.cur() == win {
+            b.focus(MAIN);
+        }
+        b.others.retain(|w| w.label != win);
+        for id in &ids {
+            if let Some(i) = b.tabs.iter().position(|t| t.id == *id) {
+                let t = b.tabs.remove(i);
+                if !t.private {
+                    b.closed.push((t.url, t.title, t.space));
+                }
+            }
+        }
+        let n = b.closed.len();
+        if n > 50 {
+            b.closed.drain(..n - 50);
+        }
+    });
+    for id in ids {
+        if let Some(wv) = app.get_webview(&tab::label(id)) {
+            let _ = wv.close();
+        }
+    }
+    if let Some(w) = app.get_window(win) {
+        let _ = w.destroy();
+    }
+    changed(app);
+}
+
+/// The Seek window under a screen point (physical pixels), if any.
+fn window_at<R: Runtime>(app: &AppHandle<R>, x: f64, y: f64) -> Option<String> {
+    // The window really on top at that point (windows overlap).
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::POINT;
+        use windows::Win32::UI::WindowsAndMessaging::{GetAncestor, WindowFromPoint, GA_ROOT};
+        let top = unsafe { GetAncestor(WindowFromPoint(POINT { x: x as i32, y: y as i32 }), GA_ROOT) };
+        let hit = with(app, |b| b.windows()).into_iter().find(|l| {
+            app.get_window(l).and_then(|w| w.hwnd().ok()).map_or(false, |h| h.0 as usize == top.0 as usize)
+        });
+        if hit.is_some() {
+            return hit;
+        }
+    }
+    with(app, |b| b.windows()).into_iter().find(|l| {
+        let Some(w) = app.get_window(l) else { return false };
+        if w.is_minimized().unwrap_or(false) || !w.is_visible().unwrap_or(true) {
+            return false;
+        }
+        match (w.outer_position(), w.outer_size()) {
+            (Ok(p), Ok(s)) => x >= p.x as f64 && x < p.x as f64 + s.width as f64 && y >= p.y as f64 && y < p.y as f64 + s.height as f64,
+            _ => false,
+        }
+    })
+}
+
+/// Moves a tab, page and all (no reload), into another Seek window, where it
+/// comes to the front. The window it left shows its next tab.
+pub fn move_to_window<R: Runtime>(app: &AppHandle<R>, id: u64, target: &str) -> Result<(), String> {
+    let Some(src) = with(app, |b| b.get(id).map(|t| t.win().to_string())) else { return Err("No such tab.".into()) };
+    if src == target {
+        select(app, id);
         return Ok(());
     }
-    if !has_view {
-        select(app, id); // makes its page first
-    }
-    let wv = app.get_webview(&tab::label(id)).ok_or("The tab has no page yet.")?;
-    let label = format!("tabwin-{id}");
-    let main = app.get_window("main").ok_or("no window")?;
-    let scale = main.scale_factor().unwrap_or(1.0);
-    let size = main.inner_size().map(|s| s.to_logical::<f64>(scale)).unwrap_or(LogicalSize::new(1100.0, 760.0));
-    let mut b = tauri::window::WindowBuilder::new(app, &label)
-        .title(format!("{} - Seek", if title.is_empty() { "Seek" } else { &title }))
-        .inner_size((size.width - 120.0).max(700.0), (size.height - 60.0).max(500.0));
-    b = match at {
-        Some((x, y)) => b.position((x / scale - 80.0).max(0.0), (y / scale - 20.0).max(0.0)),
-        None => b.center(),
-    };
-    let win = b.build().map_err(|e| e.to_string())?;
-    // The main window shows another tab in its place.
+    let win = app.get_window(target).ok_or("That window is gone.")?;
     let next = with(app, |b| {
-        let t = b.get_mut(id)?;
-        t.window = Some(label.clone());
-        t.state = State::Awake;
-        t.hidden_since = None;
-        let space = t.space;
+        let space = b.get(id)?.space;
         for s in b.spaces.iter_mut() {
             if s.split.map_or(false, |(x, y, _)| x == id || y == id) {
                 s.split = None;
             }
         }
-        if b.active != Some(id) {
+        let was_front = b.state_of(&src).map_or(false, |w| w.active == Some(id));
+        let t = b.get_mut(id)?;
+        t.window = (target != MAIN).then(|| target.to_string());
+        t.pinned = false;
+        if !was_front {
             return None;
         }
-        b.active = None;
-        b.tabs.iter().find(|t| t.space == space && t.id != id && t.window.is_none()).map(|t| t.id)
+        b.set_active_of(&src, None);
+        Some(b.tabs.iter().find(|t| t.space == space && t.win() == src).map(|t| t.id))
     });
-    wv.reparent(&win).map_err(|e| e.to_string())?;
-    let inner = win.inner_size().map(|s| s.to_logical::<f64>(win.scale_factor().unwrap_or(1.0))).unwrap_or(LogicalSize::new(1000.0, 700.0));
-    let _ = wv.set_position(LogicalPosition::new(0.0, 0.0));
-    let _ = wv.set_size(LogicalSize::new(inner.width, inner.height));
-    let _ = wv.set_auto_resize(true);
-    let _ = wv.show();
-    webview2::wake(&wv);
-    let _ = win.set_focus();
-    let _ = private;
-    let app_close = app.clone();
-    win.on_window_event(move |e| {
-        if let tauri::WindowEvent::CloseRequested { api, .. } = e {
-            // Keep the window until the page is safely back in Seek's column.
-            api.prevent_close();
-            let app = app_close.clone();
-            tauri::async_runtime::spawn(async move { attach(&app, id) });
-        }
-    });
-    match next {
-        Some(n) => select(app, n),
-        None => {
-            layout(app);
-            changed(app);
-        }
+    if let Some(wv) = app.get_webview(&tab::label(id)) {
+        let _ = wv.hide();
+        let _ = wv.reparent(&win);
     }
+    // The window it left.
+    if let Some(next) = next {
+        let back = with(app, |b| b.cur().to_string());
+        focus_window(app, &src);
+        match next {
+            Some(n) => select(app, n),
+            None => changed(app),
+        }
+        focus_window(app, &back);
+    }
+    // The window it went to.
+    focus_window(app, target);
+    with(app, |b| {
+        let space = b.get(id).map(|t| t.space);
+        if let Some(space) = space {
+            b.active_space = space;
+        }
+    });
+    select(app, id);
+    let _ = win.unminimize();
+    let _ = win.set_focus();
+    layout(app);
     Ok(())
 }
 
-/// Brings a tab from its own window back into Seek's column, in front.
-pub fn attach<R: Runtime>(app: &AppHandle<R>, id: u64) {
-    let Some(label) = with(app, |b| b.get_mut(id).and_then(|t| t.window.take())) else { return };
-    if let (Some(wv), Some(main)) = (app.get_webview(&tab::label(id)), app.get_window("main")) {
-        let _ = wv.set_auto_resize(false);
-        let _ = wv.reparent(&main);
-        let _ = wv.hide();
-        with(app, |b| {
-            if let Some(t) = b.get_mut(id) {
-                t.state = State::Hidden;
-                t.hidden_since = Some(Instant::now());
+/// A tab dragged out of a column and dropped at a screen point (physical
+/// pixels), or "Move to new window" (no point). Over another Seek window it
+/// joins that window; anywhere else it gets a new window of its own, like
+/// Chrome. The only tab of a window just moves the window there.
+pub fn detach<R: Runtime>(app: &AppHandle<R>, id: u64, at: Option<(f64, f64)>) -> Result<(), String> {
+    let Some(src) = with(app, |b| b.get(id).map(|t| t.win().to_string())) else { return Err("No such tab.".into()) };
+    if let Some((x, y)) = at {
+        match window_at(app, x, y) {
+            Some(target) if target != src => return move_to_window(app, id, &target),
+            Some(_) => return Ok(()), // dropped back on its own window
+            None => {}
+        }
+        let alone = with(app, |b| b.tabs.iter().filter(|t| t.win() == src).count() == 1);
+        if alone {
+            if let Some(w) = app.get_window(&src) {
+                let _ = w.set_position(tauri::PhysicalPosition::new((x - 160.0).max(0.0) as i32, (y - 30.0).max(0.0) as i32));
+                let _ = w.set_focus();
             }
-        });
+            return Ok(());
+        }
     }
-    if let Some(w) = app.get_window(&label) {
-        let _ = w.destroy();
-    }
-    select(app, id);
+    let space = with(app, |b| b.get(id).map(|t| t.space));
+    let label = new_window(app, at, space)?;
+    move_to_window(app, id, &label)
+}
+
+/// "Move to main window" from a tab's menu.
+pub fn attach<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    let _ = move_to_window(app, id, MAIN);
 }
 
 pub fn close<R: Runtime>(app: &AppHandle<R>, id: u64) {
-    // A tab in its own window: that window goes too (after the tab is gone,
-    // so closing it doesn't bring the tab back).
-    let own_window = with(app, |b| b.get(id).and_then(|t| t.window.clone()));
+    // A tab of another window: that window shows its next tab.
+    focus_tab_window(app, id);
     let next = with(app, |b| {
         let Some(i) = b.tabs.iter().position(|t| t.id == id) else { return None };
         let t = b.tabs.remove(i);
@@ -763,15 +1183,13 @@ pub fn close<R: Runtime>(app: &AppHandle<R>, id: u64) {
         }
         b.active = None;
         // The neighbour below in the same space takes its place, or the one above.
-        let same: Vec<usize> = (0..b.tabs.len()).filter(|&j| b.tabs[j].space == t.space).collect();
+        let same: Vec<usize> = (0..b.tabs.len()).filter(|&j| b.tabs[j].space == t.space && b.here(&b.tabs[j])).collect();
         same.iter().find(|&&j| j >= i).or_else(|| same.last()).map(|&j| b.tabs[j].id)
     });
     if let Some(wv) = app.get_webview(&tab::label(id)) {
         let _ = wv.close();
     }
-    if let Some(w) = own_window.and_then(|l| app.get_window(&l)) {
-        let _ = w.destroy();
-    }
+    crate::preview::forget(id);
     match next {
         Some(n) => select(app, n),
         None => changed(app),
@@ -829,7 +1247,7 @@ pub fn close_others<R: Runtime>(app: &AppHandle<R>, keep: u64, below_only: bool)
         b.tabs
             .iter()
             .enumerate()
-            .filter(|(i, t)| t.space == space && t.id != keep && !t.pinned && (!below_only || *i > pos))
+            .filter(|(i, t)| t.space == space && b.here(t) && t.id != keep && !t.pinned && (!below_only || *i > pos))
             .map(|(_, t)| t.id)
             .collect()
     });
@@ -959,10 +1377,16 @@ pub fn uncover<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-pub fn set_peek<R: Runtime>(app: &AppHandle<R>, on: bool) {
-    let changed_now = with(app, |b| std::mem::replace(&mut b.peek, on) != on);
+/// The folded column of one window slides out (or back) under the pointer.
+pub fn set_peek<R: Runtime>(app: &AppHandle<R>, win: &str, on: bool) {
+    let changed_now = with(app, |b| {
+        if win == b.cur() {
+            return std::mem::replace(&mut b.peek, on) != on;
+        }
+        b.others.iter_mut().find(|w| w.label == win).map_or(false, |w| std::mem::replace(&mut w.peek, on) != on)
+    });
     if changed_now {
-        layout(app);
+        layout_window(app, win);
     }
 }
 
@@ -1020,6 +1444,7 @@ pub enum Shortcut {
     Settings,
     Claude,
     Downloads,
+    NewWindow,
 }
 
 /// Claude beside the page you're on (Ctrl+J, or the Claude button). Pressed
@@ -1030,7 +1455,7 @@ pub fn claude<R: Runtime>(app: &AppHandle<R>) {
     let is_claude = |u: &str| crate::sites::host_of(u).ends_with("claude.ai");
     let (active, existing, split_with_claude) = with(app, |b| {
         let active = b.active;
-        let existing = b.tabs.iter().find(|t| t.space == b.active_space && is_claude(&t.url)).map(|t| t.id);
+        let existing = b.tabs.iter().find(|t| t.space == b.active_space && b.here(t) && is_claude(&t.url)).map(|t| t.id);
         let split = active.and_then(|a| b.partner(a)).map_or(false, |(x, y, _)| {
             [x, y].iter().any(|id| b.get(*id).map_or(false, |t| is_claude(&t.url)))
         });
@@ -1061,6 +1486,15 @@ pub fn shortcut<R: Runtime>(app: &AppHandle<R>, key: Shortcut) {
     let active = with(app, |b| b.active);
     match key {
         Claude => claude(app),
+        NewWindow => {
+            let app = app.clone();
+            // Making a window waits on the main thread; shortcuts may come from it.
+            tauri::async_runtime::spawn(async move {
+                if let Err(e) = new_window(&app, None, None) {
+                    eprintln!("new window: {e}");
+                }
+            });
+        }
         Downloads => ui_open(app, "panel", serde_json::json!({ "panel": "downloads" })),
         NewTab => ui_open(app, "palette", serde_json::json!({ "mode": "new" })),
         NewPrivateTab => ui_open(app, "palette", serde_json::json!({ "mode": "private" })),
@@ -1108,7 +1542,7 @@ pub fn shortcut<R: Runtime>(app: &AppHandle<R>, key: Shortcut) {
         }
         CopyAddress => {
             if let Some(url) = active.and_then(|id| with(app, |b| b.get(id).map(|t| t.url.clone()))) {
-                let _ = app.emit_to("ui", "copy", url);
+                emit_here(app, "copy", url);
             }
         }
         Mute => {
@@ -1142,14 +1576,14 @@ pub fn toggle_mute<R: Runtime>(app: &AppHandle<R>, id: u64) {
 
 /// Shows something of the interface's over the page and gives it the keyboard.
 pub fn ui_open<R: Runtime>(app: &AppHandle<R>, what: &str, payload: serde_json::Value) {
-    if let Some(ui) = app.get_webview("ui") {
+    if let Some(ui) = app.get_webview(&ui_of(&with(app, |b| b.cur().to_string()))) {
         let _ = ui.set_focus();
     }
-    let _ = app.emit_to("ui", what, payload);
+    emit_here(app, what, payload);
 }
 
 /// Writes the session at once (when the window closes).
 pub fn save_now<R: Runtime>(app: &AppHandle<R>) {
-    let s = with(app, |b| session::build(&b.spaces, b.active_space, &b.tabs));
+    let s = with(app, |b| b.session());
     crate::store::save("session.json", &s);
 }

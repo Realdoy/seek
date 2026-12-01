@@ -2,7 +2,8 @@
 // drawn over the page. It never touches a page; it asks the app and redraws
 // when told something changed.
 const { invoke } = window.__TAURI__.core;
-const { listen } = window.__TAURI__.event;
+// Events for this window's interface only (each Seek window has its own).
+const listen = (ev, fn) => window.__TAURI__.webview.getCurrentWebview().listen(ev, fn);
 const $ = (s, el = document) => el.querySelector(s);
 const root = document.documentElement;
 
@@ -124,8 +125,7 @@ function tabRow(tab) {
   const sound = tab.audible || tab.muted
     ? `<span class="snd" data-act="mute" title="${tab.muted ? "Unmute" : "Mute"} (Ctrl+Shift+M)">${icon(tab.muted ? "muted" : "sound", 14)}</span>`
     : "";
-  const zz = tab.detached ? `<span class="snd" title="In its own window">${icon("pip", 12)}</span>`
-    : tab.state === "asleep" ? `<span class="snd zz" title="Asleep: reloads when opened">${icon("zzz", 12)}</span>` : "";
+  const zz = tab.state === "asleep" ? `<span class="snd zz" title="Asleep: reloads when opened">${icon("zzz", 12)}</span>` : "";
   b.innerHTML = `${favicon(tab)}<span class="title">${esc(nameOf(tab))}</span>
     ${badge ? `<span class="badge" style="position:static">${esc(badge)}</span>` : ""}
     <span class="end">${sound}${zz}<span class="x" data-act="close" title="Close (Ctrl+W)">${icon("close", 13, 2)}</span></span>`;
@@ -365,6 +365,65 @@ $("#column").addEventListener("mouseleave", () => {
   });
 })();
 
+// ------------------------------------------------------------ hover preview
+// Resting the pointer on a tab in the column shows a card: a picture of the
+// page (taken when it last left the screen), its name, site and whether it's
+// awake or asleep. Only in the column: anywhere else the page would cover it.
+(function hoverPreview() {
+  let timer = 0, shown = null;
+  const card = el("div", "peek-card");
+  card.hidden = true;
+  document.body.appendChild(card);
+  const stateText = {
+    awake: "On screen", hidden: "Open in the background", suspended: "Paused to save memory",
+    asleep: "Asleep: uses no memory, reloads when opened", unloaded: "Not loaded yet: uses no memory",
+  };
+  function hide() { clearTimeout(timer); shown = null; card.hidden = true; }
+  async function show(row) {
+    const id = Number(row.dataset.id);
+    const t = Seek.state.tabs.find((x) => x.id === id);
+    if (!t || Seek.dragging || Seek.menuOpen || Seek.overlayOpen) return;
+    shown = id;
+    const pic = id === Seek.state.active ? null : await invoke("tab_preview", { id }).catch(() => null);
+    if (shown !== id) return;
+    card.innerHTML = `${pic ? `<img class="shot" src="${pic}" alt="">` : ""}
+      <div class="meta">${favicon(t)}<div class="txt"><div class="name">${esc(nameOf(t))}</div>
+      <div class="site">${esc(hostOf(t.url) || t.url)}</div></div></div>
+      <div class="st">${esc(t.muted ? "Muted" : t.audible ? "Playing sound" : stateText[t.state] || "")}</div>`;
+    const col = $("#column").getBoundingClientRect(), r = row.getBoundingClientRect();
+    card.style.left = col.left + 8 + "px";
+    card.style.width = Math.max(180, col.width - 16) + "px";
+    card.hidden = false;
+    const h = card.offsetHeight;
+    const below = r.bottom + 6 + h < innerHeight - 8;
+    card.style.top = (below ? r.bottom + 6 : Math.max(8, r.top - 6 - h)) + "px";
+  }
+  for (const list of ["#tabs", "#pins"]) {
+    const l = $(list);
+    l.addEventListener("mouseover", (e) => {
+      const row = e.target.closest("[data-id]");
+      if (!row || Seek.settings.tabPreviews === false || root.classList.contains("top-layout")) return;
+      if (shown === Number(row.dataset.id) && !card.hidden) return;
+      clearTimeout(timer);
+      card.hidden = true;
+      timer = setTimeout(() => show(row), 400);
+    });
+    l.addEventListener("mouseleave", hide);
+    l.addEventListener("mousedown", hide);
+    l.addEventListener("scroll", hide, { passive: true });
+  }
+  document.addEventListener("dragstart", hide, true);
+  addEventListener("blur", hide);
+  // Coming onto the column: a fresh picture of the page in front, before you
+  // switch away from it.
+  let lastPic = 0;
+  $("#column").addEventListener("mouseenter", () => {
+    if (Seek.settings.tabPreviews === false || Date.now() - lastPic < 3000) return;
+    lastPic = Date.now();
+    invoke("picture_front");
+  });
+})();
+
 // ------------------------------------------------------------ drag and drop in the column
 (function dragTabs() {
   let dragId = null;
@@ -395,14 +454,18 @@ $("#column").addEventListener("mouseleave", () => {
       clearMarks();
       if (dragId == null) return;
       const row = e.target.closest("[data-id]");
-      invoke("move_tab", { id: dragId, before: row ? Number(row.dataset.id) : null, pinned: list === "#pins" });
+      // In the top strip, pins and tabs share one row: dropping onto a pin pins.
+      const pinned = list === "#pins" || (list === "#strip-tabs" && !!row && row.classList.contains("pin"));
+      invoke("move_tab", { id: dragId, before: row ? Number(row.dataset.id) : null, pinned });
       dragId = null;
     });
     l.addEventListener("dragend", (e) => {
       // Dropped outside Seek's window: the tab gets a window of its own.
       const outside = e.screenX < window.screenX || e.screenX > window.screenX + window.outerWidth
         || e.screenY < window.screenY || e.screenY > window.screenY + window.outerHeight;
-      if (dragId != null && outside) invoke("detach_tab", { id: dragId, x: e.screenX, y: e.screenY });
+      // Screen pixels for Windows: the page's are scaled by the display.
+      const k = window.devicePixelRatio || 1;
+      if (dragId != null && outside) invoke("detach_tab", { id: dragId, x: e.screenX * k, y: e.screenY * k }).catch((er) => toast(String(er)));
       dragId = null;
       clearMarks();
       endDrag();
@@ -476,9 +539,12 @@ function tabMenu(id, x, y) {
   const items = [
     { label: t.pinned ? "Unpin" : "Pin", icon: "pin", run: () => invoke("toggle_pin", { id }) },
     { label: "Duplicate", icon: "copy", key: "Ctrl+Shift+D", run: () => invoke("duplicate_tab", { id }) },
-    t.detached
-      ? { label: "Move back into this window", icon: "pip", run: () => invoke("attach_tab", { id }) }
-      : { label: "Move to new window", icon: "pip", run: () => invoke("detach_tab", { id, x: null, y: null }).catch((e) => toast(String(e))) },
+    { label: "Move to new window", icon: "pip", run: () => invoke("detach_tab", { id, x: null, y: null }).catch((e) => toast(String(e))) },
+    // Into another Seek window ("Window 2" ...; the first one is "Main window").
+    ...(Seek.state.windows || []).filter((w) => w !== Seek.state.window).map((w) => ({
+      label: w === "main" ? "Move to main window" : `Move to window ${w.replace("win-", "")}`, icon: "pip",
+      run: () => invoke("move_to_window", { id, window: w }).catch((e) => toast(String(e))),
+    })),
     { label: "Copy link", icon: "copy", run: () => { navigator.clipboard.writeText(t.url); toast("Link copied"); } },
     { label: t.bookmarked ? "Remove bookmark" : "Bookmark", icon: "star", run: () => invoke("toggle_bookmark", { url: t.url, title: t.title }) },
     "-",
@@ -567,7 +633,7 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && !e.altKey) {
     const map = {
       t: () => (e.shiftKey ? invoke("reopen_closed") : Seek.openPalette("new")),
-      n: () => e.shiftKey && Seek.openPalette("private"),
+      n: () => (e.shiftKey ? Seek.openPalette("private") : invoke("new_window")),
       l: () => Seek.openPalette(tab ? "edit" : "new"),
       k: () => Seek.openPalette("tabs"),
       j: () => (e.shiftKey ? Seek.openPanel("downloads") : invoke("open_claude")),
@@ -598,10 +664,18 @@ function tick() {
   const d = new Date();
   $("#clock").textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
-setInterval(() => { if ($("#empty").style.display !== "none") tick(); }, 15000);
+setInterval(() => { if (!document.hidden && $("#empty").style.display !== "none") tick(); }, 15000);
 
 // ------------------------------------------------------------ events from the app
-listen("tabs", (e) => { Seek.state = e.payload; draw(); if (Seek.onState) Seek.onState(); });
+// The same state again (another window changed, a page re-sent its title)
+// redraws nothing: less work while pages load.
+let lastState = "";
+listen("tabs", (e) => {
+  const s = JSON.stringify(e.payload);
+  if (s === lastState) return;
+  lastState = s;
+  Seek.state = e.payload; draw(); if (Seek.onState) Seek.onState();
+});
 listen("settings", (e) => { Seek.settings = e.payload; draw(); });
 listen("layout", (e) => placeStage(e.payload));
 listen("palette", (e) => Seek.openPalette(e.payload.mode));

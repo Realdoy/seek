@@ -18,8 +18,7 @@ pub fn apply_settings<R: Runtime>(app: &AppHandle<R>, patch: Value) -> Settings 
     browser::layout(app);
     webview2::refresh_settings(app);
     crate::control::sync(app);
-    let _ = app.emit_to("ui", "settings", s.clone());
-    let _ = app.emit_to("settings", "settings", s.clone());
+    browser::emit_all(app, "settings", s.clone());
     s
 }
 
@@ -51,7 +50,7 @@ pub async fn open_settings_window(app: AppHandle, panel: Option<String>, section
     let place: WindowPlace = crate::store::load(SETTINGS_PLACE);
     let mut b = tauri::WebviewWindowBuilder::new(&app, "settings", tauri::WebviewUrl::App(url.into()))
         .title("Seek Settings")
-        .browser_extensions_enabled(crate::extensions::enabled())
+        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::BROWSER_ARGS)
         .min_inner_size(640.0, 460.0)
         .inner_size(if place.w > 300.0 { place.w } else { 980.0 }, if place.h > 300.0 { place.h } else { 700.0 });
     b = if place.w > 300.0 { b.position(place.x, place.y) } else { b.center() };
@@ -86,7 +85,37 @@ pub async fn media_action(app: AppHandle, id: u64, action: String) {
     }
 }
 
-/// "Move to new window", or a tab dropped outside Seek (screen position).
+/// The hover preview's picture of a tab, if Seek has one.
+#[tauri::command]
+pub async fn tab_preview(id: u64) -> Option<String> {
+    crate::preview::get(id)
+}
+
+/// The pointer came onto the column: picture the tab in front now.
+#[tauri::command]
+pub async fn picture_front(app: AppHandle, webview: tauri::Webview) {
+    let win = webview.window().label().to_string();
+    let id = browser::snapshot_for(&app, &win).active;
+    if let Some(id) = id {
+        browser::picture_soon(&app, id, 0);
+    }
+}
+
+/// A new Seek window (Ctrl+N, or the menu).
+#[tauri::command]
+pub async fn new_window(app: AppHandle) -> Res<()> {
+    browser::new_window(&app, None, None).map(|_| ())
+}
+
+/// A tab into another Seek window, from the tab's menu.
+#[tauri::command]
+pub async fn move_to_window(app: AppHandle, id: u64, window: String) -> Res<()> {
+    browser::move_to_window(&app, id, &window)
+}
+
+/// "Move to new window", or a tab dropped outside its column: over another
+/// Seek window it joins that one, elsewhere it gets a new window. `x`, `y`:
+/// screen pixels where it was dropped.
 #[tauri::command]
 pub async fn detach_tab(app: AppHandle, id: u64, x: Option<f64>, y: Option<f64>) -> Res<()> {
     // Off the main thread on purpose: making and moving pages waits on it.
@@ -245,8 +274,9 @@ pub async fn close_settings_window(app: AppHandle) {
 }
 
 #[tauri::command]
-pub async fn snapshot(app: AppHandle) -> Snapshot {
-    browser::snapshot(&app)
+pub async fn snapshot(app: AppHandle, webview: tauri::Webview) -> Snapshot {
+    // Each window's interface gets its own window's tabs.
+    browser::snapshot_for(&app, webview.window().label())
 }
 
 #[tauri::command]
@@ -260,8 +290,8 @@ pub async fn set_settings(app: AppHandle, patch: Value) -> Settings {
 }
 
 #[tauri::command]
-pub async fn page_area(app: AppHandle) -> (f64, f64, f64, f64) {
-    browser::page_area(&app)
+pub async fn page_area(app: AppHandle, webview: tauri::Webview) -> (f64, f64, f64, f64) {
+    browser::page_area_of(&app, webview.window().label())
 }
 
 // ---- tabs
@@ -355,6 +385,7 @@ pub async fn shortcut(app: AppHandle, name: String) {
         "next-tab" => NextTab,
         "previous-tab" => PreviousTab,
         "reopen" => ReopenClosed,
+        "new-window" => NewWindow,
         _ => return,
     };
     browser::shortcut(&app, key);
@@ -392,8 +423,8 @@ pub async fn focus_page(app: AppHandle) {
 }
 
 #[tauri::command]
-pub async fn peek(app: AppHandle, on: bool) {
-    browser::set_peek(&app, on);
+pub async fn peek(app: AppHandle, webview: tauri::Webview, on: bool) {
+    browser::set_peek(&app, webview.window().label(), on);
 }
 
 #[tauri::command]
@@ -529,8 +560,8 @@ pub async fn refresh_filters() -> Res<usize> {
 // ---- the window
 
 #[tauri::command]
-pub async fn window_action(app: AppHandle, action: String) {
-    let Some(w) = app.get_window("main") else { return };
+pub async fn window_action(window: tauri::Window, action: String) {
+    let w = window;
     let _ = match action.as_str() {
         "minimize" => w.minimize(),
         "maximize" => {
@@ -635,8 +666,13 @@ pub async fn card_delete(id: u64) {
 pub async fn fill_card(app: AppHandle, id: u64) -> Res<()> {
     let (wv, _) = front_page(&app).ok_or("Cards only go into secure (https) pages.")?;
     let c = crate::cards::get(id).ok_or("That card is gone.")?;
-    let msg = serde_json::json!({ "seekCard": { "number": c.number, "name": c.name, "month": c.exp_month, "year": c.exp_year } });
-    webview2::post_json(&wv, msg.to_string());
+    let card = serde_json::json!({ "number": c.number, "name": c.name, "month": c.exp_month, "year": c.exp_year });
+    webview2::post_json(&wv, serde_json::json!({ "seekCard": card }).to_string());
+    // Shops that show a payment company's card box (Stripe ...) in a frame:
+    // the card goes into those frames too, and only into known companies'.
+    if let Some((id, _)) = browser::active_webview(&app) {
+        webview2::run_in_frames(&wv, id, webview2::card_frame_script(&card));
+    }
     Ok(())
 }
 

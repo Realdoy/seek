@@ -1,6 +1,15 @@
 # Status
 
-_Last updated: 2026-11-30_
+_Last updated: 2026-12-01 (1.2.0)_
+
+## 1.2 (tested on the owner's PC, throwaway profile, DevTools + real mouse input)
+- Ctrl+N / new_window: second window with its own column; tabs opened there stay there; each window's
+  title is its front tab; restart brings both windows back with their tabs (session.json `windows`).
+- Real mouse: dragging a row reorders (was broken: Tauri's drag-drop handler); dragging a row out onto the
+  desktop opens a new window with it; onto another Seek window moves it there (top-most window under the
+  pointer). Closing a window closes its tabs; Ctrl+Shift+T reopens them.
+- Hover card with picture (Page.captureScreenshot when a tab is on screen; a hidden page draws nothing).
+- perf.ps1 numbers in bench/perf-before.json / perf-after.json (10 sites, fresh profile).
 
 ## Works on the owner's PC (tested)
 - Builds with no changes needed beyond the rustls fix; seek.exe 7.1 MB.
@@ -51,7 +60,8 @@ _Last updated: 2026-11-30_
 - One YouTube tab: ~640 MB total (YouTube ~280 MB, GPU ~290 MB, Seek app ~25 MB, WebView2 browser ~48 MB).
 - 5 sites (Wikipedia, Reddit, GitHub, The Verge, YouTube): 1.19 GB right after, 1.21 GB
   after 4 min (GPU 400→510 MB). Tabs hadn't hit the 5-min suspend yet.
-- Sleep/suspend savings not yet measured on the real PC.
+- 1.2 (bench/perf.ps1, 10 sites): empty 205 MB; 10 tabs ~1.7 GB; after 6 min (frozen) ~1.6 GB;
+  with 9 of 10 asleep 1.05 GB. Idle CPU with 10 tabs ~3 % of one core, Seek's own interface ~0 %.
 
 ## Built but not yet confirmed by the owner
 - Everything in the list above (owner hasn't tried it yet).

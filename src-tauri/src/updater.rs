@@ -7,7 +7,7 @@
 use serde_json::json;
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Runtime};
+use tauri::{AppHandle, Runtime};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 static READY: Mutex<Option<(Update, Vec<u8>)>> = Mutex::new(None);
@@ -65,7 +65,7 @@ pub async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<Option<String>, Str
         let version = update.version.clone();
         let bytes = update.download(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
         *READY.lock().unwrap() = Some((update, bytes));
-        let _ = app.emit_to("ui", "update-ready", json!({ "version": version }));
+        crate::browser::emit_all(app, "update-ready", json!({ "version": version }));
         Ok(Some(version))
     }
     .await;

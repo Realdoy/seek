@@ -17,6 +17,7 @@ mod downloads;
 mod extensions;
 mod music;
 mod permissions;
+mod preview;
 mod shortcuts;
 mod history;
 mod import;
@@ -49,10 +50,11 @@ pub fn glass<R: Runtime>(app: &AppHandle<R>, on: bool) {
         "dark" => Some(tauri::Theme::Dark),
         _ => None,
     };
-    for label in ["main", "settings"] {
-        if let Some(w) = app.get_window(label) {
+    for (label, w) in app.windows() {
+        let browser_window = label == "main" || label.starts_with("win-");
+        if browser_window || label == "settings" {
             let _ = w.set_theme(theme);
-            if label != "main" {
+            if !browser_window {
                 continue;
             }
             let effect = if s.glass_style == "mica" { Effect::Mica } else { Effect::Acrylic };
@@ -109,7 +111,8 @@ fn main() {
     builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(browser::Shared::default())
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler({
+            let handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
             commands::snapshot,
             commands::get_settings,
             commands::set_settings,
@@ -201,7 +204,23 @@ fn main() {
             commands::detach_tab,
             commands::attach_tab,
             commands::app_media_action,
-        ])
+            commands::new_window,
+            commands::move_to_window,
+            commands::tab_preview,
+            commands::picture_front,
+        ];
+            // The window whose column you used becomes the current one, so
+            // "the tab in front" means that window's. Not for things that
+            // happen without you acting there (hover, reads).
+            move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
+                const PASSIVE: &[&str] = &["peek", "snapshot", "page_area", "get_settings", "tab_preview", "picture_front", "downloads_list", "update_status"];
+                if !PASSIVE.contains(&invoke.message.command()) {
+                    let wv = invoke.message.webview();
+                    browser::focus_window(wv.app_handle(), wv.window().label());
+                }
+                handler(invoke)
+            }
+        })
         .setup(|app| {
             bench::mark("setup start");
             store::init(bench::data_dir().unwrap_or(app.path().app_data_dir()?));
@@ -228,7 +247,12 @@ fn main() {
             let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
             // Every webview must agree on extensions and the profile folder
             // (one WebView2 environment).
-            let mut ui = WebviewBuilder::new("ui", WebviewUrl::App("index.html".into())).transparent(true).browser_extensions_enabled(crate::extensions::enabled());
+            // Tauri's file-drop catcher off: on Windows it swallows the page's own
+            // drag and drop, and tabs are dragged with it (reorder, drag out).
+            let mut ui = WebviewBuilder::new("ui", WebviewUrl::App("index.html".into()))
+                .transparent(true)
+                .disable_drag_drop_handler()
+                .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::BROWSER_ARGS);
             if let Some(dir) = bench::webview_dir() {
                 ui = ui.data_directory(dir);
             }
@@ -241,7 +265,8 @@ fn main() {
 
             let handle = app.handle().clone();
             window.on_window_event(move |event| match event {
-                WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => browser::layout(&handle),
+                WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => browser::layout_window(&handle, "main"),
+                WindowEvent::Focused(true) => browser::focus_window(&handle, "main"),
                 WindowEvent::CloseRequested { .. } => {
                     browser::save_now(&handle);
                     control::shutdown();
@@ -251,7 +276,7 @@ fn main() {
                     // Tabs in their own windows and sign-in popups close with Seek
                     // (their tabs are saved above and come back in the column).
                     for (label, w) in handle.windows() {
-                        if label.starts_with("tabwin-") || label.starts_with("popup-") || label.starts_with("ext-") {
+                        if label.starts_with("win-") || label.starts_with("popup-") || label.starts_with("ext-") {
                             let _ = w.destroy();
                         }
                     }

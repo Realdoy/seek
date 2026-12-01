@@ -183,12 +183,13 @@
       body.append(
         head("Tabs and memory", "Tabs you aren't looking at give their memory back. Coming back to a frozen tab is instant; a sleeping tab reloads."),
         group("",
-          opt("Sleep", "Sooner: frozen after 1 min, asleep after 10. Normal: 2 and 30 min. Later: 15 min and 2 h. Frozen tabs come back instantly.",
+          opt("Sleep", "Sooner: frozen after 30 s, asleep after 5 min. Normal: 1 and 15 min. Later: 15 min and 2 h. Frozen tabs come back instantly; asleep ones reload. Tabs playing sound stay awake.",
             seg("sleepPace", [["sooner", "Sooner"], ["normal", "Normal"], ["later", "Later"], ["never", "Never"]])),
           opt("Close old tabs", "Tabs you haven't opened for this long close on their own. Pins never do.",
             select("closeOldTabs", [["never", "Never"], ["12h", "After 12 hours"], ["24h", "After a day"], ["7d", "After a week"], ["30d", "After a month"]])),
           opt("New tabs open", "", seg("newTabPosition", [["next", "Next to the current tab"], ["end", "At the end"]])),
           opt("Double-click to switch tabs", "Off: one click switches. Middle-click (the mouse wheel) closes a tab.", toggle("doubleClickTabs")),
+          opt("Preview tabs on hover", "Rest the pointer on a tab in the column to see a picture of it and whether it's asleep.", toggle("tabPreviews")),
           opt("Reopen last session's tabs", "Restored tabs cost nothing until you click them.", toggle("restoreSession")),
         ),
       );

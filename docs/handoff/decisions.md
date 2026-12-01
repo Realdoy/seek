@@ -86,3 +86,17 @@
   no build step. Benchmarks only ever come from bench/results.json (schema: measured, machine, notes,
   browsers[{name, version, installer_mb, disk_mb, ram_idle_mb, ram_5tabs_mb, startup_ms, ...}];
   any other `*_mb`/`*_ms`/`*_pct` field gets its own chart automatically).
+- **Seek windows (1.2)**: one `Browser` with every tab; `Tab.window` = the window label (None = "main",
+  others "win-N" with interface webview "ui-win-N"). The window in use is "current": its active tab, space,
+  covered and peek live in `Browser` itself, the others in `others: Vec<WinState>`; `focus()` swaps. Made
+  current by: window focus, any interface command from that window (invoke handler wrapper in main.rs, except
+  passive ones like peek/snapshot), a key pressed in a page. `changed()` sends each window's interface only its
+  own tabs. Interfaces listen with `getCurrentWebview().listen` (global `listen` also receives events
+  emitted to other webviews). Spaces are shared by all windows.
+- **Tauri drag-drop handler off** on interface webviews: on Windows it breaks HTML drag and drop.
+- **SmartScreen on**: every webview gets `additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI")`
+  (extensions::BROWSER_ARGS); wry's default also disabled msSmartScreenProtection.
+- **Sleep pace 1.2**: Normal = freeze 1 min, sleep 15 min (was 2/30); Sooner 30 s/5 min. 85 %+ memory in use:
+  freeze at 15 s, sleep at 5 min.
+- **Payment frames**: fill_card also runs cardframe.js in each first-level frame (FrameCreated, ExecuteScript);
+  the script itself checks its frame's own hostname against PAYMENT_HOSTS and that it's https.

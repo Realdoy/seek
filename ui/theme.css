@@ -159,7 +159,9 @@ kbd { font: 11px var(--font); color: var(--faint); }
 .loading .fav::after {
   content: ""; position: absolute; inset: -3px; border-radius: 50%;
   border: 2px solid transparent; border-top-color: var(--space);
-  animation: spin .8s linear infinite;
+  /* A page that never says it's done stops the spinner after ~12 s, so a
+     stuck one doesn't keep the graphics card drawing. */
+  animation: spin .8s linear 15;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -541,3 +543,17 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 :root.settings-window .close-panel { display: none; }
 .panel nav button.on { background: color-mix(in srgb, var(--space) 12%, transparent); color: var(--ink); }
 .nowplaying .letter.app { background: #1db954; width: 18px; height: 18px; border-radius: 5px; font-size: 11px; }
+
+/* Hover preview of a tab (in the column) */
+.peek-card {
+  position: fixed; z-index: 40; pointer-events: none;
+  background: var(--raise); color: var(--ink); border-radius: var(--radius);
+  box-shadow: var(--pop); border: 1px solid var(--line); overflow: hidden;
+  font-size: 12px;
+}
+.peek-card .shot { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; background: var(--base); border-bottom: 1px solid var(--line); }
+.peek-card .meta { display: flex; gap: 8px; align-items: center; padding: 8px 10px 2px; }
+.peek-card .txt { min-width: 0; }
+.peek-card .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.peek-card .site { color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.peek-card .st { color: var(--quiet); padding: 2px 10px 9px 34px; }

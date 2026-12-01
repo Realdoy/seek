@@ -1,0 +1,59 @@
+# Packs seek-mcp as a Claude Desktop extension (Seek.mcpb): double-click it,
+# or drag it into Claude Desktop › Settings › Extensions, and Claude can see
+# and use Seek's tabs (Seek › Settings › Claude › "Let Claude control Seek").
+#   powershell -ExecutionPolicy Bypass -File tools\pack-mcpb.ps1
+# Needs target\release\seek-mcp.exe (release.ps1 builds it). Writes
+# src-tauri\target\release\bundle\Seek.mcpb.
+$ErrorActionPreference = "Stop"
+$root = Split-Path $PSScriptRoot -Parent
+$tauri = Join-Path $root "src-tauri"
+$version = (Get-Content (Join-Path $tauri "tauri.conf.json") -Raw | ConvertFrom-Json).version
+$exe = Join-Path $tauri "target\release\seek-mcp.exe"
+if (-not (Test-Path $exe)) { throw "Build seek-mcp first: cargo build --release --bin seek-mcp" }
+
+$work = Join-Path $env:TEMP ("seek-mcpb-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+New-Item -ItemType Directory (Join-Path $work "server") | Out-Null
+Copy-Item $exe (Join-Path $work "server\seek-mcp.exe")
+Copy-Item (Join-Path $tauri "icons\icon.png") (Join-Path $work "icon.png")
+
+$tool = { param($n, $d) [ordered]@{ name = $n; description = $d } }
+$manifest = [ordered]@{
+  manifest_version = "0.2"
+  name             = "seek-browser"
+  display_name     = "Seek browser"
+  version          = $version
+  description      = "Lets Claude see and use the tabs in Seek, your browser on this PC."
+  long_description = "Claude can list your Seek tabs, open pages, read them, click, type and take screenshots. Turn it on in Seek: Settings > Claude > Let Claude control Seek. Private tabs are never shown, and password fields are never typed into."
+  author           = [ordered]@{ name = "Realdoy"; url = "https://github.com/Realdoy/seek" }
+  homepage         = "https://github.com/Realdoy/seek"
+  icon             = "icon.png"
+  server           = [ordered]@{
+    type        = "binary"
+    entry_point = "server/seek-mcp.exe"
+    mcp_config  = [ordered]@{ command = '${__dirname}/server/seek-mcp.exe'; args = @(); env = [ordered]@{} }
+  }
+  tools            = @(
+    (& $tool "list_tabs" "List the tabs open in Seek"),
+    (& $tool "open_url" "Open an address or a search in a new tab"),
+    (& $tool "select_tab" "Bring a tab to the front"),
+    (& $tool "close_tab" "Close a tab"),
+    (& $tool "navigate" "Go to an address in a tab"),
+    (& $tool "go" "Back, forward or reload"),
+    (& $tool "read_page" "Read a page's text, links, buttons and fields"),
+    (& $tool "click" "Click a link or button"),
+    (& $tool "type" "Type into a field"),
+    (& $tool "scroll" "Scroll a page"),
+    (& $tool "screenshot" "See what a tab looks like")
+  )
+  compatibility    = [ordered]@{ platforms = @("win32") }
+  license          = "MIT"
+}
+[IO.File]::WriteAllText((Join-Path $work "manifest.json"), ($manifest | ConvertTo-Json -Depth 6))
+
+$out = Join-Path $tauri "target\release\bundle\Seek.mcpb"
+New-Item -ItemType Directory (Split-Path $out) -Force | Out-Null
+if (Test-Path $out) { Remove-Item $out }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::CreateFromDirectory($work, $out)
+Remove-Item $work -Recurse -Force
+Write-Host "Packed $out"

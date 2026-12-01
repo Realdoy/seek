@@ -35,6 +35,7 @@ pub struct Settings {
     pub save_passwords: bool, // ask "Save password?" after signing in
     pub fill_passwords: bool, // fill saved passwords on sign-in pages
     pub offer_cards: bool,    // offer saved cards on payment forms
+    pub tab_previews: bool,   // a picture card when you hover a tab
     pub restore_session: bool,
     pub page_zoom: f64,       // 50..200, percent, for every page
     pub clear_history_on_exit: bool,
@@ -95,6 +96,7 @@ impl Default for Settings {
             save_passwords: true,
             fill_passwords: true,
             offer_cards: true,
+            tab_previews: true,
             restore_session: true,
             page_zoom: 100.0,
             clear_history_on_exit: false,
@@ -138,9 +140,10 @@ impl Settings {
         match self.sleep_pace.as_str() {
             "never" => None,
             // Freezing is instant to undo, so it comes early; sleep (reload) later.
-            "sooner" => Some((60, 600)),
+            "sooner" => Some((30, 5 * 60)),
             "later" => Some((15 * 60, 2 * 60 * 60)),
-            _ => Some((2 * 60, 30 * 60)),
+            // 1.2: freeze after 1 min (was 2), sleep after 15 min (was 30).
+            _ => Some((60, 15 * 60)),
         }
     }
 

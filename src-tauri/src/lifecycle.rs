@@ -5,13 +5,15 @@
 //   hidden a long while-> asleep: the webview is closed, only the address and
 //                         title are kept; coming back reloads the page.
 //
-// How long is Settings › Tabs › Sleep (Sooner 2/10 min, Normal 5/30 min,
+// How long is Settings › Tabs › Sleep (Sooner 30 s/5 min, Normal 1/15 min,
 // Later 15 min/2 h, Never). Never touched: the tab on screen, a tab playing
 // sound, one you asked to keep awake. Pins in the space on screen are
 // suspended but not put to sleep.
 //
 // Also here: closing tabs you haven't looked at for a long time, if asked
 // (Settings › Tabs › Close old tabs). Pins are never closed.
+//
+// When the PC runs short of memory (85 % in use), tabs pause and sleep sooner.
 //
 // SEEK_SUSPEND_SECS and SEEK_SLEEP_SECS override the waits, for testing.
 
@@ -40,11 +42,31 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
     });
 }
 
+/// How full the PC's memory is, in percent (0 if unknown).
+fn memory_load() -> u32 {
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let mut m = MEMORYSTATUSEX { dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+        if unsafe { GlobalMemoryStatusEx(&mut m) }.is_ok() {
+            return m.dwMemoryLoad;
+        }
+    }
+    0
+}
+
 fn run<R: Runtime>(app: &AppHandle<R>) {
     let s = crate::settings::get();
     let pace = match (override_secs("SEEK_SUSPEND_SECS"), override_secs("SEEK_SLEEP_SECS")) {
         (Some(a), Some(b)) => Some((a, b)),
         _ => s.pace(),
+    };
+    // The PC is short of memory (85 %+ in use): background tabs pause at
+    // once and go to sleep after 5 minutes, whatever the setting says
+    // (except Never).
+    let pace = match pace {
+        Some((a, b)) if memory_load() >= 85 => Some((a.min(15), b.min(300))),
+        p => p,
     };
     let close_after = s.close_after_secs();
     let now = Instant::now();
@@ -53,8 +75,8 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
     let due: Vec<(u64, Step)> = browser::with(app, |b| {
         b.tabs
             .iter()
-            // A tab in its own window is on screen there: never frozen, slept or closed.
-            .filter(|t| Some(t.id) != b.active && !t.keep_awake && !t.audible && t.window.is_none())
+            // Tabs on screen in any window are never frozen, slept or closed.
+            .filter(|t| !b.on_screen(t.id) && !t.keep_awake && !t.audible)
             .filter_map(|t| {
                 if let Some(limit) = close_after {
                     if !t.pinned && t.space == b.active_space && wall.saturating_sub(t.last_seen) > limit {
@@ -84,7 +106,7 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
             continue;
         }
         let still = browser::with(app, |b| {
-            if b.active == Some(id) {
+            if b.on_screen(id) {
                 return false;
             }
             let Some(t) = b.get_mut(id) else { return false };
@@ -119,11 +141,11 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
 /// By hand, from the tab's menu.
 pub fn sleep_now<R: Runtime>(app: &AppHandle<R>, id: u64) {
     let ok = browser::with(app, |b| {
-        if b.active == Some(id) {
+        if b.on_screen(id) {
             return false;
         }
         let Some(t) = b.get_mut(id) else { return false };
-        if !t.state.has_webview() || t.window.is_some() {
+        if !t.state.has_webview() {
             return false;
         }
         t.state = State::Asleep;

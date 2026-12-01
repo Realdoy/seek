@@ -1,0 +1,55 @@
+﻿{
+    "label":  "after",
+    "exe":  "C:\\Users\\numah\\AppData\\Local\\Temp\\claude\\be856ffbdfc1fe7f\\5b1d47ce-9068-4fcb-bd32-f2995ca7fbc6\\scratchpad\\after\\seek.exe",
+    "version":  "1.1.0",
+    "args":  "",
+    "when":  "2026-12-01T07:27:54",
+    "empty":  {
+                  "total_mb":  205.4,
+                  "seek_mb":  16.2,
+                  "browser_mb":  32.6,
+                  "gpu_mb":  97.4,
+                  "renderer_mb":  29.9,
+                  "helper_mb":  23.1,
+                  "processes":  9
+              },
+    "empty_cpu":  {
+                      "total_core_pct":  0.83,
+                      "seek_core_pct":  0,
+                      "browser_core_pct":  0.26,
+                      "gpu_core_pct":  0.36,
+                      "renderer_core_pct":  0.16
+                  },
+    "tabs10":  {
+                   "total_mb":  1754,
+                   "seek_mb":  20.8,
+                   "browser_mb":  74.6,
+                   "gpu_mb":  465.7,
+                   "renderer_mb":  1140.6,
+                   "helper_mb":  46.4,
+                   "processes":  24
+               },
+    "tabs10_cpu":  {
+                       "total_core_pct":  7.45,
+                       "seek_core_pct":  0.03,
+                       "browser_core_pct":  0.76,
+                       "gpu_core_pct":  0.26,
+                       "renderer_core_pct":  5.08
+                   },
+    "tabs10_after":  {
+                         "total_mb":  1634.9,
+                         "seek_mb":  20.7,
+                         "browser_mb":  74.6,
+                         "gpu_mb":  428.8,
+                         "renderer_mb":  1058.2,
+                         "helper_mb":  46.6,
+                         "processes":  24
+                     },
+    "tabs10_after_cpu":  {
+                             "total_core_pct":  2.97,
+                             "seek_core_pct":  0.08,
+                             "browser_core_pct":  0.78,
+                             "gpu_core_pct":  0.31,
+                             "renderer_core_pct":  1.54
+                         }
+}
