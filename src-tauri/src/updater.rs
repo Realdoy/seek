@@ -13,7 +13,20 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 static READY: Mutex<Option<(Update, Vec<u8>)>> = Mutex::new(None);
 static BUSY: Mutex<bool> = Mutex::new(false);
 
+/// The updater leaves each downloaded installer in a "Seek-<version>-updater-…"
+/// folder in TEMP; once running, those are no longer needed.
+fn tidy_old_installers() {
+    let Ok(dir) = std::fs::read_dir(std::env::temp_dir()) else { return };
+    for e in dir.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if name.starts_with("Seek-") && name.contains("-updater-") {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
+}
+
 pub fn start<R: Runtime>(app: AppHandle<R>) {
+    std::thread::spawn(tidy_old_installers);
     tauri::async_runtime::spawn(async move {
         tokio_sleep(Duration::from_secs(25)).await;
         loop {

@@ -14,6 +14,14 @@ use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
 
 const FILE: &str = "extensions.json";
 
+/// Whether WebView2 runs with extension support. It's fixed for the whole
+/// session and every webview must agree, so it's decided once.
+pub fn enabled() -> bool {
+    use std::sync::OnceLock;
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("SEEK_NO_EXT").is_none())
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Meta {
@@ -223,7 +231,7 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, which: &str) -> Result<(),
     let mut b = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
         .title(&m.name)
         .inner_size(w, h)
-        .browser_extensions_enabled(true);
+        .browser_extensions_enabled(crate::extensions::enabled());
     if let Some(dir) = crate::bench::webview_dir() {
         b = b.data_directory(dir);
     }

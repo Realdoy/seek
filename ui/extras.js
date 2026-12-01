@@ -14,10 +14,31 @@
     Seek.tiles = await invoke("shortcuts_get");
     drawEmptyTiles();
   }
+  // "Most visited" tiles change as you browse: fetch them again when they show.
+  Seek.reloadTiles = async function () {
+    if (Seek.tiles.custom) return;
+    await loadTiles();
+    const row = $(".palette .tiles");
+    if (row) Seek.tilesInto(row, row._open);
+  };
+  // A name for a tile: its title, unless that's just an address ("https://www.ikea.com/de/..."),
+  // then the site's name ("Ikea").
+  function tileName(t) {
+    const title = (t.title || "").trim();
+    if (title && !/^(https?:\/\/|www\.)/i.test(title)) return title;
+    const host = hostOf(t.url) || t.url;
+    if (/^[\d.]+$/.test(host) || host === "localhost") return host;
+    const parts = host.split(".");
+    const core = parts.length > 2 && parts[parts.length - 2].length <= 3 ? parts[parts.length - 3] : parts[parts.length - 2] || parts[0];
+    return core ? core[0].toUpperCase() + core.slice(1) : host;
+  }
+  Seek.tileName = tileName;
   function tileIcon(url, title) {
     const host = hostOf(url);
     const letter = esc((title || host || "?")[0].toUpperCase());
-    if (!/^https?:/.test(url) || !host) return `<span class="letter">${letter}</span>`;
+    // Local devices (router, NAS) and plain-http sites rarely have a fetchable icon: a letter tile.
+    const local = !host || /^[\d.]+$/.test(host) || host === "localhost" || /\.(local|lan|home|fritz\.box)$/i.test(host) || host === "fritz.box";
+    if (!/^https:/.test(url) || local) return `<span class="letter">${letter}</span>`;
     return `<img src="https://${esc(host)}/favicon.ico" alt="" data-letter="${letter}">`;
   }
   async function saveTiles(list) {
@@ -58,7 +79,8 @@
     box._open = open;
     box.replaceChildren();
     Seek.tiles.list.forEach((t, n) => {
-      const b = el("button", "tile", `<span class="ti">${tileIcon(t.url, t.title)}</span><span class="tt">${esc(t.title || hostOf(t.url))}</span>`);
+      const name = tileName(t);
+      const b = el("button", "tile", `<span class="ti">${tileIcon(t.url, name)}</span><span class="tt">${esc(name)}</span>`);
       b.title = `${t.title}\n${t.url}`;
       b.addEventListener("click", () => open(t.url));
       b.addEventListener("auxclick", (e) => { if (e.button === 1) invoke("open_url", { input: t.url, background: true }); });
@@ -400,6 +422,8 @@
   };
 
   // ------------------------------------------------------------ now playing
+  Seek.appMedia = null;
+  listen("appmedia", (e) => { Seek.appMedia = e.payload; drawNowPlaying(); });
   // The tab that most recently started playing; a paused one stays until
   // another plays or it's closed or leaves the page.
   const playedAt = new Map(); // tab id -> when it last started playing
@@ -413,6 +437,25 @@
     for (const id of [...playedAt.keys()]) if (!tabs.some((t) => t.id === id)) playedAt.delete(id);
     const order = tabs.filter((t) => playedAt.has(t.id)).sort((a, b) => playedAt.get(b.id) - playedAt.get(a.id));
     const t = order.find(playing) || order[0];
+    // Nothing in Seek playing: show the music app (Spotify, Apple Music...) instead.
+    const am = Seek.appMedia;
+    if ((!t || (!playing(t) && am && am.state === "playing")) && am && am.title) {
+      box.hidden = false;
+      box.innerHTML = `<span class="fav"><span class="letter app">${esc(am.app[0] || "♪")}</span></span><span class="np-text" title="${esc(am.app)}"><span class="np-title">${esc(am.title)}</span><span class="np-sub">${esc(am.artist || am.app)}${am.artist ? " · " + esc(am.app) : ""}</span></span><span class="np-btns"></span>`;
+      const btns = box.querySelector(".np-btns");
+      const add = (ic, label, action, show = true) => {
+        if (!show) return;
+        const b = el("button", "ib", icon(ic, 14));
+        b.title = label;
+        b.addEventListener("click", (e) => { e.stopPropagation(); invoke("app_media_action", { action }); });
+        btns.append(b);
+      };
+      add("prev", "Previous", "previous", am.canPrev);
+      add(am.state === "playing" ? "pause" : "play", am.state === "playing" ? "Pause" : "Play", "playpause");
+      add("next", "Next", "next", am.canNext);
+      box.onclick = null;
+      return;
+    }
     if (!t) { box.hidden = true; box.replaceChildren(); return; }
     const m = t.media || {};
     const isPlaying = playing(t);

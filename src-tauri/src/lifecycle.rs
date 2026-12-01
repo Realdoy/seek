@@ -53,7 +53,8 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
     let due: Vec<(u64, Step)> = browser::with(app, |b| {
         b.tabs
             .iter()
-            .filter(|t| Some(t.id) != b.active && !t.keep_awake && !t.audible)
+            // A tab in its own window is on screen there: never frozen, slept or closed.
+            .filter(|t| Some(t.id) != b.active && !t.keep_awake && !t.audible && t.window.is_none())
             .filter_map(|t| {
                 if let Some(limit) = close_after {
                     if !t.pinned && t.space == b.active_space && wall.saturating_sub(t.last_seen) > limit {
@@ -122,7 +123,7 @@ pub fn sleep_now<R: Runtime>(app: &AppHandle<R>, id: u64) {
             return false;
         }
         let Some(t) = b.get_mut(id) else { return false };
-        if !t.state.has_webview() {
+        if !t.state.has_webview() || t.window.is_some() {
             return false;
         }
         t.state = State::Asleep;

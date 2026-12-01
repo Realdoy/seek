@@ -15,6 +15,13 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hgt, bool repaint);
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out R r, int size);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out R r);
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  public static IntPtr Find(string part) { IntPtr found = IntPtr.Zero; EnumWindows((h, l) => { if (!IsWindowVisible(h)) return true; var sb = new System.Text.StringBuilder(256); GetWindowText(h, sb, 256); if (sb.ToString().Contains(part)) { found = h; return false; } return true; }, IntPtr.Zero); return found; }
 }
 "@
 $root = Split-Path $PSScriptRoot -Parent
@@ -23,6 +30,7 @@ New-Item -ItemType Directory -Force $out | Out-Null
 $demo = @("https://en.wikipedia.org/wiki/Web_browser", "https://github.com/tauri-apps/tauri", "https://www.theverge.com", "https://www.youtube.com", "https://news.ycombinator.com")
 
 function Start-Seek([hashtable]$settings) {
+  $port = Get-Random -Minimum 9400 -Maximum 9900   # its own DevTools port: no clash with a copy still shutting down
   $tmp = Join-Path $env:TEMP ("seek-shots-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
   New-Item -ItemType Directory $tmp | Out-Null
   $settings.autoUpdate = $false; $settings.askedDefault = $true; $settings.restoreSession = $false; $settings.claudeControl = $true
@@ -30,10 +38,11 @@ function Start-Seek([hashtable]$settings) {
   ($settings | ConvertTo-Json) | Set-Content (Join-Path $tmp "settings.json") -Encoding ascii
   $shield = Join-Path $env:APPDATA "app.seek.browser\shield.dat"
   if (Test-Path $shield) { Copy-Item $shield $tmp }
-  $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "cmd /c set SEEK_DATA_DIR=$tmp&& set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333&& `"$SeekExe`""; CurrentDirectory = $env:TEMP }
+  $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "cmd /c set SEEK_DATA_DIR=$tmp&& set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=$port&& `"$SeekExe`""; CurrentDirectory = $env:TEMP }
   for ($i = 0; $i -lt 100 -and -not (Test-Path "$tmp\control.json"); $i++) { Start-Sleep -Milliseconds 200 }
   Start-Sleep 2
   $seek = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($r.ProcessId)" | Where-Object Name -eq "seek.exe" | Select-Object -First 1
+  $script:uiPort = $port
   [pscustomobject]@{ dir = $tmp; ctl = (Get-Content "$tmp\control.json" -Raw | ConvertFrom-Json); pid = $seek.ProcessId; cmd = $r.ProcessId }
 }
 function Call($s, $tool, $params) {
@@ -42,21 +51,23 @@ function Call($s, $tool, $params) {
 }
 function Ui([string]$js) {
   # Runs JavaScript in Seek's own interface (DevTools port of the throwaway profile).
-  $t = (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:9333/json).Content | ConvertFrom-Json | Where-Object { $_.url -like "http://tauri.localhost/*" -and $_.url -notmatch "window=settings" } | Select-Object -First 1
-  node -e "const ws=new WebSocket(process.argv[1]);ws.onopen=()=>ws.send(JSON.stringify({id:1,method:'Runtime.evaluate',params:{expression:process.argv[2],awaitPromise:true}}));ws.onmessage=()=>{ws.close();process.exit(0)}" $t.webSocketDebuggerUrl $js
+  $pages = (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$($script:uiPort)/json").Content | ConvertFrom-Json   # stored first: piped directly, PS 5.1 passes the whole array as one item
+  $t = $pages | Where-Object { $_.url -like "http://tauri.localhost/*" -and $_.url -notmatch "window=settings" } | Select-Object -First 1
+  node (Join-Path $PSScriptRoot "ui-eval.mjs") $t.webSocketDebuggerUrl $js   # a file: Windows PowerShell mangles long quoted "node -e" code
 }
 function Shot($s, [string]$name, [string]$title = "") {
   Start-Sleep -Milliseconds 900
-  $p = Get-Process -Id $s.pid
-  $h = $p.MainWindowHandle
-  if ($title) { $h = (Get-Process | Where-Object { $_.MainWindowTitle -like "*$title*" } | Select-Object -First 1).MainWindowHandle }
-  [W]::SetForegroundWindow($h) | Out-Null
-  Start-Sleep -Milliseconds 400
+  $h = (Get-Process -Id $s.pid).MainWindowHandle
+  if ($title) { $h = [W]::Find($title) }
+  if ($h -eq [IntPtr]::Zero) { Write-Output "no window for $name"; return }
+  # PrintWindow with "full content" draws the window itself, even if something covers it.
   $r = New-Object W+R
-  [W]::DwmGetWindowAttribute($h, 9, [ref]$r, 16) | Out-Null   # the visible frame, without the invisible resize border
+  [W]::GetClientRect($h, [ref]$r) | Out-Null
   $bmp = New-Object System.Drawing.Bitmap ($r.Rt - $r.L), ($r.B - $r.T)
   $g = [System.Drawing.Graphics]::FromImage($bmp)
-  $g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size)
+  $hdc = $g.GetHdc()
+  [W]::PrintWindow($h, $hdc, 3) | Out-Null
+  $g.ReleaseHdc($hdc)
   $bmp.Save((Join-Path $out "$name.png"), [System.Drawing.Imaging.ImageFormat]::Png)
   Write-Output "saved $name.png ($($bmp.Width)x$($bmp.Height))"
 }

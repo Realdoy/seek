@@ -11,6 +11,16 @@ pub fn data_dir() -> Option<std::path::PathBuf> {
     std::env::var_os("SEEK_DATA_DIR").map(std::path::PathBuf::from)
 }
 
+/// SEEK_TIMING=1: prints how long start-up steps take (ms since launch).
+pub fn mark(step: &str) {
+    use std::sync::OnceLock;
+    static T0: OnceLock<std::time::Instant> = OnceLock::new();
+    let t0 = *T0.get_or_init(std::time::Instant::now);
+    if std::env::var_os("SEEK_TIMING").is_some() {
+        eprintln!("timing {:>5} ms  {step}", t0.elapsed().as_millis());
+    }
+}
+
 /// The WebView2 profile folder every webview must share.
 pub fn webview_dir() -> Option<std::path::PathBuf> {
     data_dir().map(|d| d.join("EBWebView"))

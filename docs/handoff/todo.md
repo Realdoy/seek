@@ -1,10 +1,15 @@
 # To do
 
 ## Now
-- [ ] Website: when Seek 1.1's UI rework lands with clean screenshots in assets/shots/, update the site's product pictures to match.
-- [ ] Run bench/compare.ps1 (3 runs; Seek, Chrome, Brave, Firefox; Edge is removed on this PC) and push
-      bench/results.json + bench/RESULTS.md (EN/DE). The first trial hung in setup output buffering; a
-      Seek-only run started fine; owner chose to release 1.0 first.
+- [ ] Website: use the 1.1 screenshots in assets/shots/ (light/dark × side, top, command-bar, split,
+      settings, welcome; made by bench/shots.ps1 with demo tabs, no personal data).
+- [ ] Owner's PC: RBXIDLE (idle-mining app) helper scripts get stuck and burn 3–4 cores while idle;
+      asked the owner whether to disable its 3 scheduled tasks (idlr, netidlr, netstartup). Untouched.
+- [ ] Owner's PC: a Windows Firewall prompt for Brave (from the benchmark runs) may still be open;
+      it's a Windows security prompt, left for the owner (Cancel is fine).
+- [ ] Multi-window is "a tab in its own window" (page moved without reload, closes back into the
+      column), not a second full Seek window with its own column; Ctrl+N not done.
+- [x] Benchmark done (ffb90a0): 3 runs, Seek/Chrome/Brave/Firefox. Re-run: bench\compare.ps1.
 - [ ] Spotify / Apple Music web: Widevine and PlayReady are available in this WebView2
       (requestMediaKeySystemAccess says yes), the Spotify web player loads; playing needs an account,
       not verified. Windows media-session pause of desktop apps compiles and runs, not seen with Spotify.

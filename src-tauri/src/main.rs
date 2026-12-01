@@ -38,14 +38,26 @@ use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, Runtime, WebviewBuilder, WebviewUrl, WindowEvent,
 };
 
-/// Mica behind the interface (Windows 11), or none.
+/// Glass behind the interface (Windows 11): frosted Acrylic or subtle Mica.
+/// The window's own theme follows Seek's theme first: Windows tints the glass
+/// by the window's light/dark mode, so a Light Seek must have a light window,
+/// or the column stays dark behind light-mode text.
 pub fn glass<R: Runtime>(app: &AppHandle<R>, on: bool) {
-    if let Some(w) = app.get_window("main") {
-        let _ = if on {
-            w.set_effects(EffectsBuilder::new().effect(Effect::Mica).build())
-        } else {
-            w.set_effects(None)
-        };
+    let s = settings::get();
+    let theme = match s.theme.as_str() {
+        "light" => Some(tauri::Theme::Light),
+        "dark" => Some(tauri::Theme::Dark),
+        _ => None,
+    };
+    for label in ["main", "settings"] {
+        if let Some(w) = app.get_window(label) {
+            let _ = w.set_theme(theme);
+            if label != "main" {
+                continue;
+            }
+            let effect = if s.glass_style == "mica" { Effect::Mica } else { Effect::Acrylic };
+            let _ = if on { w.set_effects(EffectsBuilder::new().effect(effect).build()) } else { w.set_effects(None) };
+        }
     }
 }
 
@@ -64,6 +76,7 @@ fn link_in(args: &[String]) -> Option<String> {
 }
 
 fn main() {
+    bench::mark("process start");
     // `seek.exe --register-browser`: tell Windows about Seek (for Default apps) and stop.
     if std::env::args().any(|a| a == "--register-browser") {
         std::process::exit(if defaultbrowser::register().is_ok() { 0 } else { 1 });
@@ -185,11 +198,16 @@ fn main() {
             commands::media_action,
             commands::open_music,
             commands::open_welcome,
+            commands::detach_tab,
+            commands::attach_tab,
+            commands::app_media_action,
         ])
         .setup(|app| {
+            bench::mark("setup start");
             store::init(bench::data_dir().unwrap_or(app.path().app_data_dir()?));
             shield::start();
             let s = settings::get();
+            bench::mark("settings read");
 
             let window = WindowBuilder::new(app, "main")
                 .title("Seek")
@@ -199,9 +217,10 @@ fn main() {
                 .transparent(true)
                 .shadow(true)
                 .build()?;
-            if s.glass {
-                glass(app.handle(), true);
-            }
+            bench::mark("window built");
+            // Always: also sets the window's light/dark theme to Seek's.
+            glass(app.handle(), s.glass);
+            bench::mark("glass set");
 
             // The interface fills the window. Pages sit on top of it, so the
             // space behind them doubles as the new-tab screen and the place
@@ -209,7 +228,7 @@ fn main() {
             let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
             // Every webview must agree on extensions and the profile folder
             // (one WebView2 environment).
-            let mut ui = WebviewBuilder::new("ui", WebviewUrl::App("index.html".into())).transparent(true).browser_extensions_enabled(true);
+            let mut ui = WebviewBuilder::new("ui", WebviewUrl::App("index.html".into())).transparent(true).browser_extensions_enabled(crate::extensions::enabled());
             if let Some(dir) = bench::webview_dir() {
                 ui = ui.data_directory(dir);
             }
@@ -218,6 +237,7 @@ fn main() {
                 LogicalPosition::new(0.0, 0.0),
                 LogicalSize::new(size.width, size.height),
             )?;
+            bench::mark("interface webview added");
 
             let handle = app.handle().clone();
             window.on_window_event(move |event| match event {
@@ -227,6 +247,13 @@ fn main() {
                     control::shutdown();
                     if let Some(w) = handle.get_webview_window("settings") {
                         let _ = w.close();
+                    }
+                    // Tabs in their own windows and sign-in popups close with Seek
+                    // (their tabs are saved above and come back in the column).
+                    for (label, w) in handle.windows() {
+                        if label.starts_with("tabwin-") || label.starts_with("popup-") || label.starts_with("ext-") {
+                            let _ = w.destroy();
+                        }
                     }
                     if settings::get().clear_history_on_exit {
                         history::clear();
@@ -251,6 +278,7 @@ fn main() {
             control::sync(app.handle());
             if bench::data_dir().is_none() {
                 updater::start(app.handle().clone());
+                music::watch_apps(app.handle().clone());
             }
             bench::start(app.handle().clone());
             Ok(())

@@ -31,3 +31,9 @@
     single click switches tabs (mousedown; double-click optional), middle-click closes,
     music auto-pause (tabs + Windows media sessions) + music tab, sign-in popups as real windows,
     program-file downloads no longer hang. Owner chose "1.0 first", comparison runs after.
+12. Benchmark (ffb90a0) after fixing compare.ps1 (comma list under -File, Get-Content strings hanging
+    ConvertTo-Json, Store-alias Firefox). 1.1.0: tabs switch on release (1.0's mousedown broke dragging),
+    drag-out → tab in its own window (reparented, no reload), window draggable from all empty chrome,
+    light/glass fixed (window theme follows Seek; Acrylic "Frosted" or Mica "Subtle"), calmer UI,
+    tile names/icons, Spotify app in Now playing (Windows media sessions), hidden tabs freeze after
+    2 min, old updater temp folders tidied, screenshots in assets/shots.

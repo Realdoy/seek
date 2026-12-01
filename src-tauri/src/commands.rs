@@ -51,7 +51,7 @@ pub async fn open_settings_window(app: AppHandle, panel: Option<String>, section
     let place: WindowPlace = crate::store::load(SETTINGS_PLACE);
     let mut b = tauri::WebviewWindowBuilder::new(&app, "settings", tauri::WebviewUrl::App(url.into()))
         .title("Seek Settings")
-        .browser_extensions_enabled(true)
+        .browser_extensions_enabled(crate::extensions::enabled())
         .min_inner_size(640.0, 460.0)
         .inner_size(if place.w > 300.0 { place.w } else { 980.0 }, if place.h > 300.0 { place.h } else { 700.0 });
     b = if place.w > 300.0 { b.position(place.x, place.y) } else { b.center() };
@@ -59,6 +59,7 @@ pub async fn open_settings_window(app: AppHandle, panel: Option<String>, section
         b = b.data_directory(dir);
     }
     let w = b.build().map_err(|e| e.to_string())?;
+    crate::glass(&app, crate::settings::get().glass); // its title bar follows Seek's theme
     let win = w.clone();
     w.on_window_event(move |e| {
         if matches!(e, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) | tauri::WindowEvent::CloseRequested { .. }) {
@@ -85,10 +86,29 @@ pub async fn media_action(app: AppHandle, id: u64, action: String) {
     }
 }
 
+/// "Move to new window", or a tab dropped outside Seek (screen position).
+#[tauri::command]
+pub async fn detach_tab(app: AppHandle, id: u64, x: Option<f64>, y: Option<f64>) -> Res<()> {
+    // Off the main thread on purpose: making and moving pages waits on it.
+    browser::detach(&app, id, x.zip(y))
+}
+
+/// "Move back into this window".
+#[tauri::command]
+pub async fn attach_tab(app: AppHandle, id: u64) {
+    browser::attach(&app, id);
+}
+
 /// Settings › About: shows the welcome tour in the main window.
 #[tauri::command]
 pub async fn open_welcome(app: AppHandle) {
     crate::browser::ui_open(&app, "welcome", serde_json::json!({}));
+}
+
+/// Now playing's buttons for a music app outside Seek (Spotify, Apple Music).
+#[tauri::command]
+pub async fn app_media_action(action: String) {
+    let _ = tauri::async_runtime::spawn_blocking(move || crate::music::app_action(&action)).await;
 }
 
 /// Settings › Music / the music button: opens the music tab.

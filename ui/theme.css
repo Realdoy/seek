@@ -460,3 +460,84 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 /* new-tab mark */
 .np-mark { width: 44px; height: 44px; border-radius: 11px; opacity: .9; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
 .about-logo { width: 64px; height: 64px; border-radius: 15px; margin-bottom: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.14); }
+
+/* ================================================ 1.1: calmer, more polished
+   Neutral surfaces, a lighter touch of the space colour, soft motion on
+   hover and press, and one consistent shape language everywhere. */
+:root {
+  --base: #f4f4f6;
+  --ink: #1c1c1e;
+  --quiet: #6e6e73;
+  --faint: #a1a1a6;
+  --line: rgba(0, 0, 0, .07);
+  --hover: rgba(0, 0, 0, .045);
+  --press: rgba(0, 0, 0, .075);
+  --shadow: 0 1px 1px rgba(0,0,0,.04), 0 1px 4px rgba(0,0,0,.06);
+  --pop: 0 18px 50px rgba(0,0,0,.16), 0 3px 10px rgba(0,0,0,.07);
+  --frame-bg: color-mix(in srgb, var(--space) 6%, var(--base));
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+:root.dark {
+  --base: #161618;
+  --raise: #222225;
+  --ink: #f2f2f4;
+  --quiet: #a0a0a6;
+  --faint: #66666c;
+  --line: rgba(255, 255, 255, .07);
+  --hover: rgba(255, 255, 255, .055);
+  --press: rgba(255, 255, 255, .09);
+  --chosen: #2b2b2f;
+  --frame-bg: color-mix(in srgb, var(--space) 9%, var(--base));
+}
+/* Glass: the window's own light/dark follows Seek's theme (see main.rs), and
+   a veil keeps text readable on any wallpaper. */
+:root.glass:not(.dark) { --frame-bg: color-mix(in srgb, var(--space) 5%, rgba(250, 250, 252, .42)); --quiet: #5c5c62; }
+:root.glass.dark { --frame-bg: color-mix(in srgb, var(--space) 8%, rgba(18, 18, 20, .46)); --quiet: #b0b0b6; }
+
+/* motion */
+.row, .pin, .ib, .address, .btn, .tile, .dot, .menu button, .palette .item, .panel nav button, .wl-card, .seg button {
+  transition: background-color .14s var(--ease), color .14s var(--ease), box-shadow .14s var(--ease), transform .14s var(--ease);
+}
+.row:active, .pin:active, .btn:active, .tile:active, .wl-card:active { transform: scale(.985); }
+.ib:active { transform: scale(.94); }
+
+/* column */
+#column { gap: 5px; padding: 6px 8px 8px; }
+.address { height: 34px; background: color-mix(in srgb, var(--raise) 55%, transparent); box-shadow: 0 0 0 1px var(--line); }
+.address:hover { background: color-mix(in srgb, var(--raise) 85%, transparent); }
+:root.dark .address { background: rgba(255,255,255,.05); }
+:root.dark .address:hover { background: rgba(255,255,255,.08); }
+.space-title { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); margin-top: 4px; }
+.row { gap: 10px; border-radius: 8px; }
+.row.active { background: var(--chosen); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+:root.dark .row.active { box-shadow: 0 0 0 1px var(--line); }
+.row .title { font-weight: 450; }
+.row.active .title { font-weight: 550; }
+.pin { border-radius: 10px; background: color-mix(in srgb, var(--raise) 45%, transparent); box-shadow: 0 0 0 1px var(--line); }
+:root.dark .pin { background: rgba(255,255,255,.045); }
+.pin.active { background: var(--chosen); box-shadow: var(--shadow), 0 0 0 1px color-mix(in srgb, var(--space) 35%, var(--line)); }
+.foot { border-top: 1px solid var(--line); padding-top: 6px; gap: 2px; }
+.foot .ib { width: 30px; height: 30px; border-radius: 8px; }
+.letter { background: color-mix(in srgb, var(--space) 85%, #000); }
+
+/* menus, command bar, panels: one shape language */
+.menu { border-radius: 12px; padding: 5px; box-shadow: var(--pop), 0 0 0 1px var(--line); }
+.menu button { border-radius: 8px; }
+.palette { border-radius: 16px; box-shadow: var(--pop), 0 0 0 1px var(--line); }
+.palette .item { border-radius: 9px; }
+.btn { border-radius: 8px; }
+.btn.primary { box-shadow: 0 1px 2px rgba(0,0,0,.12), inset 0 1px 0 rgba(255,255,255,.18); }
+.toast { box-shadow: var(--pop); }
+
+/* new tab */
+.clock { font-weight: 200; letter-spacing: -.04em; }
+.big-field { box-shadow: var(--pop), 0 0 0 1px var(--line); }
+.tile:hover { background: color-mix(in srgb, var(--raise) 75%, transparent); box-shadow: 0 0 0 1px var(--line); }
+.tile .ti { box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+.tile .ti .letter { width: 26px; height: 26px; border-radius: 8px; font-size: 13px; }
+
+/* Settings window: neutral sidebar, one close button (the window's own) */
+:root.settings-window .panel nav { background: color-mix(in srgb, var(--ink) 3%, var(--raise)); }
+:root.settings-window .close-panel { display: none; }
+.panel nav button.on { background: color-mix(in srgb, var(--space) 12%, transparent); color: var(--ink); }
+.nowplaying .letter.app { background: #1db954; width: 18px; height: 18px; border-radius: 5px; font-size: 11px; }

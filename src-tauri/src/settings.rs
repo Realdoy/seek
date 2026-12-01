@@ -10,7 +10,8 @@ pub struct Settings {
     // Look
     pub theme: String,        // system | light | dark
     pub accent: String,       // any CSS colour; spaces may override it
-    pub glass: bool,          // Mica behind the column (Windows 11)
+    pub glass: bool,          // glass behind the column (Windows 11)
+    pub glass_style: String,  // acrylic (frosted) | mica (subtle)
     pub density: String,      // comfortable | compact
     pub corners: String,      // rounded | square
     pub font: String,         // system | serif | mono
@@ -74,6 +75,7 @@ impl Default for Settings {
             theme: "light".into(),
             accent: "#5b6cff".into(),
             glass: false,
+            glass_style: "acrylic".into(),
             density: "comfortable".into(),
             corners: "rounded".into(),
             font: "system".into(),
@@ -135,9 +137,10 @@ impl Settings {
     pub fn pace(&self) -> Option<(u64, u64)> {
         match self.sleep_pace.as_str() {
             "never" => None,
-            "sooner" => Some((120, 600)),
+            // Freezing is instant to undo, so it comes early; sleep (reload) later.
+            "sooner" => Some((60, 600)),
             "later" => Some((15 * 60, 2 * 60 * 60)),
-            _ => Some((5 * 60, 30 * 60)),
+            _ => Some((2 * 60, 30 * 60)),
         }
     }
 

@@ -184,6 +184,7 @@
     });
     setTimeout(() => { input.focus(); input.select(); }, 0);
     if (mode === "edit") { items = []; render(); } else update();
+    if ((mode === "new" || mode === "private") && Seek.reloadTiles) Seek.reloadTiles();
   };
 
   Seek.closeOverlay = function (backToPage = true) {

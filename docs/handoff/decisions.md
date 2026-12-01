@@ -64,6 +64,17 @@
   TryPauseAsync), resumed 3 s after Seek goes quiet. Music tab = pinned + keep_awake.
 - **Onboarding**: welcome.js, shown when settings.onboardingDone < 1.0 (so existing users see it once
   after updating to 1.0); existing choices are pre-selected.
+- **Tab switching happens on mouse-up on the same tab id** (1.0's mousedown redraw cancelled drags);
+  redraws are held while a drag is in progress (Seek.dragging / pendingDraw).
+- **Tab in its own window**: `Webview::reparent` into a plain native window + `set_auto_resize`,
+  `Tab.window` = label; select() focuses that window; lifecycle never freezes it; closing the window
+  (prevent_close) reparents back first. Not a full second Seek window yet.
+- **Glass**: the window's theme is set to Seek's theme so Windows tints Mica/Acrylic correctly;
+  default style Acrylic ("Frosted"), Mica as "Subtle".
+- **Music apps in Now playing**: GlobalSystemMediaTransportControlsSessionManager read every 3 s on a
+  background thread (event only when it changes); controls via TryTogglePlayPause/Skip.
+- **Startup**: window at ~60 ms, interface ready ~0.4 s (SEEK_TIMING=1 prints steps). The benchmark's
+  start-up number is coarse (process lookups take a few hundred ms).
 - **Spaces share cookies** (Tauri doesn't expose per-space WebView2 profiles). Private
   tabs use incognito.
 - Repo: github.com/Realdoy/seek, push straight to `main`, commits authored as Realdoy.

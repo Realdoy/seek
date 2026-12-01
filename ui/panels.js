@@ -150,7 +150,8 @@
         group("",
           opt("Theme", "", seg("theme", [["system", "Windows"], ["light", "Light"], ["dark", "Dark"]])),
           opt("Colour", `The colour of this space (${space ? space.name : ""}). Each space can have its own.`, accents),
-          opt("Glass", "Windows 11's Mica behind the column. Uses a little more GPU.", toggle("glass")),
+          opt("Glass", "See-through column (Windows 11). Uses a little more GPU.", toggle("glass")),
+          opt("Glass style", "Frosted shows what's behind the window, blurred; Subtle is Windows' calm Mica tint.", seg("glassStyle", [["acrylic", "Frosted"], ["mica", "Subtle"]])),
           opt("Corners", "", seg("corners", [["rounded", "Rounded"], ["square", "Square"]])),
           opt("Density", "", seg("density", [["comfortable", "Comfortable"], ["compact", "Compact"]])),
           opt("Font", "", seg("font", [["system", "Segoe"], ["serif", "Serif"], ["mono", "Mono"]])),
@@ -182,7 +183,7 @@
       body.append(
         head("Tabs and memory", "Tabs you aren't looking at give their memory back. Coming back to a frozen tab is instant; a sleeping tab reloads."),
         group("",
-          opt("Sleep", "Sooner: frozen after 2 min, asleep after 10. Normal: 5 and 30 min. Later: 15 min and 2 h.",
+          opt("Sleep", "Sooner: frozen after 1 min, asleep after 10. Normal: 2 and 30 min. Later: 15 min and 2 h. Frozen tabs come back instantly.",
             seg("sleepPace", [["sooner", "Sooner"], ["normal", "Normal"], ["later", "Later"], ["never", "Never"]])),
           opt("Close old tabs", "Tabs you haven't opened for this long close on their own. Pins never do.",
             select("closeOldTabs", [["never", "Never"], ["12h", "After 12 hours"], ["24h", "After a day"], ["7d", "After a week"], ["30d", "After a month"]])),

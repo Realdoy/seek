@@ -46,12 +46,18 @@ function favicon(tab, size = 16) {
   }
   return `<span class="fav">${fallback}</span>`;
 }
-// A site icon that fails to load becomes the site's first letter.
+// A site icon that fails to load (or loads as an empty 1×1 picture) becomes
+// the site's first letter.
+function letterFor(img) {
+  img.replaceWith(Object.assign(document.createElement("span"), { className: "letter", textContent: img.dataset.letter }));
+}
 document.addEventListener("error", (e) => {
   const img = e.target;
-  if (img.tagName === "IMG" && img.dataset.letter) {
-    img.replaceWith(Object.assign(document.createElement("span"), { className: "letter", textContent: img.dataset.letter }));
-  }
+  if (img.tagName === "IMG" && img.dataset.letter) letterFor(img);
+}, true);
+document.addEventListener("load", (e) => {
+  const img = e.target;
+  if (img.tagName === "IMG" && img.dataset.letter && img.naturalWidth <= 2) letterFor(img);
 }, true);
 Seek.favicon = favicon;
 Seek.esc = esc;
@@ -118,7 +124,8 @@ function tabRow(tab) {
   const sound = tab.audible || tab.muted
     ? `<span class="snd" data-act="mute" title="${tab.muted ? "Unmute" : "Mute"} (Ctrl+Shift+M)">${icon(tab.muted ? "muted" : "sound", 14)}</span>`
     : "";
-  const zz = tab.state === "asleep" ? `<span class="snd zz" title="Asleep: reloads when opened">${icon("zzz", 12)}</span>` : "";
+  const zz = tab.detached ? `<span class="snd" title="In its own window">${icon("pip", 12)}</span>`
+    : tab.state === "asleep" ? `<span class="snd zz" title="Asleep: reloads when opened">${icon("zzz", 12)}</span>` : "";
   b.innerHTML = `${favicon(tab)}<span class="title">${esc(nameOf(tab))}</span>
     ${badge ? `<span class="badge" style="position:static">${esc(badge)}</span>` : ""}
     <span class="end">${sound}${zz}<span class="x" data-act="close" title="Close (Ctrl+W)">${icon("close", 13, 2)}</span></span>`;
@@ -147,6 +154,8 @@ function spaceDot(space) {
 }
 
 function draw() {
+  // Mid-drag, redrawing the rows would cancel the drag: wait for the drop.
+  if (Seek.dragging) { Seek.pendingDraw = true; return; }
   applyLook();
   const tabs = spaceTabs();
   const pins = tabs.filter((t) => t.pinned);
@@ -172,7 +181,9 @@ function draw() {
       star.title = tab && tab.bookmarked ? "Remove bookmark (Ctrl+D)" : "Bookmark (Ctrl+D)";
     }
   }
+  const wasHidden = $("#empty").style.display === "none";
   $("#empty").style.display = tab ? "none" : "";
+  if (!tab && wasHidden && Seek.reloadTiles) Seek.reloadTiles();
   drawSplitHandle();
   if (!Seek.windowed) document.title = tab ? `${nameOf(tab)} - Seek` : "Seek";
   if (Seek.afterDraw) Seek.afterDraw(tab);
@@ -220,15 +231,29 @@ function tabClick(e) {
   if (act === "close") invoke("close_tab", { id });
   else if (act === "mute") invoke("toggle_mute", { id });
 }
+// A press remembers which tab (by id, so a redraw can't lose it); letting go
+// on that same tab without moving switches to it. Moving starts a drag instead.
+let press = null;
 function tabPress(e) {
-  if (e.button !== 0 || e.target.closest("[data-act]") || Seek.settings.doubleClickTabs) return;
+  if (e.button !== 0 || e.target.closest("[data-act]")) { press = null; return; }
   const row = e.target.closest("[data-id]");
-  if (row && Number(row.dataset.id) !== Seek.state.active) invoke("select_tab", { id: Number(row.dataset.id) });
+  press = row ? { id: Number(row.dataset.id), x: e.clientX, y: e.clientY } : null;
 }
+function tabRelease(e) {
+  const p = press;
+  press = null;
+  if (!p || e.button !== 0 || Seek.settings.doubleClickTabs) return;
+  const row = e.target.closest("[data-id]");
+  if (!row || Number(row.dataset.id) !== p.id) return;
+  if (Math.abs(e.clientX - p.x) > 4 || Math.abs(e.clientY - p.y) > 4) return;
+  if (p.id !== Seek.state.active) invoke("select_tab", { id: p.id });
+}
+document.addEventListener("dragstart", () => { press = null; }, true);
 for (const list of ["#tabs", "#pins", "#strip-tabs"]) {
   const l = $(list);
   l.addEventListener("click", tabClick);
   l.addEventListener("mousedown", tabPress);
+  l.addEventListener("mouseup", tabRelease);
   l.addEventListener("dblclick", (e) => {
     const row = e.target.closest("[data-id]");
     if (row && Seek.settings.doubleClickTabs && !e.target.closest("[data-act]")) invoke("select_tab", { id: Number(row.dataset.id) });
@@ -307,8 +332,12 @@ $("#open-settings").addEventListener("click", () => Seek.openPanel("settings"));
 $("#t-settings").addEventListener("click", () => Seek.openPanel("settings"));
 $("#add-space").addEventListener("click", () => invoke("add_space", { name: "", color: "" }));
 document.querySelectorAll("[data-win]").forEach((b) => b.addEventListener("click", () => invoke("window_action", { action: b.dataset.win })));
-document.querySelectorAll("[data-tauri-drag-region]").forEach((d) =>
-  d.addEventListener("dblclick", (e) => { if (e.target === d) invoke("window_action", { action: "maximize" }); }));
+// Every empty bit of Seek's own chrome moves the window (and a double-click
+// there maximizes: Tauri does that itself, so no handler of ours, or it would
+// toggle twice). Only the element itself counts, never the buttons in it.
+for (const sel of ["body", "#column", "#pins", "#tabs", ".foot", "#spaces", "#topbar", "#strip-tabs", "#t-spaces", "#t-prompts", "#fold-strip", ".top", ".top .nav", ".top .win"]) {
+  document.querySelectorAll(sel).forEach((d) => d.setAttribute("data-tauri-drag-region", ""));
+}
 
 // Folded column: the strip at the edge brings it out while the pointer is there.
 let peekTimer;
@@ -339,14 +368,20 @@ $("#column").addEventListener("mouseleave", () => {
 // ------------------------------------------------------------ drag and drop in the column
 (function dragTabs() {
   let dragId = null;
+  function endDrag() {
+    Seek.dragging = false;
+    if (Seek.pendingDraw) { Seek.pendingDraw = false; draw(); }
+  }
   function clearMarks() { document.querySelectorAll(".drop-before").forEach((x) => x.classList.remove("drop-before")); }
-  for (const list of ["#tabs", "#pins"]) {
+  for (const list of ["#tabs", "#pins", "#strip-tabs"]) {
     const l = $(list);
     l.addEventListener("dragstart", (e) => {
       const row = e.target.closest("[data-id]");
       if (!row) return;
       dragId = Number(row.dataset.id);
+      Seek.dragging = true;
       e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", row.title.split("\n")[1] || "");
     });
     l.addEventListener("dragover", (e) => {
       if (dragId == null) return;
@@ -363,10 +398,18 @@ $("#column").addEventListener("mouseleave", () => {
       invoke("move_tab", { id: dragId, before: row ? Number(row.dataset.id) : null, pinned: list === "#pins" });
       dragId = null;
     });
-    l.addEventListener("dragend", () => { dragId = null; clearMarks(); });
+    l.addEventListener("dragend", (e) => {
+      // Dropped outside Seek's window: the tab gets a window of its own.
+      const outside = e.screenX < window.screenX || e.screenX > window.screenX + window.outerWidth
+        || e.screenY < window.screenY || e.screenY > window.screenY + window.outerHeight;
+      if (dragId != null && outside) invoke("detach_tab", { id: dragId, x: e.screenX, y: e.screenY });
+      dragId = null;
+      clearMarks();
+      endDrag();
+    });
   }
   // Rows are draggable once drawn.
-  new MutationObserver(() => document.querySelectorAll("#tabs .row, #pins .pin").forEach((r) => (r.draggable = true)))
+  new MutationObserver(() => document.querySelectorAll("#tabs .row, #pins .pin, #strip-tabs .row, #strip-tabs .pin").forEach((r) => (r.draggable = true)))
     .observe(document.body, { childList: true, subtree: true });
   // Dropping on the pins area when it's empty pins the tab.
   $("#column").addEventListener("dragover", (e) => { if (dragId != null) e.preventDefault(); });
@@ -375,6 +418,17 @@ $("#column").addEventListener("mouseleave", () => {
     if (dragId != null) invoke("move_tab", { id: dragId, before: null, pinned: true });
     dragId = null;
   });
+  // Onto a space's dot: the tab moves to that space.
+  for (const s of ["#spaces", "#t-spaces"]) {
+    $(s).addEventListener("dragover", (e) => { if (dragId != null && e.target.closest("[data-space]")) e.preventDefault(); });
+    $(s).addEventListener("drop", (e) => {
+      const d = e.target.closest("[data-space]");
+      if (!d || dragId == null) return;
+      e.preventDefault();
+      invoke("move_to_space", { id: dragId, space: Number(d.dataset.space) });
+      dragId = null;
+    });
+  }
 })();
 
 // ------------------------------------------------------------ menus
@@ -422,6 +476,9 @@ function tabMenu(id, x, y) {
   const items = [
     { label: t.pinned ? "Unpin" : "Pin", icon: "pin", run: () => invoke("toggle_pin", { id }) },
     { label: "Duplicate", icon: "copy", key: "Ctrl+Shift+D", run: () => invoke("duplicate_tab", { id }) },
+    t.detached
+      ? { label: "Move back into this window", icon: "pip", run: () => invoke("attach_tab", { id }) }
+      : { label: "Move to new window", icon: "pip", run: () => invoke("detach_tab", { id, x: null, y: null }).catch((e) => toast(String(e))) },
     { label: "Copy link", icon: "copy", run: () => { navigator.clipboard.writeText(t.url); toast("Link copied"); } },
     { label: t.bookmarked ? "Remove bookmark" : "Bookmark", icon: "star", run: () => invoke("toggle_bookmark", { url: t.url, title: t.title }) },
     "-",

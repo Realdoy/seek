@@ -404,6 +404,14 @@ fn hide_front<R: Runtime>(app: &AppHandle<R>) {
 
 /// Brings a tab to the front (and its split partner), making webviews as needed.
 pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    // A tab in its own window: bring that window forward instead.
+    if let Some(label) = with(app, |b| b.get(id).and_then(|t| t.window.clone())) {
+        if let Some(w) = app.get_window(&label) {
+            let _ = w.unminimize();
+            let _ = w.set_focus();
+        }
+        return;
+    }
     let Some((space, already)) = with(app, |b| b.get(id).map(|t| (t.space, b.active == Some(id)))) else { return };
     let same_pair = with(app, |b| {
         b.active.map_or(false, |a| b.partner(a).map_or(false, |(x, y, _)| x == id || y == id))
@@ -495,7 +503,7 @@ fn popup_window<R: Runtime>(app: &AppHandle<R>, url: tauri::Url, features: tauri
         .window_features(features)
         .title(url.host_str().unwrap_or("Sign in"))
         .incognito(private)
-        .browser_extensions_enabled(true)
+        .browser_extensions_enabled(crate::extensions::enabled())
         .initialization_script(webview2::FILL_JS)
         .on_document_title_changed(|w, title| {
             let _ = w.set_title(&title);
@@ -535,7 +543,7 @@ fn make_webview<R: Runtime>(
         // late for it), so passwords and cards work on a tab's first page too.
         .initialization_script(webview2::FILL_JS)
         .initialization_script(webview2::MEDIA_JS)
-        .browser_extensions_enabled(true)
+        .browser_extensions_enabled(crate::extensions::enabled())
         .on_document_title_changed(move |_wv, title| {
             let url = with(&on_title, |b| {
                 b.get_mut(id).map(|t| {
@@ -545,6 +553,12 @@ fn make_webview<R: Runtime>(
             });
             if let Some((url, false)) = url {
                 crate::history::retitle(&url, &title);
+            }
+            // A tab in its own window: that window's title follows the page.
+            if let Some(label) = with(&on_title, |b| b.get(id).and_then(|t| t.window.clone())) {
+                if let Some(w) = on_title.get_window(&label) {
+                    let _ = w.set_title(&format!("{title} - Seek"));
+                }
             }
             changed(&on_title);
         })
@@ -631,7 +645,102 @@ pub fn navigate<R: Runtime>(app: &AppHandle<R>, input: &str) {
     }
 }
 
+/// "Move to new window" / dragging a tab out: the tab's page moves, as it is
+/// (no reload), into a window of its own. Closing that window brings the
+/// tab back into Seek's column.
+pub fn detach<R: Runtime>(app: &AppHandle<R>, id: u64, at: Option<(f64, f64)>) -> Result<(), String> {
+    let Some((title, has_view, private)) = with(app, |b| b.get(id).map(|t| (t.title.clone(), t.state.has_webview(), t.private))) else {
+        return Err("No such tab.".into());
+    };
+    if with(app, |b| b.get(id).map_or(false, |t| t.window.is_some())) {
+        return Ok(());
+    }
+    if !has_view {
+        select(app, id); // makes its page first
+    }
+    let wv = app.get_webview(&tab::label(id)).ok_or("The tab has no page yet.")?;
+    let label = format!("tabwin-{id}");
+    let main = app.get_window("main").ok_or("no window")?;
+    let scale = main.scale_factor().unwrap_or(1.0);
+    let size = main.inner_size().map(|s| s.to_logical::<f64>(scale)).unwrap_or(LogicalSize::new(1100.0, 760.0));
+    let mut b = tauri::window::WindowBuilder::new(app, &label)
+        .title(format!("{} - Seek", if title.is_empty() { "Seek" } else { &title }))
+        .inner_size((size.width - 120.0).max(700.0), (size.height - 60.0).max(500.0));
+    b = match at {
+        Some((x, y)) => b.position((x / scale - 80.0).max(0.0), (y / scale - 20.0).max(0.0)),
+        None => b.center(),
+    };
+    let win = b.build().map_err(|e| e.to_string())?;
+    // The main window shows another tab in its place.
+    let next = with(app, |b| {
+        let t = b.get_mut(id)?;
+        t.window = Some(label.clone());
+        t.state = State::Awake;
+        t.hidden_since = None;
+        let space = t.space;
+        for s in b.spaces.iter_mut() {
+            if s.split.map_or(false, |(x, y, _)| x == id || y == id) {
+                s.split = None;
+            }
+        }
+        if b.active != Some(id) {
+            return None;
+        }
+        b.active = None;
+        b.tabs.iter().find(|t| t.space == space && t.id != id && t.window.is_none()).map(|t| t.id)
+    });
+    wv.reparent(&win).map_err(|e| e.to_string())?;
+    let inner = win.inner_size().map(|s| s.to_logical::<f64>(win.scale_factor().unwrap_or(1.0))).unwrap_or(LogicalSize::new(1000.0, 700.0));
+    let _ = wv.set_position(LogicalPosition::new(0.0, 0.0));
+    let _ = wv.set_size(LogicalSize::new(inner.width, inner.height));
+    let _ = wv.set_auto_resize(true);
+    let _ = wv.show();
+    webview2::wake(&wv);
+    let _ = win.set_focus();
+    let _ = private;
+    let app_close = app.clone();
+    win.on_window_event(move |e| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = e {
+            // Keep the window until the page is safely back in Seek's column.
+            api.prevent_close();
+            let app = app_close.clone();
+            tauri::async_runtime::spawn(async move { attach(&app, id) });
+        }
+    });
+    match next {
+        Some(n) => select(app, n),
+        None => {
+            layout(app);
+            changed(app);
+        }
+    }
+    Ok(())
+}
+
+/// Brings a tab from its own window back into Seek's column, in front.
+pub fn attach<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    let Some(label) = with(app, |b| b.get_mut(id).and_then(|t| t.window.take())) else { return };
+    if let (Some(wv), Some(main)) = (app.get_webview(&tab::label(id)), app.get_window("main")) {
+        let _ = wv.set_auto_resize(false);
+        let _ = wv.reparent(&main);
+        let _ = wv.hide();
+        with(app, |b| {
+            if let Some(t) = b.get_mut(id) {
+                t.state = State::Hidden;
+                t.hidden_since = Some(Instant::now());
+            }
+        });
+    }
+    if let Some(w) = app.get_window(&label) {
+        let _ = w.destroy();
+    }
+    select(app, id);
+}
+
 pub fn close<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    // A tab in its own window: that window goes too (after the tab is gone,
+    // so closing it doesn't bring the tab back).
+    let own_window = with(app, |b| b.get(id).and_then(|t| t.window.clone()));
     let next = with(app, |b| {
         let Some(i) = b.tabs.iter().position(|t| t.id == id) else { return None };
         let t = b.tabs.remove(i);
@@ -659,6 +768,9 @@ pub fn close<R: Runtime>(app: &AppHandle<R>, id: u64) {
     });
     if let Some(wv) = app.get_webview(&tab::label(id)) {
         let _ = wv.close();
+    }
+    if let Some(w) = own_window.and_then(|l| app.get_window(&l)) {
+        let _ = w.destroy();
     }
     match next {
         Some(n) => select(app, n),
