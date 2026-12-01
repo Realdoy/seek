@@ -65,7 +65,8 @@ const paintIcons = (root = document) => $$("i[data-i]", root).forEach(el => el.o
 
 // ---- everything else ----
 const ALL = [
-  ["command", "Command bar", "Search, tabs, history and every action. Ctrl T"],
+  ["window", "Tabs in their own window", "Move a tab out into a window of its own"],
+  ["music", "Spotify control", "Play, pause and skip the Spotify app from Now playing"],
   ["search", "Find a tab", "Jump to any open tab by name. Ctrl K"],
   ["mouse", "Middle-click closes", "Click a tab with the wheel and it's gone"],
   ["pin", "Pinned sites", "Your favourites as tiles above the tabs"],
@@ -117,7 +118,7 @@ const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting
   { rootMargin: "0px 0px -8% 0px" });
 $$(".rv").forEach(el => io.observe(el));
 
-const nav = $(".nav"), win = $(".win.big");
+const nav = $(".nav"), win = $(".shot-img");
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let ticking = false;
 function onScroll() {
@@ -147,20 +148,19 @@ $$(".picker button").forEach(b => b.addEventListener("click", () => {
   $$(".pv").forEach(v => v.classList.toggle("on", v.dataset.p === b.dataset.p));
 }));
 
-// ---- make it yours ----
-const demo = $("#demo");
+// ---- make it yours: real screenshots ----
+const looks = $("#looks");
 $$(".chipset").forEach(set => set.addEventListener("click", ev => {
   const b = ev.target.closest("button"); if (!b) return;
   $$("button", set).forEach(x => x.classList.toggle("on", x === b));
-  const k = set.dataset.k, v = b.dataset.v;
-  if (k === "accent") { demo.style.setProperty("--acc", v); $("#yours .panel").style.setProperty("--acc", v); }
-  else demo.dataset[k] = v;
-  if (k === "theme") {
-    const panel = $("#yourspanel");
-    panel.classList.remove("art-dawn", "art-night", "art-sea");
-    panel.classList.add({ light: "art-dawn", dark: "art-night", glass: "art-sea" }[v]);
-  }
+  looks.dataset[set.dataset.k] = b.dataset.v;
+  const key = looks.dataset.theme + "-" + looks.dataset.layout;
+  $$("img", looks).forEach(i => i.classList.toggle("on", i.dataset.l === key));
+  const panel = $("#yourspanel");
+  panel.classList.toggle("art-dawn", looks.dataset.theme === "light");
+  panel.classList.toggle("art-night", looks.dataset.theme === "dark");
 }));
+$("img[data-l=light-side]", looks).classList.add("on");
 
 // ---- download button + releases ----
 if (!/Windows/i.test(navigator.userAgent)) $$(".fine").forEach(f => f.insertAdjacentHTML("beforeend", " · Made for Windows PCs"));
@@ -228,7 +228,7 @@ function render(data) {
 
   const hints = {
     disk_mb: "After installing. Seek also uses the WebView2 that's part of Windows.",
-    startup_ms: "From click to the first window. Chrome starts fastest here; we're working on Seek's start.",
+    startup_ms: "Launch to first window, measured on Seek 1.0 (a rough measure). Chrome starts fastest here.",
   };
   const charts = keys.map(k => {
     const [title, hint, unit] = METRICS[k];

@@ -32,7 +32,7 @@
 
 <!-- hero -->
 <section class="hero">
-  <a class="news rv" href="#rest"><span>New</span>Seek 1.0: one thing plays at a time<i data-i="arrow"></i></a>
+  <a class="news rv" href="#rest"><span>New</span>Seek 1.1: a calmer look, tabs in their own window<i data-i="arrow"></i></a>
   <h1 class="rv">A quiet browser for Windows, made to stay out of the way.</h1>
   <p class="rv">Seek uses the engine that already comes with Windows, so it's a <span class="js-size">3 MB</span> download. It blocks ads on its own, and it's free and open source.</p>
   <div class="ctas rv">
@@ -42,32 +42,7 @@
   <p class="fine rv"><span class="js-version">Latest version</span> · <span class="js-size">3 MB</span> · Windows 10 and 11</p>
 
   <div class="stage art art-dawn rv" id="stage">
-    <div class="win big">
-      <aside class="col">
-        <div class="bar-top"><i data-i="back"></i><i data-i="fwd"></i><i data-i="reload"></i><span class="sp"></span><i data-i="min"></i><i data-i="max"></i><i data-i="close"></i></div>
-        <div class="addr"><i data-i="search"></i>fieldnotes.example/slow-software</div>
-        <p class="space-name">Personal</p>
-        <div class="tab on"><s>F</s>Slow software, a field guide<i data-i="close" class="x"></i></div>
-        <div class="tab"><s>G</s>seek · Pull requests</div>
-        <div class="tab"><s>W</s>Bauhaus · Wikipedia</div>
-        <div class="tab"><s>M</s>Maps</div>
-        <div class="tab"><s>R</s>Recipes for Sunday</div>
-        <div class="tab zz"><s>N</s>News<em>asleep</em></div>
-        <div class="tab add"><i data-i="plus"></i>New Tab</div>
-        <div class="np"><span class="cover"></span><span class="np-t"><b>Weekend</b>Music · playing</span><i data-i="pause"></i></div>
-        <div class="foot"><i data-i="gear"></i><i data-i="asterisk"></i><i data-i="note"></i><i data-i="puzzle"></i><span class="sdot"></span><span class="sp"></span><i data-i="plus"></i></div>
-      </aside>
-      <div class="page">
-        <div class="site">
-          <div class="site-nav"><b>Field Notes</b><span>Essays</span><span>Tools</span><span>About</span></div>
-          <p class="site-k">Essay · 8 min</p>
-          <h2 class="site-h">Slow software,<br>a field guide</h2>
-          <p class="site-p">The best tools disappear while you use them. They open quickly, stay out of the way, and never ask for your attention twice.</p>
-          <div class="site-img"></div>
-          <div class="ln"><i></i><i></i><i style="width:70%"></i></div>
-        </div>
-      </div>
-    </div>
+    <img class="shot-img" src="shots/light-side.webp" width="1424" height="891" alt="Seek on Windows: a light column of tabs on the left with Wikipedia open on the right">
   </div>
 </section>
 
@@ -88,7 +63,7 @@
     <figure class="card rv">
       <div class="panel art art-field">
         <span class="tag"><i data-i="split"></i>Split view</span>
-        <div class="win sm split"><div class="pane"><p class="ser">The article</p><div class="ln"><i></i><i></i><i></i></div></div><span class="grip"></span><div class="pane"><p class="ser">Notes</p><div class="ln"><i></i><i style="width:50%"></i></div></div></div>
+        <div class="crop"><img src="shots/light-split.webp" alt="Split view in Seek: Wikipedia and GitHub side by side" loading="lazy"></div>
       </div>
       <figcaption><b>Two pages side by side,</b> right-click any tab.</figcaption>
     </figure>
@@ -125,6 +100,12 @@
       <figcaption><b>No ads, no trackers,</b> from the very first page.</figcaption>
     </figure>
   </div>
+
+  <figure class="card wide-card rv">
+    <div class="panel art art-sea"><span class="tag"><i data-i="command"></i>Command bar</span>
+      <div class="crop wide"><img src="shots/light-command-bar.webp" alt="Seek's command bar with shortcuts, recent pages and actions" loading="lazy"></div></div>
+    <figcaption><b>One bar for everything:</b> search, open tabs, history and every action. <kbd>Ctrl</kbd><kbd>T</kbd></figcaption>
+  </figure>
 </section>
 
 <!-- rest of the day -->
@@ -198,28 +179,22 @@
 <!-- make it yours -->
 <section id="yours" class="sec">
   <p class="eyebrow rv">Make it yours</p>
-  <h2 class="rv">Light, dark, or see-through.</h2>
-  <p class="lead rv">Pick a look in the welcome tour, change it any time. Try it here.</p>
+  <h2 class="rv">Light or dark, side or top.</h2>
+  <p class="lead rv">Pick a look in the welcome tour and change it any time. These are real screenshots: try them.</p>
   <div class="yours rv">
     <div class="chips" id="chips">
-      <div class="chipset" data-k="theme"><button class="on" data-v="light">Light</button><button data-v="dark">Dark</button><button data-v="glass">Glass</button></div>
+      <div class="chipset" data-k="theme"><button class="on" data-v="light">Light</button><button data-v="dark">Dark</button></div>
       <div class="chipset" data-k="layout"><button class="on" data-v="side">Tabs on the side</button><button data-v="top">Tabs on top</button></div>
-      <div class="chipset swatches" data-k="accent"><button class="on" data-v="#4c6ef5" style="--c:#4c6ef5" aria-label="Blue"></button><button data-v="#e8590c" style="--c:#e8590c" aria-label="Orange"></button><button data-v="#2f9e44" style="--c:#2f9e44" aria-label="Green"></button><button data-v="#ae3ec9" style="--c:#ae3ec9" aria-label="Purple"></button><button data-v="#111111" style="--c:#111" aria-label="Black"></button></div>
     </div>
     <div class="panel art art-dawn tall" id="yourspanel">
-      <div class="win md demo" id="demo" data-theme="light" data-layout="side">
-        <aside class="col">
-          <div class="bar-top"><i data-i="back"></i><i data-i="fwd"></i><i data-i="reload"></i><span class="sp"></span><i data-i="min"></i><i data-i="max"></i><i data-i="close"></i></div>
-          <div class="addr"><i data-i="search"></i>Search or enter address</div>
-          <p class="space-name">Personal</p>
-          <div class="tab on"><s>F</s>Field Notes</div><div class="tab"><s>G</s>Pull requests</div><div class="tab"><s>W</s>Wikipedia</div>
-          <div class="tab add"><i data-i="plus"></i>New Tab</div>
-          <div class="foot"><i data-i="gear"></i><i data-i="asterisk"></i><i data-i="note"></i><i data-i="puzzle"></i><span class="sdot"></span><span class="sp"></span><i data-i="plus"></i></div>
-        </aside>
-        <div class="page ntp"><img src="logo.png" alt="" width="34" height="34"><p class="clock">9:41</p><div class="ntp-search">Search or enter address</div>
-          <div class="ntp-tiles"><span><b>W</b>Wiki</span><span><b>G</b>GitHub</span><span><b>M</b>Maps</span><span><b>Y</b>YouTube</span><span><b>+</b>Add</span></div></div>
+      <div class="looks" id="looks" data-theme="light" data-layout="side">
+        <img data-l="light-side" src="shots/light-side.webp" alt="Seek in light mode with tabs on the side" loading="lazy">
+        <img data-l="dark-side" src="shots/dark-side.webp" alt="Seek in dark mode with tabs on the side" loading="lazy">
+        <img data-l="light-top" src="shots/light-top.webp" alt="Seek in light mode with tabs on top" loading="lazy">
+        <img data-l="dark-top" src="shots/dark-top.webp" alt="Seek in dark mode with tabs on top" loading="lazy">
       </div>
     </div>
+    <p class="note">Also: glass (frosted or subtle), any accent colour per space, compact or roomy, round or square corners, and your own fonts.</p>
   </div>
 </section>
 
@@ -268,7 +243,7 @@
 
 <!-- end -->
 <section class="end">
-  <img class="rv" src="logo.png" alt="" width="72" height="72">
+  <div class="panel art art-rose welcome rv"><div class="crop wide"><img src="shots/light-welcome.webp" alt="Seek's welcome tour" loading="lazy"></div></div>
   <h2 class="rv">Give it a day.</h2>
   <p class="lead rv">Bring your bookmarks over in the welcome tour. If you miss your old browser, it's one click away.</p>
   <div class="ctas rv"><a class="btn btn-ink dl" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="windows"></i>Download for Windows</a></div>

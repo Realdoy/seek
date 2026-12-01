@@ -329,3 +329,19 @@ footer .brand { color: var(--ink); font-size: 13.5px; } footer a:hover { color: 
 .head span { color: rgba(255,255,255,.65); font-size: 13.5px; }
 .cav { margin: 18px 0 16px; padding-left: 18px; color: var(--grey); font-size: 12.5px; line-height: 1.6; max-width: 760px; }
 @media (max-width: 640px) { .heads { grid-template-columns: 1fr; } }
+
+/* real screenshots */
+.shot-img { display: block; width: 100%; height: auto; border-radius: 12px 12px 0 0; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 30px 80px -30px rgba(0,0,0,.45); transform-origin: 50% 0; will-change: transform; position: relative; z-index: 1; }
+.crop { width: 84%; aspect-ratio: 16 / 10.5; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 24px 60px -24px rgba(0,0,0,.4); background: #fff; }
+.crop img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: left top; }
+.crop.wide { width: 78%; aspect-ratio: 1424 / 891; }
+.crop.wide img { object-position: center; }
+.wide-card { margin-top: 36px; } .wide-card .panel { aspect-ratio: 2.3; }
+.looks { position: relative; width: 82%; aspect-ratio: 1424 / 891; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 30px 70px -28px rgba(0,0,0,.45); }
+.looks img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s var(--ease); }
+.looks img.on { opacity: 1; }
+#yourspanel { padding: 56px 0; }
+.end .welcome { max-width: 980px; margin: 0 auto 56px; aspect-ratio: 2; }
+.end .welcome .crop { width: 70%; }
+@media (max-width: 640px) { .wide-card .panel { aspect-ratio: 1.3; } .crop.wide, .looks { width: 92%; } .end .welcome { aspect-ratio: 1.3; } .end .welcome .crop { width: 90%; } #yourspanel { padding: 28px 0; } }
+.wide-card .crop.wide { width: auto; height: 86%; max-width: 92%; }
