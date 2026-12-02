@@ -58,6 +58,8 @@ pub struct Tab {
     pub crashed: bool,
     /// The page's language as it says itself (<html lang>), for Translate.
     pub lang: String,
+    /// The tab whose link opened this one (keeps link tabs in order).
+    pub opener: Option<u64>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
@@ -94,6 +96,7 @@ impl Tab {
             zoom: 0.0,
             crashed: false,
             lang: String::new(),
+            opener: None,
         }
     }
 }

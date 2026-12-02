@@ -40,6 +40,7 @@ pub struct Settings {
     pub sync_folder: String,  // folder for seek-sync.json (OneDrive...), empty = no sync
     pub sync_history: bool,   // also sync history
     pub island_autohide: bool, // Island layout: the dock tucks away when not used
+    pub switch_to_link_tabs: bool, // a link opened in a new tab comes to the front
     pub restore_session: bool,
     pub page_zoom: f64,       // 50..200, percent, for every page
     pub clear_history_on_exit: bool,
@@ -105,6 +106,7 @@ impl Default for Settings {
             sync_folder: String::new(),
             sync_history: false,
             island_autohide: true,
+            switch_to_link_tabs: false,
             restore_session: true,
             page_zoom: 100.0,
             clear_history_on_exit: false,

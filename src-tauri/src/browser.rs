@@ -740,6 +740,38 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, url: String, background: bool, priva
     Some(id)
 }
 
+/// A link opened in a new tab (middle-click, Ctrl+click, "Open in new tab",
+/// target=_blank): it opens next to the tab it came from, after the ones that
+/// page opened before (so they stay in order), in the same group, and stays
+/// in the background unless Settings › Tabs says to switch to it.
+pub fn open_from_link<R: Runtime>(app: &AppHandle<R>, opener: u64, url: String, private: bool) -> Option<u64> {
+    if url.is_empty() {
+        return None;
+    }
+    let switch = crate::settings::get().switch_to_link_tabs;
+    let id = with(app, |b| {
+        let Some(src) = b.get(opener).cloned() else { return b.add(url.clone(), url, private) };
+        let id = b.new_id();
+        let mut tab = Tab::new(id, src.space, url.clone(), url);
+        tab.private = private || src.private;
+        tab.window = src.window.clone();
+        tab.group = src.group;
+        tab.opener = Some(opener);
+        let mut at = b.tabs.iter().position(|t| t.id == opener).map_or(b.tabs.len(), |i| i + 1);
+        while at < b.tabs.len() && b.tabs[at].opener == Some(opener) {
+            at += 1;
+        }
+        b.tabs.insert(at, tab);
+        id
+    });
+    if switch {
+        select(app, id);
+    } else {
+        changed(app);
+    }
+    Some(id)
+}
+
 fn hide_front<R: Runtime>(app: &AppHandle<R>) {
     let ids: Vec<u64> = with(app, |b| {
         let Some(a) = b.active else { return vec![] };
@@ -1005,7 +1037,7 @@ fn make_webview<R: Runtime>(
                 }
             }
             tauri::async_runtime::spawn(async move {
-                open(&app, url.to_string(), false, private);
+                open_from_link(&app, id, url.to_string(), private);
             });
             NewWindowResponse::Deny
         });

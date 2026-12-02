@@ -230,6 +230,7 @@
             select("closeOldTabs", [["never", "Never"], ["12h", "After 12 hours"], ["24h", "After a day"], ["7d", "After a week"], ["30d", "After a month"]])),
           opt("New tabs open", "", seg("newTabPosition", [["next", "Next to the current tab"], ["end", "At the end"]])),
           opt("Double-click to switch tabs", "Off: one click switches. Middle-click (the mouse wheel) closes a tab.", toggle("doubleClickTabs")),
+          opt("Switch to new tabs opened from links", "Off: a link you open in a new tab (middle-click, Ctrl+click, a link that opens a new tab) waits in the background next to the page you're on. Tabs you open yourself (Ctrl+T) always come to the front.", toggle("switchToLinkTabs")),
           opt("Battery saver", "On battery: background tabs freeze after 30 s and sleep after 5 min, and Seek stops its animations.", toggle("batterySaver")),
           opt("Preview tabs on hover", "Rest the pointer on a tab in the column to see a picture of it and whether it's asleep.", toggle("tabPreviews")),
           opt("Reopen last session's tabs", "Restored tabs cost nothing until you click them.", toggle("restoreSession")),
@@ -511,14 +512,139 @@
     if (name === "history") return history();
     if (name === "bookmarks") return section === "reading" ? readingList() : bookmarks();
     const { p, body } = frame(SECTIONS, pick);
+    let current = section || "look";
     async function pick(key) {
+      current = key;
       p.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.key === key));
       body.replaceChildren();
       body.scrollTop = 0;
       await draw[key](body, arg);
     }
-    pick(section || "look");
+    settingsSearch(p, body, pick, () => current);
+    pick(current);
   };
+
+  // ---- search in Settings: one box above the sections finds any setting
+  // by its name, its help text or a few extra words ("dark" finds Theme and
+  // Dark pages), across every section.
+  const KEYWORDS = {
+    look: "appearance theme dark light colour color accent glass mica acrylic font corners rounded square density compact new tab background wallpaper picture",
+    layout: "column sidebar side top tabs island dock fold width right",
+    tabs: "sleep memory ram freeze suspend battery close old tabs new tab position preview hover double click switch links background restore session",
+    browsing: "default browser search engine google duckduckgo bing https zoom dark pages history clear",
+    newtab: "new tab shortcuts tiles speed dial",
+    passwords: "password passwords login logins sign in save fill autofill import csv",
+    cards: "card cards credit payment pay autofill",
+    claude: "claude ai assistant control plugin mcp",
+    music: "music spotify apple youtube pause now playing",
+    extensions: "extensions add-ons addons chrome web store ublock bitwarden",
+    downloads: "downloads download files save folder ask where",
+    privacy: "privacy ad blocker ads trackers block filter lists",
+    sites: "sites site permissions camera microphone location notifications hidden css zoom dark",
+    import: "import chrome edge brave firefox bookmarks history",
+    sync: "sync onedrive dropbox other pc passphrase backup",
+    keys: "shortcuts keyboard keys hotkeys",
+    about: "about version update updates check welcome tour",
+  };
+  // Extra words for single rows (the section words above only find the section).
+  const ROW_KEYS = {
+    "Theme": "dark light mode night appearance", "Colour": "color accent", "Glass": "transparent blur mica acrylic",
+    "Density": "compact small screen", "Dark pages": "night mode invert", "Search engine": "google duckduckgo bing",
+    "Page zoom": "size bigger smaller", "Sleep": "memory ram freeze", "Battery saver": "laptop power",
+    "Block ads and trackers": "adblock ublock", "Tabs": "layout column top island", "Always dark": "night",
+  };
+  let searchIndex = null;
+  async function buildIndex() {
+    const out = [];
+    for (const [key, sec] of Object.entries(SECTIONS)) {
+      out.push({ key, title: sec.t, help: "", section: sec.t, words: `${sec.t} ${KEYWORDS[key] || ""}`, isSection: true });
+      const box = el("div");
+      try { await draw[key](box); } catch (e) { continue; }
+      for (const row of box.querySelectorAll(".opt")) {
+        const title = (row.querySelector(".l > span") || {}).textContent || "";
+        if (!title.trim()) continue;
+        const help = (row.querySelector(".l > small") || {}).textContent || "";
+        out.push({ key, title, help, section: sec.t, words: ROW_KEYS[title] || "" });
+      }
+    }
+    return out;
+  }
+  function settingsSearch(p, body, pick, current) {
+    const nav = p.querySelector("nav");
+    if (!nav) return;
+    const box = el("input", "text-in nav-search");
+    box.placeholder = "Search settings";
+    box.spellcheck = false;
+    nav.insertBefore(box, nav.children[1]);
+    const mark = (text, words) => {
+      let h = esc(text);
+      for (const w of words) if (w.length > 1) h = h.replace(new RegExp(`(${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "ig"), "<mark>$1</mark>");
+      return h;
+    };
+    let shown = [], sel = 0;
+    async function run() {
+      const q = box.value.trim().toLowerCase();
+      if (!q) { pick(current()); return; }
+      if (!searchIndex) searchIndex = await buildIndex();
+      const words = q.split(/\s+/);
+      shown = searchIndex.filter((it) => {
+        const hay = `${it.title} ${it.help} ${it.words}`.toLowerCase();
+        return words.every((w) => hay.includes(w));
+      });
+      // Rows whose own name matches first.
+      shown.sort((a, b) => (words.some((w) => b.title.toLowerCase().includes(w)) - words.some((w) => a.title.toLowerCase().includes(w))));
+      sel = 0;
+      p.querySelectorAll("nav button").forEach((b) => b.classList.remove("on"));
+      body.replaceChildren();
+      body.append(head("Search", shown.length ? `${shown.length} found for "${box.value.trim()}"` : `Nothing found for "${box.value.trim()}".`));
+      const bySec = new Map();
+      for (const it of shown) { if (!bySec.has(it.section)) bySec.set(it.section, []); bySec.get(it.section).push(it); }
+      let n = 0;
+      for (const [sec, items] of bySec) {
+        const g = el("div", "group search-group");
+        g.append(el("h4", "", esc(sec)));
+        for (const it of items) {
+          const r = el("button", "opt search-hit" + (n === sel ? " sel" : ""), `<div class="l"><span>${mark(it.isSection ? `Open ${it.title}` : it.title, words)}</span>${it.help ? `<small>${mark(it.help, words)}</small>` : ""}</div>${icon("forward", 14)}`);
+          r.dataset.n = n++;
+          r.addEventListener("click", () => go(it));
+          g.append(r);
+        }
+        body.append(g);
+      }
+    }
+    async function go(it) {
+      box.value = "";
+      await pick(it.key);
+      if (it.isSection) return;
+      const row = [...body.querySelectorAll(".opt")].find((r) => ((r.querySelector(".l > span") || {}).textContent || "") === it.title);
+      if (row) {
+        row.scrollIntoView({ block: "center" });
+        row.classList.add("flash");
+        setTimeout(() => row.classList.remove("flash"), 1600);
+      }
+    }
+    let t = 0;
+    box.addEventListener("input", () => { clearTimeout(t); t = setTimeout(run, 80); });
+    box.addEventListener("keydown", (e) => {
+      const hits = body.querySelectorAll(".search-hit");
+      if (e.key === "Escape") {
+        if (box.value) { e.preventDefault(); e.stopPropagation(); box.value = ""; pick(current()); }
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        if (!hits.length) return;
+        e.preventDefault();
+        sel = Math.max(0, Math.min(hits.length - 1, sel + (e.key === "ArrowDown" ? 1 : -1)));
+        hits.forEach((h, i) => h.classList.toggle("sel", i === sel));
+        hits[sel].scrollIntoView({ block: "nearest" });
+      } else if (e.key === "Enter" && shown[sel]) { e.preventDefault(); go(shown[sel]); }
+    });
+    // Ctrl+F, or just start typing anywhere that isn't a field, searches.
+    document.addEventListener("keydown", (e) => {
+      if (!document.body.contains(box)) return;
+      const typing = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
+      if (e.ctrlKey && e.key.toLowerCase() === "f") { e.preventDefault(); box.focus(); box.select(); return; }
+      if (!typing && !e.ctrlKey && !e.altKey && !e.metaKey && e.key.length === 1 && e.key !== " ") box.focus();
+    });
+  }
 
   function ago(t) {
     const d = new Date(t * 1000);
