@@ -68,3 +68,4 @@ _Last updated: 2026-12-01 (1.2.0)_
 - Spaces, split view, reader, PiP, element hiding, per-site CSS.
 
 - Website refreshed for Seek 1.4 (2026-12-01): Island chip and screenshots in "Make it yours", a Tab groups card, 12 new items in the feature list, the 1.4 news pill. Island/groups shots are 1280x820 and are shown with object-fit: cover.
+- Website benchmark (2026-12-02): site/results.json now holds the 3-run test of 2026-12-01 (Seek 1.3.0, Chrome, Brave, Firefox, Opera); numa approved showing Opera. Chrome's run 1 is left out (pages never loaded), so Chrome = median of runs 2-3. The raw output is on numa's PC in "C:\Users\numah\seek browser\bench-2026-12-01\". bench/ in git still holds the older reviewed run. Uninstalling Opera/Brave/Firefox was blocked by the PC's auto-mode; numa was asked to do it by hand (keep Chrome).

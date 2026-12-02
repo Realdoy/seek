@@ -206,7 +206,7 @@ const METRICS = {
   cpu_idle_10tabs_pct:      ["CPU while idle", "Ten sites open, nobody touching the PC.", "pct"],
   startup_ms:               ["Time to start", "From click to a usable window.", "ms"],
 };
-const ORDER = ["Seek", "Chrome", "Edge", "Brave", "Firefox"];
+const ORDER = ["Seek", "Chrome", "Edge", "Brave", "Opera", "Firefox"];
 const num = v => typeof v === "number" ? v : (v && typeof v === "object" ? ["median", "mean", "avg", "value"].map(k => v[k]).find(x => typeof x === "number") ?? null : null);
 function fmtv(v, u) {
   if (u === "mb") return (v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString("en-US")) + " MB";
@@ -240,7 +240,7 @@ function render(data) {
 
   const hints = {
     disk_mb: "After installing. Seek also uses the WebView2 that's part of Windows.",
-    startup_ms: "Launch to first window, measured on Seek 1.0 (a rough measure). Chrome starts fastest here.",
+    startup_ms: "Launch to first window (a rough measure). Chrome, Brave and Opera start a little faster than Seek here.",
   };
   const charts = keys.map(k => {
     const [title, hint, unit] = METRICS[k];
@@ -258,15 +258,16 @@ function render(data) {
   const missing = ORDER.filter(n => !by[n]);
   const caveats = [
     `${esc(data.measured || "")} on ${esc(data.machine || "a Windows PC")}. ${esc(versions)}. Medians of ${esc(String(seek?.runs || 3))} runs, each with a fresh profile and no extensions, the same ten popular sites.`,
-    "Seek and Brave block ads by default, Chrome and Firefox don't, which lowers memory on ad-heavy sites.",
+    "Seek and Brave block ads by default, the others don't, which lowers memory on ad-heavy sites.",
     `Seek's size doesn't include the WebView2 engine that Windows already has${seek && num(seek.webview2_runtime_mb) ? ` (${fmtv(num(seek.webview2_runtime_mb), "mb")})` : ""}.`,
     "Every browser kept its own memory saver at the default; Seek puts hidden tabs to sleep after a few minutes.",
-    "The PC was in normal use, and a background program kept 3 to 4 of its 20 cores busy for every browser.",
+    "The PC was in normal use, so numbers can wobble a little.",
+    by.Chrome && by.Chrome.runs === 2 ? "One of Chrome's three runs is left out because its pages never loaded, so Chrome's numbers come from the other two." : "",
     "Firefox is the Microsoft Store version, and a brand-new Firefox profile does extra work on first start.",
     missing.length ? `${missing.join(" and ")} ${missing.length > 1 ? "weren't" : "wasn't"} installed on the test PC, so ${missing.length > 1 ? "they aren't" : "it isn't"} shown.` : "",
   ].filter(Boolean);
   $("#bench-note").innerHTML = `<ul class="cav">${caveats.map(c => `<li>${c}</li>`).join("")}</ul>
-    <a class="btn btn-soft btn-sm" href="https://github.com/${REPO}/blob/main/bench/RESULTS.md">Full results and method</a>`;
+    <a class="btn btn-soft btn-sm" href="results.json">Every run, in full</a>`;
 }
 fetch("results.json", { cache: "no-cache" })
   .then(r => r.ok ? r.json() : Promise.reject())
