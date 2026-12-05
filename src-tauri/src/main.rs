@@ -141,6 +141,7 @@ fn main() {
             commands::focus_page,
             commands::peek,
             commands::suggest,
+            commands::complete,
             commands::switch_space,
             commands::add_space,
             commands::edit_space,

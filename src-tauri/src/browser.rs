@@ -782,8 +782,10 @@ fn hide_front<R: Runtime>(app: &AppHandle<R>) {
     });
     for id in ids {
         if let Some(wv) = app.get_webview(&tab::label(id)) {
+            // Just hidden: memory stays as it is for now, so going back to it
+            // within a minute is instant (YouTube used to come back slowly).
+            // Lifecycle lowers it when it freezes the tab.
             let _ = wv.hide();
-            webview2::lower(&wv);
         }
         with(app, |b| {
             if let Some(t) = b.get_mut(id) {
@@ -884,7 +886,11 @@ pub fn picture_soon<R: Runtime>(app: &AppHandle<R>, id: u64, ms: u64) {
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(ms));
-        let visible = with(&app, |b| b.on_screen(id) && !b.state_of(b.get(id).map_or(MAIN, |t| t.win())).map_or(true, |w| w.covered));
+        let visible = with(&app, |b| {
+            b.on_screen(id)
+                && !b.get(id).map_or(true, |t| t.loading)
+                && !b.state_of(b.get(id).map_or(MAIN, |t| t.win())).map_or(true, |w| w.covered)
+        });
         if !visible {
             return;
         }
@@ -1013,13 +1019,18 @@ fn make_webview<R: Runtime>(
                     crate::history::visit(&url, title);
                 }
             }
-            webview2::page_css(&wv, &url);
+            // Ad-hiding styles once the new page is there (on "started" they
+            // went into the page being left, and were worked out twice).
             if started {
                 webview2::apply_zoom(&wv, &url);
+            } else {
+                webview2::page_css(&wv, &url);
             }
             changed(&on_load);
             if !started {
-                picture_soon(&on_load, id, 1200);
+                // The hover picture waits until the page has settled: taking it
+                // while a heavy page (YouTube) is still building slowed it down.
+                picture_soon(&on_load, id, 4000);
                 page_language(&on_load, id);
             }
         })

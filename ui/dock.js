@@ -93,7 +93,26 @@
     if (on) on.scrollIntoView({ inline: "nearest", block: "nearest" });
   }
 
-  const draw = () => (part === "controls" ? drawControls() : drawDock());
+  // A button redrawn between press and release loses its click (it took two
+  // clicks while a page was loading): hold redraws until the click is done.
+  let pressing = false, pending = false, timer = 0;
+  const paint = () => (part === "controls" ? drawControls() : drawDock());
+  const draw = () => { if (pressing) pending = true; else paint(); };
+  function release() {
+    if (!pressing) return;
+    pressing = false;
+    clearTimeout(timer);
+    if (pending) { pending = false; paint(); }
+  }
+  document.addEventListener("pointerdown", (e) => {
+    if (e.button > 1) return;
+    pressing = true;
+    clearTimeout(timer);
+    timer = setTimeout(release, 1500);
+  }, true);
+  document.addEventListener("pointerup", () => setTimeout(release, 0), true);
+  document.addEventListener("pointercancel", release, true);
+  addEventListener("blur", release);
   listen("tabs", (e) => { state = e.payload; draw(); });
   listen("settings", (e) => { settings = e.payload; applyLook(); draw(); });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyLook(); });

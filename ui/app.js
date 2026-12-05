@@ -222,7 +222,9 @@ function spaceDot(space) {
 
 function draw() {
   // Mid-drag, redrawing the rows would cancel the drag: wait for the drop.
-  if (Seek.dragging) { Seek.pendingDraw = true; return; }
+  // While a mouse button is down, too: a button replaced between press and
+  // release never gets its click, so it took a second click.
+  if (Seek.dragging || Seek.pressing) { Seek.pendingDraw = true; return; }
   applyLook();
   const tabs = spaceTabs();
   const pins = tabs.filter((t) => t.pinned);
@@ -286,6 +288,28 @@ function draw() {
   if (Seek.afterDraw) Seek.afterDraw(tab);
 }
 Seek.draw = draw;
+
+// Pages redraw the column all the time while they load (title, icon, spinner).
+// Hold those redraws from press to release, so whatever was pressed is still
+// there to be clicked, then catch up. Released after the click has been handled.
+(function holdWhilePressed() {
+  let timer = 0;
+  function release() {
+    if (!Seek.pressing) return;
+    Seek.pressing = false;
+    clearTimeout(timer);
+    if (Seek.pendingDraw && !Seek.dragging) { Seek.pendingDraw = false; draw(); }
+  }
+  document.addEventListener("pointerdown", (e) => {
+    if (e.button > 1) return;
+    Seek.pressing = true;
+    clearTimeout(timer);
+    timer = setTimeout(release, 1500); // a release we never saw (outside the window)
+  }, true);
+  document.addEventListener("pointerup", () => setTimeout(release, 0), true);
+  document.addEventListener("pointercancel", release, true);
+  addEventListener("blur", release);
+})();
 Seek.activeTab = activeTab;
 Seek.currentSpace = currentSpace;
 Seek.el = el;

@@ -358,14 +358,6 @@ mod imp {
         }
     }
 
-    pub fn lower<R: Runtime>(wv: &Webview<R>) {
-        let _ = wv.with_webview(|pw| {
-            if let Some(c) = core(&pw) {
-                set_level(&c, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
-            }
-        });
-    }
-
     pub fn wake<R: Runtime>(wv: &Webview<R>) {
         let _ = wv.with_webview(|pw| {
             let _ = unsafe { pw.controller().SetIsVisible(true) };
@@ -381,6 +373,9 @@ mod imp {
     pub fn suspend<R: Runtime>(wv: &Webview<R>) {
         let _ = wv.with_webview(|pw| {
             let _ = unsafe { pw.controller().SetIsVisible(false) };
+            if let Some(c) = core(&pw) {
+                set_level(&c, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
+            }
             if let Some(c3) = core(&pw).and_then(|c| c.cast::<ICoreWebView2_3>().ok()) {
                 let done = TrySuspendCompletedHandler::create(Box::new(|_r, _ok| Ok(())));
                 let _ = unsafe { c3.TrySuspend(&done) };
@@ -716,6 +711,11 @@ mod imp {
         })
     }
 
+    fn debug_block() -> bool {
+        static ON: OnceLock<bool> = OnceLock::new();
+        *ON.get_or_init(|| std::env::var_os("SEEK_DEBUG_BLOCK").is_some())
+    }
+
     /// Everything a page's webview needs once, right after it is made.
     pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
         apply_settings(wv);
@@ -728,26 +728,34 @@ mod imp {
                 }
             }
         });
-        set_doc_script(wv, wv.label().to_string(), doc_script());
+        // The site-styles script is already in from make_webview (initialization_script);
+        // adding it here again ran it twice on every page.
         let _ = wv.with_webview(move |pw| {
             let controller = pw.controller();
             let env = pw.environment();
             let Some(c) = core(&pw) else { return };
             let mut token = 0i64;
             unsafe {
-                // The ad blocker: every request, from every frame, before it is sent.
+                // The ad blocker: every request a page's own frames make,
+                // checked before it is sent. Each one is a round trip to this
+                // process's main thread, so only the kinds of request the
+                // lists can block are sent here: never pages themselves
+                // (never blocked) and never video/audio data (a YouTube video
+                // alone is hundreds of those), and not service-worker traffic,
+                // whose requests the page's own frames already went through.
                 let filter = HSTRING::from("*");
-                match c.cast::<ICoreWebView2_22>() {
-                    Ok(c22) => {
-                        let _ = c22.AddWebResourceRequestedFilterWithRequestSourceKinds(
-                            &filter,
-                            COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
-                            COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL,
-                        );
-                    }
-                    Err(_) => {
-                        let _ = c.AddWebResourceRequestedFilter(&filter, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
-                    }
+                for ctx in [
+                    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT,
+                    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE,
+                    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET,
+                    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT,
+                    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST,
+                    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH,
+                    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_PING,
+                    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_WEBSOCKET,
+                    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_OTHER,
+                ] {
+                    let _ = c.AddWebResourceRequestedFilter(&filter, ctx);
                 }
                 let blocker = WebResourceRequestedEventHandler::create(Box::new(move |sender, args| {
                     let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
@@ -756,7 +764,7 @@ mod imp {
                     let mut ctx = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
                     args.ResourceContext(&mut ctx)?;
                     let page = read(|p| sender.Source(p));
-                    if std::env::var_os("SEEK_DEBUG_BLOCK").is_some() {
+                    if debug_block() {
                         eprintln!("req {} kind={} page={} block={}", url, kind(ctx), page, crate::shield::should_block(&url, &page, kind(ctx)));
                     }
                     if crate::shield::should_block(&url, &page, kind(ctx)) {
@@ -1119,7 +1127,6 @@ mod imp {
 #[cfg(not(windows))]
 mod imp {
     use super::*;
-    pub fn lower<R: Runtime>(_: &Webview<R>) {}
     pub fn post_json<R: Runtime>(_: &Webview<R>, _: String) {}
     pub fn thumbnail<R: Runtime>(_: &Webview<R>, _: u64, _: f64, _: f64) {}
     pub fn page_processes<R: Runtime>(_: &AppHandle<R>) -> HashMap<u64, u32> { HashMap::new() }

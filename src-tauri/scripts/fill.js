@@ -148,7 +148,20 @@
   }
   addEventListener("DOMContentLoaded", check);
   addEventListener("load", check);
-  let t = 0;
-  new MutationObserver(() => { clearTimeout(t); t = setTimeout(check, 300); })
-    .observe(document, { childList: true, subtree: true });
+  // Look again when the page adds fields or frames (or one gets the focus),
+  // when the page is idle. Busy pages (YouTube) change all the time: checking
+  // on every change made them slower, so other changes are ignored.
+  let pending = false;
+  function soon() {
+    if (pending) return;
+    pending = true;
+    const run = () => { pending = false; check(); };
+    if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 1000 }); else setTimeout(run, 300);
+  }
+  const matters = (n) => n.nodeType === 1 && (/^(INPUT|IFRAME|FORM|SELECT)$/.test(n.tagName) || (n.firstElementChild !== null && n.querySelector("input, iframe, select") !== null));
+  new MutationObserver((records) => {
+    if (pending) return;
+    if (records.some((r) => [...r.addedNodes].some(matters))) soon();
+  }).observe(document, { childList: true, subtree: true });
+  addEventListener("focusin", (e) => { if (e.target && e.target.tagName === "INPUT") soon(); }, true);
 })();

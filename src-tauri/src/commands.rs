@@ -580,6 +580,14 @@ pub async fn suggest(app: AppHandle, input: String) -> Vec<crate::suggest::Sugge
     crate::suggest::suggest(&input, &tabs)
 }
 
+/// The rest of the address to show after what was typed (the field's inline
+/// completion), from history and bookmarks: "y" -> "outube.com".
+#[tauri::command]
+pub async fn complete(input: String) -> Option<String> {
+    let marks: Vec<String> = crate::bookmarks::all().into_iter().map(|b| b.url).collect();
+    crate::history::complete(&input, &marks)
+}
+
 // ---- spaces
 
 #[tauri::command]

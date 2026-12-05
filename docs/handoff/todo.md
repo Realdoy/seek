@@ -1,6 +1,9 @@
 # To do
 
 ## Now
+- [ ] Test on the PC (2026-12-05 work): YouTube opens/switches faster; ads still blocked (uBO test page /
+      bench); typing "y" in Ctrl+T completes youtube.com; tab close buttons, space dots and dock buttons work
+      with one click while a page loads. Then release.
 - [ ] PDF notes/highlights: WebView2's PDF viewer has no ink or highlighter (checked 1.4); would need a pdf.js-based viewer (big). Not built.
 - [ ] Island: spaces are dots inside the dock, Now playing is a small pill in the dock (not separate floating pieces).
 - [ ] Sync: tested with a temp folder on one PC (merge, deletions, encryption, wrong passphrase); not yet between two real PCs.

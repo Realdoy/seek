@@ -109,3 +109,18 @@
 - **Per-site zoom**: ZoomFactorChanged (only fires for the person's own zoom) stores sites.json zoom; navigation applies zoom_for(url); the tab's zoom is noted for the field badge.
 - **Settings search (1.4.1)**: panels.js renders every section once into detached boxes to index its .opt rows (title, help); KEYWORDS find sections, ROW_KEYS add words to single rows. Keep new settings as opt(title, help, control) so they are found.
 - **Link tabs (1.4.1)**: on_new_window (no size, not sign-in) -> browser::open_from_link: after the opener and its earlier link tabs (Tab.opener), same group, background unless settings.switch_to_link_tabs.
+- **Speed (2026-12-05)**: the ad blocker's WebResourceRequested filter now covers only script, image, stylesheet,
+  font, XHR/fetch, ping, websocket and other, from the page's own frames (was every request incl. video data and
+  service workers: each one is a round trip to Seek's main thread, hundreds per YouTube video). Hidden tabs keep
+  their memory level until lifecycle freezes them (lowering at once made a quick switch back to YouTube slow);
+  suspend() now lowers. The site-styles script was registered twice per tab (initialization_script + prepare); now
+  only once. Ad-hiding CSS goes in on load finished only. Hover pictures wait 4 s after a load and skip loading
+  tabs. fill.js only re-checks when inputs/iframes/forms are added (or an input gets focus), at idle time.
+- **Inline completion (2026-12-05)**: history::complete(typed) adds the rest of the most likely site to the
+  field, selected ("y" -> youtube.com). Without "/" it ranks whole hosts (visits of all pages summed, count / (1 +
+  days/14), +2 if today, bookmarks +3); with "/" full addresses. Scheme and www. are ignored. palette.js asks for it
+  with suggest; off right after a delete; Esc removes it first; Right/End accepts; Enter opens it, "search for
+  what I typed" is the row below.
+- **Clicks during page loads (2026-12-05)**: the column (app.js) and Island dock (dock.js) hold redraws from
+  pointerdown to just after pointerup (max 1.5 s) and then catch up: a button replaced between press and release
+  lost its click, so it took two clicks while a page was loading.

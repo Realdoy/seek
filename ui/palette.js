@@ -71,6 +71,11 @@
   ];
 
   let mode = "new", items = [], sel = 0, query = "", seq = 0;
+  // Inline completion: what was typed plus the rest of the site you most
+  // likely mean, the added part selected ("y" shows "youtube.com"). Off right
+  // after deleting, so Backspace removes it instead of fighting you.
+  let completed = "", wantInline = false;
+  const field = () => $(".palette input");
 
   function looksLikeAddress(q) {
     if (/\s/.test(q)) return false;
@@ -187,16 +192,49 @@
       ? { kind: "go", title: q, url: q }
       : { kind: "search", title: `${q}`, url: q, k: `Search ${ENGINES[Seek.settings.searchEngine] || "the web"}` };
     first.section = "";
-    const found = await invoke("suggest", { input: q });
+    const [found, rest] = await Promise.all([
+      invoke("suggest", { input: q }),
+      wantInline && mode !== "tabs" ? invoke("complete", { input: query.trimStart() }).catch(() => null) : null,
+    ]);
     if (my !== seq) return;
+    showInline(rest);
     const sugg = found.map((s) => {
       const t = s.tabId != null ? tabsById.get(s.tabId) : null;
       return { kind: s.kind, title: s.title || s.url, url: s.url, tabId: s.tabId, favicon: t ? t.favicon : "", section: s.kind === "tab" ? "Open tabs" : "Bookmarks and history" };
     });
     if (first.kind === "search") first.title = q;
-    items = [first, ...sugg.filter((s) => s.kind === "tab"), ...actions, ...sugg.filter((s) => s.kind !== "tab")];
+    // With a completion, Enter opens that site; searching what was typed
+    // stays right below it.
+    const head = completed
+      ? [{ kind: "go", title: completed, url: completed, section: "" }, ...(first.kind === "search" ? [first] : [])]
+      : [first];
+    const shown = new Set(head.map((h) => h.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")));
+    const rest2 = sugg.filter((s) => !shown.has(s.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")));
+    items = [...head, ...rest2.filter((s) => s.kind === "tab"), ...actions, ...rest2.filter((s) => s.kind !== "tab")];
     sel = 0;
     render();
+  }
+
+  // Puts the completion in the field: typed text + rest, the rest selected.
+  function showInline(rest) {
+    const input = field();
+    completed = "";
+    if (!input || !rest || !wantInline) return;
+    const typed = query.trimStart();
+    // Only while the caret is at the end of what was typed.
+    if (input.value !== query && !input.value.toLowerCase().startsWith(query.toLowerCase())) return;
+    if (input.selectionStart < query.length) return;
+    completed = typed + rest;
+    input.value = query + rest;
+    input.setSelectionRange(query.length, input.value.length, "forward");
+  }
+  function dropInline() {
+    const input = field();
+    if (!completed || !input) return false;
+    completed = "";
+    input.value = query;
+    input.setSelectionRange(query.length, query.length);
+    return true;
   }
 
   function choose(it, background) {
@@ -236,16 +274,42 @@
     const input = $("input", box);
     query = mode === "edit" ? tab.url : "";
     input.value = query;
-    input.addEventListener("input", () => { query = input.value; update(); });
+    completed = "";
+    wantInline = false;
+    input.addEventListener("input", (e) => {
+      const before = completed;
+      query = input.value;
+      completed = "";
+      wantInline = !e.isComposing && !/^delete/.test(e.inputType || "") && /^\S+$/.test(query.trim());
+      // Typing the next letter of the completion keeps it in place at once
+      // (no flicker while the history answer comes).
+      if (wantInline && before && before.toLowerCase().startsWith(query.trimStart().toLowerCase()) && before.length > query.trimStart().length) {
+        const rest = before.slice(query.trimStart().length);
+        completed = query.trimStart() + rest;
+        input.value = query + rest;
+        input.setSelectionRange(query.length, input.value.length, "forward");
+      }
+      update();
+    });
     input.addEventListener("keydown", (e) => {
       if (e.key === "ArrowDown" || (e.key === "Tab" && !e.shiftKey)) { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); mark(); }
       else if (e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey)) { e.preventDefault(); sel = Math.max(0, sel - 1); mark(); }
       else if (e.key === "Enter") {
         e.preventDefault();
         const q = input.value.trim();
-        if (!items.length && q) choose(looksLikeAddress(q) ? { kind: "go", url: q } : { kind: "search", title: q }, e.altKey);
+        // The completion in the field wins even if the list hasn't caught up yet.
+        if (completed && sel === 0 && input.value.trim().toLowerCase() === completed.trim().toLowerCase()) choose({ kind: "go", url: completed.trim() }, e.altKey);
+        else if (!items.length && q) choose(looksLikeAddress(q) ? { kind: "go", url: q } : { kind: "search", title: q }, e.altKey);
         else choose(items[sel], e.altKey);
-      } else if (e.key === "Escape") { e.preventDefault(); Seek.closeOverlay(true); }
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        // First Esc takes the completion away, the next one closes.
+        if (dropInline()) { wantInline = false; update(); } else Seek.closeOverlay(true);
+      } else if ((e.key === "ArrowRight" || e.key === "End") && completed && input.selectionEnd === input.value.length) {
+        // Accept the completion: it becomes what was typed.
+        query = input.value;
+        completed = "";
+      }
     });
     setTimeout(() => { input.focus(); input.select(); }, 0);
     if (mode === "edit") { items = []; render(); } else update();

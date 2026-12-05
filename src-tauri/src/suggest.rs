@@ -70,12 +70,14 @@ pub fn suggest(input: &str, tabs: &[(u64, String, String)]) -> Vec<Suggestion> {
             hits.push((s + 4.0, Suggestion { kind: "bookmark", title: b.title, url: b.url, tab_id: None }));
         }
     }
-    for v in crate::history::all().into_iter().take(20_000) {
-        if let Some(s) = score(&query, &v.title, &v.url) {
+    let found = crate::history::matching(|v| {
+        score(&query, &v.title, &v.url).map(|s| {
             let days = ((now - v.last as f64) / 86_400.0).max(0.0);
-            let frecency = (v.count as f64).ln_1p() * 2.0 + 4.0 / (1.0 + days / 3.0);
-            hits.push((s + frecency, Suggestion { kind: "history", title: v.title, url: v.url, tab_id: None }));
-        }
+            s + (v.count as f64).ln_1p() * 2.0 + 4.0 / (1.0 + days / 3.0)
+        })
+    });
+    for (s, v) in found.into_iter().take(40) {
+        hits.push((s, Suggestion { kind: "history", title: v.title, url: v.url, tab_id: None }));
     }
     hits.sort_by(|a, b| b.0.total_cmp(&a.0));
     for (_, s) in hits {
