@@ -1,6 +1,44 @@
 # Status
 
-_Last updated: 2026-12-01 (1.2.0)_
+_Last updated: 2026-12-12 (1.4.1, latest release 2026-12-02)_
+
+## Owner's hands-on check of 1.4.1 (open)
+Checklist for the owner (Claude Doc): https://claude.ai/artifact/6fVznQrdPK8JVJo82kS6N9
+1. Sync between two real PCs (OneDrive folder, add/delete/settings, same passphrase, wrong passphrase).
+2. A real checkout with a saved card (one plain form, one Stripe/Adyen-type payment box).
+3. The Claude plugin in a normal Claude desktop chat (list tabs, open + read a page, screenshot, close).
+Results go here when the owner reports back.
+
+## 1.4.1 (2026-12-02)
+- Links opened in a new tab (middle-click, Ctrl+click, context menu, target=_blank, window.open without
+  size) open in the background right after their opener, in order, same group. Settings › Tabs ›
+  "Switch to new tabs opened from links" (off by default). Ctrl+T, command bar and sign-in popups unchanged.
+- Search box at the top of the Settings sidebar (Ctrl+F or just type, Esc clears, Enter jumps and flashes).
+- Built and released on the owner's PC; not yet confirmed by the owner in daily use.
+
+## 1.4.0 (2026-12-01)
+- Island layout, tab groups, sleep all other tabs, memory per tab in the hover card, fuzzy tab search
+  (windows, history, bookmarks), PiP from Now playing, battery saver, reading list, per-site zoom and
+  always-dark, colour picker / any emoji for spaces, crash card, full-screen video, compact mode, separate
+  logins per space, translate (on click), sync through a folder, new-tab looks + own picture, every
+  setting in the command bar. Full list: history.md #16.
+- Tested by Claude on the owner's PC. Sync only with a temp folder on one PC (merge, deletions,
+  encryption, wrong passphrase); never between two real PCs.
+- Memory (bench/perf-1.4.json, 10 sites, fresh profile): empty 210 MB (GPU 99, WebView2 browser 34,
+  UI renderer 33, helpers 23, seek.exe 16); 10 tabs 1.75 GB; after 6 min 1.66 GB. Idle CPU empty ~2 % of
+  one core, 10 tabs ~5-6 %, Seek's own interface ~0 %. Same as 1.2 within noise.
+- Not built: PDF notes/highlights (WebView2's viewer has none).
+
+## 1.3.0 (2026-12-01)
+- UI refinement pass (theme.css last block): one radius scale, softer shadows, active tab bar in the
+  space colour, refined field, command bar, menus, new-tab screen and Settings window; motion off with
+  reduced motion. assets/shots and the website screenshots refreshed. Benchmarked in the 3-run comparison
+  of 2026-12-01 (site/results.json).
+
+## Claude plugin in real use
+- 2026-12-12: a Claude session connected to the owner's PC called Seek's `list_tabs` through the plugin
+  and got the real profile's open tabs back. So the plugin answers from the Claude app's side. A normal
+  chat (open, read, screenshot, close) is on the owner's checklist above.
 
 ## 1.2 (tested on the owner's PC, throwaway profile, DevTools + real mouse input)
 - Ctrl+N / new_window: second window with its own column; tabs opened there stay there; each window's
@@ -55,6 +93,8 @@ _Last updated: 2026-12-01 (1.2.0)_
   (Seek, Chrome, Brave, Firefox; Edge not installed): headline cards computed vs Chrome (memory, idle CPU; not disk,
   since Seek's disk excludes WebView2), charts only for metrics with 2+ browsers, and the caveats from RESULTS.md. Never put numbers in the HTML by hand.
   Feature table (ad blocking, open source, usage data, AI assistant, engine) is hand-written: keep it factual.
+- Website refreshed for Seek 1.4 (2026-12-01): Island chip and screenshots in "Make it yours", a Tab groups card, 12 new items in the feature list, the 1.4 news pill. Island/groups shots are 1280x820 and are shown with object-fit: cover.
+- Website benchmark (2026-12-02): site/results.json now holds the 3-run test of 2026-12-01 (Seek 1.3.0, Chrome, Brave, Firefox, Opera); numa approved showing Opera. Chrome's run 1 is left out (pages never loaded), so Chrome = median of runs 2-3. The raw output is on numa's PC in "C:\Users\numah\seek browser\bench-2026-12-01\". bench/ in git still holds the older reviewed run. Uninstalling Opera/Brave/Firefox was blocked by the PC's auto-mode; numa was asked to do it by hand (keep Chrome).
 
 ## Measurements (owner's PC)
 - One YouTube tab: ~640 MB total (YouTube ~280 MB, GPU ~290 MB, Seek app ~25 MB, WebView2 browser ~48 MB).
@@ -66,6 +106,4 @@ _Last updated: 2026-12-01 (1.2.0)_
 ## Built but not yet confirmed by the owner
 - Everything in the list above (owner hasn't tried it yet).
 - Spaces, split view, reader, PiP, element hiding, per-site CSS.
-
-- Website refreshed for Seek 1.4 (2026-12-01): Island chip and screenshots in "Make it yours", a Tab groups card, 12 new items in the feature list, the 1.4 news pill. Island/groups shots are 1280x820 and are shown with object-fit: cover.
-- Website benchmark (2026-12-02): site/results.json now holds the 3-run test of 2026-12-01 (Seek 1.3.0, Chrome, Brave, Firefox, Opera); numa approved showing Opera. Chrome's run 1 is left out (pages never loaded), so Chrome = median of runs 2-3. The raw output is on numa's PC in "C:\Users\numah\seek browser\bench-2026-12-01\". bench/ in git still holds the older reviewed run. Uninstalling Opera/Brave/Firefox was blocked by the PC's auto-mode; numa was asked to do it by hand (keep Chrome).
+- Everything new in 1.3, 1.4 and 1.4.1 (see the sections at the top).

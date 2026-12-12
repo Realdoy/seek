@@ -1,6 +1,8 @@
 # To do
 
 ## Now
+- [ ] Owner's hands-on check of 1.4.1: sync on two PCs, real checkout with a saved card, Claude plugin in a
+      chat. Checklist link in status.md. Fix whatever fails, then record results in status.md.
 - [ ] PDF notes/highlights: WebView2's PDF viewer has no ink or highlighter (checked 1.4); would need a pdf.js-based viewer (big). Not built.
 - [ ] Island: spaces are dots inside the dock, Now playing is a small pill in the dock (not separate floating pieces).
 - [ ] Sync: tested with a temp folder on one PC (merge, deletions, encryption, wrong passphrase); not yet between two real PCs.
@@ -28,7 +30,8 @@
       GitHub Actions release workflow can build releases. Setting secrets from the Claude session
       was blocked by its permission check; until then releases are made with release.ps1 on the PC.
 - [ ] Owner to click "Set default" on Windows' Default apps page for Seek.
-- [ ] Owner to confirm the Claude plugin in a normal chat of the Claude desktop app.
+- [ ] Owner to confirm the Claude plugin in a normal chat of the Claude desktop app (on the 1.4.1 checklist,
+      see status.md; list_tabs already answered through the Claude app on 2026-12-12).
       The Store build of Claude reads %LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc\
       claude_desktop_config.json (backup: claude_desktop_config.json.before-seek.bak).
 
