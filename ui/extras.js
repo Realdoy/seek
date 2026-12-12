@@ -208,6 +208,23 @@
       });
       x.addEventListener("click", () => { Seek.ui.set({ askedDefault: true }); dropPrompt(p); });
       btn("Not now", "", () => { Seek.ui.set({ askedDefault: true }); dropPrompt(p); });
+    } else if (p.kind === "claude-plugin") {
+      c.append(el("div", "pt", `${icon("claude", 15)}<span>Get the Seek plugin for Claude?</span>`));
+      c.append(el("div", "ps", "Optional: lets the Claude app use your tabs."));
+      btn("Set it up", "primary", async () => {
+        dropPrompt(p);
+        try {
+          await invoke("connect_claude_app");
+          Seek.ui.set({ askedClaudePlugin: true });
+          Seek.toast("Seek added to the Claude app. Quit Claude fully and open it again.");
+        } catch (e) {
+          // No Claude desktop app on this PC: the plugin lives there, so offer it.
+          invoke("open_url", { input: "https://claude.ai/download" });
+          Seek.toast("The plugin works in the Claude desktop app. Install it, then use Settings › Claude › Connect.");
+        }
+      });
+      btn("Don't ask again", "", () => { Seek.ui.set({ askedClaudePlugin: true }); dropPrompt(p); });
+      x.addEventListener("click", () => dropPrompt(p)); // not now: asks again next time Seek starts
     }
     c.append(actions, x);
     return c;
@@ -219,6 +236,23 @@
   }
   listen("pwsave", (e) => addPrompt({ kind: "pw", ...e.payload }));
   listen("update-ready", (e) => addPrompt({ kind: "update", tabId: null, version: e.payload.version }));
+
+  // Claude open in Seek: once per run, a quiet card suggests the Seek plugin for
+  // the Claude app. Never blocks Claude; skipped when it's already set up.
+  let pluginAsked = false;
+  const prevOnState = Seek.onState;
+  Seek.onState = function () {
+    if (prevOnState) prevOnState();
+    if (pluginAsked || Seek.windowed || Seek.settings.askedClaudePlugin) return;
+    const st = Seek.state;
+    const open = st && st.tabs.some((t) => !t.private && t.space === st.activeSpace && t.state === "awake" && /(^|\.)claude\.ai$/.test(hostOf(t.url)));
+    if (!open) return;
+    pluginAsked = true;
+    invoke("claude_app_connected").then((on) => {
+      if (on && Seek.settings.claudeControl) Seek.ui.set({ askedClaudePlugin: true });
+      else addPrompt({ kind: "claude-plugin", tabId: null });
+    }).catch(() => {});
+  };
 
   // ------------------------------------------------------------ downloads
   let dlList = [];

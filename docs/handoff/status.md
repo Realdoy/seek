@@ -36,6 +36,15 @@ Results go here when the owner reports back.
   of 2026-12-01 (site/results.json).
 
 ## Claude plugin in real use
+- 2026-12-12 (later): checked again from a Claude session on the owner's PC: the `seek` tools are there and
+  `list_tabs` returned the owner's real tabs. So the plugin IS installed in the owner's Claude desktop app
+  (config-file registration). It is a local plugin (seek-mcp.exe), so it only works in the Claude desktop
+  app on the same PC, never on claude.ai in a browser, and it isn't in Claude's public directory.
+- Unreleased (main): "Get the Seek plugin for Claude?" card in the column the first time Claude is on screen
+  in a Seek run (claude.ai tab awake). Set it up = connect_claude_app (or opens claude.ai/download if the
+  Claude desktop app is missing); Don't ask again = `askedClaudePlugin`; X = ask next run. Not shown when the
+  Claude app already has Seek and "Let Claude control Seek" is on. Checked in a mocked UI render only
+  (Playwright); not yet on the real PC.
 - 2026-12-12: a Claude session connected to the owner's PC called Seek's `list_tabs` through the plugin
   and got the real profile's open tabs back. So the plugin answers from the Claude app's side. A normal
   chat (open, read, screenshot, close) is on the owner's checklist above.

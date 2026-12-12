@@ -57,6 +57,7 @@ pub struct Settings {
     pub claude_url: String,
     pub claude_control: bool, // let the Claude app see and use Seek's tabs (control.rs)
     pub asked_default: bool, // the one-time "make Seek your default browser?" was answered
+    pub asked_claude_plugin: bool, // "Don't ask again" (or set up) on the Seek plugin for Claude card
 
     // Updates and downloads
     pub auto_update: bool,
@@ -119,6 +120,7 @@ impl Default for Settings {
             claude_url: "https://claude.ai/new".into(),
             claude_control: false,
             asked_default: false,
+            asked_claude_plugin: false,
             auto_update: true,
             ask_where_to_save: false,
             double_click_tabs: false,

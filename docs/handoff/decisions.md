@@ -40,6 +40,9 @@
   (`seek-mcp`), rather than an MCP server inside seek.exe: Claude starts its own process,
   Seek stays the only thing touching webviews. Page access goes through WebView2's
   `CallDevToolsProtocolMethod` (Runtime.evaluate, Page.captureScreenshot), run off the main thread.
+- **Plugin suggestion** (owner: "ask them to download the Seek X Claude plugin, they don't have to"): a
+  dismissible card in the column (same system as the password/default-browser cards), never a popup over
+  Claude. Shown once per run when a claude.ai tab is on screen, until set up or "Don't ask again".
 - **Updates**: GitHub Releases + tauri-plugin-updater, signed with a minisign key kept in
   %USERPROFILE%\.seek-keys on the owner's PC (never in the repo). latest.json is a release
   asset at releases/latest/download/latest.json. Installer is NSIS per-user

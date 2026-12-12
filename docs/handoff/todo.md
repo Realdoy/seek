@@ -1,6 +1,8 @@
 # To do
 
 ## Now
+- [ ] Ship the "Get the Seek plugin for Claude?" card (on main, not released): check it on the real PC
+      (open Claude with Ctrl+J in a fresh profile), then release.ps1.
 - [ ] Owner's hands-on check of 1.4.1: sync on two PCs, real checkout with a saved card, Claude plugin in a
       chat. Checklist link in status.md. Fix whatever fails, then record results in status.md.
 - [ ] PDF notes/highlights: WebView2's PDF viewer has no ink or highlighter (checked 1.4); would need a pdf.js-based viewer (big). Not built.
@@ -10,7 +12,7 @@
       Bitwarden's in-page autofill still not seen with a real login; extension popups get the page you were on
       through a chrome.tabs.query shim (tab id -1 if WebView2 lists no match), so messaging that tab may fail.
 - [ ] Seek.mcpb (Claude Desktop extension) is built by tools\pack-mcpb.ps1 and attached to each release; not yet
-      installed in the owner's Claude app (they have the config-file registration already).
+      installed in the owner's Claude app (they have the config-file registration already, confirmed working 2026-12-12).
 - [ ] Goal 'under 100 MB at rest' isn't met: empty Seek is ~205 MB (GPU ~97 MB, WebView2 browser ~33 MB, UI
       renderer ~30 MB, helpers ~23 MB, seek.exe ~16 MB). Most of it is WebView2's own processes.
 - [ ] Website: use the 1.1 screenshots in assets/shots/ (light/dark × side, top, command-bar, split,
