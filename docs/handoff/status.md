@@ -1,11 +1,25 @@
 # Status
 
-_Last updated: 2026-12-13 (1.4.1, latest release 2026-12-02)_
+_Last updated: 2026-12-13 (1.5.0, released 2026-12-13 and installed on the owner's PC)_
 
-## On main, not released yet
-- Address bar follows in-page moves (YouTube/TikTok switching videos, #links): tested 2026-12-13 on the
-  owner's PC with a throwaway profile (YouTube video-to-video and Wikipedia #History both update the tab's address).
-
+## 1.5.0 (2026-12-13): AI agents get their own space
+- Released: https://github.com/Realdoy/seek/releases/tag/v1.5.0 (from c59d6e9), installed on the owner's PC.
+  The Claude app's copy of seek-mcp.exe was in use during install, so it's still the old one (the card then says
+  "Your agent"): quit Claude fully, Settings › AI agents › Claude app › Connect again, reopen Claude.
+  The owner's PC repo keeps a stash "pre-1.5 local changes" (same test-copy guard as main; can be dropped).
+- Also in 1.5.0: the address bar follows in-page moves (YouTube/TikTok switching videos, #links), tested 2026-12-13.
+- Any MCP agent (Claude app, Claude Code, Codex, Cursor...) opens pages in a space named after it, loading in the
+  background; your page stays in front. Background screenshots work (tab parked past the window's right edge).
+- Card in the column: "<Agent> is working in its space" + what it's doing, Watch / Take over / Stop; "finished" after
+  8 s idle; Stop refuses all agent calls until "Let it continue". Cards only redraw when they change (a click on a
+  rebuilt card used to be lost).
+- read_page reads web components (shadow DOM) and frames (same-site in place, other sites under `frames`, refs "f2-5");
+  new tools run_steps and wait; typing into a hidden field explains itself.
+- Settings › AI agents: "Let AI agents use Seek", "Agents work in their own space", Connect buttons (write each app's
+  MCP settings, with a backup), "Another agent › Show setup".
+- Tested on the owner's PC (throwaway profile, 3 rounds): spaces per agent, card, Stop/Continue/Watch, frames, shadow
+  DOM, the three Connect buttons (into temp files). Memory, test copy with 4 tabs (3 agent tabs loaded, agent space
+  in front): 11 processes, 1.2 GB working set, 890 MB private. Not yet seen: Codex/Cursor connected for real.
 
 ## Owner's hands-on check of 1.4.1 (open)
 Checklist for the owner (Claude Doc): https://claude.ai/artifact/6fVznQrdPK8JVJo82kS6N9
