@@ -23,7 +23,21 @@ Owner: "passwords are sometimes not working". Causes found and fixed (fill.js, p
   The page itself still only gets its own host, parent or child. No "Save?" again for a login saved under
   google.com after signing in on accounts.google.com; a changed password updates that login.
 - Checked: fill.js against 8 test pages in Chromium with a fake chrome.webview (old script failed 5);
-  psl matching unit test; cargo check for Windows. Not yet tried on the real PC.
+  psl matching unit test; cargo check for Windows.
+- Tested on the owner's PC (release build, throwaway SEEK_DATA_DIR profile, fake login on localhost test
+  pages, DevTools): plain form, frame on another port, popup, two-step and "Save password?" (tab and
+  popup, GET and POST forms) all pass. The popup failed at first, for two WebView2 reasons, now handled:
+  - window.open first makes a blank page, Seek's page scripts run there and marked the window, and the
+    real page loads into the same window object: fill.js now checks https/localhost before marking.
+  - WebView2 runs no page scripts on a popup's first page and drops its chrome.webview messages. Seek
+    now puts fill.js in itself and empties an outbox fill.js keeps (`__seekDrain`, every 200 ms and
+    before each navigation; ids so nothing is handled twice; answers go back through `__seekRecv`).
+    A form sent from that first page navigates away before the outbox is read, so fill.js tells Seek
+    which fields hold the sign-in and Seek reads the values from the request the popup really sends
+    (popup-only WebResourceRequested on documents; the body is read and rewound, the server got it
+    intact). Not covered: a submit within ~200 ms of the first keystroke on that page (no time to tell
+    Seek the field names), which a person can't do.
+  - Once, the test Seek closed by itself after a popup closed; not seen again in 3 repeats.
 
 
 ## Owner's hands-on check of 1.4.1 (open)

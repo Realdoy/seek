@@ -1,4 +1,4 @@
-// What Tauri doesn't wrap, done on WebView2 directly: memory level, suspend,
+﻿// What Tauri doesn't wrap, done on WebView2 directly: memory level, suspend,
 // the ad blocker's request check, scripts that run before a page draws,
 // icons, sound, password saving, keys, and messages from Seek's own page
 // scripts. Each call runs on the main thread through `with_webview`.
@@ -256,20 +256,163 @@ mod imp {
     /// as the tab that opened it: the "Save password?" card shows there.
     pub fn popup_passwords<R: Runtime>(w: &tauri::WebviewWindow<R>, opener: u64) {
         let app = w.app_handle().clone();
+        let label = w.label().to_string();
         let _ = w.with_webview(move |pw| {
             let Some(c) = core(&pw) else { return };
+            let seen = Seen::default();
+            let (app_msg, seen_msg) = (app.clone(), seen.clone());
             let handler = WebMessageReceivedEventHandler::create(Box::new(move |sender, args| {
                 let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
                 let Some(v) = message_value(&args) else { return Ok(()) };
+                if !fresh(&seen_msg, &v) {
+                    return Ok(());
+                }
                 let page = read(|p| unsafe { sender.Source(p) });
-                if let Some(Some(reply)) = password_message(&app, opener, &v, &page, &page) {
+                if let Some(Some(reply)) = password_message(&app_msg, opener, &v, &page, &page) {
                     let _ = unsafe { sender.PostWebMessageAsJson(&HSTRING::from(reply)) };
                 }
                 Ok(())
             }));
             let mut token = 0i64;
             let _ = unsafe { c.add_WebMessageReceived(&handler, &mut token) };
+            // The popup's first page gets no fill.js and its messages are
+            // lost (see drain_popup): Seek puts fill.js in and empties its
+            // outbox itself, before each new page (a form sent) and every
+            // 200 ms while the popup is open.
+            let (app_nav, seen_nav) = (app.clone(), seen.clone());
+            let starting = NavigationStartingEventHandler::create(Box::new(move |sender, _| {
+                if let Some(c) = sender {
+                    drain_popup(&c, app_nav.clone(), opener, seen_nav.clone());
+                }
+                Ok(())
+            }));
+            let _ = unsafe { c.add_NavigationStarting(&starting, &mut token) };
+            // A sign-in form sent from the first page: the values it really
+            // sends (a copy taken while typing could miss the last letter).
+            let (app_req, seen_req) = (app.clone(), seen.clone());
+            let sent = WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let Some(d) = seen_req.draft.lock().unwrap().clone() else { return Ok(()) };
+                let req = unsafe { args.Request() }?;
+                let url = read(|p| unsafe { req.Uri(p) });
+                let query = match read(|p| unsafe { req.Method(p) }).as_str() {
+                    "POST" => unsafe { req.Content() }.ok().map(|s| String::from_utf8_lossy(&read_stream(&s)).into_owned()).unwrap_or_default(),
+                    _ => tauri::Url::parse(&url).ok().and_then(|u| u.query().map(String::from)).unwrap_or_default(),
+                };
+                let form: Vec<(String, String)> = tauri::Url::parse(&format!("http://x/?{query}"))
+                    .map(|u| u.query_pairs().into_owned().collect())
+                    .unwrap_or_default();
+                let get = |name: &str| form.iter().find(|(k, _)| !name.is_empty() && k == name).map(|(_, v)| v.clone());
+                let Some(pass) = get(&d.pname).filter(|p| !p.is_empty()) else { return Ok(()) };
+                seen_req.draft.lock().unwrap().take();
+                let user = get(&d.uname).unwrap_or(d.user);
+                let v = serde_json::json!({ "seek": "pwsave", "user": user, "pass": pass });
+                password_message(&app_req, opener, &v, &d.page, &d.page);
+                Ok(())
+            }));
+            unsafe {
+                let _ = c.AddWebResourceRequestedFilter(&HSTRING::from("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT);
+                let _ = c.add_WebResourceRequested(&sent, &mut token);
+            }
+            std::thread::spawn(move || loop {
+                std::thread::sleep(Duration::from_millis(200));
+                let Some(w) = app.get_webview_window(&label) else { break };
+                let (app, seen) = (app.clone(), seen.clone());
+                let _ = w.with_webview(move |pw| {
+                    if let Some(c) = core(&pw) {
+                        drain_popup(&c, app, opener, seen);
+                    }
+                });
+            });
         });
+    }
+
+    /// A popup's state for drain_popup: ids of the messages already handled
+    /// (they can come both ways), and the sign-in typed on its first page.
+    #[derive(Default)]
+    struct PopupState {
+        ids: std::sync::Mutex<std::collections::VecDeque<String>>,
+        draft: std::sync::Mutex<Option<Draft>>,
+    }
+    /// Which fields of a popup's first page hold a typed sign-in.
+    #[derive(Clone)]
+    struct Draft {
+        pname: String,
+        uname: String,
+        user: String,
+        page: String,
+    }
+
+    /// A request's body (at most 64 KB), put back at the start for sending.
+    fn read_stream(s: &windows::Win32::System::Com::IStream) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut buf = [0u8; 8192];
+        loop {
+            let mut n = 0u32;
+            let hr = unsafe { s.Read(buf.as_mut_ptr().cast(), buf.len() as u32, Some(&mut n)) };
+            if hr.is_err() || n == 0 || out.len() > 65536 {
+                break;
+            }
+            out.extend_from_slice(&buf[..n as usize]);
+        }
+        let _ = unsafe { s.Seek(0, windows::Win32::System::Com::STREAM_SEEK_SET, None) };
+        out
+    }
+    type Seen = std::sync::Arc<PopupState>;
+    fn fresh(seen: &Seen, v: &serde_json::Value) -> bool {
+        let Some(id) = v["id"].as_str() else { return true };
+        let mut s = seen.ids.lock().unwrap();
+        if s.iter().any(|x| x == id) {
+            return false;
+        }
+        if s.len() >= 64 {
+            s.pop_front();
+        }
+        s.push_back(id.to_string());
+        true
+    }
+
+    /// Takes fill.js's waiting messages out of a popup's page and answers them.
+    /// WebView2 runs no page scripts on a popup's first page (only on the
+    /// blank one window.open makes before it) and drops its messages.
+    fn drain_popup<R: Runtime>(c: &ICoreWebView2, app: AppHandle<R>, opener: u64, seen: Seen) {
+        let c2 = c.clone();
+        let done = ExecuteScriptCompletedHandler::create(Box::new(move |_, json| {
+            let v = serde_json::from_str::<serde_json::Value>(&json).unwrap_or_default();
+            // Not even the scripts run there: put fill.js in now.
+            if v == "missing" {
+                let none = ExecuteScriptCompletedHandler::create(Box::new(|_, _| Ok(())));
+                let _ = unsafe { c2.ExecuteScript(&HSTRING::from(FILL_JS), &none) };
+                return Ok(());
+            }
+            let serde_json::Value::Array(list) = v else { return Ok(()) };
+            if list.is_empty() {
+                return Ok(());
+            }
+            let page = read(|p| unsafe { c2.Source(p) });
+            for m in list {
+                let Some(v) = m.as_str().and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()) else { continue };
+                if v["seek"] == "pwdraft" {
+                    let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
+                    *seen.draft.lock().unwrap() = (!s("pname").is_empty()).then(|| Draft { pname: s("pname"), uname: s("uname"), user: s("user"), page: page.clone() });
+                    continue;
+                }
+                if v["seek"] == "pwsave" {
+                    seen.draft.lock().unwrap().take();
+                }
+                if !fresh(&seen, &v) {
+                    continue;
+                }
+                if let Some(Some(reply)) = password_message(&app, opener, &v, &page, &page) {
+                    let js = format!("window.__seekRecv&&__seekRecv({reply})");
+                    let none = ExecuteScriptCompletedHandler::create(Box::new(|_, _| Ok(())));
+                    let _ = unsafe { c2.ExecuteScript(&HSTRING::from(js), &none) };
+                }
+            }
+            Ok(())
+        }));
+        const DRAIN: &str = "location.protocol!=='https:'&&location.hostname!=='localhost'?null:window.__seekDrain?__seekDrain():'missing'";
+        let _ = unsafe { c.ExecuteScript(&HSTRING::from(DRAIN), &done) };
     }
 
     fn kind_name(k: COREWEBVIEW2_PERMISSION_KIND) -> Option<&'static str> {
@@ -774,7 +917,7 @@ mod imp {
     }
 
     /// Seek's shortcuts while a page has the keyboard. Ctrl with Alt is AltGr
-    /// on many keyboards (typing @, € ...), so most of those stay the page's.
+    /// on many keyboards (typing @, â‚¬ ...), so most of those stay the page's.
     fn shortcut_for(vk: u32, shift: bool, alt: bool) -> Option<Shortcut> {
         use Shortcut::*;
         Some(match (vk, shift, alt) {

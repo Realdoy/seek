@@ -15,11 +15,28 @@
 // Messages go as JSON text: Tauri's page script only passes strings.
 (function () {
   if (!window.chrome || !chrome.webview || window.__seekFill) return;
-  Object.defineProperty(window, "__seekFill", { value: true });
+  // Checked before marking the window: a popup's first blank page and the
+  // page window.open then loads share one window object (and WebView2 runs
+  // this script only on the blank one there; Seek adds it later).
   if (location.protocol !== "https:" && location.hostname !== "localhost") return;
+  Object.defineProperty(window, "__seekFill", { value: true });
   const isTop = window.top === window;
   const wv = chrome.webview;
-  const post = (m) => wv.postMessage(JSON.stringify(m));
+  // WebView2 loses chrome.webview messages from the first page of a popup
+  // window (the one window.open loads). So messages also wait in an outbox
+  // that Seek empties itself (webview2.rs popup_passwords), and Seek answers
+  // through __seekRecv. Each has an id so Seek uses it once.
+  const outbox = [];
+  // Put in by Seek after loading (a popup's first page): a message sent while
+  // the page is left would be lost there. So Seek is told which fields hold
+  // the sign-in, and reads the values from the form the popup really sends.
+  const late = document.readyState !== "loading";
+  let draft = null;
+  const post = (m) => {
+    const s = JSON.stringify(Object.assign({ id: Math.random().toString(36).slice(2) }, m));
+    if (isTop) { outbox.push(s); if (outbox.length > 20) outbox.shift(); }
+    wv.postMessage(s);
+  };
   let logins = null, auto = true, hint = "", asked = false, list = null, cardsTold = false, lastSent = "", lastUser = "";
   let typed = null; // the sign-in form's values as last typed: { user, pass }
 
@@ -191,6 +208,10 @@
     if (!t || t.tagName !== "INPUT") return;
     const fields = passFields().filter((p) => p.value);
     typed = fields.length ? { user: userValueFor(fields[0]), pass: fields[fields.length - 1].value } : null;
+    if (late && isTop) {
+      const p = fields[fields.length - 1], u = p && userFieldFor(p);
+      draft = JSON.stringify({ seek: "pwdraft", pname: p && p.value ? p.name : "", uname: (u && u.name) || "", user: typed ? typed.user : "" });
+    }
   }, true);
   addEventListener("submit", (e) => captureLogin(e.target), true);
   addEventListener("click", (e) => {
@@ -247,8 +268,7 @@
     if (!month && !year) set(find((i) => CARD.exp(i) && !CARD.number(i)), `${mm}/${yy}`);
   }
 
-  wv.addEventListener("message", (e) => {
-    const d = e.data;
+  function fromSeek(d) {
     if (!d) return;
     if (Array.isArray(d.seekPw)) {
       logins = d.seekPw;
@@ -258,7 +278,16 @@
       offer();
     } else if (d.seekFill) fill(d.seekFill, null, true);
     else if (d.seekCard && isTop) fillCard(d.seekCard);
-  });
+  }
+  wv.addEventListener("message", (e) => fromSeek(e.data));
+  if (isTop) {
+    Object.defineProperty(window, "__seekDrain", { value: () => {
+      const out = outbox.splice(0);
+      if (draft) { out.push(draft); draft = null; }
+      return out;
+    } });
+    Object.defineProperty(window, "__seekRecv", { value: fromSeek });
+  }
   function check() {
     if (isTop) checkCards();
     formGone();
@@ -267,6 +296,8 @@
   }
   addEventListener("DOMContentLoaded", check);
   addEventListener("load", check);
+  // Put in after the page loaded (a popup's first page, see webview2.rs).
+  if (document.readyState !== "loading") check();
   // A field the page draws inside its own components: noticed when you click in it.
   addEventListener("focusin", (e) => {
     const el = e.composedPath && e.composedPath()[0];
