@@ -171,7 +171,7 @@ fn note<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64, doing: String) {
     let own = browser::in_agent_space(app, id);
     let title = browser::with(app, |b| b.get(id).map(|t| t.title.clone())).unwrap_or_default();
     *LAST_AGENT.lock().unwrap() = agent.to_string();
-    browser::emit_all(app, "agent", json!({ "working": true, "agent": agent, "tabId": id, "doing": doing, "title": title, "ownSpace": own }));
+    browser::emit_all(app, "agent", json!({ "working": true, "agent": agent, "color": browser::agent_color(agent), "tabId": id, "doing": doing, "title": title, "ownSpace": own }));
     if !WATCHING.swap(true, Ordering::SeqCst) {
         let app = app.clone();
         std::thread::spawn(move || loop {
@@ -183,7 +183,10 @@ fn note<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64, doing: String) {
                 drop(last);
                 let tab = *LAST_TAB.lock().unwrap();
                 let agent = LAST_AGENT.lock().unwrap().clone();
-                browser::emit_all(&app, "agent", json!({ "working": false, "agent": agent, "tabId": tab }));
+                // Stopped: the card keeps saying so (with "Let it continue").
+                if !STOPPED.load(Ordering::SeqCst) {
+                    browser::emit_all(&app, "agent", json!({ "working": false, "agent": agent, "tabId": tab }));
+                }
                 break;
             }
         });
@@ -629,6 +632,10 @@ pub fn mcp_exe() -> Result<std::path::PathBuf, String> {
 /// Puts seek-mcp.exe where it can stay put (rebuilding Seek won't fight a
 /// running copy) and tells the Claude desktop app about it.
 pub fn connect_claude_app() -> Result<String, String> {
+    // A test copy of Seek (SEEK_DATA_DIR) must not point the real Claude app at itself.
+    if crate::bench::data_dir().is_some() {
+        return Err("This is a test copy of Seek (SEEK_DATA_DIR), so it leaves the Claude app's settings alone.".into());
+    }
     let dst = mcp_exe()?;
     let appdata = std::env::var_os("APPDATA").ok_or("No APPDATA folder.")?;
     let local = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from);

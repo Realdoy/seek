@@ -251,7 +251,10 @@ fn main() {
         })
         .setup(|app| {
             bench::mark("setup start");
-            store::init(bench::data_dir().unwrap_or(app.path().app_data_dir()?));
+            store::init(match bench::data_dir() {
+                Some(d) => d,
+                None => app.path().app_data_dir()?,
+            });
             shield::start();
             let s = settings::get();
             bench::mark("settings read");

@@ -169,6 +169,12 @@ impl Browser {
                 s.active = Some(a);
             }
         }
+        // Seek opens in one of your own spaces, not an agent's you were watching.
+        let space = if spaces.iter().any(|s| s.id == space && !s.agent.is_empty()) {
+            spaces.iter().find(|s| s.agent.is_empty()).map_or(space, |s| s.id)
+        } else {
+            space
+        };
         session::build(&spaces, space, &self.tabs, &others, &self.groups)
     }
 
@@ -776,7 +782,7 @@ pub fn open_from_link<R: Runtime>(app: &AppHandle<R>, opener: u64, url: String, 
 // ---------------------------------------------------------------- agents' spaces
 
 /// An agent's space colour: its maker's own colour where it has one.
-fn agent_color(agent: &str) -> &'static str {
+pub fn agent_color(agent: &str) -> &'static str {
     match agent {
         "Claude" | "Claude Code" => "#d97757",
         "Codex" => "#10a37f",

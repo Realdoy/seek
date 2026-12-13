@@ -228,13 +228,14 @@
     } else if (p.kind === "agent") {
       // What Claude is doing in Seek (control.rs): Watch / Take over / Stop.
       c.classList.add("agent", p.state);
+      if (p.color) c.style.setProperty("--agent", p.color);
       const who = esc(p.agent || "Your agent");
       const ic = /^Claude/.test(p.agent || "") ? "claude" : "agent";
       const line = p.state === "working" ? `<span class="pulse"></span><span>${who} is working${p.ownSpace ? " in its space" : ""}</span>`
         : p.state === "stopped" ? `${icon(ic, 15)}<span>${who} is stopped in Seek</span>`
         : `${icon(ic, 15)}<span>${who} finished</span>`;
       c.append(el("div", "pt", line));
-      const sub = p.state === "stopped" ? "Agents can't do anything here until you let them." : p.doing || p.title || "";
+      const sub = p.state === "stopped" ? "Paused until you let it continue." : p.doing || p.title || "";
       if (sub) c.append(el("div", "ps", esc(sub)));
       const showing = p.tab != null && Seek.state.active === p.tab;
       if (p.state === "stopped") {
@@ -273,7 +274,7 @@
     if (state === "working" && agentHidden) return;
     if (state !== "working") agentHidden = false;
     if (state === "done" && !old) return;
-    const p = { kind: "agent", tabId: null, state, tab: a.tabId ?? old?.tab ?? null, doing: a.doing || (state === "working" ? old?.doing : ""), title: a.title || old?.title || "", ownSpace: a.ownSpace ?? old?.ownSpace, agent: a.agent || old?.agent || "" };
+    const p = { kind: "agent", tabId: null, state, tab: a.tabId ?? old?.tab ?? null, doing: a.doing || (state === "working" ? old?.doing : ""), title: a.title || old?.title || "", ownSpace: a.ownSpace ?? old?.ownSpace, agent: a.agent || old?.agent || "", color: a.color || old?.color || "" };
     if (old && state === "working" && old.state === "working") {
       // Same card, new step: redraw it in place.
       Object.assign(old, p);
