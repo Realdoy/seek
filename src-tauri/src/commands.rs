@@ -929,25 +929,31 @@ pub async fn agent_runners() -> Vec<crate::agents::Runner> {
 /// "Ask <agent>: <task>" from the command bar. The agent works in its own
 /// space; its answer comes back as an "agent-answer" card.
 #[tauri::command]
-pub async fn agent_ask(app: AppHandle, task: String) -> Res<()> {
+pub async fn agent_ask(app: AppHandle, task: String, agent: Option<String>) -> Res<()> {
     let task = task.trim().to_string();
     if task.is_empty() {
         return Err("Type what the agent should do.".into());
     }
     let list = tauri::async_runtime::spawn_blocking(crate::agents::runners).await.unwrap_or_default();
-    let want = crate::settings::get().ask_agent;
+    let want = agent.filter(|a| !a.is_empty()).unwrap_or_else(|| crate::settings::get().ask_agent);
     let runner = list.iter().find(|r| r.id == want).or(list.first()).cloned().ok_or("No agent program found on this PC (Claude Code or Codex).")?;
     // The person asked for it: agents may use Seek, and Stop from before is lifted.
     apply_settings(&app, serde_json::json!({ "claudeControl": true }));
     crate::control::resume_claude(&app);
-    browser::emit_all(&app, "agent-answer", serde_json::json!({ "agent": runner.name, "task": task, "state": "started" }));
+    browser::emit_all(&app, "agent-answer", serde_json::json!({ "agent": runner.name, "agentId": runner.id, "task": task, "state": "started" }));
     std::thread::spawn(move || {
         let res = crate::agents::ask(&runner, &task);
         let payload = match res {
-            Ok(a) => serde_json::json!({ "agent": runner.name, "task": task, "state": "done", "answer": a }),
-            Err(e) => serde_json::json!({ "agent": runner.name, "task": task, "state": "failed", "answer": e }),
+            Ok(a) => serde_json::json!({ "agent": runner.name, "agentId": runner.id, "task": task, "state": "done", "answer": a }),
+            Err(e) => serde_json::json!({ "agent": runner.name, "agentId": runner.id, "task": task, "state": "failed", "answer": e }),
         };
         browser::emit_all(&app, "agent-answer", payload);
     });
     Ok(())
+}
+
+/// Stops a task asked from the command bar (only that task; agents aren't paused).
+#[tauri::command]
+pub async fn agent_cancel() {
+    tauri::async_runtime::spawn_blocking(crate::agents::stop_task).await.ok();
 }

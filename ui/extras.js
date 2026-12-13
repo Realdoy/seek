@@ -234,12 +234,14 @@
         : `${icon("agent", 15)}<span>${who} answered</span>`;
       c.append(el("div", "pt", head));
       c.append(el("div", "ps task", esc(p.task)));
+      if (p.state === "started" && p.doing) c.append(el("div", "ps", esc(p.doing)));
       if (p.answer) {
-        const a = el("div", "answer-text", esc(p.answer));
-        c.append(a);
-        btn("Copy", "", () => { navigator.clipboard.writeText(p.answer).catch(() => {}); Seek.toast("Copied"); });
+        c.append(el("div", "answer-text", plainMarkdown(p.answer)));
+        if (p.state === "done") btn("Copy", "", () => { navigator.clipboard.writeText(p.answer).catch(() => {}); Seek.toast("Copied"); });
+        if (p.state === "done" && !Seek.routines.has(p.task)) btn("Save as routine", "", () => { Seek.routines.add(p.task, p.agentId); drawPrompts(true); Seek.toast("Saved. Type a word of it in the command bar to run it again."); });
       }
-      if (p.state === "started") btn("Stop", "", () => invoke("agent_stop", { takeOver: false, tabId: null }));
+      if (p.tab != null && Seek.state.active !== p.tab) btn(p.state === "started" ? "Watch" : "Show pages", "", () => invoke("agent_watch", { tabId: p.tab }));
+      if (p.state === "started") btn("Stop", "", () => invoke("agent_cancel"));
       x.title = "Close";
       x.addEventListener("click", () => dropPrompt(p));
     } else if (p.kind === "agent") {
@@ -274,19 +276,48 @@
   // Redrawn only when what it shows changes: the column redraws on every tab
   // update, and a card rebuilt under the pointer loses the click being made.
   let promptsKey = "";
-  function drawPrompts() {
+  // Agents' answers: a little markdown made readable (bold, headings, lists,
+  // tables as lines), everything else as plain text.
+  function plainMarkdown(text) {
+    return String(text).split("\n")
+      .filter((l) => !/^\s*\|?\s*:?-{2,}/.test(l))
+      .map((l) => {
+        let h = esc(l.replace(/^\s*#{1,6}\s+/, "").replace(/^\s*[*]\s+/, "- "));
+        if (/^\s*\|.*\|\s*$/.test(l)) h = h.trim().replace(/^\|\s*|\s*\|$/g, "").split(/\s*\|\s*/).join(" · ");
+        return h.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "$1");
+      }).join("\n");
+  }
+  function drawPrompts(force) {
     const active = Seek.state.active;
     const shown = prompts.filter((p) => p.tabId == null || p.tabId === active).slice(-2);
     const key = JSON.stringify(shown) + "|" + active;
-    if (key === promptsKey && $("#prompts").childElementCount === shown.length) return;
+    if (!force && key === promptsKey && $("#prompts").childElementCount === shown.length) return;
     promptsKey = key;
     for (const box of [$("#prompts"), $("#t-prompts")]) box.replaceChildren(...shown.map(promptCard));
   }
   listen("pwsave", (e) => addPrompt({ kind: "pw", ...e.payload }));
+  // A task asked from the command bar gets one card: the agent's steps show
+  // on it while it works, then its answer.
+  let asking = null;
   listen("agent-answer", (e) => {
     if (Seek.windowed) return;
-    addPrompt({ kind: "answer", tabId: null, ...e.payload });
+    const a = e.payload || {};
+    const old = prompts.find((p) => p.kind === "answer");
+    asking = a.state === "started" ? a.agent : null;
+    const step = prompts.find((p) => p.kind === "agent" && p.agent === a.agent);
+    if (step && a.state !== "started") dropPrompt(step);
+    addPrompt({ kind: "answer", tabId: null, tab: a.state === "started" ? null : old?.tab ?? null, ...a });
   });
+  // Routines: tasks you saved from an agent's answer, run again with one pick in
+  // the command bar (kept in this PC's interface storage).
+  Seek.routines = {
+    list() { try { return JSON.parse(localStorage.getItem("seek.routines") || "[]"); } catch { return []; } },
+    save(l) { localStorage.setItem("seek.routines", JSON.stringify(l)); },
+    has(task) { return this.list().some((r) => r.task === task); },
+    add(task, agent) { const l = this.list().filter((r) => r.task !== task); l.unshift({ task, agent: agent || "", saved: Date.now() }); this.save(l.slice(0, 50)); },
+    remove(task) { this.save(this.list().filter((r) => r.task !== task)); },
+    run(r) { return invoke("agent_ask", { task: r.task, agent: r.agent || null }).catch((e) => Seek.toast(String(e))); },
+  };
   // Agents the command bar can ask (Claude Code, Codex), found once per run.
   let runners = [];
   invoke("agent_runners").then((r) => { runners = r || []; }).catch(() => {});
@@ -299,6 +330,12 @@
   listen("agent", (e) => {
     if (Seek.windowed) return;
     const a = e.payload || {};
+    // The command-bar task's own agent: its card follows along instead.
+    const task = asking && a.agent === asking && prompts.find((p) => p.kind === "answer" && p.state === "started");
+    if (task) {
+      if (a.working) { task.doing = a.doing || task.doing; if (a.tabId != null) task.tab = a.tabId; drawPrompts(); }
+      return;
+    }
     const old = prompts.find((p) => p.kind === "agent");
     clearTimeout(agentTimer);
     if (a.gone) { if (old) dropPrompt(old); return; }
@@ -848,6 +885,24 @@
     );
   };
 
+  function routinesGroup() {
+    const box = el("div");
+    const draw = () => {
+      const l = Seek.routines.list();
+      box.replaceChildren(...(l.length ? l.map((r) => {
+        const run = el("button", "btn", "Run");
+        run.addEventListener("click", () => { Seek.closeOverlay(true); Seek.routines.run(r); });
+        const rm = el("button", "btn", "Remove");
+        rm.addEventListener("click", () => { Seek.routines.remove(r.task); draw(); });
+        const acts = el("div", "acts-inline");
+        acts.append(run, rm);
+        return Seek.ui.opt(r.task, "", acts);
+      }) : [el("p", "lead", "None yet. After an agent answers a task you asked from the command bar, press \"Save as routine\" to run it again with one pick.")]));
+    };
+    draw();
+    return Seek.ui.group("Routines", box);
+  }
+
   Seek.pages.agents = function (body) {
     const { head, group, opt, toggle } = U();
     const control = toggle("claudeControl");
@@ -891,6 +946,7 @@
           ? opt("Agent to ask", "Type a task in the command bar (Ctrl+K or Ctrl+T) and pick \"Ask …\", or press Ctrl+Enter. The agent does it in its own space and its answer shows in the column.", U().select("askAgent", [["", `First found (${runners[0].name})`], ...runners.map((r) => [r.id, r.name])]))
           : opt("No agent program found", "Install Claude Code or Codex (their command-line programs) to ask them from the command bar.", el("span")),
       ),
+      routinesGroup(),
       group("Connect an agent", rows, opt("Another agent", "Any app that takes MCP servers: copies the settings to paste in.", other), otherBox, note),
     );
     load();

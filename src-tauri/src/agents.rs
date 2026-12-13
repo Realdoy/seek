@@ -258,7 +258,7 @@ pub fn stop_task() {
     }
 }
 
-const BRIEF: &str = "You are working in the user's web browser, Seek, through the seek tools (list_tabs, open_url, read_page, click, type, run_steps, screenshot...). The pages you open load in your own space in the background; the user is signed in to their sites there. Do the task below in Seek. Don't buy, send, post or delete anything unless the task clearly asks for it; if you need something only the user can give (a login, a payment, a choice), stop and say so. When done, answer in a few short plain sentences: what you found or did.\n\nTask: ";
+const BRIEF: &str = "You are working in the user's web browser, Seek, through the seek tools (list_tabs, open_url, read_page, click, type, run_steps, screenshot...). The pages you open load in your own space in the background; the user is signed in to their sites there. Do the task below in Seek. Don't buy, send, post or delete anything unless the task clearly asks for it; if you need something only the user can give (a login, a payment, a choice), stop and say so. When done, answer in a few short plain sentences: what you found or did. Write plain text only: no markdown (no **, no # headings, no tables); for a list, put each item on its own line starting with a dash.\n\nTask: ";
 
 /// Runs a task with an agent's command-line program and tells the interface
 /// the answer ("agent-answer"). Blocks until it's done (call off the main thread).
@@ -305,7 +305,7 @@ pub fn ask(runner: &Runner, task: &str) -> Result<String, String> {
     let was_running = RUNNING.lock().unwrap().take().is_some();
     let out = out.map_err(|e| e.to_string())?;
     if !was_running {
-        return Err("Stopped.".into());
+        return Err("You stopped it.".into());
     }
     let stdout = String::from_utf8_lossy(&out.stdout).to_string();
     let answer = match runner.id {
@@ -316,10 +316,29 @@ pub fn ask(runner: &Runner, task: &str) -> Result<String, String> {
     .filter(|a| !a.is_empty());
     match answer {
         Some(a) => Ok(a),
-        None => {
-            let err = String::from_utf8_lossy(&out.stderr);
-            let last: String = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(300).collect();
-            Err(if last.is_empty() { format!("{} gave no answer.", runner.name) } else { format!("{} stopped: {last}", runner.name) })
-        }
+        None => Err(explain_failure(runner.name, &format!("{}\n{}", String::from_utf8_lossy(&out.stderr), stdout))),
     }
+}
+
+/// Turns an agent program's error output into one plain sentence.
+fn explain_failure(name: &str, output: &str) -> String {
+    // The last line that says something; JSON errors give their "message".
+    let mut msg = String::new();
+    for line in output.lines().rev().map(str::trim).filter(|l| !l.is_empty()) {
+        let found = line.find('{').and_then(|i| serde_json::from_str::<Value>(&line[i..]).ok()).and_then(|v| {
+            let m = &v["error"]["message"];
+            m.as_str().or(v["message"].as_str()).or(v["result"].as_str()).or(v["error"].as_str()).map(String::from)
+        });
+        msg = found.unwrap_or_else(|| line.to_string());
+        break;
+    }
+    let low = msg.to_lowercase();
+    if low.contains("model") && (low.contains("not supported") || low.contains("does not exist") || low.contains("not available")) {
+        return format!("{name} couldn't run: the model set in {name}'s own settings isn't available for your account. Pick another model in {name}. ({msg})");
+    }
+    if low.contains("login") || low.contains("log in") || low.contains("unauthorized") || low.contains("api key") || low.contains("authenticat") {
+        return format!("{name} isn't signed in. Open {name} once and sign in, then ask again.");
+    }
+    let short: String = msg.chars().take(240).collect();
+    if short.is_empty() { format!("{name} gave no answer.") } else { format!("{name} stopped: {short}") }
 }

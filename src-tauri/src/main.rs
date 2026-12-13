@@ -192,6 +192,7 @@ fn main() {
             commands::agent_manual,
             commands::agent_runners,
             commands::agent_ask,
+            commands::agent_cancel,
             commands::open_settings_window,
             commands::close_settings_window,
             commands::update_check,

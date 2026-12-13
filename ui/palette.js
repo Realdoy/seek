@@ -144,7 +144,8 @@
     const q = query.trim();
     const tabsById = new Map(Seek.state.tabs.map((t) => [t.id, t]));
     const hasTab = !!Seek.activeTab();
-    const actions = (q ? [...ACTIONS, ...settingActions()].map((a) => [fuzzy(q, a.t), a]).filter(([s]) => s >= 500 || (q.length >= 4 && s >= q.length * 14)).sort((x, y) => y[0] - x[0]).map(([, a]) => a) : [])
+    const routineActions = (Seek.routines ? Seek.routines.list() : []).map((r) => ({ t: `Routine: ${r.task}`, i: "agent", run: () => Seek.routines.run(r) }));
+    const actions = (q ? [...routineActions, ...ACTIONS, ...settingActions()].map((a) => [fuzzy(q, a.t), a]).filter(([s]) => s >= 500 || (q.length >= 4 && s >= q.length * 14)).sort((x, y) => y[0] - x[0]).map(([, a]) => a) : [])
       .filter((a) => hasTab || !a.tab)
       .slice(0, 6)
       .map((a) => ({ ...a, kind: "action", title: a.t, section: "Actions" }));
