@@ -112,6 +112,46 @@ fn add_to_codex(file: PathBuf, exe: &str) -> Result<(), String> {
     std::fs::write(&file, text).map_err(|e| e.to_string())
 }
 
+/// The Seek skill for agents that read skills (Claude Code, Codex): when and
+/// how to use Seek, through its tools or its command line.
+const SKILL: &str = r#"---
+name: seek-browser
+description: Use the user's own web browser, Seek, signed in to their sites: open pages, read them (frames and web components too), click, type, take screenshots. Use it for anything that needs the web as the user sees it, especially logged-in sites.
+---
+
+# Seek, the user's browser
+
+Seek is the user's everyday browser on this PC. Pages you open go to your own space in Seek and
+load in the background; the user keeps their page, sees a card saying what you're doing, and can
+watch, take over or stop you.
+
+Use the `seek` MCP tools if you have them (list_tabs, open_url, read_page, click, type, scroll,
+wait, run_steps, screenshot). Otherwise use the command line, which takes the same tools:
+
+    "{EXE}" call open_url '{"url":"https://example.com"}'
+    "{EXE}" call read_page '{"tabId":3,"maxChars":4000}'
+    "{EXE}" call run_steps '{"tabId":3,"steps":[{"do":"type","ref":5,"text":"socks","submit":true},{"do":"wait","text":"results"},{"do":"read_page","maxChars":3000}]}'
+    "{EXE}" call screenshot '{"tabId":3}' --out page.jpg
+    "{EXE}" tools
+
+Add `--as <your name>` so the card in Seek names you.
+
+## How to work
+- open_url returns a tabId: pass it to every later call.
+- read_page lists elements with refs (12, or "f2-12" inside frame 2); click and type take `ref`,
+  `selector` or `text`. Refs change when the page changes: read again after navigating.
+- Batch steps with run_steps: one call instead of many, so you're faster.
+- A field that's hidden needs the button that opens it clicked first (a search icon, a menu).
+- Never type passwords (Seek refuses). Ask the user before buying, sending, posting or deleting.
+- If Seek says the user pressed Stop, stop and ask them.
+"#;
+
+fn install_skill(dir: PathBuf, exe: &str) -> Result<(), String> {
+    let d = dir.join("seek-browser");
+    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    std::fs::write(d.join("SKILL.md"), SKILL.replace("{EXE}", exe)).map_err(|e| e.to_string())
+}
+
 /// Connects one agent. Returns what to tell the person.
 pub fn connect(id: &str) -> Result<String, String> {
     if id == "claude-app" {
@@ -127,6 +167,9 @@ pub fn connect(id: &str) -> Result<String, String> {
                 return Err("Claude Code doesn't seem to be installed for this user.".into());
             }
             add_to_json(f, json!({ "type": "stdio", "command": exe_s, "args": [] }))?;
+            if let Some(h) = home() {
+                let _ = install_skill(h.join(".claude").join("skills"), &exe_s);
+            }
             Ok("Done. Start a new Claude Code session; /mcp lists Seek.".into())
         }
         "codex" => {
@@ -134,7 +177,10 @@ pub fn connect(id: &str) -> Result<String, String> {
             if !f.parent().map_or(false, |p| p.exists()) {
                 return Err("Codex doesn't seem to be installed for this user.".into());
             }
-            add_to_codex(f, &exe_s)?;
+            add_to_codex(f.clone(), &exe_s)?;
+            if let Some(dir) = f.parent() {
+                let _ = install_skill(dir.join("skills"), &exe_s);
+            }
             Ok("Done. Start Codex again; /mcp lists Seek.".into())
         }
         "cursor" => {
