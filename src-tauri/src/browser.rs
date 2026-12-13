@@ -1700,6 +1700,26 @@ pub fn focus_page<R: Runtime>(app: &AppHandle<R>) {
 }
 
 /// A tab's page asked for something that changes its row (icon, sound...).
+/// The page's address changed (webview2's SourceChanged). `same_page`: an
+/// in-page move (history.pushState, #anchors), which gets no page-load event,
+/// so it is also recorded in history here.
+pub fn page_moved<R: Runtime>(app: &AppHandle<R>, id: u64, url: String, same_page: bool) {
+    let info = with(app, |b| {
+        b.get_mut(id).and_then(|t| {
+            if t.url == url {
+                return None;
+            }
+            t.url = url.clone();
+            Some((t.title.clone(), t.private))
+        })
+    });
+    let Some((title, private)) = info else { return };
+    if same_page && !private {
+        crate::history::visit(&url, &title);
+    }
+    changed(app);
+}
+
 pub fn update_tab<R: Runtime>(app: &AppHandle<R>, id: u64, f: impl FnOnce(&mut Tab)) {
     with(app, |b| {
         if let Some(t) = b.get_mut(id) {

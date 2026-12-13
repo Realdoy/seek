@@ -780,6 +780,28 @@ mod imp {
                     let _ = c15.add_FaviconChanged(&handler, &mut token);
                 }
 
+                // The page's address changed without a new page load: sites like
+                // YouTube and TikTok move between videos with history.pushState,
+                // which fires no page-load event. Without this the address bar,
+                // Copy link and bookmarks kept the first page's address.
+                {
+                    let app = app.clone();
+                    let handler = SourceChangedEventHandler::create(Box::new(move |sender, args| {
+                        let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
+                        let url = read(|p| sender.Source(p));
+                        if url.is_empty() || url.starts_with("about:") {
+                            return Ok(());
+                        }
+                        let mut new_doc = BOOL(0);
+                        args.IsNewDocument(&mut new_doc)?;
+                        let same_page = !new_doc.as_bool();
+                        let app = app.clone();
+                        tauri::async_runtime::spawn(async move { browser::page_moved(&app, id, url, same_page) });
+                        Ok(())
+                    }));
+                    let _ = c.add_SourceChanged(&handler, &mut token);
+                }
+
                 // Downloads: Seek's own list instead of WebView2's bubble.
                 if let Ok(c4) = c.cast::<ICoreWebView2_4>() {
                     let app = app.clone();
