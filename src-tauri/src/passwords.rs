@@ -75,18 +75,57 @@ pub fn clear() {
     save(&v);
 }
 
-/// The logins for a page's host: the same site, or its parent or child
-/// (accounts.google.com and google.com share).
-pub fn for_host(host: &str) -> Vec<Login> {
+/// The site a host belongs to: "accounts.google.co.uk" -> "google.co.uk".
+/// Hosts on shared services ("me.github.io") and IP addresses stay whole.
+pub fn site_of(host: &str) -> String {
+    let host = host.trim_start_matches("www.").trim_end_matches('.').to_ascii_lowercase();
+    if host.parse::<std::net::IpAddr>().is_ok() || host.starts_with('[') || !host.contains('.') {
+        return host;
+    }
+    psl::domain_str(&host).map(String::from).unwrap_or(host)
+}
+
+/// How a saved login's host relates to a page's host.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Match {
+    /// The very same host.
+    Exact,
+    /// Its parent or child (accounts.google.com and google.com).
+    Close,
+    /// Another host of the same site (login.example.com on app.example.com).
+    /// Only offered in Seek's own key menu, never handed to the page by itself.
+    Site,
+}
+
+pub fn relation(saved: &str, page: &str) -> Option<Match> {
+    if saved.is_empty() || page.is_empty() {
+        None
+    } else if saved == page {
+        Some(Match::Exact)
+    } else if page.ends_with(&format!(".{saved}")) || saved.ends_with(&format!(".{page}")) {
+        Some(Match::Close)
+    } else if site_of(saved) == site_of(page) {
+        Some(Match::Site)
+    } else {
+        None
+    }
+}
+
+/// The logins for a page's host, best match first.
+pub fn for_host(host: &str) -> Vec<(Login, Match)> {
     let host = host.trim_start_matches("www.").to_ascii_lowercase();
     if host.is_empty() {
         return vec![];
     }
-    let near = |h: &str| h == host || host.ends_with(&format!(".{h}")) || h.ends_with(&format!(".{host}"));
     let v = cell().lock().unwrap();
-    let mut out: Vec<Login> = v.iter().filter(|l| l.host == host).cloned().collect();
-    out.extend(v.iter().filter(|l| l.host != host && near(&l.host)).cloned());
+    let mut out: Vec<(Login, Match)> = v.iter().filter_map(|l| relation(&l.host, &host).map(|m| (l.clone(), m))).collect();
+    out.sort_by_key(|(_, m)| *m);
     out
+}
+
+/// The logins a page itself may be given: its own host, its parent or child.
+pub fn for_page(host: &str) -> Vec<Login> {
+    for_host(host).into_iter().filter(|(_, m)| *m != Match::Site).map(|(l, _)| l).collect()
 }
 
 /// Reads an export file from Chrome, Edge, Brave, Opera, Vivaldi or Firefox and
@@ -125,10 +164,12 @@ pub fn import_csv(text: &str) -> Result<usize, String> {
 pub struct Entry {
     pub host: String,
     pub user: String,
+    /// The site it belongs to, so the key button finds it on any of the site's hosts.
+    pub site: String,
 }
 
 pub fn list() -> Vec<Entry> {
-    let mut v: Vec<Entry> = cell().lock().unwrap().iter().map(|l| Entry { host: l.host.clone(), user: l.user.clone() }).collect();
+    let mut v: Vec<Entry> = cell().lock().unwrap().iter().map(|l| Entry { host: l.host.clone(), user: l.user.clone(), site: site_of(&l.host) }).collect();
     v.sort_by(|a, b| a.host.cmp(&b.host).then(a.user.cmp(&b.user)));
     v
 }
@@ -190,17 +231,51 @@ fn pending() -> &'static Mutex<std::collections::HashMap<u64, Login>> {
     PENDING.get_or_init(Default::default)
 }
 
+/// The name typed on the first step of a two-step sign-in (name, then
+/// password on the next page), per tab, so the password step knows whose it is.
+static STEP_USER: OnceLock<Mutex<std::collections::HashMap<u64, (String, String, std::time::Instant)>>> = OnceLock::new();
+
+pub fn note_user(tab: u64, host: &str, user: &str) {
+    let user = user.trim();
+    if user.is_empty() || host.is_empty() {
+        return;
+    }
+    let mut m = STEP_USER.get_or_init(Default::default).lock().unwrap();
+    m.insert(tab, (site_of(host), user.to_string(), std::time::Instant::now()));
+}
+
+/// The name from the first step, if it was on the same site in the last 15 minutes.
+pub fn user_hint(tab: u64, host: &str) -> Option<String> {
+    let m = STEP_USER.get_or_init(Default::default).lock().unwrap();
+    let (site, user, when) = m.get(&tab)?;
+    (*site == site_of(host) && when.elapsed().as_secs() < 15 * 60).then(|| user.clone())
+}
+
 /// A page sent a sign-in form. Returns (is an update) if Seek should ask.
 pub fn offer(tab: u64, host: &str, user: &str, pass: &str) -> Option<bool> {
     if pass.is_empty() || host.is_empty() || never().iter().any(|h| h == host) {
         return None;
     }
-    let existing = cell().lock().unwrap().iter().find(|l| l.host == host && l.user == user).map(|l| l.pass.clone());
-    if existing.as_deref() == Some(pass) {
+    // Two-step sign-in: the name was on the page before.
+    let user = match user.trim() {
+        "" => user_hint(tab, host).unwrap_or_default(),
+        u => u.to_string(),
+    };
+    let known = for_host(host);
+    // Already saved (also under google.com for accounts.google.com): nothing to ask.
+    if known.iter().any(|(l, _)| l.user == user && l.pass == pass) {
         return None;
     }
-    pending().lock().unwrap().insert(tab, Login { host: host.into(), user: user.into(), pass: pass.into() });
+    // A new password for a login Seek has: change that one, not a copy.
+    let existing = known.iter().find(|(l, _)| l.user == user).map(|(l, _)| l.host.clone());
+    let save_as = existing.clone().unwrap_or_else(|| host.to_string());
+    pending().lock().unwrap().insert(tab, Login { host: save_as, user, pass: pass.into() });
     Some(existing.is_some())
+}
+
+/// The waiting offer's name (it can come from the step before).
+pub fn pending_user(tab: u64) -> Option<String> {
+    pending().lock().unwrap().get(&tab).map(|l| l.user.clone())
 }
 
 /// "save", "never" or anything else (not now).
@@ -306,5 +381,21 @@ mod tests {
         let firefox = "\"url\",\"username\",\"password\",\"httpRealm\"\n\"https://www.reddit.com\",\"bob\",\"x\",\"\"\n";
         let rows = parse_csv(firefox);
         assert_eq!(rows[1], vec!["https://www.reddit.com", "bob", "x", ""]);
+    }
+
+    #[test]
+    fn hosts_of_one_site() {
+        assert_eq!(site_of("accounts.google.co.uk"), "google.co.uk");
+        assert_eq!(site_of("www.example.com"), "example.com");
+        assert_eq!(site_of("me.github.io"), "me.github.io");
+        assert_eq!(site_of("192.168.1.1"), "192.168.1.1");
+        assert_eq!(site_of("localhost"), "localhost");
+        assert_eq!(relation("github.com", "github.com"), Some(Match::Exact));
+        assert_eq!(relation("google.com", "accounts.google.com"), Some(Match::Close));
+        assert_eq!(relation("login.example.com", "app.example.com"), Some(Match::Site));
+        assert_eq!(relation("me.github.io", "you.github.io"), None);
+        assert_eq!(relation("10.0.1.1", "192.168.1.1"), None);
+        assert_eq!(relation("example.com", "example.org"), None);
+        assert_eq!(relation("bbc.co.uk", "evil.co.uk"), None);
     }
 }

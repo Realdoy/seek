@@ -32,6 +32,9 @@ rusqlite = { version = "0.43", features = ["bundled"], optional = true }
 ureq = { version = "3.5", default-features = false, features = ["native-tls"] }
 # Self-update from GitHub Releases (Windows TLS, NSIS installer; no zip support needed).
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"] }
+# The public suffix list ("co.uk", "github.io"), to tell which hosts are one site
+# for saved passwords. Already built in for the ad blocker, so it adds nothing.
+psl = "2"
 
 # Raw WebView2 access for the controls Tauri doesn't wrap. These versions
 # must match what Tauri's wry uses.

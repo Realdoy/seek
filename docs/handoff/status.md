@@ -1,6 +1,30 @@
 # Status
 
-_Last updated: 2026-12-12 (1.4.1, latest release 2026-12-02)_
+_Last updated: 2026-12-13 (1.4.1, latest release 2026-12-02)_
+
+## Saved passwords fix (unreleased, 2026-12-13)
+Owner: "passwords are sometimes not working". Causes found and fixed (fill.js, passwords.rs, webview2.rs):
+- Sign-in popups ("Sign in with Google/Microsoft/Apple" windows) had fill.js but nobody listened to it: no
+  fill, no save. Now handled; the "Save password?" card shows on the tab that opened the popup.
+- Sign-in forms inside a frame were skipped (fill.js stopped in frames). Now they ask Seek through the
+  frame's own channel; Seek answers with the logins of the frame's own address. Filled by itself only when
+  the frame is on the tab's site, otherwise the list opens when you click the field. Frames don't run the
+  page-change watcher (ads), only load + click in a field.
+- Sites that empty the form while starting up (React etc.) wiped the fill: refilled up to 3 times if you
+  haven't typed in it.
+- Two-step sign-ins (Google, Microsoft, Amazon): name step is filled (only fields marked as a username, not
+  any e-mail box), the name is remembered per tab for 15 min, so the password step fills the right login
+  and "Save password?" gets the name (was saved with an empty name).
+- Several logins and the field already had the cursor: the list never opened. Fields in fixed-position
+  boxes counted as invisible (offsetParent). Sign-ins sent by a script with no form/button: saved when the
+  password field goes away (not when "show password" turns it into text).
+- Domain matching uses the public suffix list (`psl`, already built in for the ad blocker): logins of
+  another host of the same site (login.example.com on app.example.com) are listed in the key button menu.
+  The page itself still only gets its own host, parent or child. No "Save?" again for a login saved under
+  google.com after signing in on accounts.google.com; a changed password updates that login.
+- Checked: fill.js against 8 test pages in Chromium with a fake chrome.webview (old script failed 5);
+  psl matching unit test; cargo check for Windows. Not yet tried on the real PC.
+
 
 ## Owner's hands-on check of 1.4.1 (open)
 Checklist for the owner (Claude Doc): https://claude.ai/artifact/6fVznQrdPK8JVJo82kS6N9

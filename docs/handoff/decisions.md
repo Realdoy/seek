@@ -20,6 +20,9 @@
   strings through `chrome.webview.postMessage`. Rust parses either form.
 - **fill.js goes in via `WebviewBuilder::initialization_script`**, so it runs on a tab's
   very first page (the old `AddScriptToExecuteOnDocumentCreated` in `prepare()` came too late).
+- **Password matching** (2026-12-13): a page (or frame) is only ever given logins for its own host, its
+  parent or child; other hosts of the same site (public suffix list) only appear in Seek's key button
+  menu, filled when you pick one. In a frame from another site nothing is filled by itself.
 - **Cards** in `cards.bin` (DPAPI), never the CVV. A page can only say "I have card
   fields"; the card goes in only when the owner picks it from the card button in Seek's
   interface, so a page can't pull card numbers by itself.

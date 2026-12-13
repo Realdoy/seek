@@ -52,3 +52,5 @@
 18. 1.4.2 (owner picked "test on my PC, then release"): "do I have the Seek plugin on Claude? If a Seek user uses Claude inside Seek, ask them to
     download the Seek X Claude plugin". Confirmed installed on the owner's Claude desktop app; added the
     optional "Get the Seek plugin for Claude?" card.
+19. Owner: "passwords are sometimes not working" (2026-12-13). Fixed sign-in popups, frames, two-step sign-ins,
+    forms a site empties on start-up, autofocused fields, script sign-ins and same-site matching. See status.md.

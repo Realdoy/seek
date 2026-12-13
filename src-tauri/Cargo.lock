@@ -3340,6 +3340,7 @@ dependencies = [
  "adblock",
  "aes-gcm",
  "pbkdf2",
+ "psl",
  "rusqlite",
  "serde",
  "serde_json",

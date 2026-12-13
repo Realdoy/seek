@@ -920,7 +920,7 @@ fn is_sign_in(url: &tauri::Url) -> bool {
 
 /// A popup window for window.open() that keeps its link to the page that
 /// opened it, closes when the page calls window.close(), and fills passwords.
-fn popup_window<R: Runtime>(app: &AppHandle<R>, url: tauri::Url, features: tauri::webview::NewWindowFeatures, private: bool, profile: Option<[u8; 16]>) -> Result<tauri::WebviewWindow<R>, String> {
+fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url, features: tauri::webview::NewWindowFeatures, private: bool, profile: Option<[u8; 16]>) -> Result<tauri::WebviewWindow<R>, String> {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
     let label = format!("popup-{}", N.fetch_add(1, Ordering::Relaxed));
@@ -946,6 +946,7 @@ fn popup_window<R: Runtime>(app: &AppHandle<R>, url: tauri::Url, features: tauri
     }
     let w = b.build().map_err(|e| e.to_string())?;
     webview2::close_with_page(&w);
+    webview2::popup_passwords(&w, opener);
     Ok(w)
 }
 
@@ -1031,7 +1032,7 @@ fn make_webview<R: Runtime>(
         .on_new_window(move |url, features| {
             let app = on_new.clone();
             if features.size().is_some() || is_sign_in(&url) {
-                match popup_window(&app, url.clone(), features, private, profile) {
+                match popup_window(&app, id, url.clone(), features, private, profile) {
                     Ok(window) => return NewWindowResponse::Create { window },
                     Err(e) => eprintln!("popup: {e}"),
                 }

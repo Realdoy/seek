@@ -114,11 +114,15 @@
   };
   // Passwords changed in the Settings window: the key button here follows.
   window.addEventListener("focus", () => { if (!Seek.windowed) Seek.refreshPw(); });
-  const near = (a, b) => a === b || a.endsWith("." + b) || b.endsWith("." + a);
+  // The same host, its parent or child, or another host of the same site
+  // (login.example.com on app.example.com). `site` comes from Seek, which
+  // knows "co.uk" and "github.io" are not sites of their own.
+  const near = (l, h) => l.host === h || h.endsWith("." + l.host) || l.host.endsWith("." + h)
+    || (!!l.site && (h === l.site || h.endsWith("." + l.site)));
   function loginsFor(url) {
     if (!/^https:/.test(url || "")) return [];
     const host = hostOf(url);
-    return host ? pwList.filter((l) => near(l.host, host)) : [];
+    return host ? pwList.filter((l) => near(l, host)) : [];
   }
   Seek.keyMenu = function (x, y) {
     const t = Seek.activeTab();

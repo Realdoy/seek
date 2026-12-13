@@ -1,47 +1,105 @@
-// Seek's helper on every https page: saved passwords and cards.
-// - A page with a password field asks Seek for the logins of the site really
-//   in the tab. One login is filled straight away; with several, a small list
-//   opens on the field.
-// - After a sign-in form is sent, Seek is told, so it can offer to save it.
+// Seek's helper on every https page and frame: saved passwords and cards.
+// - A page with a sign-in form asks Seek for the logins of the site really
+//   showing (Seek reads the address itself, never what the page says). One
+//   login is filled straight away; with several, a small list opens on the
+//   field. A form that a site's own script empties again right after (React
+//   and co. while the page starts) is filled again.
+// - Two-step sign-ins (name first, password on the next screen): the name is
+//   filled on the first step and remembered by Seek for the second.
+// - After a sign-in is sent (form, button, Enter, or the form just going away
+//   after a script signed you in), Seek is told, so it can offer to save it.
+// - Sign-in forms inside a frame work too. There a login is only filled by
+//   itself when the frame belongs to the same site as the tab.
 // - A page with card fields tells Seek; the card itself only arrives when you
 //   pick it in Seek's own interface, never because a page asked.
 // Messages go as JSON text: Tauri's page script only passes strings.
 (function () {
-  if (window.top !== window || !window.chrome || !chrome.webview || window.__seekFill) return;
+  if (!window.chrome || !chrome.webview || window.__seekFill) return;
   Object.defineProperty(window, "__seekFill", { value: true });
   if (location.protocol !== "https:" && location.hostname !== "localhost") return;
+  const isTop = window.top === window;
   const wv = chrome.webview;
   const post = (m) => wv.postMessage(JSON.stringify(m));
-  let logins = null, asked = false, list = null, cardsTold = false, lastSent = "";
+  let logins = null, auto = true, hint = "", asked = false, list = null, cardsTold = false, lastSent = "", lastUser = "";
+  let typed = null; // the sign-in form's values as last typed: { user, pass }
 
-  const visible = (el) => el.offsetParent !== null && !el.disabled && !el.readOnly;
+  // Shown on screen. (offsetParent is null for fixed-position fields too.)
+  const visible = (el) => !el.disabled && el.type !== "hidden" && el.getClientRects().length > 0
+    && getComputedStyle(el).visibility !== "hidden";
   const passFields = () => [...document.querySelectorAll("input[type=password]")].filter(visible);
   const isUserish = (i) => /^(text|email|tel)?$/.test(i.type) && visible(i);
+  const USERISH = /user|mail|login|name|phone|id|account|konto|benutzer|identifiant/i;
+  const attrs = (i) => (i.name || "") + " " + (i.id || "") + " " + (i.autocomplete || "") + " " + i.type;
   function userFieldFor(pass) {
     const inputs = [...(pass ? pass.form || document : document).querySelectorAll("input")].filter(visible);
     const before = pass ? inputs.slice(0, inputs.indexOf(pass)).reverse() : inputs;
-    return before.find((i) => isUserish(i) && /user|mail|login|name|phone|id/i.test(i.name + i.id + i.autocomplete + i.type))
+    return before.find((i) => isUserish(i) && /username/.test(i.autocomplete))
+      || before.find((i) => isUserish(i) && USERISH.test(attrs(i)))
       || before.find(isUserish) || null;
   }
+  // A name field on a page with no password field: the first step of a
+  // two-step sign-in. Only fields that say so, not any e-mail box.
+  const FIRST_STEP = /^(identifier|username|user_?name|login|loginfmt|userid|login_?id|signin|ap_email|account_?name\w*)$/i;
+  function firstStepField() {
+    if (passFields().length) return null;
+    return [...document.querySelectorAll("input")].find((i) => /^(text|email|tel)?$/.test(i.type)
+      && (/\busername\b/.test(i.autocomplete) || FIRST_STEP.test(i.name) || FIRST_STEP.test(i.id)) && visible(i)) || null;
+  }
+  // The name that goes with a password: the field before it, or a hidden one
+  // the site keeps for password managers, or the first step's.
+  function userValueFor(pass) {
+    const f = userFieldFor(pass);
+    if (f && f.value.trim()) return f.value.trim();
+    const h = (pass && pass.form || document).querySelector("input[autocomplete~=username], input[name=username], input[name=email]");
+    return (h && h.value.trim()) || lastUser || "";
+  }
   function set(el, value) {
-    if (!el || value == null) return;
+    if (!el || value == null || el.readOnly) return;
     el.focus();
     const proto = Object.getOwnPropertyDescriptor(el.tagName === "SELECT" ? HTMLSelectElement.prototype : HTMLInputElement.prototype, "value");
     proto.set.call(el, String(value));
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
   }
-  function fill(login, pass) {
+
+  // What Seek filled, to fill it again if the site's script empties it before
+  // you touched it (it happens while a page starts up).
+  const filled = new WeakMap(); // field -> { value, tries }
+  const touched = new WeakSet();
+  addEventListener("keydown", (e) => { if (e.isTrusted && e.target && e.target.tagName === "INPUT") touched.add(e.target); }, true);
+  function setRemembered(el, value) {
+    if (!el || value == null) return;
+    set(el, value);
+    filled.set(el, { value: String(value), tries: (filled.get(el) || { tries: 0 }).tries });
+  }
+  function refillEmptied() {
+    for (const el of document.querySelectorAll("input[data-seek-fill]")) {
+      const f = filled.get(el);
+      if (!f || el.value || touched.has(el) || f.tries >= 3 || !visible(el)) continue;
+      f.tries++;
+      set(el, f.value);
+    }
+  }
+  const later = () => [400, 1200, 3000].forEach((ms) => setTimeout(refillEmptied, ms));
+
+  // `chosen`: you picked it (list, key button), so it may replace a name you typed.
+  function fill(login, pass, chosen) {
     pass = pass || passFields()[0];
-    const user = userFieldFor(pass);
-    if (login.user) set(user, login.user);
-    if (pass) set(pass, login.pass);
+    const user = pass ? userFieldFor(pass) : (firstStepField() || userFieldFor(null));
+    if (login.user && user && user.value !== login.user && (chosen || !user.value || !touched.has(user))) {
+      user.dataset.seekFill = "1";
+      setRemembered(user, login.user);
+    }
+    if (pass) { pass.dataset.seekFill = "1"; setRemembered(pass, login.pass); }
+    if (login.user) lastUser = login.user;
     closeList();
+    later();
   }
   function closeList() { if (list) { list.remove(); list = null; } }
-  function openList(pass) {
+  function openList(field, pass) {
     closeList();
-    const r = pass.getBoundingClientRect();
+    if (!logins || !logins.length) return;
+    const r = field.getBoundingClientRect();
     const host = document.createElement("div");
     const root = host.attachShadow({ mode: "closed" });
     host.style.cssText = `position:fixed;z-index:2147483647;left:${r.left}px;top:${r.bottom + 4}px`;
@@ -54,46 +112,101 @@
     logins.forEach((l) => {
       const b = document.createElement("button");
       b.textContent = l.user || "(no username)";
-      b.addEventListener("mousedown", (e) => { e.preventDefault(); fill(l, pass); });
+      b.addEventListener("mousedown", (e) => { e.preventDefault(); fill(l, pass, true); });
       box.appendChild(b);
     });
     document.documentElement.appendChild(host);
     list = host;
   }
+  // Which login goes in by itself: the only one, or the one whose name was
+  // typed on the step before. In another site's frame: none (pick from the list).
+  function pick() {
+    if (!auto || !logins) return null;
+    if (logins.length === 1) return logins[0];
+    const name = lastUser || hint;
+    return (name && logins.find((l) => l.user.toLowerCase() === name.toLowerCase())) || null;
+  }
+  function watch(field, pass) {
+    if (!field || field.dataset.seekWatch) return;
+    field.dataset.seekWatch = "1";
+    // Several logins, or one that isn't filled by itself: a list to pick from.
+    const ask = () => logins && (logins.length > 1 || !pick());
+    field.addEventListener("focus", () => ask() && openList(field, pass));
+    field.addEventListener("blur", () => setTimeout(closeList, 150));
+    // A field that already had the cursor when the logins came.
+    if (document.activeElement === field && ask() && !field.value) openList(field, pass);
+  }
   function offer() {
+    if (!logins || !logins.length) return;
     const fields = passFields();
-    if (!fields.length || !logins || !logins.length) return;
+    if (!fields.length) {
+      // First step of a two-step sign-in: the name only.
+      const u = firstStepField();
+      if (!u) return;
+      watch(u, null);
+      const one = pick();
+      if (one && one.user && !u.value && !u.dataset.seekFill) { u.dataset.seekFill = "1"; setRemembered(u, one.user); later(); }
+      return;
+    }
+    const one = pick();
     fields.forEach((pass) => {
+      const user = userFieldFor(pass);
+      watch(pass, pass);
+      watch(user, pass);
       if (pass.dataset.seekFill) return;
       pass.dataset.seekFill = "1";
-      const user = userFieldFor(pass);
-      [pass, user].forEach((f) => f && f.addEventListener("focus", () => logins.length > 1 && openList(pass)));
-      [pass, user].forEach((f) => f && f.addEventListener("blur", () => setTimeout(closeList, 150)));
-      if (logins.length === 1 && !pass.value) fill(logins[0], pass);
+      // A sign-up or change form (new password): never fill the old one in.
+      if (/new-password/.test(pass.autocomplete)) return;
+      if (one && !pass.value) fill(one, pass);
     });
+    refillEmptied();
   }
 
   // ---- after signing in: offer to save
-  function captureLogin(scope) {
-    const fields = passFields().filter((p) => p.value && (!scope || scope.contains(p)));
-    if (!fields.length) return;
-    // A sign-up or change form has two password fields; the last is the new one.
-    const pass = fields[fields.length - 1];
-    const user = userFieldFor(fields[0]);
-    const msg = { seek: "pwsave", user: user ? user.value.trim() : "", pass: pass.value };
-    const key = msg.user + "\n" + msg.pass;
+  function send(user, pass) {
+    if (!pass) return;
+    const key = user + "\n" + pass;
     if (key === lastSent) return;
     lastSent = key;
-    post(msg);
+    post({ seek: "pwsave", user, pass });
   }
+  function captureLogin(scope) {
+    const fields = passFields().filter((p) => p.value && (!scope || scope.contains(p)));
+    if (!fields.length) {
+      // First step of a two-step sign-in: Seek remembers the name.
+      const u = firstStepField();
+      if (u && u.value.trim() && (!scope || scope.contains(u))) {
+        lastUser = u.value.trim();
+        post({ seek: "pwuser", user: lastUser });
+      }
+      return;
+    }
+    // A sign-up or change form has two password fields; the last is the new one.
+    send(userValueFor(fields[0]), fields[fields.length - 1].value);
+  }
+  // Keep the form's values as you type, so a sign-in that a script sends
+  // (and then takes the form away) can still be saved.
+  addEventListener("input", (e) => {
+    const t = e.target;
+    if (!t || t.tagName !== "INPUT") return;
+    const fields = passFields().filter((p) => p.value);
+    typed = fields.length ? { user: userValueFor(fields[0]), pass: fields[fields.length - 1].value } : null;
+  }, true);
   addEventListener("submit", (e) => captureLogin(e.target), true);
   addEventListener("click", (e) => {
-    const b = e.target.closest && e.target.closest("button, input[type=submit], [role=button]");
-    if (b && passFields().some((p) => p.value)) captureLogin(b.form || null);
+    const b = e.target.closest && e.target.closest("button, input[type=submit], input[type=button], [role=button], [type=submit]");
+    if (b) captureLogin(b.form || null);
   }, true);
   addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && e.target && e.target.type === "password") captureLogin(e.target.form || null);
+    if (e.key === "Enter" && e.target && e.target.tagName === "INPUT") captureLogin(e.target.form || null);
   }, true);
+  // The password field went away with a password in it: the script signed you in.
+  // (Not when "show password" just turned it into a text field.)
+  function formGone() {
+    if (!typed || passFields().some((p) => p.value)) return;
+    if (![...document.querySelectorAll("input")].some((i) => i.value === typed.pass)) send(typed.user, typed.pass);
+    typed = null;
+  }
 
   // ---- cards
   const text = (i) => (i.name || "") + " " + (i.id || "") + " " + (i.placeholder || "") + " " + (i.getAttribute("aria-label") || "");
@@ -137,18 +250,35 @@
   wv.addEventListener("message", (e) => {
     const d = e.data;
     if (!d) return;
-    if (Array.isArray(d.seekPw)) { logins = d.seekPw; offer(); }
-    else if (d.seekFill) fill(d.seekFill);
-    else if (d.seekCard) fillCard(d.seekCard);
+    if (Array.isArray(d.seekPw)) {
+      logins = d.seekPw;
+      auto = d.auto !== false;
+      hint = d.user || "";
+      if (!lastUser && hint) lastUser = hint;
+      offer();
+    } else if (d.seekFill) fill(d.seekFill, null, true);
+    else if (d.seekCard && isTop) fillCard(d.seekCard);
   });
   function check() {
-    checkCards();
-    if (!passFields().length) return;
+    if (isTop) checkCards();
+    formGone();
+    if (!passFields().length && !firstStepField()) return;
     if (!asked) { asked = true; post({ seek: "pw" }); } else offer();
   }
   addEventListener("DOMContentLoaded", check);
   addEventListener("load", check);
-  let t = 0;
-  new MutationObserver(() => { clearTimeout(t); t = setTimeout(check, 300); })
-    .observe(document, { childList: true, subtree: true });
+  // A field the page draws inside its own components: noticed when you click in it.
+  addEventListener("focusin", (e) => {
+    const el = e.composedPath && e.composedPath()[0];
+    if (el && el !== e.target && el.tagName === "INPUT" && el.type === "password" && logins && logins.length) openList(el, el);
+  }, true);
+  if (isTop) {
+    let t = 0;
+    new MutationObserver(() => { clearTimeout(t); t = setTimeout(check, 300); })
+      .observe(document, { childList: true, subtree: true });
+  } else {
+    // Frames (often ads) don't watch every change: only when the page has
+    // loaded and when you click into a field.
+    addEventListener("focusin", (e) => { if (e.target && e.target.tagName === "INPUT") check(); }, true);
+  }
 })();

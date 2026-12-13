@@ -1,6 +1,8 @@
 # To do
 
 ## Now
+- [ ] Saved passwords fix (status.md, top): try on the real PC (popup sign-in, a two-step sign-in, a site
+      that fills a frame), then release with the next version.
 - [ ] Ship the "Get the Seek plugin for Claude?" card (on main, not released): check it on the real PC
       (open Claude with Ctrl+J in a fresh profile), then release.ps1.
 - [ ] Owner's hands-on check of 1.4.1: sync on two PCs, real checkout with a saved card, Claude plugin in a

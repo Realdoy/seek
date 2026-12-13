@@ -783,12 +783,13 @@ fn front_page(app: &AppHandle) -> Option<(tauri::Webview, String)> {
 }
 
 /// Fills one saved login into the page in front (the key button). Only a
-/// login saved for that very site goes in.
+/// login saved for that site (any of its hosts) goes in.
 #[tauri::command]
 pub async fn fill_login(app: AppHandle, host: String, user: String) -> Res<()> {
     let (wv, page_host) = front_page(&app).ok_or("Open the sign-in page first.")?;
     let login = crate::passwords::for_host(&page_host)
         .into_iter()
+        .map(|(l, _)| l)
         .find(|l| l.host == host && l.user == user)
         .ok_or("That login isn't for this site.")?;
     webview2::post_json(&wv, serde_json::json!({ "seekFill": { "user": login.user, "pass": login.pass } }).to_string());

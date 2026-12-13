@@ -177,6 +177,101 @@ mod imp {
         });
     }
 
+    /// Seek's password messages from a page, one of its frames or a sign-in
+    /// popup: "pw" (which logins are saved here?), "pwuser" (the name typed on
+    /// the first step of a two-step sign-in) and "pwsave" (a sign-in was sent).
+    /// `page` is the address of the document that sent it, `top` the tab's.
+    /// None if it isn't one of these; otherwise what to answer, if anything.
+    fn password_message<R: Runtime>(app: &AppHandle<R>, id: u64, v: &serde_json::Value, page: &str, top: &str) -> Option<Option<String>> {
+        let kind = v["seek"].as_str()?;
+        if !matches!(kind, "pw" | "pwuser" | "pwsave") {
+            return None;
+        }
+        let host = crate::sites::host_of(page);
+        if !(page.starts_with("https://") || host == "localhost") {
+            return Some(None);
+        }
+        let settings = crate::settings::get();
+        match kind {
+            "pw" => {
+                if !settings.fill_passwords {
+                    return Some(None);
+                }
+                let logins = crate::passwords::for_page(&host);
+                if logins.is_empty() {
+                    return Some(None);
+                }
+                let list: Vec<_> = logins.iter().map(|l| serde_json::json!({"user": l.user, "pass": l.pass})).collect();
+                // Filled by itself only on the tab's own site; in someone
+                // else's frame you pick it from the list.
+                let top_host = crate::sites::host_of(top);
+                let auto = crate::passwords::site_of(&host) == crate::passwords::site_of(&top_host);
+                let hint = crate::passwords::user_hint(id, &host);
+                Some(Some(serde_json::json!({ "seekPw": list, "auto": auto, "user": hint }).to_string()))
+            }
+            "pwuser" => {
+                crate::passwords::note_user(id, &host, v["user"].as_str().unwrap_or(""));
+                Some(None)
+            }
+            _ => {
+                if settings.save_passwords {
+                    let (user, pass) = (v["user"].as_str().unwrap_or(""), v["pass"].as_str().unwrap_or(""));
+                    if let Some(update) = crate::passwords::offer(id, &host, user, pass) {
+                        let user = crate::passwords::pending_user(id).unwrap_or_default();
+                        browser::emit_tab(app, id, "pwsave", serde_json::json!({ "tabId": id, "host": host, "user": user, "update": update }));
+                    }
+                }
+                Some(None)
+            }
+        }
+    }
+
+    /// A message from a page script, as the JSON value it meant to send.
+    fn message_value(args: &ICoreWebView2WebMessageReceivedEventArgs) -> Option<serde_json::Value> {
+        let json = read(|p| unsafe { args.WebMessageAsJson(p) });
+        let v = serde_json::from_str::<serde_json::Value>(&json).ok()?;
+        // Tauri's page script only lets text through postMessage.
+        Some(v.as_str().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(v))
+    }
+
+    /// Password messages from a frame (a sign-in box inside another page).
+    fn frame_passwords<R: Runtime>(frame: &ICoreWebView2Frame2, app: AppHandle<R>, id: u64) {
+        let handler = FrameWebMessageReceivedEventHandler::create(Box::new(move |sender, args| {
+            let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
+            let Some(v) = message_value(&args) else { return Ok(()) };
+            let page = read(|p| unsafe { args.Source(p) });
+            let top = browser::with(&app, |b| b.get(id).map(|t| t.url.clone())).unwrap_or_default();
+            if let Some(Some(reply)) = password_message(&app, id, &v, &page, &top) {
+                if let Ok(f2) = sender.cast::<ICoreWebView2Frame2>() {
+                    let _ = unsafe { f2.PostWebMessageAsJson(&HSTRING::from(reply)) };
+                }
+            }
+            Ok(())
+        }));
+        let mut token = 0i64;
+        let _ = unsafe { frame.add_WebMessageReceived(&handler, &mut token) };
+    }
+
+    /// Saved passwords in a sign-in popup ("Sign in with Google"). It counts
+    /// as the tab that opened it: the "Save password?" card shows there.
+    pub fn popup_passwords<R: Runtime>(w: &tauri::WebviewWindow<R>, opener: u64) {
+        let app = w.app_handle().clone();
+        let _ = w.with_webview(move |pw| {
+            let Some(c) = core(&pw) else { return };
+            let handler = WebMessageReceivedEventHandler::create(Box::new(move |sender, args| {
+                let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
+                let Some(v) = message_value(&args) else { return Ok(()) };
+                let page = read(|p| unsafe { sender.Source(p) });
+                if let Some(Some(reply)) = password_message(&app, opener, &v, &page, &page) {
+                    let _ = unsafe { sender.PostWebMessageAsJson(&HSTRING::from(reply)) };
+                }
+                Ok(())
+            }));
+            let mut token = 0i64;
+            let _ = unsafe { c.add_WebMessageReceived(&handler, &mut token) };
+        });
+    }
+
     fn kind_name(k: COREWEBVIEW2_PERMISSION_KIND) -> Option<&'static str> {
         Some(match k {
             COREWEBVIEW2_PERMISSION_KIND_CAMERA => "camera",
@@ -936,27 +1031,9 @@ mod imp {
                     let secure = page.starts_with("https://") || host == "localhost";
                     // Saved passwords, for the site really showing (the tab's own
                     // address, never one the page names), and only over https.
-                    if v["seek"] == "pw" {
-                        if !secure || !crate::settings::get().fill_passwords {
-                            return Ok(());
-                        }
-                        let logins = crate::passwords::for_host(&host);
-                        if logins.is_empty() {
-                            return Ok(());
-                        }
-                        let list: Vec<_> = logins.iter().map(|l| serde_json::json!({"user": l.user, "pass": l.pass})).collect();
-                        let reply = serde_json::json!({ "seekPw": list }).to_string();
-                        let _ = sender.PostWebMessageAsJson(&HSTRING::from(reply));
-                        return Ok(());
-                    }
-                    // A sign-in form was sent: offer to save it, in the column.
-                    if v["seek"] == "pwsave" {
-                        if !secure || !crate::settings::get().save_passwords {
-                            return Ok(());
-                        }
-                        let (user, pass) = (v["user"].as_str().unwrap_or(""), v["pass"].as_str().unwrap_or(""));
-                        if let Some(update) = crate::passwords::offer(id, &host, user, pass) {
-                            browser::emit_tab(&app_msg, id, "pwsave", serde_json::json!({ "tabId": id, "host": host, "user": user, "update": update }));
+                    if let Some(reply) = password_message(&app_msg, id, &v, &page, &page) {
+                        if let Some(r) = reply {
+                            let _ = sender.PostWebMessageAsJson(&HSTRING::from(r));
                         }
                         return Ok(());
                     }
@@ -1010,11 +1087,16 @@ mod imp {
                 }));
                 let _ = c.add_WebMessageReceived(&messages, &mut token);
 
-                // Frames, so a card can go into a payment company's box.
+                // Frames, so a card can go into a payment company's box, and
+                // saved passwords work on sign-in forms inside a frame.
                 if let Ok(c4) = c.cast::<ICoreWebView2_4>() {
+                    let app_frames = app.clone();
                     let handler = FrameCreatedEventHandler::create(Box::new(move |_sender, args| {
                         let Some(args) = args else { return Ok(()) };
                         let frame = args.Frame()?;
+                        if let Ok(f2) = frame.cast::<ICoreWebView2Frame2>() {
+                            frame_passwords(&f2, app_frames.clone(), id);
+                        }
                         FRAMES.with(|f| {
                             let mut f = f.borrow_mut();
                             let list = f.entry(id).or_default();
@@ -1129,6 +1211,7 @@ mod imp {
     pub fn run_in_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String) {}
     pub fn cancel_download(_: u64) {}
     pub fn close_with_page<R: Runtime>(_: &tauri::WebviewWindow<R>) {}
+    pub fn popup_passwords<R: Runtime>(_: &tauri::WebviewWindow<R>, _: u64) {}
     pub fn answer_permission<R: Runtime>(_: &AppHandle<R>, _: u64, _: bool, _: &str, _: &str, _: u64) {}
     #[derive(Debug, Clone, serde::Serialize)]
     pub struct ExtensionInfo {
