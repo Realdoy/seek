@@ -1,4 +1,4 @@
-﻿// What Tauri doesn't wrap, done on WebView2 directly: memory level, suspend,
+// What Tauri doesn't wrap, done on WebView2 directly: memory level, suspend,
 // the ad blocker's request check, scripts that run before a page draws,
 // icons, sound, password saving, keys, and messages from Seek's own page
 // scripts. Each call runs on the main thread through `with_webview`.
@@ -257,6 +257,17 @@ mod imp {
     pub fn popup_passwords<R: Runtime>(w: &tauri::WebviewWindow<R>, opener: u64) {
         let app = w.app_handle().clone();
         let label = w.label().to_string();
+        // Set as soon as the popup starts closing: no more work on its
+        // webview from the timer below (WebView2 is being torn down then).
+        let closed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        {
+            let closed = closed.clone();
+            w.on_window_event(move |e| {
+                if matches!(e, tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed) {
+                    closed.store(true, std::sync::atomic::Ordering::SeqCst);
+                }
+            });
+        }
         let _ = w.with_webview(move |pw| {
             let Some(c) = core(&pw) else { return };
             let seen = Seen::default();
@@ -314,15 +325,25 @@ mod imp {
                 let _ = c.AddWebResourceRequestedFilter(&HSTRING::from("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT);
                 let _ = c.add_WebResourceRequested(&sent, &mut token);
             }
-            std::thread::spawn(move || loop {
-                std::thread::sleep(Duration::from_millis(200));
-                let Some(w) = app.get_webview_window(&label) else { break };
-                let (app, seen) = (app.clone(), seen.clone());
-                let _ = w.with_webview(move |pw| {
-                    if let Some(c) = core(&pw) {
-                        drain_popup(&c, app, opener, seen);
+            // Stops when the popup closes, or after 15 minutes.
+            std::thread::spawn(move || {
+                for _ in 0..(15 * 60 * 5) {
+                    std::thread::sleep(Duration::from_millis(200));
+                    if closed.load(std::sync::atomic::Ordering::SeqCst) {
+                        break;
                     }
-                });
+                    let Some(w) = app.get_webview_window(&label) else { break };
+                    let (app, seen, closed) = (app.clone(), seen.clone(), closed.clone());
+                    let _ = w.with_webview(move |pw| {
+                        // Checked again on the main thread, where closing happens.
+                        if closed.load(std::sync::atomic::Ordering::SeqCst) {
+                            return;
+                        }
+                        if let Some(c) = core(&pw) {
+                            drain_popup(&c, app, opener, seen);
+                        }
+                    });
+                }
             });
         });
     }
@@ -917,7 +938,7 @@ mod imp {
     }
 
     /// Seek's shortcuts while a page has the keyboard. Ctrl with Alt is AltGr
-    /// on many keyboards (typing @, â‚¬ ...), so most of those stay the page's.
+    /// on many keyboards (typing @, € ...), so most of those stay the page's.
     fn shortcut_for(vk: u32, shift: bool, alt: bool) -> Option<Shortcut> {
         use Shortcut::*;
         Some(match (vk, shift, alt) {
