@@ -228,15 +228,17 @@
     } else if (p.kind === "agent") {
       // What Claude is doing in Seek (control.rs): Watch / Take over / Stop.
       c.classList.add("agent", p.state);
-      const line = p.state === "working" ? `<span class="pulse"></span><span>Claude is working${p.ownSpace ? " in its space" : ""}</span>`
-        : p.state === "stopped" ? `${icon("claude", 15)}<span>Claude is stopped in Seek</span>`
-        : `${icon("claude", 15)}<span>Claude finished</span>`;
+      const who = esc(p.agent || "Your agent");
+      const ic = /^Claude/.test(p.agent || "") ? "claude" : "agent";
+      const line = p.state === "working" ? `<span class="pulse"></span><span>${who} is working${p.ownSpace ? " in its space" : ""}</span>`
+        : p.state === "stopped" ? `${icon(ic, 15)}<span>${who} is stopped in Seek</span>`
+        : `${icon(ic, 15)}<span>${who} finished</span>`;
       c.append(el("div", "pt", line));
-      const sub = p.state === "stopped" ? "Claude can't do anything here until you let it." : p.doing || p.title || "";
+      const sub = p.state === "stopped" ? "Agents can't do anything here until you let them." : p.doing || p.title || "";
       if (sub) c.append(el("div", "ps", esc(sub)));
       const showing = p.tab != null && Seek.state.active === p.tab;
       if (p.state === "stopped") {
-        btn("Let Claude continue", "primary", () => { invoke("agent_continue"); dropPrompt(p); });
+        btn("Let it continue", "primary", () => { invoke("agent_continue"); dropPrompt(p); });
         x.addEventListener("click", () => dropPrompt(p));
       } else {
         if (p.tab != null && !showing) btn(p.state === "working" ? "Watch" : "Show", p.state === "working" ? "" : "primary", () => invoke("agent_watch", { tabId: p.tab }));
@@ -257,7 +259,7 @@
     for (const box of [$("#prompts"), $("#t-prompts")]) box.replaceChildren(...shown.map(promptCard));
   }
   listen("pwsave", (e) => addPrompt({ kind: "pw", ...e.payload }));
-  // Claude at work (control.rs). The card follows each step; "finished" goes
+  // An AI agent at work (control.rs). The card follows each step; "finished" goes
   // away by itself after a while. Hidden while working stays hidden until
   // Claude's next task.
   let agentHidden = false, agentTimer = 0;
@@ -271,7 +273,7 @@
     if (state === "working" && agentHidden) return;
     if (state !== "working") agentHidden = false;
     if (state === "done" && !old) return;
-    const p = { kind: "agent", tabId: null, state, tab: a.tabId ?? old?.tab ?? null, doing: a.doing || (state === "working" ? old?.doing : ""), title: a.title || old?.title || "", ownSpace: a.ownSpace ?? old?.ownSpace };
+    const p = { kind: "agent", tabId: null, state, tab: a.tabId ?? old?.tab ?? null, doing: a.doing || (state === "working" ? old?.doing : ""), title: a.title || old?.title || "", ownSpace: a.ownSpace ?? old?.ownSpace, agent: a.agent || old?.agent || "" };
     if (old && state === "working" && old.state === "working") {
       // Same card, new step: redraw it in place.
       Object.assign(old, p);
@@ -797,23 +799,8 @@
     url.addEventListener("change", () => set({ claudeUrl: url.value.trim() }));
     const tryIt = el("button", "btn primary", "Open Claude now");
     tryIt.addEventListener("click", () => { Seek.closeOverlay(false); invoke("open_claude"); });
-    const connect = el("button", "btn primary", "Connect to the Claude app");
-    const status = el("small", "", "");
-    invoke("claude_app_connected").then((on) => {
-      if (on) { connect.textContent = "Connect again"; connect.classList.remove("primary"); status.textContent = "Connected. In the Claude app, ask: \"What tabs do I have open in Seek?\""; }
-      else status.textContent = "Adds Seek to the Claude desktop app. Then quit Claude fully (tray icon › Quit) and open it again.";
-    });
-    connect.addEventListener("click", async () => {
-      try {
-        await invoke("connect_claude_app");
-        status.textContent = "Done. Quit the Claude app fully (right-click its tray icon › Quit), open it again, then ask: \"What tabs do I have open in Seek?\"";
-        Seek.toast("Seek added to the Claude app");
-        control.classList.add("on");
-      } catch (e) { status.textContent = String(e); }
-    });
-    const control = toggle("claudeControl");
-    const connectRow = opt("Claude app", "", connect);
-    connectRow.querySelector(".l").append(status);
+    const agents = el("button", "btn", "AI agents…");
+    agents.addEventListener("click", () => Seek.openPanel("settings", "agents"));
     body.append(
       head("Claude", "Claude one key away: Ctrl+J, or the Claude button at the bottom of the column. Press it again to close the split."),
       group("",
@@ -823,11 +810,52 @@
         opt("Try it", "", tryIt),
       ),
       group("Let Claude use Seek",
-        opt("Let Claude control Seek", "The Claude desktop app can then list, open and close your tabs, read pages, click, type and take screenshots. Only programs on this PC with Seek's secret key can connect; web pages can't. Private tabs, passwords and cards stay out of reach.", control),
-        opt("Claude works in its own space", "Tabs Claude opens go to a \"Claude\" space and load in the background, so Claude never takes the page you're on. A card in the column shows what Claude is doing, with Watch, Take over and Stop.", toggle("claudeOwnSpace")),
-        connectRow,
+        opt("Claude, Codex and other agents", "Let AI agents open pages, read, click and type in Seek, in a space of their own.", agents),
       ),
     );
+  };
+
+  Seek.pages.agents = function (body) {
+    const { head, group, opt, toggle } = U();
+    const control = toggle("claudeControl");
+    const rows = el("div");
+    const note = el("p", "lead", "");
+    async function load() {
+      let list = [];
+      try { list = await invoke("agents_status"); } catch (e) {}
+      rows.replaceChildren(...list.map((a) => {
+        const b = el("button", "btn" + (a.connected ? "" : " primary"), a.connected ? "Connect again" : "Connect");
+        b.disabled = !a.installed && !a.connected;
+        b.addEventListener("click", async () => {
+          b.disabled = true;
+          try { const msg = await invoke("agent_connect", { id: a.id }); note.textContent = `${a.name}: ${msg}`; Seek.toast(`Seek added to ${a.name}`); control.classList.add("on"); }
+          catch (e) { note.textContent = `${a.name}: ${e}`; }
+          load();
+        });
+        return opt(a.name, a.connected ? "Connected." : a.installed ? "Not connected yet." : "Not installed on this PC.", b);
+      }));
+    }
+    const other = el("button", "btn", "Show setup");
+    const otherBox = el("pre", "code-box");
+    otherBox.hidden = true;
+    other.addEventListener("click", async () => {
+      try {
+        const m = await invoke("agent_manual");
+        otherBox.textContent = m.json;
+        otherBox.hidden = false;
+        navigator.clipboard.writeText(m.json).catch(() => {});
+        Seek.toast("Copied. Paste it into your agent's MCP settings.");
+      } catch (e) { Seek.toast(String(e)); }
+    });
+    body.append(
+      head("AI agents", "Let AI agents such as Claude, Codex or Cursor use Seek for you, signed in where you are. Each agent works in a space of its own, in the background, so you keep your page. A card in the column says what it's doing, with Watch, Take over and Stop."),
+      group("",
+        opt("Let AI agents use Seek", "Agents can list, open and close tabs, read pages (frames and web components too), click, type and take screenshots. Only programs on this PC with Seek's secret key can connect; web pages can't. Private tabs, passwords and cards stay out of reach, and agents can't type into password fields.", control),
+        opt("Agents work in their own space", "Off: pages an agent opens come to the front, in the space you're in.", toggle("agentsOwnSpace")),
+      ),
+      group("Connect an agent", rows, opt("Another agent", "Any app that takes MCP servers: copies the settings to paste in.", other), otherBox, note),
+    );
+    load();
   };
 
   // ------------------------------------------------------------ start

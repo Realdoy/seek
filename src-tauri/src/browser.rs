@@ -474,7 +474,7 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, saved: Session) {
                 active: None,
                 split: None,
                 separate: false,
-                agent: false,
+                agent: String::new(),
             });
         }
         b.next_id = b.spaces.iter().map(|s| s.id).max().unwrap_or(1);
@@ -594,7 +594,7 @@ pub fn add_space<R: Runtime>(app: &AppHandle<R>, name: String, color: String) {
         let id = b.new_id();
         let color = if color.is_empty() { SPACE_COLORS[b.spaces.len() % SPACE_COLORS.len()].to_string() } else { color };
         let name = if name.trim().is_empty() { format!("Space {}", b.spaces.len() + 1) } else { name };
-        b.spaces.push(Space { id, name, color, icon: String::new(), active: None, split: None, separate: false, agent: false });
+        b.spaces.push(Space { id, name, color, icon: String::new(), active: None, split: None, separate: false, agent: String::new() });
         id
     });
     switch_space(app, id);
@@ -773,21 +773,31 @@ pub fn open_from_link<R: Runtime>(app: &AppHandle<R>, opener: u64, url: String, 
     Some(id)
 }
 
-// ---------------------------------------------------------------- Claude's space
+// ---------------------------------------------------------------- agents' spaces
 
-/// Claude's space colour (Claude's own orange).
-pub const AGENT_COLOR: &str = "#d97757";
+/// An agent's space colour: its maker's own colour where it has one.
+fn agent_color(agent: &str) -> &'static str {
+    match agent {
+        "Claude" | "Claude Code" => "#d97757",
+        "Codex" => "#10a37f",
+        "Cursor" => "#6e6e73",
+        "Gemini" => "#4285f4",
+        "Copilot" => "#8e4ec6",
+        _ => "#12a594",
+    }
+}
 
-/// Claude's own space, made the first time Claude opens a tab. It shares your
-/// logins (like any space without separate logins), so Claude is signed in
-/// where you are, but its tabs never push yours out of the way.
-pub fn agent_space<R: Runtime>(app: &AppHandle<R>) -> u64 {
+/// An AI agent's own space ("Claude", "Codex"...), made the first time that
+/// agent opens a tab. It shares your logins (like any space without separate
+/// logins), so the agent is signed in where you are, but its tabs never push
+/// yours out of the way.
+pub fn agent_space<R: Runtime>(app: &AppHandle<R>, agent: &str) -> u64 {
     let (id, made) = with(app, |b| {
-        if let Some(s) = b.spaces.iter().find(|s| s.agent) {
+        if let Some(s) = b.spaces.iter().find(|s| s.agent == agent) {
             return (s.id, false);
         }
         let id = b.new_id();
-        b.spaces.push(Space { id, name: "Claude".into(), color: AGENT_COLOR.into(), icon: String::new(), active: None, split: None, separate: false, agent: true });
+        b.spaces.push(Space { id, name: agent.into(), color: agent_color(agent).into(), icon: String::new(), active: None, split: None, separate: false, agent: agent.into() });
         (id, true)
     });
     if made {
@@ -796,9 +806,9 @@ pub fn agent_space<R: Runtime>(app: &AppHandle<R>) -> u64 {
     id
 }
 
-/// Whether a tab is in Claude's space.
+/// Whether a tab is in an agent's space.
 pub fn in_agent_space<R: Runtime>(app: &AppHandle<R>, id: u64) -> bool {
-    with(app, |b| b.get(id).map_or(false, |t| b.spaces.iter().any(|s| s.id == t.space && s.agent)))
+    with(app, |b| b.get(id).map_or(false, |t| b.spaces.iter().any(|s| s.id == t.space && !s.agent.is_empty())))
 }
 
 /// Adds a tab to a space (in the main window) without showing it.
@@ -816,7 +826,7 @@ pub fn open_in_space<R: Runtime>(app: &AppHandle<R>, url: String, space: u64) ->
     id
 }
 
-/// Gets a tab's page running without putting it on screen (for Claude). Its
+/// Gets a tab's page running without putting it on screen (for an agent). Its
 /// webview is made or woken and placed just past the window's right edge:
 /// Windows clips it away, so you never see it, but the page still draws, so
 /// screenshots work. The tab stays "in the back", so it freezes and sleeps

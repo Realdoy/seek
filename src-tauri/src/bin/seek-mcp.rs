@@ -8,7 +8,7 @@
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 
-const OFF: &str = "Seek isn't open, or Claude control is off. In Seek: Settings › Claude › turn on \"Let Claude control Seek\".";
+const OFF: &str = "Seek isn't open, or agents aren't allowed to use it. In Seek: Settings › AI agents › turn on \"Let AI agents use Seek\".";
 
 fn tools() -> Value {
     let tab = json!({ "type": "integer", "description": "Tab id from list_tabs or open_url. Leave out for the tab you used last (or the one in front)." });
@@ -59,9 +59,9 @@ fn control() -> Option<(u16, String)> {
     Some((v["port"].as_u64()? as u16, v["token"].as_str()?.to_string()))
 }
 
-fn call_seek(tool: &str, args: &Value) -> Result<Value, String> {
+fn call_seek(agent: &str, tool: &str, args: &Value) -> Result<Value, String> {
     let (port, token) = control().ok_or(OFF)?;
-    let body = json!({ "tool": tool, "args": args }).to_string();
+    let body = json!({ "tool": tool, "args": args, "agent": agent }).to_string();
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(std::time::Duration::from_secs(60)))
         .build()
@@ -81,8 +81,8 @@ fn call_seek(tool: &str, args: &Value) -> Result<Value, String> {
     }
 }
 
-fn tool_result(tool: &str, args: &Value) -> Value {
-    match call_seek(tool, args) {
+fn tool_result(agent: &str, tool: &str, args: &Value) -> Value {
+    match call_seek(agent, tool, args) {
         Ok(r) if tool == "screenshot" => json!({ "content": [
             { "type": "image", "data": r["data"], "mimeType": r["mimeType"] },
             { "type": "text", "text": format!("Screenshot of tab {}", r["tabId"]) }
@@ -95,6 +95,8 @@ fn tool_result(tool: &str, args: &Value) -> Value {
 fn main() {
     let stdin = std::io::stdin();
     let mut out = std::io::stdout();
+    // Which app is using Seek (Claude, Codex, Cursor...), so Seek can say who's working.
+    let mut agent = String::new();
     for line in stdin.lock().lines() {
         let Ok(line) = line else { break };
         if line.trim().is_empty() {
@@ -104,12 +106,15 @@ fn main() {
         let Some(id) = msg.get("id").cloned() else { continue }; // a notification
         let method = msg["method"].as_str().unwrap_or("");
         let result = match method {
-            "initialize" => Ok(json!({
+            "initialize" => {
+                agent = msg["params"]["clientInfo"]["name"].as_str().unwrap_or("").chars().take(60).collect();
+                Ok(json!({
                 "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2025-06-18"),
                 "capabilities": { "tools": {} },
                 "serverInfo": { "name": "seek", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": "Seek is the user's web browser on this PC, signed in where the user is. Pages you open go to your own \"Claude\" space and run in the background, so the user keeps working; they see a card saying what you're doing and can watch, take over or stop you. Use list_tabs to see what's open, read_page to read a tab, click/type to act, and run_steps to do several steps at once. Ask before submitting forms that buy, send or delete things. If Seek says the user pressed Stop, stop and ask them."
-            })),
+                "instructions": "Seek is the user's web browser on this PC, signed in where the user is. Pages you open go to your own space in Seek and run in the background, so the user keeps working; they see a card saying what you're doing and can watch, take over or stop you. Use list_tabs to see what's open, read_page to read a tab, click/type to act, and run_steps to do several steps at once. Ask before submitting forms that buy, send or delete things. If Seek says the user pressed Stop, stop and ask them."
+            }))
+            }
             "ping" => Ok(json!({})),
             "tools/list" => Ok(json!({ "tools": tools() })),
             "tools/call" => {
@@ -118,7 +123,7 @@ fn main() {
                 if args.is_null() {
                     args = json!({});
                 }
-                Ok(tool_result(name, &args))
+                Ok(tool_result(&agent, name, &args))
             }
             _ => Err(json!({ "code": -32601, "message": format!("Unknown method {method}") })),
         };

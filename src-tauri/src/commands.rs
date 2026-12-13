@@ -900,3 +900,22 @@ pub async fn agent_stop(app: AppHandle, take_over: bool, tab_id: Option<u64>) {
 pub async fn agent_continue(app: AppHandle) {
     crate::control::resume_claude(&app);
 }
+
+/// Settings › AI agents: which agent apps are here and connected.
+#[tauri::command]
+pub async fn agents_status() -> Vec<crate::agents::AgentStatus> {
+    tauri::async_runtime::spawn_blocking(crate::agents::status).await.unwrap_or_default()
+}
+
+/// Connects one agent app (and lets agents use Seek).
+#[tauri::command]
+pub async fn agent_connect(app: AppHandle, id: String) -> Res<String> {
+    apply_settings(&app, serde_json::json!({ "claudeControl": true }));
+    tauri::async_runtime::spawn_blocking(move || crate::agents::connect(&id)).await.map_err(|e| e.to_string())?
+}
+
+/// For agents Seek doesn't know: the plugin's path and a settings snippet.
+#[tauri::command]
+pub async fn agent_manual() -> Res<serde_json::Value> {
+    tauri::async_runtime::spawn_blocking(crate::agents::manual).await.map_err(|e| e.to_string())?
+}

@@ -6,6 +6,7 @@
 // what it takes to come back (lifecycle.rs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod agents;
 mod bench;
 mod bookmarks;
 mod browser;
@@ -186,6 +187,9 @@ fn main() {
             commands::agent_watch,
             commands::agent_stop,
             commands::agent_continue,
+            commands::agents_status,
+            commands::agent_connect,
+            commands::agent_manual,
             commands::open_settings_window,
             commands::close_settings_window,
             commands::update_check,

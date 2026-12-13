@@ -122,7 +122,8 @@ fn handle<R: Runtime>(app: &AppHandle<R>, stream: TcpStream) -> std::io::Result<
     let req: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
     let tool = req["tool"].as_str().unwrap_or("").to_string();
     let args = req["args"].clone();
-    match call(app, &tool, &args) {
+    let agent = agent_name(req["agent"].as_str().unwrap_or(""));
+    match call(app, &agent, &tool, &args) {
         Ok(v) => respond(&stream, "200 OK", &json!({ "ok": true, "result": v })),
         Err(e) => respond(&stream, "200 OK", &json!({ "ok": false, "error": e })),
     }
@@ -140,18 +141,37 @@ static LAST_TAB: Mutex<Option<u64>> = Mutex::new(None);
 /// When Claude last did something (for the card's "finished").
 static LAST_CALL: Mutex<Option<Instant>> = Mutex::new(None);
 static WATCHING: AtomicBool = AtomicBool::new(false);
+/// Which agent did the last thing ("Claude", "Codex"...).
+static LAST_AGENT: Mutex<String> = Mutex::new(String::new());
+
+/// A friendly name for the agent, from the name its app gives itself when it
+/// connects (MCP clientInfo.name, passed on by seek-mcp).
+pub fn agent_name(client: &str) -> String {
+    let c = client.to_ascii_lowercase();
+    let known = [("claude-code", "Claude Code"), ("claude code", "Claude Code"), ("claude", "Claude"), ("codex", "Codex"), ("cursor", "Cursor"), ("windsurf", "Windsurf"), ("copilot", "Copilot"), ("vscode", "Copilot"), ("visual studio code", "Copilot"), ("gemini", "Gemini"), ("cline", "Cline"), ("zed", "Zed"), ("goose", "Goose"), ("kiro", "Kiro")];
+    if let Some((_, name)) = known.iter().find(|(k, _)| c.contains(k)) {
+        return name.to_string();
+    }
+    let word: String = client.split(|ch: char| ch == '-' || ch == '_' || ch == ' ').next().unwrap_or("").chars().filter(|ch| ch.is_alphanumeric()).take(20).collect();
+    let mut chars = word.chars();
+    match chars.next() {
+        Some(f) => f.to_uppercase().chain(chars).collect(),
+        None => "Your agent".into(),
+    }
+}
 
 fn host_of(url: &str) -> String {
     url.parse::<tauri::Url>().ok().and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").to_string())).unwrap_or_default()
 }
 
 /// Tells every Seek window what Claude is doing (the card in the column).
-fn note<R: Runtime>(app: &AppHandle<R>, id: u64, doing: String) {
+fn note<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64, doing: String) {
     *LAST_TAB.lock().unwrap() = Some(id);
     *LAST_CALL.lock().unwrap() = Some(Instant::now());
     let own = browser::in_agent_space(app, id);
     let title = browser::with(app, |b| b.get(id).map(|t| t.title.clone())).unwrap_or_default();
-    browser::emit_all(app, "agent", json!({ "working": true, "tabId": id, "doing": doing, "title": title, "ownSpace": own }));
+    *LAST_AGENT.lock().unwrap() = agent.to_string();
+    browser::emit_all(app, "agent", json!({ "working": true, "agent": agent, "tabId": id, "doing": doing, "title": title, "ownSpace": own }));
     if !WATCHING.swap(true, Ordering::SeqCst) {
         let app = app.clone();
         std::thread::spawn(move || loop {
@@ -162,7 +182,8 @@ fn note<R: Runtime>(app: &AppHandle<R>, id: u64, doing: String) {
                 WATCHING.store(false, Ordering::SeqCst);
                 drop(last);
                 let tab = *LAST_TAB.lock().unwrap();
-                browser::emit_all(&app, "agent", json!({ "working": false, "tabId": tab }));
+                let agent = LAST_AGENT.lock().unwrap().clone();
+                browser::emit_all(&app, "agent", json!({ "working": false, "agent": agent, "tabId": tab }));
                 break;
             }
         });
@@ -172,7 +193,8 @@ fn note<R: Runtime>(app: &AppHandle<R>, id: u64, doing: String) {
 /// The card's buttons.
 pub fn stop_claude<R: Runtime>(app: &AppHandle<R>) {
     STOPPED.store(true, Ordering::SeqCst);
-    browser::emit_all(app, "agent", json!({ "working": false, "stopped": true, "tabId": *LAST_TAB.lock().unwrap() }));
+    let agent = LAST_AGENT.lock().unwrap().clone();
+    browser::emit_all(app, "agent", json!({ "working": false, "stopped": true, "agent": agent, "tabId": *LAST_TAB.lock().unwrap() }));
 }
 pub fn resume_claude<R: Runtime>(app: &AppHandle<R>) {
     STOPPED.store(false, Ordering::SeqCst);
@@ -318,7 +340,7 @@ fn finder(args: &Value) -> Result<(Option<usize>, String), String> {
     Err("Say which element: ref (from read_page), selector or text.".into())
 }
 
-const READ_JS: &str = r#"((max) => {
+const READ_JS: &str = r#"((max, most) => {
   if (!(innerWidth > 1 && innerHeight > 1)) return null;
   const SEL = "a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=checkbox],[role=radio],[role=switch],[role=combobox],[contenteditable=true],[contenteditable=''],summary";
   const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none"; };
@@ -326,6 +348,13 @@ const READ_JS: &str = r#"((max) => {
   const walk = (root, d) => {
     found.push(...root.querySelectorAll(SEL));
     if (d > 8) return;
+    // Frames from this same site can be read from here; other sites' frames
+    // are read on their own (read_page's "frames").
+    for (const f of root.querySelectorAll("iframe,frame")) {
+      let doc = null;
+      try { doc = f.contentDocument; } catch (e) {}
+      if (doc && doc.body && vis(f)) { walk(doc, d + 1); const t = doc.body.innerText.trim(); if (t) extra.push(t); }
+    }
     for (const h of root.querySelectorAll("*")) if (h.shadowRoot) {
       walk(h.shadowRoot, d + 1);
       const t = [...h.shadowRoot.children].map((c) => c.innerText || "").join("\n").trim();
@@ -333,7 +362,7 @@ const READ_JS: &str = r#"((max) => {
     }
   };
   walk(document, 0);
-  const els = [...new Set(found)].filter(vis).slice(0, 250);
+  const els = [...new Set(found)].filter(vis).slice(0, most);
   window.__seekRefs = {};
   const elements = els.map((e, i) => {
     window.__seekRefs[i + 1] = e;
@@ -361,10 +390,12 @@ const READ_JS: &str = r#"((max) => {
 /// Reads a tab's page and its frames (iframes, also other sites' such as a
 /// payment box), so Claude sees what you see.
 fn read_page<R: Runtime>(app: &AppHandle<R>, id: u64, max: u64) -> Res {
-    let mut page = eval(app, id, &format!("{READ_JS}({max})"))?;
+    // A short read also gets a shorter list of elements.
+    let most = (max / 40).clamp(40, 250);
+    let mut page = eval(app, id, &format!("{READ_JS}({max},{most})"))?;
     let wv = webview(app, id, false)?;
     let mut frames = vec![];
-    for (n, json) in crate::webview2::eval_frames(&wv, id, format!("{READ_JS}({})", (max / 4).max(500)), None, Duration::from_secs(5)) {
+    for (n, json) in crate::webview2::eval_frames(&wv, id, format!("{READ_JS}({},{})", (max / 4).max(500), (most / 2).max(20)), None, Duration::from_secs(5)) {
         let mut v: Value = serde_json::from_str(&json).unwrap_or(Value::Null);
         let has_els = v["elements"].as_array().map_or(false, |a| !a.is_empty());
         let has_text = v["text"].as_str().map_or(false, |t| !t.trim().is_empty());
@@ -395,20 +426,20 @@ fn label_of(v: &Value) -> String {
 }
 
 /// One tool call from Claude.
-fn call<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Res {
+fn call<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Value) -> Res {
     if STOPPED.load(Ordering::SeqCst) && tool != "list_tabs" {
-        return Err("The person using Seek pressed Stop on what Claude was doing. Don't do anything more in Seek until they say so (they can press \"Let Claude continue\" in Seek).".into());
+        return Err("The person using Seek pressed Stop on what you were doing. Don't do anything more in Seek until they say so (they can press \"Let it continue\" in Seek).".into());
     }
     match tool {
         "list_tabs" => {
             let snap = browser::snapshot(app);
             let space_name = |id: u64| snap.spaces.iter().find(|s| s.id == id).map(|s| s.name.clone()).unwrap_or_default();
-            let agent = |id: u64| snap.spaces.iter().any(|s| s.id == id && s.agent);
+            let agent = |id: u64| snap.spaces.iter().any(|s| s.id == id && !s.agent.is_empty());
             let tabs: Vec<Value> = snap
                 .tabs
                 .iter()
                 .filter(|t| !t.private)
-                .map(|t| json!({ "tabId": t.id, "title": t.title, "url": t.url, "active": Some(t.id) == snap.active, "pinned": t.pinned, "space": space_name(t.space), "claudesSpace": agent(t.space), "state": t.state }))
+                .map(|t| json!({ "tabId": t.id, "title": t.title, "url": t.url, "active": Some(t.id) == snap.active, "pinned": t.pinned, "space": space_name(t.space), "agentSpace": agent(t.space), "state": t.state }))
                 .collect();
             Ok(json!({ "tabs": tabs }))
         }
@@ -416,22 +447,22 @@ fn call<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Res {
             let url = crate::omnibox::resolve_now(args["url"].as_str().ok_or("Give a url.")?);
             let show = args["show"].as_bool().unwrap_or(false);
             let s = crate::settings::get();
-            if s.claude_own_space && !show {
-                let space = browser::agent_space(app);
+            if s.agents_own_space && !show {
+                let space = browser::agent_space(app, agent);
                 let id = browser::open_in_space(app, url.clone(), space);
-                note(app, id, format!("Opening {}", host_of(&url)));
+                note(app, agent, id, format!("Opening {}", host_of(&url)));
                 let _ = webview(app, id, false);
-                return Ok(json!({ "tabId": id, "where": "Claude's own space in Seek, in the background (the user isn't shown it unless they choose to watch)" }));
+                return Ok(json!({ "tabId": id, "where": format!("your own space in Seek (\"{agent}\"), in the background: the user isn't shown it unless they choose to watch") }));
             }
             let bg = args["background"].as_bool().unwrap_or(false);
             let id = browser::open(app, url.clone(), bg, false).ok_or("Nothing to open.")?;
-            note(app, id, format!("Opening {}", host_of(&url)));
+            note(app, agent, id, format!("Opening {}", host_of(&url)));
             let _ = webview(app, id, !bg);
             Ok(json!({ "tabId": id }))
         }
         "select_tab" => {
             let id = target(app, args)?;
-            note(app, id, "Showing a tab".into());
+            note(app, agent, id, "Showing a tab".into());
             browser::select(app, id);
             Ok(json!({ "tabId": id }))
         }
@@ -446,7 +477,7 @@ fn call<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Res {
         "navigate" => {
             let id = target(app, args)?;
             let url = crate::omnibox::resolve_now(args["url"].as_str().ok_or("Give a url.")?);
-            note(app, id, format!("Opening {}", host_of(&url)));
+            note(app, agent, id, format!("Opening {}", host_of(&url)));
             let wv = webview(app, id, false)?;
             let parsed: tauri::Url = url.parse().map_err(|_| format!("Can't open {url}."))?;
             browser::update_tab(app, id, |t| t.loading = true);
@@ -464,7 +495,7 @@ fn call<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Res {
                 "reload" => crate::webview2::Nav::Reload,
                 _ => return Err("to must be back, forward or reload.".into()),
             };
-            note(app, id, format!("Going {}", if to == "reload" { "again (reload)" } else { to }));
+            note(app, agent, id, format!("Going {}", if to == "reload" { "again (reload)" } else { to }));
             let wv = webview(app, id, false)?;
             crate::webview2::go(&wv, nav);
             std::thread::sleep(Duration::from_millis(400));
@@ -473,7 +504,7 @@ fn call<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Res {
         }
         "read_page" => {
             let id = target(app, args)?;
-            note(app, id, format!("Reading {}", tab_info(app, id).map(|t| host_of(&t.0)).unwrap_or_default()));
+            note(app, agent, id, format!("Reading {}", tab_info(app, id).map(|t| host_of(&t.0)).unwrap_or_default()));
             let max = args["maxChars"].as_u64().unwrap_or(20000).clamp(500, 100_000);
             Ok(json!({ "tabId": id, "page": read_page(app, id, max)? }))
         }
@@ -482,7 +513,7 @@ fn call<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Res {
             let (frame, find) = finder(args)?;
             let js = format!("(()=>{{const e={find};if(!e)throw new Error('No such element. Call read_page again for fresh refs.');e.scrollIntoView({{block:'center'}});e.focus&&e.focus();e.click();return (e.innerText||e.value||e.getAttribute('aria-label')||e.tagName).trim().slice(0,80)}})()");
             let clicked = eval_in(app, id, frame, &js)?;
-            note(app, id, format!("Clicking \u{201c}{}\u{201d}", label_of(&clicked)));
+            note(app, agent, id, format!("Clicking \u{201c}{}\u{201d}", label_of(&clicked)));
             std::thread::sleep(Duration::from_millis(500));
             Ok(json!({ "tabId": id, "clicked": clicked }))
         }
@@ -493,10 +524,10 @@ fn call<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Res {
             let submit = args["submit"].as_bool().unwrap_or(false);
             let clear = args["clear"].as_bool().unwrap_or(true);
             let js = format!(
-                "(()=>{{const e={find};if(!e)throw new Error('No such element. Call read_page again for fresh refs.');if(e.type==='password')throw new Error('Seek does not let Claude type into password fields.');e.scrollIntoView({{block:'center'}});e.focus();const t={text};if(e.isContentEditable){{if({clear})e.textContent='';document.execCommand('insertText',false,t)}}else if(e.tagName==='SELECT'){{const o=[...e.options].find(o=>o.value===t||o.text.trim().toLowerCase()===t.toLowerCase());if(!o)throw new Error('That list has no option '+t);e.value=o.value;e.dispatchEvent(new Event('input',{{bubbles:true}}));e.dispatchEvent(new Event('change',{{bubbles:true}}))}}else{{const p=Object.getPrototypeOf(e);const d=Object.getOwnPropertyDescriptor(p,'value');const v=({clear}?'':e.value)+t;d&&d.set?d.set.call(e,v):(e.value=v);e.dispatchEvent(new Event('input',{{bubbles:true}}));e.dispatchEvent(new Event('change',{{bubbles:true}}))}}if({submit}){{const k={{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}};e.dispatchEvent(new KeyboardEvent('keydown',k));e.dispatchEvent(new KeyboardEvent('keypress',k));e.dispatchEvent(new KeyboardEvent('keyup',k));if(e.form)e.form.requestSubmit?e.form.requestSubmit():e.form.submit()}}return true}})()",
+                "(()=>{{const e={find};if(!e)throw new Error('No such element. Call read_page again for fresh refs.');if(e.type==='password')throw new Error('Seek does not let agents type into password fields.');{{const r=e.getBoundingClientRect();if(!(r.width>0&&r.height>0))throw new Error('That field is hidden. Click what opens it first (a search icon, a menu), then type.')}}e.scrollIntoView({{block:'center'}});e.focus();const t={text};if(e.isContentEditable){{if({clear})e.textContent='';document.execCommand('insertText',false,t)}}else if(e.tagName==='SELECT'){{const o=[...e.options].find(o=>o.value===t||o.text.trim().toLowerCase()===t.toLowerCase());if(!o)throw new Error('That list has no option '+t);e.value=o.value;e.dispatchEvent(new Event('input',{{bubbles:true}}));e.dispatchEvent(new Event('change',{{bubbles:true}}))}}else{{const p=Object.getPrototypeOf(e);const d=Object.getOwnPropertyDescriptor(p,'value');const v=({clear}?'':e.value)+t;d&&d.set?d.set.call(e,v):(e.value=v);e.dispatchEvent(new Event('input',{{bubbles:true}}));e.dispatchEvent(new Event('change',{{bubbles:true}}))}}if({submit}){{const k={{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}};e.dispatchEvent(new KeyboardEvent('keydown',k));e.dispatchEvent(new KeyboardEvent('keypress',k));e.dispatchEvent(new KeyboardEvent('keyup',k));if(e.form)e.form.requestSubmit?e.form.requestSubmit():e.form.submit()}}return true}})()",
                 text = js_str(text)
             );
-            note(app, id, format!("Typing on {}", tab_info(app, id).map(|t| host_of(&t.0)).unwrap_or_default()));
+            note(app, agent, id, format!("Typing on {}", tab_info(app, id).map(|t| host_of(&t.0)).unwrap_or_default()));
             eval_in(app, id, frame, &js)?;
             if submit {
                 std::thread::sleep(Duration::from_millis(800));
@@ -505,7 +536,7 @@ fn call<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Res {
         }
         "scroll" => {
             let id = target(app, args)?;
-            note(app, id, "Scrolling".into());
+            note(app, agent, id, "Scrolling".into());
             let js = match args["direction"].as_str().unwrap_or("down") {
                 "up" => "scrollBy(0,-innerHeight*0.8)",
                 "top" => "scrollTo(0,0)",
@@ -524,7 +555,7 @@ fn call<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Res {
                 std::thread::sleep(Duration::from_secs_f64(secs));
                 return Ok(json!({ "tabId": id }));
             };
-            note(app, id, "Waiting for the page".into());
+            note(app, agent, id, "Waiting for the page".into());
             let js = format!("(document.body?document.body.innerText:'').toLowerCase().includes({}.toLowerCase())", js_str(text));
             loop {
                 if eval(app, id, &js).ok().and_then(|v| v.as_bool()) == Some(true) {
@@ -555,7 +586,7 @@ fn call<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Res {
                         a["tabId"] = json!(t);
                     }
                 }
-                match call(app, what, &a) {
+                match call(app, agent, what, &a) {
                     Ok(r) => {
                         tab = r["tabId"].as_u64().or(tab);
                         results.push(json!({ "do": what, "result": r }));
@@ -567,7 +598,7 @@ fn call<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Res {
         }
         "screenshot" => {
             let id = target(app, args)?;
-            note(app, id, "Looking at the page".into());
+            note(app, agent, id, "Looking at the page".into());
             let wv = webview(app, id, false)?;
             wait_ready(&wv);
             std::thread::sleep(Duration::from_millis(300));
@@ -579,9 +610,9 @@ fn call<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Res {
     }
 }
 
-/// Puts seek-mcp.exe where it can stay put (rebuilding Seek won't fight a
-/// running copy) and tells the Claude desktop app about it.
-pub fn connect_claude_app() -> Result<String, String> {
+/// Copies seek-mcp.exe to Seek's own folder, where it can stay put (rebuilding
+/// or updating Seek won't fight a copy an agent is running), and returns it.
+pub fn mcp_exe() -> Result<std::path::PathBuf, String> {
     let here = std::env::current_exe().map_err(|e| e.to_string())?;
     let src = here.with_file_name("seek-mcp.exe");
     let dst = crate::store::path("seek-mcp.exe");
@@ -592,6 +623,13 @@ pub fn connect_claude_app() -> Result<String, String> {
     } else if !dst.exists() {
         return Err("seek-mcp.exe is missing next to seek.exe.".into());
     }
+    Ok(dst)
+}
+
+/// Puts seek-mcp.exe where it can stay put (rebuilding Seek won't fight a
+/// running copy) and tells the Claude desktop app about it.
+pub fn connect_claude_app() -> Result<String, String> {
+    let dst = mcp_exe()?;
     let appdata = std::env::var_os("APPDATA").ok_or("No APPDATA folder.")?;
     let local = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from);
     let mut configs = vec![std::path::PathBuf::from(&appdata).join("Claude")];
@@ -637,6 +675,13 @@ pub fn connect_claude_app() -> Result<String, String> {
         return Err("The Claude desktop app doesn't seem to be installed.".into());
     }
     Ok(dst.to_string_lossy().to_string())
+}
+
+/// Is the Claude desktop app installed for this user?
+pub fn claude_app_installed() -> bool {
+    let local = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from);
+    let roaming = std::env::var_os("APPDATA").map(std::path::PathBuf::from);
+    roaming.map_or(false, |a| a.join("Claude").exists()) || local.map_or(false, |l| l.join("Claude-Data").exists() || l.join("AnthropicClaude").exists())
 }
 
 /// Is seek-mcp registered with the Claude desktop app?
