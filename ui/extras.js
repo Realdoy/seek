@@ -254,9 +254,15 @@
     c.append(actions, x);
     return c;
   }
+  // Redrawn only when what it shows changes: the column redraws on every tab
+  // update, and a card rebuilt under the pointer loses the click being made.
+  let promptsKey = "";
   function drawPrompts() {
     const active = Seek.state.active;
     const shown = prompts.filter((p) => p.tabId == null || p.tabId === active).slice(-2);
+    const key = JSON.stringify(shown) + "|" + active;
+    if (key === promptsKey && $("#prompts").childElementCount === shown.length) return;
+    promptsKey = key;
     for (const box of [$("#prompts"), $("#t-prompts")]) box.replaceChildren(...shown.map(promptCard));
   }
   listen("pwsave", (e) => addPrompt({ kind: "pw", ...e.payload }));
