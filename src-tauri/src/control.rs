@@ -196,6 +196,7 @@ fn note<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64, doing: String) {
 /// The card's buttons.
 pub fn stop_claude<R: Runtime>(app: &AppHandle<R>) {
     STOPPED.store(true, Ordering::SeqCst);
+    crate::agents::stop_task();
     let agent = LAST_AGENT.lock().unwrap().clone();
     browser::emit_all(app, "agent", json!({ "working": false, "stopped": true, "agent": agent, "tabId": *LAST_TAB.lock().unwrap() }));
 }

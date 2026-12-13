@@ -225,6 +225,23 @@
       });
       btn("Don't ask again", "", () => { Seek.ui.set({ askedClaudePlugin: true }); dropPrompt(p); });
       x.addEventListener("click", () => dropPrompt(p)); // not now: asks again next time Seek starts
+    } else if (p.kind === "answer") {
+      // What an agent asked from the command bar came back with.
+      c.classList.add("agent", "answer");
+      const who = esc(p.agent);
+      const head = p.state === "started" ? `<span class="pulse"></span><span>Asked ${who}</span>`
+        : p.state === "failed" ? `${icon("agent", 15)}<span>${who} couldn't finish</span>`
+        : `${icon("agent", 15)}<span>${who} answered</span>`;
+      c.append(el("div", "pt", head));
+      c.append(el("div", "ps task", esc(p.task)));
+      if (p.answer) {
+        const a = el("div", "answer-text", esc(p.answer));
+        c.append(a);
+        btn("Copy", "", () => { navigator.clipboard.writeText(p.answer).catch(() => {}); Seek.toast("Copied"); });
+      }
+      if (p.state === "started") btn("Stop", "", () => invoke("agent_stop", { takeOver: false, tabId: null }));
+      x.title = "Close";
+      x.addEventListener("click", () => dropPrompt(p));
     } else if (p.kind === "agent") {
       // What Claude is doing in Seek (control.rs): Watch / Take over / Stop.
       c.classList.add("agent", p.state);
@@ -266,6 +283,15 @@
     for (const box of [$("#prompts"), $("#t-prompts")]) box.replaceChildren(...shown.map(promptCard));
   }
   listen("pwsave", (e) => addPrompt({ kind: "pw", ...e.payload }));
+  listen("agent-answer", (e) => {
+    if (Seek.windowed) return;
+    addPrompt({ kind: "answer", tabId: null, ...e.payload });
+  });
+  // Agents the command bar can ask (Claude Code, Codex), found once per run.
+  let runners = [];
+  invoke("agent_runners").then((r) => { runners = r || []; }).catch(() => {});
+  Seek.askRunner = () => runners.find((r) => r.id === Seek.settings.askAgent) || runners[0] || null;
+  Seek.runners = () => runners;
   // An AI agent at work (control.rs). The card follows each step; "finished" goes
   // away by itself after a while. Hidden while working stays hidden until
   // Claude's next task.
@@ -859,6 +885,11 @@
       group("",
         opt("Let AI agents use Seek", "Agents can list, open and close tabs, read pages (frames and web components too), click, type and take screenshots. Only programs on this PC with Seek's secret key can connect; web pages can't. Private tabs, passwords and cards stay out of reach, and agents can't type into password fields.", control),
         opt("Agents work in their own space", "Off: pages an agent opens come to the front, in the space you're in.", toggle("agentsOwnSpace")),
+      ),
+      group("Ask an agent from the command bar",
+        runners.length
+          ? opt("Agent to ask", "Type a task in the command bar (Ctrl+K or Ctrl+T) and pick \"Ask …\", or press Ctrl+Enter. The agent does it in its own space and its answer shows in the column.", U().select("askAgent", [["", `First found (${runners[0].name})`], ...runners.map((r) => [r.id, r.name])]))
+          : opt("No agent program found", "Install Claude Code or Codex (their command-line programs) to ask them from the command bar.", el("span")),
       ),
       group("Connect an agent", rows, opt("Another agent", "Any app that takes MCP servers: copies the settings to paste in.", other), otherBox, note),
     );

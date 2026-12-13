@@ -194,7 +194,12 @@
       return { kind: s.kind, title: s.title || s.url, url: s.url, tabId: s.tabId, favicon: t ? t.favicon : "", section: s.kind === "tab" ? "Open tabs" : "Bookmarks and history" };
     });
     if (first.kind === "search") first.title = q;
-    items = [first, ...sugg.filter((s) => s.kind === "tab"), ...actions, ...sugg.filter((s) => s.kind !== "tab")];
+    // A task for an AI agent: "Ask Claude Code: find me a cheap flight to Lisbon".
+    const runner = Seek.askRunner && Seek.askRunner();
+    const ask = runner && first.kind === "search" && mode !== "private" && q.split(/\s+/).length >= 2
+      ? [{ kind: "action", title: `Ask ${runner.name}: ${q}`, i: "agent", k: "Ctrl+Enter", section: "", run: () => invoke("agent_ask", { task: q }).catch((e) => Seek.toast(String(e))) }]
+      : [];
+    items = [first, ...ask, ...sugg.filter((s) => s.kind === "tab"), ...actions, ...sugg.filter((s) => s.kind !== "tab")];
     sel = 0;
     render();
   }
@@ -243,7 +248,9 @@
       else if (e.key === "Enter") {
         e.preventDefault();
         const q = input.value.trim();
-        if (!items.length && q) choose(looksLikeAddress(q) ? { kind: "go", url: q } : { kind: "search", title: q }, e.altKey);
+        const askIt = e.ctrlKey && items.find((it) => it.i === "agent" && it.kind === "action");
+        if (askIt) choose(askIt);
+        else if (!items.length && q) choose(looksLikeAddress(q) ? { kind: "go", url: q } : { kind: "search", title: q }, e.altKey);
         else choose(items[sel], e.altKey);
       } else if (e.key === "Escape") { e.preventDefault(); Seek.closeOverlay(true); }
     });

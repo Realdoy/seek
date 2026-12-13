@@ -154,3 +154,126 @@ pub fn manual() -> Result<Value, String> {
     let exe = crate::control::mcp_exe()?.to_string_lossy().to_string();
     Ok(json!({ "command": exe, "json": serde_json::to_string_pretty(&json!({ "mcpServers": { "seek": { "command": exe } } })).unwrap_or_default() }))
 }
+
+// ---------------------------------------------------------------- asking an agent from Seek
+
+/// Agents Seek can start itself, for a task typed in the command bar: their
+/// command-line programs, given Seek as their only plugin.
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Runner {
+    pub id: &'static str,
+    pub name: &'static str,
+    #[serde(skip)]
+    pub path: PathBuf,
+}
+
+/// Finds a program on PATH (with Windows' usual endings) or in a known folder.
+fn find_program(name: &str, extra: &[PathBuf]) -> Option<PathBuf> {
+    let exts = ["exe", "cmd", "bat"];
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    dirs.extend(extra.iter().cloned());
+    for d in dirs {
+        for e in exts {
+            let f = d.join(format!("{name}.{e}"));
+            if f.is_file() {
+                return Some(f);
+            }
+        }
+    }
+    None
+}
+
+pub fn runners() -> Vec<Runner> {
+    let h = home().unwrap_or_default();
+    let appdata = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_default();
+    let mut out = vec![];
+    if let Some(path) = find_program("claude", &[h.join(".local").join("bin"), appdata.join("npm")]) {
+        out.push(Runner { id: "claude-code", name: "Claude Code", path });
+    }
+    if let Some(path) = find_program("codex", &[appdata.join("npm")]) {
+        out.push(Runner { id: "codex", name: "Codex", path });
+    }
+    out
+}
+
+static RUNNING: std::sync::Mutex<Option<u32>> = std::sync::Mutex::new(None);
+
+/// Stops a task started from the command bar (the card's Stop).
+pub fn stop_task() {
+    if let Some(pid) = RUNNING.lock().unwrap().take() {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            let _ = std::process::Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).creation_flags(0x0800_0000).status();
+        }
+        #[cfg(not(windows))]
+        let _ = pid;
+    }
+}
+
+const BRIEF: &str = "You are working in the user's web browser, Seek, through the seek tools (list_tabs, open_url, read_page, click, type, run_steps, screenshot...). The pages you open load in your own space in the background; the user is signed in to their sites there. Do the task below in Seek. Don't buy, send, post or delete anything unless the task clearly asks for it; if you need something only the user can give (a login, a payment, a choice), stop and say so. When done, answer in a few short plain sentences: what you found or did.\n\nTask: ";
+
+/// Runs a task with an agent's command-line program and tells the interface
+/// the answer ("agent-answer"). Blocks until it's done (call off the main thread).
+pub fn ask(runner: &Runner, task: &str) -> Result<String, String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    if RUNNING.lock().unwrap().is_some() {
+        return Err("An agent is already doing a task. Wait for it or press Stop.".into());
+    }
+    let exe = crate::control::mcp_exe()?;
+    let work = crate::store::path("agent-task");
+    let _ = std::fs::create_dir_all(&work);
+    let answer_file = work.join("answer.txt");
+    let _ = std::fs::remove_file(&answer_file);
+    let mut cmd = Command::new(&runner.path);
+    match runner.id {
+        "claude-code" => {
+            let cfg = work.join("mcp.json");
+            std::fs::write(&cfg, json!({ "mcpServers": { "seek": { "type": "stdio", "command": exe.to_string_lossy() } } }).to_string()).map_err(|e| e.to_string())?;
+            cmd.args(["-p", "--output-format", "json", "--strict-mcp-config", "--mcp-config"]).arg(&cfg).args(["--allowedTools", "mcp__seek"]);
+        }
+        "codex" => {
+            cmd.args(["exec", "--skip-git-repo-check", "--sandbox", "read-only", "-c"])
+                .arg(format!("mcp_servers.seek.command='{}'", exe.to_string_lossy()))
+                .args(["-c", "mcp_servers.seek.default_tools_approval_mode=\"approve\"", "--output-last-message"])
+                .arg(&answer_file)
+                .arg("-");
+        }
+        _ => return Err("Unknown agent.".into()),
+    }
+    cmd.current_dir(&work).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // no console window
+    }
+    let mut child = cmd.spawn().map_err(|e| format!("Couldn't start {}: {e}", runner.name))?;
+    *RUNNING.lock().unwrap() = Some(child.id());
+    // The task goes in through stdin, never on the command line.
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(format!("{BRIEF}{task}").as_bytes());
+    }
+    let out = child.wait_with_output();
+    let was_running = RUNNING.lock().unwrap().take().is_some();
+    let out = out.map_err(|e| e.to_string())?;
+    if !was_running {
+        return Err("Stopped.".into());
+    }
+    let stdout = String::from_utf8_lossy(&out.stdout).to_string();
+    let answer = match runner.id {
+        "claude-code" => serde_json::from_str::<Value>(stdout.trim()).ok().and_then(|v| v["result"].as_str().map(String::from)),
+        _ => std::fs::read_to_string(&answer_file).ok(),
+    }
+    .map(|a| a.trim().to_string())
+    .filter(|a| !a.is_empty());
+    match answer {
+        Some(a) => Ok(a),
+        None => {
+            let err = String::from_utf8_lossy(&out.stderr);
+            let last: String = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").chars().take(300).collect();
+            Err(if last.is_empty() { format!("{} gave no answer.", runner.name) } else { format!("{} stopped: {last}", runner.name) })
+        }
+    }
+}

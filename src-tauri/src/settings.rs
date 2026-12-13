@@ -56,6 +56,7 @@ pub struct Settings {
     pub claude_beside: bool, // Claude opens beside the page (split) or as its own tab
     pub claude_url: String,
     pub claude_control: bool, // let the Claude app see and use Seek's tabs (control.rs)
+    pub ask_agent: String, // which agent the command bar asks ("claude-code", "codex"; "" = the first found)
     pub agents_own_space: bool, // AI agents (Claude, Codex...) open and work in their own space, in the background
     pub asked_default: bool, // the one-time "make Seek your default browser?" was answered
     pub asked_claude_plugin: bool, // "Don't ask again" (or set up) on the Seek plugin for Claude card
@@ -120,6 +121,7 @@ impl Default for Settings {
             claude_beside: true,
             claude_url: "https://claude.ai/new".into(),
             claude_control: false,
+            ask_agent: String::new(),
             agents_own_space: true,
             asked_default: false,
             asked_claude_plugin: false,
