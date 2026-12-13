@@ -194,6 +194,11 @@ pub struct Space {
     /// signed in to another account here. Off by default: it costs memory.
     #[serde(default)]
     pub separate: bool,
+    /// An AI agent's own space ("Claude", "Codex"...): where that agent opens
+    /// and works in tabs (control.rs), so it never takes the tab you're
+    /// looking at. Empty for your own spaces.
+    #[serde(default)]
+    pub agent: String,
 }
 
 impl Space {

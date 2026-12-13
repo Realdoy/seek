@@ -271,6 +271,7 @@ kbd { font: 11px var(--font); color: var(--faint); }
 .panel .body { flex: 1; overflow-y: auto; padding: 22px 30px 40px; user-select: text; }
 .panel .body h3 { margin: 0 0 4px; font-size: 20px; letter-spacing: -.01em; }
 .panel .body .lead { margin: 0 0 18px; color: var(--quiet); }
+.panel .body .code-box { margin: 8px 0 0; padding: 10px 12px; border-radius: var(--radius); background: var(--raise); box-shadow: 0 0 0 1px var(--line); font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; user-select: text; }
 .panel .close-panel { position: absolute; top: 10px; right: 10px; }
 .group { border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 18px; overflow: hidden; }
 .group h4 { margin: 0; padding: 12px 16px 0; font-size: 12px; color: var(--quiet); font-weight: 600; }
@@ -367,6 +368,12 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .prompt .acts { display: flex; gap: 6px; margin: 8px 0 0 23px; flex-wrap: wrap; }
 .prompt .acts .btn { height: 26px; padding: 0 10px; font-size: 12px; }
 .prompt .x { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; }
+.prompt.agent .pt .icon { color: var(--agent, #d97757); }
+.prompt.agent .pulse { flex: none; width: 9px; height: 9px; margin: 4px 3px 0; border-radius: 50%; background: var(--agent, #d97757); animation: agent-pulse 1.4s ease-in-out infinite; }
+@keyframes agent-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--agent, #d97757) 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
+.prompt.agent.stopped .ps { white-space: normal; }
+@media (prefers-reduced-motion: reduce) { .prompt.agent .pulse { animation: none; } }
+.battery .prompt.agent .pulse { animation: none; }
 .prompts.top { flex-direction: row; margin: 0; max-width: 46%; }
 .prompts.top .prompt { display: flex; align-items: center; gap: 8px; padding: 4px 30px 4px 10px; }
 .prompts.top .prompt .ps { display: none; }

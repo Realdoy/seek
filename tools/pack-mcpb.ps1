@@ -34,15 +34,17 @@ $manifest = [ordered]@{
   }
   tools            = @(
     (& $tool "list_tabs" "List the tabs open in Seek"),
-    (& $tool "open_url" "Open an address or a search in a new tab"),
+    (& $tool "open_url" "Open an address or a search in a new tab (in Claude's own space, in the background)"),
     (& $tool "select_tab" "Bring a tab to the front"),
     (& $tool "close_tab" "Close a tab"),
     (& $tool "navigate" "Go to an address in a tab"),
     (& $tool "go" "Back, forward or reload"),
-    (& $tool "read_page" "Read a page's text, links, buttons and fields"),
+    (& $tool "read_page" "Read a page's text, links, buttons and fields, also in frames and shadow DOM"),
     (& $tool "click" "Click a link or button"),
     (& $tool "type" "Type into a field"),
     (& $tool "scroll" "Scroll a page"),
+    (& $tool "wait" "Wait for text to show up on a page"),
+    (& $tool "run_steps" "Do several steps in one go"),
     (& $tool "screenshot" "See what a tab looks like")
   )
   compatibility    = [ordered]@{ platforms = @("win32") }

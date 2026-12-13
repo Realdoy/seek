@@ -6,6 +6,7 @@
 // what it takes to come back (lifecycle.rs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod agents;
 mod bench;
 mod bookmarks;
 mod browser;
@@ -183,6 +184,12 @@ fn main() {
             commands::open_claude,
             commands::connect_claude_app,
             commands::claude_app_connected,
+            commands::agent_watch,
+            commands::agent_stop,
+            commands::agent_continue,
+            commands::agents_status,
+            commands::agent_connect,
+            commands::agent_manual,
             commands::open_settings_window,
             commands::close_settings_window,
             commands::update_check,
@@ -244,7 +251,10 @@ fn main() {
         })
         .setup(|app| {
             bench::mark("setup start");
-            store::init(bench::data_dir().unwrap_or(app.path().app_data_dir()?));
+            store::init(match bench::data_dir() {
+                Some(d) => d,
+                None => app.path().app_data_dir()?,
+            });
             shield::start();
             let s = settings::get();
             bench::mark("settings read");

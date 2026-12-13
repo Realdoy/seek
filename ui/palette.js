@@ -49,7 +49,7 @@
   // Every setting can be reached from here: switches flip at once, the rest
   // open their page in Settings. (Keep in step with panels.js.)
   const SETTING_PAGES = [["look", "Look"], ["layout", "Layout"], ["tabs", "Tabs and memory"], ["browsing", "Browsing"], ["newtab", "New tab and shortcuts"],
-    ["passwords", "Passwords"], ["cards", "Payment cards"], ["claude", "Claude"], ["music", "Music"], ["extensions", "Extensions"], ["downloads", "Downloads"],
+    ["passwords", "Passwords"], ["cards", "Payment cards"], ["claude", "Claude"], ["agents", "AI agents"], ["music", "Music"], ["extensions", "Extensions"], ["downloads", "Downloads"],
     ["privacy", "Privacy and blocking"], ["sites", "Sites"], ["import", "Import"], ["sync", "Sync between PCs"], ["keys", "Shortcuts"], ["about", "About Seek"]];
   const SETTINGS = [
     ["look", "Theme"], ["look", "Colour of this space"], ["look", "Glass", "glass"], ["look", "Glass style"], ["look", "Corners"], ["look", "Density (compact)"],
@@ -60,7 +60,7 @@
     ["browsing", "Default browser"], ["browsing", "Search engine"], ["browsing", "Try HTTPS first", "httpsFirst"], ["browsing", "Page zoom"],
     ["browsing", "Dark pages", "darkPages"], ["browsing", "Clear history when Seek closes", "clearHistoryOnExit"],
     ["privacy", "Block ads and trackers", "adblock"], ["privacy", "Filter lists"], ["newtab", "Shortcut tiles"], ["passwords", "Offer to save passwords"],
-    ["passwords", "Import passwords (CSV)"], ["cards", "Saved cards"], ["claude", "Let Claude control Seek"], ["claude", "Claude beside the page"],
+    ["passwords", "Import passwords (CSV)"], ["cards", "Saved cards"], ["agents", "Let AI agents use Seek (Claude, Codex, Cursor...)"], ["agents", "Agents work in their own space", "agentsOwnSpace"], ["agents", "Connect Codex, Claude Code or Cursor"], ["claude", "Claude beside the page"],
     ["music", "Pause music when another tab plays"], ["sync", "Sync folder (OneDrive)"], ["sync", "Sync passphrase for passwords"], ["sync", "Sync history", "syncHistory"], ["downloads", "Ask where to save downloads"], ["sites", "Site permissions (camera, microphone...)"],
   ];
   const settingActions = () => [
