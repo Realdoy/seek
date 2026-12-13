@@ -52,3 +52,9 @@
 18. 1.4.2 (owner picked "test on my PC, then release"): "do I have the Seek plugin on Claude? If a Seek user uses Claude inside Seek, ask them to
     download the Seek X Claude plugin". Confirmed installed on the owner's Claude desktop app; added the
     optional "Get the Seek plugin for Claude?" card.
+19. 1.5.0 (owner shared lite.ego.app: "I want Seek to be kind of like that but better", then "every feature, and not
+    only for Claude users but also Codex etc."): agents' own spaces (any MCP agent works in the background in a
+    space named after it), card with Watch / Take over / Stop, reading frames and web components, run_steps and
+    wait tools, Settings › AI agents with Connect for the Claude app, Claude Code, Codex and Cursor. Two test rounds
+    on the owner's PC in a throwaway profile. Still to come (told to the owner): 1.6 Chrome cookie import + ask an
+    agent from Ctrl+K, 1.7 a `seek` command + skill for terminal agents, then saved routines.

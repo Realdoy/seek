@@ -116,3 +116,19 @@
   TikTok switching videos), so the tab kept the first page's address (bar, Copy link, bookmarks, session).
   webview2::prepare adds SourceChanged -> browser::page_moved: sets Tab.url, and when IsNewDocument is false
   also records a history visit (the title arrives later through on_document_title_changed -> retitle).
+- **Agents' own spaces (1.5)**: owner shared lite.ego.app ("like that but better", all of the plan, and not only
+  for Claude: Codex etc. too). Plan doc: https://claude.ai/artifact/XR2LVdWg1rFf5xuNrqkSvZ. seek-mcp passes the
+  MCP clientInfo.name as "agent"; control::agent_name maps it ("Claude", "Codex", "Cursor"...). open_url puts the
+  tab in that agent's space (Space.agent = name, made on first use, shares logins) unless settings.agents_own_space
+  is off or the agent passes show:true. browser::run_behind wakes/makes a tab's webview placed just PAST THE
+  WINDOW'S RIGHT EDGE: Windows clips it, but it still draws, so Page.captureScreenshot works (tested). Calls with
+  no tabId go to the tab the agent used last. Card in the column ("agent" event): Watch / Take over / Stop; Stop
+  (control STOPPED) refuses every call but list_tabs until "Let it continue" or a restart. The session never
+  saves an agent space as the one in front.
+- **Deep reading (1.5)**: READ_JS walks shadow roots and same-origin iframes; other sites' frames are read via
+  webview2::eval_frames (FRAMES list, ExecuteScript) with refs "f<frame>-<n>"; refs live in window.__seekRefs
+  (no DOM attributes). Element list is capped by maxChars/40. Typing into a hidden field errors with a hint.
+  run_steps runs several tools in one call; wait polls for text.
+- **Connecting agents (1.5)**: agents.rs writes Seek's own "seek" entry only: Claude Code ~/.claude.json
+  mcpServers (type stdio), Codex ~/.codex/config.toml [mcp_servers.seek] (plain text edit, literal string path),
+  Cursor ~/.cursor/mcp.json; .before-seek.bak backups. A SEEK_DATA_DIR test copy refuses to touch the Claude app.

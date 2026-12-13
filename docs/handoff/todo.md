@@ -1,6 +1,12 @@
 # To do
 
 ## Now
+- [ ] Ego Lite plan, next (owner wants all of it, for any agent): 1.6 Chrome cookie import (Chrome encrypts cookies:
+      DPAPI + app-bound encryption in new Chrome, check what's possible) and "ask an agent" from Ctrl+K (run an installed
+      agent CLI such as `claude -p` / `codex exec` with Seek's MCP); 1.7 a `seek` command + skill for terminal agents;
+      then saved routines. Plan: https://claude.ai/artifact/XR2LVdWg1rFf5xuNrqkSvZ
+- [ ] 1.5: agent card in the Island layout not checked (the column card is); first click on the card after the window
+      comes forward sometimes does nothing.
 - [ ] Ship the "Get the Seek plugin for Claude?" card (on main, not released): check it on the real PC
       (open Claude with Ctrl+J in a fresh profile), then release.ps1.
 - [ ] Owner's hands-on check of 1.4.1: sync on two PCs, real checkout with a saved card, Claude plugin in a
