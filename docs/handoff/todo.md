@@ -1,6 +1,8 @@
 # To do
 
 ## Now
+- [ ] Liquid glass pass (branch claude/project-thread-nzwbma): owner OKs the look, check on the PC with Glass
+      on (Frosted and Subtle, light and dark, Island), then merge to main and ship.
 - [ ] Ship the "Get the Seek plugin for Claude?" card (on main, not released): check it on the real PC
       (open Claude with Ctrl+J in a fresh profile), then release.ps1.
 - [ ] Owner's hands-on check of 1.4.1: sync on two PCs, real checkout with a saved card, Claude plugin in a

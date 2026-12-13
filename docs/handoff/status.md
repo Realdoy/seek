@@ -7,6 +7,18 @@ _Last updated: 2026-12-13 (1.4.1, latest release 2026-12-02)_
   owner's PC with a throwaway profile (YouTube video-to-video and Wikipedia #History both update the tab's address).
 
 
+## Liquid glass pass (branch claude/project-thread-nzwbma, waiting for the owner's OK on screenshots)
+- `ui/glass.css` (+ `ui/glass.js`), only with Settings › Look › Glass on: column surfaces get a lit rim and
+  sheen (box-shadows + one gradient, no blur at rest); command bar, menus, tab preview, toast, welcome are
+  blurred glass (backdrop-filter, only while open; none on battery); new-tab frame is see-through; Island
+  dock gets the rim/sheen (it's its own window, nothing can show through it).
+- Frosted page: while the page is hidden for the command bar or a menu over it, the frame shows the tab's
+  last hover-preview picture, blurred (was an empty frame). No Rust change.
+- Screenshots from Linux: `node tools/ui-preview.mjs <out>` (stand-in Tauri, fake page, wallpaper standing in
+  for Acrylic). Before/after in project files `seek browser/glass-2026-12-13/`. Not yet run on the PC.
+- Tried and dropped: real refraction (SVG displacement in backdrop-filter works in Chromium but warped text
+  badly and runs on every repaint).
+
 ## Owner's hands-on check of 1.4.1 (open)
 Checklist for the owner (Claude Doc): https://claude.ai/artifact/6fVznQrdPK8JVJo82kS6N9
 1. Sync between two real PCs (OneDrive folder, add/delete/settings, same passphrase, wrong passphrase).

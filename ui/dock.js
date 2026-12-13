@@ -32,6 +32,7 @@
     const s = settings;
     const dark = s.theme === "dark" || (s.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
     root.classList.toggle("dark", dark);
+    root.classList.toggle("glass", !!s.glass);
     const space = state.spaces.find((x) => x.id === state.activeSpace);
     root.style.setProperty("--space", (space && space.color) || s.accent || "#5b6cff");
   }

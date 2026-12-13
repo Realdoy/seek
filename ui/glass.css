@@ -1,0 +1,148 @@
+/* Liquid glass (1.5). Only when Settings › Look › Glass is on.
+   Windows' Acrylic/Mica already frosts the window behind the column, so the
+   column's own surfaces need no blur: they get a clear fill, a bright rim of
+   light along the top edge and a soft inner glow (box-shadows and one
+   gradient, drawn once). Blur (backdrop-filter) is used only on things that
+   float for a moment: the command bar, menus, the tab preview card, the
+   toast. Nothing here animates at rest. */
+
+:root.glass {
+  /* the fill of a glass surface, and its brighter "chosen" version */
+  --g-fill: rgba(255, 255, 255, .34);
+  --g-fill-hi: rgba(255, 255, 255, .7);
+  --g-hover: rgba(255, 255, 255, .3);
+  /* light on the top edge, a faint glow at the bottom, a hairline all round */
+  --g-rim: inset 0 1px 0 rgba(255, 255, 255, .85), inset 0 -1px 1px rgba(255, 255, 255, .25), inset 0 0 0 1px rgba(255, 255, 255, .4);
+  --g-edge: 0 0 0 .5px rgba(0, 0, 0, .08);
+  --g-drop: 0 1px 2px rgba(20, 20, 40, .06), 0 6px 18px rgba(20, 20, 40, .08);
+  /* a sheen from the top, like light on a curved surface */
+  --g-sheen: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .08) 48%, rgba(255, 255, 255, 0) 52%, rgba(255, 255, 255, .12));
+  /* floating glass: more opaque, blurred, saturated */
+  --g-float: rgba(250, 250, 253, .62);
+  --g-blur: blur(28px) saturate(1.9) brightness(1.04);
+}
+:root.glass.dark {
+  --g-fill: rgba(255, 255, 255, .06);
+  --g-fill-hi: rgba(255, 255, 255, .13);
+  --g-hover: rgba(255, 255, 255, .07);
+  --g-rim: inset 0 1px 0 rgba(255, 255, 255, .2), inset 0 -1px 1px rgba(255, 255, 255, .05), inset 0 0 0 1px rgba(255, 255, 255, .08);
+  --g-edge: 0 0 0 .5px rgba(0, 0, 0, .5);
+  --g-drop: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 22px rgba(0, 0, 0, .25);
+  --g-sheen: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .02) 48%, rgba(255, 255, 255, 0) 52%, rgba(255, 255, 255, .03));
+  --g-float: rgba(34, 34, 38, .6);
+  --g-blur: blur(28px) saturate(1.7) brightness(.92);
+}
+
+/* ------------------------------------------------ the column */
+:root.glass .address,
+:root.glass .pin,
+:root.glass .nowplaying,
+:root.glass .prompt {
+  background: var(--g-sheen), var(--g-fill);
+  box-shadow: var(--g-rim), var(--g-edge);
+}
+:root.glass .address:hover, :root.glass .pin:hover { background: var(--g-sheen), var(--g-fill-hi); }
+:root.glass .pin.active {
+  background: var(--g-sheen), var(--g-fill-hi);
+  box-shadow: var(--g-rim), var(--g-edge), var(--g-drop), 0 0 0 1.5px var(--ring);
+}
+:root.glass .row:hover, :root.glass .group-head:hover { background: var(--g-hover); }
+:root.glass .row.active {
+  background: var(--g-sheen), var(--g-fill-hi);
+  box-shadow: var(--g-rim), var(--g-edge), var(--g-drop);
+}
+:root.glass .nowplaying:hover { box-shadow: var(--g-rim), 0 0 0 1px color-mix(in srgb, var(--space) 45%, transparent); }
+:root.glass .nowplaying, :root.glass .prompt { box-shadow: var(--g-rim), var(--g-edge), var(--g-drop); }
+:root.glass .foot { border-top-color: rgba(255, 255, 255, .35); box-shadow: 0 -1px 0 rgba(0, 0, 0, .04); }
+:root.glass.dark .foot { border-top-color: rgba(255, 255, 255, .07); box-shadow: 0 -1px 0 rgba(0, 0, 0, .25); }
+:root.glass .foot .ib:hover, :root.glass .top .ib:not(.close):hover, :root.glass #topbar .ib:not(.close):hover { background: var(--g-hover); box-shadow: var(--g-rim); }
+:root.glass .dot.on { background: var(--g-fill); box-shadow: var(--g-rim); }
+:root.glass .tabs::-webkit-scrollbar-thumb { background: rgba(127, 127, 140, .28); }
+
+/* the page sits in a frame with a lit rim */
+:root.glass #frame { box-shadow: 0 0 0 1px rgba(255, 255, 255, .5), 0 1px 3px rgba(0, 0, 0, .08), 0 10px 30px rgba(0, 0, 0, .08); }
+:root.glass.dark #frame { box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 10px 30px rgba(0, 0, 0, .35); }
+
+/* ------------------------------------------------ the new-tab screen is glass too */
+:root.glass:not(.look-image) #frame { background: color-mix(in srgb, var(--raise) 40%, transparent); }
+:root.glass.dark:not(.look-image) #frame { background: rgba(28, 28, 32, .4); }
+:root.glass .big-field {
+  background: var(--g-sheen), var(--g-float); color: var(--quiet);
+  box-shadow: var(--g-rim), var(--g-edge), var(--pop);
+}
+:root.glass .tile:hover { background: var(--g-hover); box-shadow: var(--g-rim); }
+:root.glass .tile .ti { background: var(--g-sheen), var(--g-fill-hi); box-shadow: var(--g-rim), var(--g-edge), var(--g-drop); }
+:root.glass .hint kbd { background: var(--g-fill); box-shadow: var(--g-rim); }
+:root.glass .hint { color: var(--quiet); }
+
+/* ------------------------------------------------ floating glass: blurred, briefly */
+:root.glass .palette,
+:root.glass .menu,
+:root.glass .peek-card,
+:root.glass .wl-panel {
+  background: var(--g-sheen), var(--g-float);
+  -webkit-backdrop-filter: var(--g-blur);
+  backdrop-filter: var(--g-blur);
+  box-shadow: var(--g-rim), var(--g-edge), var(--pop);
+}
+:root.glass .palette .field { border-bottom-color: rgba(127, 127, 140, .16); }
+:root.glass .palette .item:hover { background: var(--g-hover); }
+:root.glass .palette .item.sel,
+:root.glass .menu button:hover {
+  background: color-mix(in srgb, var(--space) 16%, var(--g-fill-hi));
+  box-shadow: var(--g-rim);
+}
+:root.glass .menu hr { background: rgba(127, 127, 140, .2); }
+:root.glass .peek-card .shot { border-bottom-color: rgba(127, 127, 140, .16); }
+:root.glass .toast {
+  background: var(--g-sheen), rgba(28, 28, 32, .66); color: #fff;
+  -webkit-backdrop-filter: var(--g-blur);
+  backdrop-filter: var(--g-blur);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(255, 255, 255, .1), var(--pop);
+}
+:root.glass.dark .toast { background: var(--g-sheen), rgba(250, 250, 253, .7); color: #1c1c1e; }
+:root.glass .btn:not(.primary) { background: var(--g-fill); box-shadow: var(--g-rim), var(--g-edge); }
+:root.glass .btn:not(.primary):hover { background: var(--g-fill-hi); }
+:root.glass .btn.primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -1px 0 rgba(0, 0, 0, .12), 0 2px 8px color-mix(in srgb, var(--space) 35%, transparent); }
+
+/* ------------------------------------------------ the page, frosted, behind the command bar
+   With the page out of the way for the command bar or a menu, the frame
+   shows the last picture of the page (the hover preview's), blurred, so the
+   glass has something to show through instead of an empty white frame.
+   One still picture, drawn once; it goes when the page comes back. */
+#frame::before { content: none; }
+:root.glass.frosted #frame { overflow: hidden; }
+:root.glass.frosted #frame::before {
+  content: ""; position: absolute; inset: -40px; border-radius: inherit;
+  background: var(--frost) top center / 100% auto no-repeat, var(--raise);
+  filter: blur(18px) saturate(1.3);
+  opacity: .85;
+  animation: fade-in .18s var(--ease);
+}
+:root.glass.dark.frosted #frame::before { filter: blur(18px) saturate(1.2) brightness(.45); opacity: .9; }
+
+/* ------------------------------------------------ the agent card (1.5) */
+:root.glass .prompt.agent { box-shadow: var(--g-rim), 0 0 0 1px rgba(217, 119, 87, .35), var(--g-drop); }
+
+/* Battery saver: keep the look, drop the blur (it costs graphics work while open). */
+:root.glass.battery .palette, :root.glass.battery .menu, :root.glass.battery .peek-card,
+:root.glass.battery .wl-panel, :root.glass.battery .toast {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:root.glass.battery .palette, :root.glass.battery .menu, :root.glass.battery .peek-card, :root.glass.battery .wl-panel { background: var(--g-sheen), var(--raise); }
+:root.glass.battery.frosted #frame::before { content: none; }
+
+/* ------------------------------------------------ the Island dock (dock.html)
+   Its own small window over the page, so nothing can show through it: it
+   gets the glass light (sheen, lit rim) on a solid tint instead. */
+:root.glass .dock {
+  background: var(--g-sheen), color-mix(in srgb, var(--space) 7%, var(--raise));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 0 1px rgba(255, 255, 255, .5), inset 0 -1px 0 rgba(0, 0, 0, .06);
+}
+:root.glass.dark .dock {
+  background: var(--g-sheen), color-mix(in srgb, var(--space) 10%, #1d1d20);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 0 0 1px rgba(255, 255, 255, .07);
+}
+:root.glass .dock .pill, :root.glass .dock .tabfav.on { background: var(--g-sheen), var(--g-fill-hi); box-shadow: var(--g-rim), var(--g-edge); }
+:root.glass .dock .pill { background: var(--g-sheen), var(--hover); }
+:root.glass .dock .pill:hover { background: var(--g-sheen), var(--press); }
