@@ -112,3 +112,7 @@
 - **Per-site zoom**: ZoomFactorChanged (only fires for the person's own zoom) stores sites.json zoom; navigation applies zoom_for(url); the tab's zoom is noted for the field badge.
 - **Settings search (1.4.1)**: panels.js renders every section once into detached boxes to index its .opt rows (title, help); KEYWORDS find sections, ROW_KEYS add words to single rows. Keep new settings as opt(title, help, control) so they are found.
 - **Link tabs (1.4.1)**: on_new_window (no size, not sign-in) -> browser::open_from_link: after the opener and its earlier link tabs (Tab.opener), same group, background unless settings.switch_to_link_tabs.
+- **Address follows in-page moves (1.4.3)**: on_page_load misses history.pushState / #fragment moves (YouTube,
+  TikTok switching videos), so the tab kept the first page's address (bar, Copy link, bookmarks, session).
+  webview2::prepare adds SourceChanged -> browser::page_moved: sets Tab.url, and when IsNewDocument is false
+  also records a history visit (the title arrives later through on_document_title_changed -> retitle).

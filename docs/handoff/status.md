@@ -1,6 +1,11 @@
 # Status
 
-_Last updated: 2026-12-12 (1.4.1, latest release 2026-12-02)_
+_Last updated: 2026-12-13 (1.4.1, latest release 2026-12-02)_
+
+## On main, not released yet
+- Address bar follows in-page moves (YouTube/TikTok switching videos, #links): tested 2026-12-13 on the
+  owner's PC with a throwaway profile (YouTube video-to-video and Wikipedia #History both update the tab's address).
+
 
 ## Owner's hands-on check of 1.4.1 (open)
 Checklist for the owner (Claude Doc): https://claude.ai/artifact/6fVznQrdPK8JVJo82kS6N9
