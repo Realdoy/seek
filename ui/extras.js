@@ -225,6 +225,28 @@
       });
       btn("Don't ask again", "", () => { Seek.ui.set({ askedClaudePlugin: true }); dropPrompt(p); });
       x.addEventListener("click", () => dropPrompt(p)); // not now: asks again next time Seek starts
+    } else if (p.kind === "agent") {
+      // What Claude is doing in Seek (control.rs): Watch / Take over / Stop.
+      c.classList.add("agent", p.state);
+      const line = p.state === "working" ? `<span class="pulse"></span><span>Claude is working${p.ownSpace ? " in its space" : ""}</span>`
+        : p.state === "stopped" ? `${icon("claude", 15)}<span>Claude is stopped in Seek</span>`
+        : `${icon("claude", 15)}<span>Claude finished</span>`;
+      c.append(el("div", "pt", line));
+      const sub = p.state === "stopped" ? "Claude can't do anything here until you let it." : p.doing || p.title || "";
+      if (sub) c.append(el("div", "ps", esc(sub)));
+      const showing = p.tab != null && Seek.state.active === p.tab;
+      if (p.state === "stopped") {
+        btn("Let Claude continue", "primary", () => { invoke("agent_continue"); dropPrompt(p); });
+        x.addEventListener("click", () => dropPrompt(p));
+      } else {
+        if (p.tab != null && !showing) btn(p.state === "working" ? "Watch" : "Show", p.state === "working" ? "" : "primary", () => invoke("agent_watch", { tabId: p.tab }));
+        if (p.state === "working") {
+          btn("Take over", "", () => invoke("agent_stop", { takeOver: true, tabId: p.tab }));
+          btn("Stop", "", () => invoke("agent_stop", { takeOver: false, tabId: p.tab }));
+        }
+        x.title = "Hide";
+        x.addEventListener("click", () => { agentHidden = p.state === "working"; dropPrompt(p); });
+      }
     }
     c.append(actions, x);
     return c;
@@ -235,6 +257,28 @@
     for (const box of [$("#prompts"), $("#t-prompts")]) box.replaceChildren(...shown.map(promptCard));
   }
   listen("pwsave", (e) => addPrompt({ kind: "pw", ...e.payload }));
+  // Claude at work (control.rs). The card follows each step; "finished" goes
+  // away by itself after a while. Hidden while working stays hidden until
+  // Claude's next task.
+  let agentHidden = false, agentTimer = 0;
+  listen("agent", (e) => {
+    if (Seek.windowed) return;
+    const a = e.payload || {};
+    const old = prompts.find((p) => p.kind === "agent");
+    clearTimeout(agentTimer);
+    if (a.gone) { if (old) dropPrompt(old); return; }
+    const state = a.stopped ? "stopped" : a.working ? "working" : "done";
+    if (state === "working" && agentHidden) return;
+    if (state !== "working") agentHidden = false;
+    if (state === "done" && !old) return;
+    const p = { kind: "agent", tabId: null, state, tab: a.tabId ?? old?.tab ?? null, doing: a.doing || (state === "working" ? old?.doing : ""), title: a.title || old?.title || "", ownSpace: a.ownSpace ?? old?.ownSpace };
+    if (old && state === "working" && old.state === "working") {
+      // Same card, new step: redraw it in place.
+      Object.assign(old, p);
+      drawPrompts();
+    } else addPrompt(p);
+    if (state === "done") agentTimer = setTimeout(() => { const q = prompts.find((x) => x.kind === "agent" && x.state === "done"); if (q) dropPrompt(q); }, 20000);
+  });
   listen("update-ready", (e) => addPrompt({ kind: "update", tabId: null, version: e.payload.version }));
 
   // Claude open in Seek: once per run, a quiet card suggests the Seek plugin for
@@ -780,6 +824,7 @@
       ),
       group("Let Claude use Seek",
         opt("Let Claude control Seek", "The Claude desktop app can then list, open and close your tabs, read pages, click, type and take screenshots. Only programs on this PC with Seek's secret key can connect; web pages can't. Private tabs, passwords and cards stay out of reach.", control),
+        opt("Claude works in its own space", "Tabs Claude opens go to a \"Claude\" space and load in the background, so Claude never takes the page you're on. A card in the column shows what Claude is doing, with Watch, Take over and Stop.", toggle("claudeOwnSpace")),
         connectRow,
       ),
     );

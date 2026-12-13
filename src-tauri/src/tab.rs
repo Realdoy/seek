@@ -194,6 +194,10 @@ pub struct Space {
     /// signed in to another account here. Off by default: it costs memory.
     #[serde(default)]
     pub separate: bool,
+    /// Claude's own space: where the Claude app opens and works in tabs
+    /// (control.rs), so it never takes the tab you're looking at.
+    #[serde(default)]
+    pub agent: bool,
 }
 
 impl Space {

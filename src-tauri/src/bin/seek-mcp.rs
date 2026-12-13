@@ -11,11 +11,12 @@ use std::io::{BufRead, Write};
 const OFF: &str = "Seek isn't open, or Claude control is off. In Seek: Settings › Claude › turn on \"Let Claude control Seek\".";
 
 fn tools() -> Value {
-    let tab = json!({ "type": "integer", "description": "Tab id from list_tabs. Leave out for the tab in front." });
+    let tab = json!({ "type": "integer", "description": "Tab id from list_tabs or open_url. Leave out for the tab you used last (or the one in front)." });
     let target = json!({
-        "ref": { "type": "integer", "description": "Element number from read_page" },
-        "selector": { "type": "string", "description": "CSS selector" },
+        "ref": { "type": ["integer", "string"], "description": "Element ref from read_page: 12 on the page itself, or \"f2-12\" inside frame 2" },
+        "selector": { "type": "string", "description": "CSS selector (also looks inside shadow DOM)" },
         "text": { "type": "string", "description": "Visible text of a button or link" },
+        "frame": { "type": "integer", "description": "With selector or text: look in this frame (number from read_page) instead of the page" },
         "tabId": tab,
     });
     let mut type_props = target.clone();
@@ -25,8 +26,8 @@ fn tools() -> Value {
     json!([
         { "name": "list_tabs", "description": "List the tabs open in Seek (the user's browser): id, title, address, which one is in front, and their space. Private tabs are never shown.",
           "inputSchema": { "type": "object", "properties": {} } },
-        { "name": "open_url", "description": "Open an address or a search in a new Seek tab.",
-          "inputSchema": { "type": "object", "properties": { "url": { "type": "string", "description": "Address or words to search" }, "background": { "type": "boolean", "description": "Open without switching to it" } }, "required": ["url"] } },
+        { "name": "open_url", "description": "Open an address or a search in a new Seek tab. By default it opens in Claude's own space in Seek and loads in the background, so the user keeps their own page; they can choose to watch. Use the returned tabId for the next steps.",
+          "inputSchema": { "type": "object", "properties": { "url": { "type": "string", "description": "Address or words to search" }, "show": { "type": "boolean", "description": "Open it in front of the user instead (only when they asked to see it)" }, "background": { "type": "boolean", "description": "With show off in settings: open without switching to it" } }, "required": ["url"] } },
         { "name": "select_tab", "description": "Bring a tab to the front.",
           "inputSchema": { "type": "object", "properties": { "tabId": tab }, "required": ["tabId"] } },
         { "name": "close_tab", "description": "Close a tab.",
@@ -35,15 +36,19 @@ fn tools() -> Value {
           "inputSchema": { "type": "object", "properties": { "url": { "type": "string" }, "tabId": tab }, "required": ["url"] } },
         { "name": "go", "description": "Back, forward or reload in a tab.",
           "inputSchema": { "type": "object", "properties": { "to": { "type": "string", "enum": ["back", "forward", "reload"] }, "tabId": tab }, "required": ["to"] } },
-        { "name": "read_page", "description": "Read a tab's page: title, address, visible text, and a numbered list of links, buttons and fields (use the numbers as `ref` for click and type).",
+        { "name": "read_page", "description": "Read a tab's page: title, address, visible text, and a list of links, buttons and fields with refs to use in click and type. Also reads shadow DOM and frames (iframes such as payment boxes, listed under `frames` with refs like \"f2-5\").",
           "inputSchema": { "type": "object", "properties": { "tabId": tab, "maxChars": { "type": "integer", "description": "Most text to return (default 20000)" } } } },
         { "name": "click", "description": "Click a link or button, by ref from read_page, CSS selector, or its text.",
           "inputSchema": { "type": "object", "properties": target } },
-        { "name": "type", "description": "Type into a field (never password fields), by ref, selector or label text.",
+        { "name": "type", "description": "Type into a field (never password fields), or pick an option in a dropdown list, by ref, selector or label text.",
           "inputSchema": { "type": "object", "properties": type_props, "required": ["text"] } },
         { "name": "scroll", "description": "Scroll a page.",
           "inputSchema": { "type": "object", "properties": { "direction": { "type": "string", "enum": ["down", "up", "top", "bottom"] }, "tabId": tab } } },
-        { "name": "screenshot", "description": "See what a tab looks like (brings it to the front).",
+        { "name": "wait", "description": "Wait for some text to show up on the page (up to `seconds`, default 10), or just pause.",
+          "inputSchema": { "type": "object", "properties": { "text": { "type": "string" }, "seconds": { "type": "number" }, "tabId": tab } } },
+        { "name": "run_steps", "description": "Do several steps in one call (faster than one call each): navigate, go, read_page, click, type, scroll, wait. Each step is an object with \"do\" and that tool's arguments, e.g. [{\"do\":\"type\",\"ref\":3,\"text\":\"socks\",\"submit\":true},{\"do\":\"wait\",\"text\":\"results\"},{\"do\":\"read_page\"}]. Stops at the first step that fails and says which.",
+          "inputSchema": { "type": "object", "properties": { "steps": { "type": "array", "items": { "type": "object" } }, "tabId": tab }, "required": ["steps"] } },
+        { "name": "screenshot", "description": "See what a tab looks like. Works for tabs in the background too, without showing them to the user.",
           "inputSchema": { "type": "object", "properties": { "tabId": tab } } }
     ])
 }
@@ -103,7 +108,7 @@ fn main() {
                 "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2025-06-18"),
                 "capabilities": { "tools": {} },
                 "serverInfo": { "name": "seek", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": "Seek is the user's web browser on this PC. Use list_tabs to see what's open, read_page to read a tab, and click/type to act on it. Ask before submitting forms that buy, send or delete things."
+                "instructions": "Seek is the user's web browser on this PC, signed in where the user is. Pages you open go to your own \"Claude\" space and run in the background, so the user keeps working; they see a card saying what you're doing and can watch, take over or stop you. Use list_tabs to see what's open, read_page to read a tab, click/type to act, and run_steps to do several steps at once. Ask before submitting forms that buy, send or delete things. If Seek says the user pressed Stop, stop and ask them."
             })),
             "ping" => Ok(json!({})),
             "tools/list" => Ok(json!({ "tools": tools() })),

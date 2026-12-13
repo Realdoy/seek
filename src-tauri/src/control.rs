@@ -130,15 +130,75 @@ fn handle<R: Runtime>(app: &AppHandle<R>, stream: TcpStream) -> std::io::Result<
 
 type Res = Result<Value, String>;
 
+// ---------------------------------------------------------------- what Claude is doing
+
+/// Pressed Stop on the "Claude is working" card: every call is refused until
+/// "Let Claude continue" (or Seek restarts).
+static STOPPED: AtomicBool = AtomicBool::new(false);
+/// The tab Claude used last: where a call with no tabId goes.
+static LAST_TAB: Mutex<Option<u64>> = Mutex::new(None);
+/// When Claude last did something (for the card's "finished").
+static LAST_CALL: Mutex<Option<Instant>> = Mutex::new(None);
+static WATCHING: AtomicBool = AtomicBool::new(false);
+
+fn host_of(url: &str) -> String {
+    url.parse::<tauri::Url>().ok().and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").to_string())).unwrap_or_default()
+}
+
+/// Tells every Seek window what Claude is doing (the card in the column).
+fn note<R: Runtime>(app: &AppHandle<R>, id: u64, doing: String) {
+    *LAST_TAB.lock().unwrap() = Some(id);
+    *LAST_CALL.lock().unwrap() = Some(Instant::now());
+    let own = browser::in_agent_space(app, id);
+    let title = browser::with(app, |b| b.get(id).map(|t| t.title.clone())).unwrap_or_default();
+    browser::emit_all(app, "agent", json!({ "working": true, "tabId": id, "doing": doing, "title": title, "ownSpace": own }));
+    if !WATCHING.swap(true, Ordering::SeqCst) {
+        let app = app.clone();
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_millis(1000));
+            let mut last = LAST_CALL.lock().unwrap();
+            if last.map_or(true, |t| t.elapsed() >= Duration::from_secs(8)) {
+                *last = None;
+                WATCHING.store(false, Ordering::SeqCst);
+                drop(last);
+                let tab = *LAST_TAB.lock().unwrap();
+                browser::emit_all(&app, "agent", json!({ "working": false, "tabId": tab }));
+                break;
+            }
+        });
+    }
+}
+
+/// The card's buttons.
+pub fn stop_claude<R: Runtime>(app: &AppHandle<R>) {
+    STOPPED.store(true, Ordering::SeqCst);
+    browser::emit_all(app, "agent", json!({ "working": false, "stopped": true, "tabId": *LAST_TAB.lock().unwrap() }));
+}
+pub fn resume_claude<R: Runtime>(app: &AppHandle<R>) {
+    STOPPED.store(false, Ordering::SeqCst);
+    browser::emit_all(app, "agent", json!({ "working": false, "stopped": false, "gone": true }));
+}
+pub fn watch_claude<R: Runtime>(app: &AppHandle<R>, id: Option<u64>) {
+    if let Some(id) = id.or(*LAST_TAB.lock().unwrap()) {
+        if tab_info(app, id).is_some() {
+            browser::select(app, id);
+        }
+    }
+}
+
+// ---------------------------------------------------------------- tabs and pages
+
 fn tab_info<R: Runtime>(app: &AppHandle<R>, id: u64) -> Option<(String, bool, bool)> {
     browser::with(app, |b| b.get(id).map(|t| (t.url.clone(), t.private, t.loading)))
 }
 
-/// The tab to act on: the one named, or the one in front. Never a private tab.
+/// The tab to act on: the one named, else the one Claude used last, else the
+/// one in front. Never a private tab.
 fn target<R: Runtime>(app: &AppHandle<R>, args: &Value) -> Result<u64, String> {
+    let last = (*LAST_TAB.lock().unwrap()).filter(|id| tab_info(app, *id).is_some());
     let id = match args["tabId"].as_u64() {
         Some(id) => id,
-        None => browser::with(app, |b| b.active).ok_or("No tab is open.")?,
+        None => last.or_else(|| browser::with(app, |b| b.active)).ok_or("No tab is open.")?,
     };
     match tab_info(app, id) {
         None => Err(format!("There's no tab {id}.")),
@@ -147,11 +207,15 @@ fn target<R: Runtime>(app: &AppHandle<R>, args: &Value) -> Result<u64, String> {
     }
 }
 
-/// The tab's webview, waking it (and waiting for it to load) if needed.
+/// The tab's webview, waiting for it to load. `front`: also put it on screen.
+/// Otherwise a tab that isn't on screen runs in the background (unseen) so
+/// Claude never takes the page you're looking at.
 fn webview<R: Runtime>(app: &AppHandle<R>, id: u64, front: bool) -> Result<tauri::Webview<R>, String> {
-    let active = browser::with(app, |b| b.active);
-    if front && active != Some(id) || app.get_webview(&tab::label(id)).is_none() {
+    let shown = browser::with(app, |b| b.on_screen(id));
+    if front && !(shown && browser::with(app, |b| b.active) == Some(id)) {
         browser::select(app, id);
+    } else if !shown {
+        browser::run_behind(app, id)?;
     }
     let until = Instant::now() + Duration::from_secs(15);
     loop {
@@ -188,9 +252,19 @@ fn wait_ready<R: Runtime>(wv: &tauri::Webview<R>) {
 }
 
 /// Runs JavaScript in the page (once it has loaded) and returns its value.
-fn eval<R: Runtime>(app: &AppHandle<R>, id: u64, js: &str) -> Res {
+/// `frame`: in that frame (iframe) instead, by its number from read_page.
+fn eval_in<R: Runtime>(app: &AppHandle<R>, id: u64, frame: Option<usize>, js: &str) -> Res {
     let wv = webview(app, id, false)?;
     wait_ready(&wv);
+    if let Some(f) = frame {
+        // Frames run plain scripts (no promises, no thrown errors back), so
+        // the script reports its own errors.
+        let wrapped = format!("(()=>{{try{{return {{ok:true,v:({js})}}}}catch(e){{return {{ok:false,e:String(e&&e.message||e)}}}}}})()");
+        let out = crate::webview2::eval_frames(&wv, id, wrapped, Some(f), Duration::from_secs(10));
+        let (_, json) = out.into_iter().next().ok_or(format!("There's no frame {f} on this page any more. Call read_page again."))?;
+        let v: Value = serde_json::from_str(&json).unwrap_or(Value::Null);
+        return if v["ok"].as_bool() == Some(true) { Ok(v["v"].clone()) } else { Err(v["e"].as_str().unwrap_or("Script error").to_string()) };
+    }
     let params = json!({ "expression": js, "returnByValue": true, "awaitPromise": true }).to_string();
     let out = crate::webview2::cdp(&wv, "Runtime.evaluate", params, Duration::from_secs(20))?;
     let v: Value = serde_json::from_str(&out).map_err(|e| e.to_string())?;
@@ -200,96 +274,197 @@ fn eval<R: Runtime>(app: &AppHandle<R>, id: u64, js: &str) -> Res {
     Ok(v["result"]["value"].clone())
 }
 
+fn eval<R: Runtime>(app: &AppHandle<R>, id: u64, js: &str) -> Res {
+    eval_in(app, id, None, js)
+}
+
 fn js_str(s: &str) -> String {
     serde_json::to_string(s).unwrap_or_else(|_| "\"\"".into())
 }
 
-/// Finds an element by the ref read_page gave it, a CSS selector, or its text.
-fn finder(args: &Value) -> Result<String, String> {
-    if let Some(r) = args["ref"].as_u64() {
-        return Ok(format!("document.querySelector('[data-seek-ref=\"{r}\"]')"));
+/// Every element matching a selector, also inside shadow roots (web components).
+const DEEP_JS: &str = r#"((sel) => { const out = []; const walk = (root, d) => { out.push(...root.querySelectorAll(sel)); if (d > 8) return; for (const h of root.querySelectorAll("*")) if (h.shadowRoot) walk(h.shadowRoot, d + 1); }; walk(document, 0); return out; })"#;
+
+/// A ref from read_page: 12 (the page itself) or "f2-12" (element 12 in frame 2).
+fn parse_ref(v: &Value) -> Option<(Option<usize>, u64)> {
+    if let Some(n) = v.as_u64() {
+        return Some((None, n));
     }
+    let s = v.as_str()?.trim();
+    if let Ok(n) = s.parse::<u64>() {
+        return Some((None, n));
+    }
+    let (f, n) = s.strip_prefix('f')?.split_once('-')?;
+    Some((Some(f.parse().ok()?), n.parse().ok()?))
+}
+
+/// Finds an element by the ref read_page gave it, a CSS selector, or its
+/// text. Returns the frame it's in (None = the page) and the JavaScript.
+fn finder(args: &Value) -> Result<(Option<usize>, String), String> {
+    if !args["ref"].is_null() {
+        let (frame, n) = parse_ref(&args["ref"]).ok_or("ref looks like 12 or \"f2-12\" (from read_page).")?;
+        return Ok((frame, format!("(window.__seekRefs||{{}})[{n}]")));
+    }
+    let frame = args["frame"].as_u64().map(|f| f as usize);
     if let Some(sel) = args["selector"].as_str() {
-        return Ok(format!("document.querySelector({})", js_str(sel)));
+        return Ok((frame, format!("{DEEP_JS}({})[0]", js_str(sel))));
     }
     if let Some(text) = args["text"].as_str() {
-        return Ok(format!(
-            "(()=>{{const t={}.toLowerCase();const all=[...document.querySelectorAll('a,button,input[type=submit],input[type=button],[role=button],[role=link],[role=tab],[role=menuitem],label,summary')];return all.find(e=>(e.innerText||e.value||e.getAttribute('aria-label')||'').trim().toLowerCase()===t)||all.find(e=>(e.innerText||e.value||e.getAttribute('aria-label')||'').toLowerCase().includes(t))}})()",
+        return Ok((frame, format!(
+            "(()=>{{const t={}.toLowerCase();const all={DEEP_JS}('a,button,input[type=submit],input[type=button],[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=checkbox],[role=radio],label,summary');const name=e=>(e.innerText||e.value||e.getAttribute('aria-label')||'').trim().toLowerCase();return all.find(e=>name(e)===t)||all.find(e=>name(e).includes(t))}})()",
             js_str(text)
-        ));
+        )));
     }
     Err("Say which element: ref (from read_page), selector or text.".into())
 }
 
 const READ_JS: &str = r#"((max) => {
+  if (!(innerWidth > 1 && innerHeight > 1)) return null;
+  const SEL = "a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=checkbox],[role=radio],[role=switch],[role=combobox],[contenteditable=true],[contenteditable=''],summary";
   const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none"; };
-  document.querySelectorAll("[data-seek-ref]").forEach((e) => e.removeAttribute("data-seek-ref"));
-  const els = [...document.querySelectorAll("a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=link],[role=tab],[role=menuitem],[contenteditable=true],summary")].filter(vis).slice(0, 200);
+  const found = [], extra = [];
+  const walk = (root, d) => {
+    found.push(...root.querySelectorAll(SEL));
+    if (d > 8) return;
+    for (const h of root.querySelectorAll("*")) if (h.shadowRoot) {
+      walk(h.shadowRoot, d + 1);
+      const t = [...h.shadowRoot.children].map((c) => c.innerText || "").join("\n").trim();
+      if (t) extra.push(t);
+    }
+  };
+  walk(document, 0);
+  const els = [...new Set(found)].filter(vis).slice(0, 250);
+  window.__seekRefs = {};
   const elements = els.map((e, i) => {
-    e.setAttribute("data-seek-ref", String(i + 1));
+    window.__seekRefs[i + 1] = e;
     const tag = e.tagName.toLowerCase();
     const o = { ref: i + 1, tag };
     if (e.type && tag === "input") o.type = e.type;
-    const label = (e.innerText || e.getAttribute("aria-label") || e.placeholder || e.title || e.name || "").trim().replace(/\s+/g, " ").slice(0, 80);
+    const role = e.getAttribute("role");
+    if (role) o.role = role;
+    const lab = e.labels && e.labels[0] ? e.labels[0].innerText : "";
+    const label = (e.innerText || e.getAttribute("aria-label") || lab || e.placeholder || e.title || e.name || "").trim().replace(/\s+/g, " ").slice(0, 80);
     if (label) o.label = label;
     if (tag === "a") o.href = e.href;
     if ((tag === "input" || tag === "textarea") && e.type !== "password" && e.value) o.value = String(e.value).slice(0, 80);
+    if (tag === "input" && (e.type === "checkbox" || e.type === "radio")) o.checked = e.checked;
     if (tag === "select") o.value = e.value;
+    if (e.disabled) o.disabled = true;
     return o;
   });
-  const text = (document.body ? document.body.innerText : "").replace(/\n{3,}/g, "\n\n").trim();
+  let text = (document.body ? document.body.innerText : "");
+  for (const t of extra) if (!text.includes(t.slice(0, 60))) text += "\n" + t;
+  text = text.replace(/\n{3,}/g, "\n\n").trim();
   return { title: document.title, url: location.href, text: text.slice(0, max), truncated: text.length > max, elements };
 })"#;
 
+/// Reads a tab's page and its frames (iframes, also other sites' such as a
+/// payment box), so Claude sees what you see.
+fn read_page<R: Runtime>(app: &AppHandle<R>, id: u64, max: u64) -> Res {
+    let mut page = eval(app, id, &format!("{READ_JS}({max})"))?;
+    let wv = webview(app, id, false)?;
+    let mut frames = vec![];
+    for (n, json) in crate::webview2::eval_frames(&wv, id, format!("{READ_JS}({})", (max / 4).max(500)), None, Duration::from_secs(5)) {
+        let mut v: Value = serde_json::from_str(&json).unwrap_or(Value::Null);
+        let has_els = v["elements"].as_array().map_or(false, |a| !a.is_empty());
+        let has_text = v["text"].as_str().map_or(false, |t| !t.trim().is_empty());
+        if !(has_els || has_text) {
+            continue;
+        }
+        if let Some(list) = v["elements"].as_array_mut() {
+            for e in list {
+                if let Some(r) = e["ref"].as_u64() {
+                    e["ref"] = json!(format!("f{n}-{r}"));
+                }
+            }
+        }
+        v["frame"] = json!(n);
+        frames.push(v);
+        if frames.len() >= 12 {
+            break;
+        }
+    }
+    if !frames.is_empty() {
+        page["frames"] = json!(frames);
+    }
+    Ok(page)
+}
+
+fn label_of(v: &Value) -> String {
+    v.as_str().unwrap_or("").chars().take(40).collect()
+}
+
+/// One tool call from Claude.
 fn call<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Res {
+    if STOPPED.load(Ordering::SeqCst) && tool != "list_tabs" {
+        return Err("The person using Seek pressed Stop on what Claude was doing. Don't do anything more in Seek until they say so (they can press \"Let Claude continue\" in Seek).".into());
+    }
     match tool {
         "list_tabs" => {
             let snap = browser::snapshot(app);
             let space_name = |id: u64| snap.spaces.iter().find(|s| s.id == id).map(|s| s.name.clone()).unwrap_or_default();
+            let agent = |id: u64| snap.spaces.iter().any(|s| s.id == id && s.agent);
             let tabs: Vec<Value> = snap
                 .tabs
                 .iter()
                 .filter(|t| !t.private)
-                .map(|t| json!({ "tabId": t.id, "title": t.title, "url": t.url, "active": Some(t.id) == snap.active, "pinned": t.pinned, "space": space_name(t.space), "state": t.state }))
+                .map(|t| json!({ "tabId": t.id, "title": t.title, "url": t.url, "active": Some(t.id) == snap.active, "pinned": t.pinned, "space": space_name(t.space), "claudesSpace": agent(t.space), "state": t.state }))
                 .collect();
             Ok(json!({ "tabs": tabs }))
         }
         "open_url" => {
-            let url = args["url"].as_str().ok_or("Give a url.")?;
-            let bg = args["background"].as_bool().unwrap_or(false);
-            let id = browser::open(app, crate::omnibox::resolve_now(url), bg, false).ok_or("Nothing to open.")?;
-            if !bg {
-                let _ = webview(app, id, true);
+            let url = crate::omnibox::resolve_now(args["url"].as_str().ok_or("Give a url.")?);
+            let show = args["show"].as_bool().unwrap_or(false);
+            let s = crate::settings::get();
+            if s.claude_own_space && !show {
+                let space = browser::agent_space(app);
+                let id = browser::open_in_space(app, url.clone(), space);
+                note(app, id, format!("Opening {}", host_of(&url)));
+                let _ = webview(app, id, false);
+                return Ok(json!({ "tabId": id, "where": "Claude's own space in Seek, in the background (the user isn't shown it unless they choose to watch)" }));
             }
+            let bg = args["background"].as_bool().unwrap_or(false);
+            let id = browser::open(app, url.clone(), bg, false).ok_or("Nothing to open.")?;
+            note(app, id, format!("Opening {}", host_of(&url)));
+            let _ = webview(app, id, !bg);
             Ok(json!({ "tabId": id }))
         }
         "select_tab" => {
             let id = target(app, args)?;
+            note(app, id, "Showing a tab".into());
             browser::select(app, id);
             Ok(json!({ "tabId": id }))
         }
         "close_tab" => {
             let id = target(app, args)?;
             browser::close(app, id);
+            if *LAST_TAB.lock().unwrap() == Some(id) {
+                *LAST_TAB.lock().unwrap() = None;
+            }
             Ok(json!({ "closed": id }))
         }
         "navigate" => {
             let id = target(app, args)?;
-            let url = args["url"].as_str().ok_or("Give a url.")?;
-            browser::select(app, id);
-            browser::navigate(app, url);
+            let url = crate::omnibox::resolve_now(args["url"].as_str().ok_or("Give a url.")?);
+            note(app, id, format!("Opening {}", host_of(&url)));
+            let wv = webview(app, id, false)?;
+            let parsed: tauri::Url = url.parse().map_err(|_| format!("Can't open {url}."))?;
+            browser::update_tab(app, id, |t| t.loading = true);
+            wv.navigate(parsed).map_err(|e| e.to_string())?;
             std::thread::sleep(Duration::from_millis(400));
-            let _ = webview(app, id, true);
+            let _ = webview(app, id, false);
             Ok(json!({ "tabId": id, "url": tab_info(app, id).map(|t| t.0) }))
         }
         "go" => {
             let id = target(app, args)?;
-            let nav = match args["to"].as_str().unwrap_or("") {
+            let to = args["to"].as_str().unwrap_or("");
+            let nav = match to {
                 "back" => crate::webview2::Nav::Back,
                 "forward" => crate::webview2::Nav::Forward,
                 "reload" => crate::webview2::Nav::Reload,
                 _ => return Err("to must be back, forward or reload.".into()),
             };
+            note(app, id, format!("Going {}", if to == "reload" { "again (reload)" } else { to }));
             let wv = webview(app, id, false)?;
             crate::webview2::go(&wv, nav);
             std::thread::sleep(Duration::from_millis(400));
@@ -298,29 +473,31 @@ fn call<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Res {
         }
         "read_page" => {
             let id = target(app, args)?;
+            note(app, id, format!("Reading {}", tab_info(app, id).map(|t| host_of(&t.0)).unwrap_or_default()));
             let max = args["maxChars"].as_u64().unwrap_or(20000).clamp(500, 100_000);
-            let v = eval(app, id, &format!("{READ_JS}({max})"))?;
-            Ok(json!({ "tabId": id, "page": v }))
+            Ok(json!({ "tabId": id, "page": read_page(app, id, max)? }))
         }
         "click" => {
             let id = target(app, args)?;
-            let find = finder(args)?;
-            let js = format!("(()=>{{const e={find};if(!e)throw new Error('No such element. Call read_page again for fresh refs.');e.scrollIntoView({{block:'center'}});e.focus&&e.focus();e.click();return (e.innerText||e.value||e.tagName).trim().slice(0,80)}})()");
-            let clicked = eval(app, id, &js)?;
+            let (frame, find) = finder(args)?;
+            let js = format!("(()=>{{const e={find};if(!e)throw new Error('No such element. Call read_page again for fresh refs.');e.scrollIntoView({{block:'center'}});e.focus&&e.focus();e.click();return (e.innerText||e.value||e.getAttribute('aria-label')||e.tagName).trim().slice(0,80)}})()");
+            let clicked = eval_in(app, id, frame, &js)?;
+            note(app, id, format!("Clicking \u{201c}{}\u{201d}", label_of(&clicked)));
             std::thread::sleep(Duration::from_millis(500));
             Ok(json!({ "tabId": id, "clicked": clicked }))
         }
         "type" => {
             let id = target(app, args)?;
-            let find = finder(args)?;
+            let (frame, find) = finder(args)?;
             let text = args["text"].as_str().unwrap_or("");
             let submit = args["submit"].as_bool().unwrap_or(false);
             let clear = args["clear"].as_bool().unwrap_or(true);
             let js = format!(
-                "(()=>{{const e={find};if(!e)throw new Error('No such element. Call read_page again for fresh refs.');if(e.type==='password')throw new Error('Seek does not let Claude type into password fields.');e.scrollIntoView({{block:'center'}});e.focus();const t={text};if(e.isContentEditable){{if({clear})e.textContent='';document.execCommand('insertText',false,t)}}else{{const p=Object.getPrototypeOf(e);const d=Object.getOwnPropertyDescriptor(p,'value');const v=({clear}?'':e.value)+t;d&&d.set?d.set.call(e,v):(e.value=v);e.dispatchEvent(new Event('input',{{bubbles:true}}));e.dispatchEvent(new Event('change',{{bubbles:true}}))}}if({submit}){{const k={{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}};e.dispatchEvent(new KeyboardEvent('keydown',k));e.dispatchEvent(new KeyboardEvent('keypress',k));e.dispatchEvent(new KeyboardEvent('keyup',k));if(e.form)e.form.requestSubmit?e.form.requestSubmit():e.form.submit()}}return true}})()",
+                "(()=>{{const e={find};if(!e)throw new Error('No such element. Call read_page again for fresh refs.');if(e.type==='password')throw new Error('Seek does not let Claude type into password fields.');e.scrollIntoView({{block:'center'}});e.focus();const t={text};if(e.isContentEditable){{if({clear})e.textContent='';document.execCommand('insertText',false,t)}}else if(e.tagName==='SELECT'){{const o=[...e.options].find(o=>o.value===t||o.text.trim().toLowerCase()===t.toLowerCase());if(!o)throw new Error('That list has no option '+t);e.value=o.value;e.dispatchEvent(new Event('input',{{bubbles:true}}));e.dispatchEvent(new Event('change',{{bubbles:true}}))}}else{{const p=Object.getPrototypeOf(e);const d=Object.getOwnPropertyDescriptor(p,'value');const v=({clear}?'':e.value)+t;d&&d.set?d.set.call(e,v):(e.value=v);e.dispatchEvent(new Event('input',{{bubbles:true}}));e.dispatchEvent(new Event('change',{{bubbles:true}}))}}if({submit}){{const k={{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}};e.dispatchEvent(new KeyboardEvent('keydown',k));e.dispatchEvent(new KeyboardEvent('keypress',k));e.dispatchEvent(new KeyboardEvent('keyup',k));if(e.form)e.form.requestSubmit?e.form.requestSubmit():e.form.submit()}}return true}})()",
                 text = js_str(text)
             );
-            eval(app, id, &js)?;
+            note(app, id, format!("Typing on {}", tab_info(app, id).map(|t| host_of(&t.0)).unwrap_or_default()));
+            eval_in(app, id, frame, &js)?;
             if submit {
                 std::thread::sleep(Duration::from_millis(800));
             }
@@ -328,6 +505,7 @@ fn call<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Res {
         }
         "scroll" => {
             let id = target(app, args)?;
+            note(app, id, "Scrolling".into());
             let js = match args["direction"].as_str().unwrap_or("down") {
                 "up" => "scrollBy(0,-innerHeight*0.8)",
                 "top" => "scrollTo(0,0)",
@@ -337,9 +515,60 @@ fn call<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Res {
             eval(app, id, &format!("{js};[scrollY,document.body.scrollHeight]"))?;
             Ok(json!({ "tabId": id }))
         }
+        "wait" => {
+            // For text to show up on the page (up to `seconds`, default 10), or just a pause.
+            let id = target(app, args)?;
+            let secs = args["seconds"].as_f64().unwrap_or(if args["text"].is_string() { 10.0 } else { 1.0 }).clamp(0.1, 30.0);
+            let until = Instant::now() + Duration::from_secs_f64(secs);
+            let Some(text) = args["text"].as_str() else {
+                std::thread::sleep(Duration::from_secs_f64(secs));
+                return Ok(json!({ "tabId": id }));
+            };
+            note(app, id, "Waiting for the page".into());
+            let js = format!("(document.body?document.body.innerText:'').toLowerCase().includes({}.toLowerCase())", js_str(text));
+            loop {
+                if eval(app, id, &js).ok().and_then(|v| v.as_bool()) == Some(true) {
+                    return Ok(json!({ "tabId": id, "found": true }));
+                }
+                if Instant::now() > until {
+                    return Ok(json!({ "tabId": id, "found": false }));
+                }
+                std::thread::sleep(Duration::from_millis(300));
+            }
+        }
+        "run_steps" => {
+            // Several steps in one go: fewer round trips, so Claude is faster.
+            let steps = args["steps"].as_array().ok_or("Give steps: a list like [{\"do\":\"type\",\"ref\":3,\"text\":\"hi\"},{\"do\":\"click\",\"text\":\"Send\"}].")?;
+            if steps.len() > 30 {
+                return Err("At most 30 steps at a time.".into());
+            }
+            let mut tab = target(app, args).ok();
+            let mut results = vec![];
+            for (i, step) in steps.iter().enumerate() {
+                let what = step["do"].as_str().unwrap_or("");
+                if !matches!(what, "navigate" | "go" | "read_page" | "click" | "type" | "scroll" | "wait") {
+                    return Ok(json!({ "done": i, "results": results, "error": format!("Step {}: \"do\" must be navigate, go, read_page, click, type, scroll or wait.", i + 1) }));
+                }
+                let mut a = step.clone();
+                if a["tabId"].is_null() {
+                    if let Some(t) = tab {
+                        a["tabId"] = json!(t);
+                    }
+                }
+                match call(app, what, &a) {
+                    Ok(r) => {
+                        tab = r["tabId"].as_u64().or(tab);
+                        results.push(json!({ "do": what, "result": r }));
+                    }
+                    Err(e) => return Ok(json!({ "done": i, "results": results, "error": format!("Step {} ({what}) failed: {e}", i + 1) })),
+                }
+            }
+            Ok(json!({ "done": steps.len(), "results": results }))
+        }
         "screenshot" => {
             let id = target(app, args)?;
-            let wv = webview(app, id, true)?;
+            note(app, id, "Looking at the page".into());
+            let wv = webview(app, id, false)?;
             wait_ready(&wv);
             std::thread::sleep(Duration::from_millis(300));
             let out = crate::webview2::cdp(&wv, "Page.captureScreenshot", json!({ "format": "jpeg", "quality": 70 }).to_string(), Duration::from_secs(15))?;

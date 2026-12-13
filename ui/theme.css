@@ -367,6 +367,11 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .prompt .acts { display: flex; gap: 6px; margin: 8px 0 0 23px; flex-wrap: wrap; }
 .prompt .acts .btn { height: 26px; padding: 0 10px; font-size: 12px; }
 .prompt .x { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; }
+.prompt.agent .pt .icon { color: #d97757; }
+.prompt.agent .pulse { flex: none; width: 9px; height: 9px; margin: 4px 3px 0; border-radius: 50%; background: #d97757; animation: agent-pulse 1.4s ease-in-out infinite; }
+@keyframes agent-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 87, .45); } 50% { box-shadow: 0 0 0 5px rgba(217, 119, 87, 0); } }
+@media (prefers-reduced-motion: reduce) { .prompt.agent .pulse { animation: none; } }
+.battery .prompt.agent .pulse { animation: none; }
 .prompts.top { flex-direction: row; margin: 0; max-width: 46%; }
 .prompts.top .prompt { display: flex; align-items: center; gap: 8px; padding: 4px 30px 4px 10px; }
 .prompts.top .prompt .ps { display: none; }

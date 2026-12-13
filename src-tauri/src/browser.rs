@@ -474,6 +474,7 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, saved: Session) {
                 active: None,
                 split: None,
                 separate: false,
+                agent: false,
             });
         }
         b.next_id = b.spaces.iter().map(|s| s.id).max().unwrap_or(1);
@@ -593,7 +594,7 @@ pub fn add_space<R: Runtime>(app: &AppHandle<R>, name: String, color: String) {
         let id = b.new_id();
         let color = if color.is_empty() { SPACE_COLORS[b.spaces.len() % SPACE_COLORS.len()].to_string() } else { color };
         let name = if name.trim().is_empty() { format!("Space {}", b.spaces.len() + 1) } else { name };
-        b.spaces.push(Space { id, name, color, icon: String::new(), active: None, split: None, separate: false });
+        b.spaces.push(Space { id, name, color, icon: String::new(), active: None, split: None, separate: false, agent: false });
         id
     });
     switch_space(app, id);
@@ -770,6 +771,92 @@ pub fn open_from_link<R: Runtime>(app: &AppHandle<R>, opener: u64, url: String, 
         changed(app);
     }
     Some(id)
+}
+
+// ---------------------------------------------------------------- Claude's space
+
+/// Claude's space colour (Claude's own orange).
+pub const AGENT_COLOR: &str = "#d97757";
+
+/// Claude's own space, made the first time Claude opens a tab. It shares your
+/// logins (like any space without separate logins), so Claude is signed in
+/// where you are, but its tabs never push yours out of the way.
+pub fn agent_space<R: Runtime>(app: &AppHandle<R>) -> u64 {
+    let (id, made) = with(app, |b| {
+        if let Some(s) = b.spaces.iter().find(|s| s.agent) {
+            return (s.id, false);
+        }
+        let id = b.new_id();
+        b.spaces.push(Space { id, name: "Claude".into(), color: AGENT_COLOR.into(), icon: String::new(), active: None, split: None, separate: false, agent: true });
+        (id, true)
+    });
+    if made {
+        changed(app);
+    }
+    id
+}
+
+/// Whether a tab is in Claude's space.
+pub fn in_agent_space<R: Runtime>(app: &AppHandle<R>, id: u64) -> bool {
+    with(app, |b| b.get(id).map_or(false, |t| b.spaces.iter().any(|s| s.id == t.space && s.agent)))
+}
+
+/// Adds a tab to a space (in the main window) without showing it.
+pub fn open_in_space<R: Runtime>(app: &AppHandle<R>, url: String, space: u64) -> u64 {
+    let id = with(app, |b| {
+        let id = b.new_id();
+        let tab = Tab::new(id, space, url.clone(), url);
+        b.tabs.push(tab);
+        if let Some(s) = b.space_mut(space) {
+            s.active = Some(id);
+        }
+        id
+    });
+    changed(app);
+    id
+}
+
+/// Gets a tab's page running without putting it on screen (for Claude). Its
+/// webview is made or woken and placed just past the window's right edge:
+/// Windows clips it away, so you never see it, but the page still draws, so
+/// screenshots work. The tab stays "in the back", so it freezes and sleeps
+/// later like any other tab you aren't looking at. A tab already on screen is
+/// left where it is.
+pub fn run_behind<R: Runtime>(app: &AppHandle<R>, id: u64) -> Result<Webview<R>, String> {
+    let (on_screen, has, url, private, win) = with(app, |b| {
+        let on = b.on_screen(id);
+        let t = b.get_mut(id)?;
+        if !on {
+            t.state = if t.state.has_webview() { State::Hidden } else { t.state };
+            t.hidden_since = Some(Instant::now());
+            t.crashed = false;
+        }
+        Some((on, t.state.has_webview(), t.url.clone(), t.private, t.win().to_string()))
+    })
+    .ok_or("There's no such tab.")?;
+    if on_screen {
+        return app.get_webview(&tab::label(id)).ok_or_else(|| "The tab isn't ready.".into());
+    }
+    let area = page_area_of(app, &win);
+    let size = window_size(app, &win);
+    let off = (size.width + 40.0, area.1, area.2, area.3);
+    if has {
+        if let Some(wv) = app.get_webview(&tab::label(id)) {
+            place(&wv, off);
+            let _ = wv.show();
+            webview2::wake(&wv);
+            return Ok(wv);
+        }
+    }
+    let wv = make_webview(app, id, &url, off, private)?;
+    with(app, |b| {
+        if let Some(t) = b.get_mut(id) {
+            t.state = State::Hidden;
+            t.hidden_since = Some(Instant::now());
+        }
+    });
+    changed(app);
+    Ok(wv)
 }
 
 fn hide_front<R: Runtime>(app: &AppHandle<R>) {

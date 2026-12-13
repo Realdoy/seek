@@ -177,6 +177,55 @@ mod imp {
         });
     }
 
+    /// Runs a script in a tab's frames (iframes, also other sites' like a
+    /// payment box) and returns what each gave back, as JSON, with the frame's
+    /// number. `only`: just that frame. Never call on the main thread.
+    pub fn eval_frames<R: Runtime>(wv: &Webview<R>, id: u64, script: String, only: Option<usize>, timeout: Duration) -> Vec<(usize, String)> {
+        let (count_tx, count_rx) = mpsc::channel::<usize>();
+        let (tx, rx) = mpsc::channel::<(usize, String)>();
+        let sent = wv.with_webview(move |_pw| {
+            let mut n = 0;
+            FRAMES.with(|f| {
+                let mut f = f.borrow_mut();
+                let Some(list) = f.get_mut(&id) else { return };
+                list.retain(|fr| {
+                    let mut gone = BOOL(0);
+                    unsafe { fr.IsDestroyed(&mut gone) }.is_ok() && !gone.as_bool()
+                });
+                for (i, fr) in list.iter().enumerate() {
+                    if only.map_or(false, |o| o != i + 1) {
+                        continue;
+                    }
+                    let Ok(f2) = fr.cast::<ICoreWebView2Frame2>() else { continue };
+                    let tx = tx.clone();
+                    let done = ExecuteScriptCompletedHandler::create(Box::new(move |res, json| {
+                        let _ = tx.send((i + 1, if res.is_ok() { json } else { "null".into() }));
+                        Ok(())
+                    }));
+                    if unsafe { f2.ExecuteScript(&HSTRING::from(script.as_str()), &done) }.is_ok() {
+                        n += 1;
+                    }
+                }
+            });
+            let _ = count_tx.send(n);
+        });
+        if sent.is_err() {
+            return vec![];
+        }
+        let Ok(n) = count_rx.recv_timeout(timeout) else { return vec![] };
+        let until = std::time::Instant::now() + timeout;
+        let mut out = vec![];
+        while out.len() < n {
+            let left = until.saturating_duration_since(std::time::Instant::now());
+            match rx.recv_timeout(left) {
+                Ok(r) => out.push(r),
+                Err(_) => break,
+            }
+        }
+        out.sort_by_key(|r| r.0);
+        out
+    }
+
     fn kind_name(k: COREWEBVIEW2_PERMISSION_KIND) -> Option<&'static str> {
         Some(match k {
             COREWEBVIEW2_PERMISSION_KIND_CAMERA => "camera",
@@ -1127,6 +1176,7 @@ mod imp {
     pub fn apply_zoom<R: Runtime>(_: &Webview<R>, _: &str) {}
     pub fn float_on_top<R: Runtime>(_: &Webview<R>, _: (i32, i32), _: i32) {}
     pub fn run_in_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String) {}
+    pub fn eval_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String, _: Option<usize>, _: std::time::Duration) -> Vec<(usize, String)> { vec![] }
     pub fn cancel_download(_: u64) {}
     pub fn close_with_page<R: Runtime>(_: &tauri::WebviewWindow<R>) {}
     pub fn answer_permission<R: Runtime>(_: &AppHandle<R>, _: u64, _: bool, _: &str, _: &str, _: u64) {}
