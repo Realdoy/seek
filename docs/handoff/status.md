@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-14 (1.5.0, released 2026-12-13 and installed on the owner's PC)_
+_Last updated: 2026-12-14 (1.5.1, released 2026-12-14 and installed on the owner's PC)_
 
 
 ## 1.5.1 released (2026-12-14)
@@ -8,7 +8,8 @@ _Last updated: 2026-12-14 (1.5.0, released 2026-12-13 and installed on the owner
 - Built with release.ps1 from a clean worktree of main (c2023f0) and installed on the owner's PC with
   install.ps1: %LOCALAPPDATA%\Seek\seek.exe reports 1.5.1 and starts. seek-mcp.exe in %APPDATA% was in
   use by Claude, so that copy is still the old one until the next install (or Claude is closed).
-## Saved passwords fix (on main after 1.5.0, not released yet, 2026-12-13)
+
+## Saved passwords fix (released in 1.5.1, 2026-12-13)
 Owner: "passwords are sometimes not working". Causes found and fixed (fill.js, passwords.rs, webview2.rs):
 - Sign-in popups ("Sign in with Google/Microsoft/Apple" windows) had fill.js but nobody listened to it: no
   fill, no save. Now handled; the "Save password?" card shows on the tab that opened the popup.
