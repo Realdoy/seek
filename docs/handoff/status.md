@@ -167,6 +167,11 @@ Results go here when the owner reports back.
   since Seek's disk excludes WebView2), charts only for metrics with 2+ browsers, and the caveats from RESULTS.md. Never put numbers in the HTML by hand.
   Feature table (ad blocking, open source, usage data, AI assistant, engine) is hand-written: keep it factual.
 - Website refreshed for Seek 1.4 (2026-12-01): Island chip and screenshots in "Make it yours", a Tab groups card, 12 new items in the feature list, the 1.4 news pill. Island/groups shots are 1280x820 and are shown with object-fit: cover.
+- Website refreshed for Seek 1.5 (2026-12-15): "New" pill now says 1.5 (AI agents), two new items at the top of
+  the feature list (agents' own space, passwords in popups/frames), "As of December 2026". The pill has
+  `data-v="1.5"`: if a newer minor version (1.6...) is released before the page is edited, app.js shows that
+  release's own headline (from the X.Y.0 notes) and links to it, so it can't go stale. Version and size were
+  already live from GitHub's API. Still update the pill by hand for each minor release.
 - Website benchmark (2026-12-02): site/results.json now holds the 3-run test of 2026-12-01 (Seek 1.3.0, Chrome, Brave, Firefox, Opera); numa approved showing Opera. Chrome's run 1 is left out (pages never loaded), so Chrome = median of runs 2-3. The raw output is on numa's PC in "C:\Users\numah\seek browser\bench-2026-12-01\". bench/ in git still holds the older reviewed run. Uninstalling Opera/Brave/Firefox was blocked by the PC's auto-mode; numa was asked to do it by hand (keep Chrome).
 
 ## Measurements (owner's PC)

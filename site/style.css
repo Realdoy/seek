@@ -56,6 +56,7 @@ h2 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2
 .hero { text-align: center; padding: 96px 20px 0; max-width: 1240px; margin: 0 auto; }
 .news { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 999px; background: var(--soft); font-size: 13px; color: var(--ink-2); margin-bottom: 28px; transition: background .2s; }
 .news:hover { background: var(--soft-2); }
+.news em { font-style: normal; }
 .news span { background: var(--ink); color: #fff; font-size: 11.5px; font-weight: 500; padding: 2px 8px; border-radius: 999px; }
 .news svg { width: 13px; height: 13px; color: var(--grey); }
 .hero h1 { font-size: 18px; font-weight: 600; letter-spacing: -.015em; }

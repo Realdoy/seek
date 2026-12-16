@@ -65,6 +65,8 @@ const paintIcons = (root = document) => $$("i[data-i]", root).forEach(el => el.o
 
 // ---- everything else ----
 const ALL = [
+  ["spark", "AI agents get their own space", "Claude, Codex or Cursor work in the background. Watch, take over or stop"],
+  ["key", "Passwords in popups and frames", "Sign in with Google or Microsoft, and two-step sign-ins, fill and save"],
   ["window", "Tabs in their own window", "Move a tab out into a window of its own"],
   ["window", "Island layout", "The page fills the window, with a small floating dock"],
   ["layers", "Tab groups", "Named, coloured groups you can fold"],
@@ -98,7 +100,7 @@ const ALL = [
   ["check", "Default browser", "Set up in the welcome tour"],
   ["wand", "Welcome tour", "Look, layout, import and default browser in a minute"],
   ["refresh", "Updates itself", "Quietly, in the background"],
-  ["spark", "Claude can drive", "Let the Claude app read and use your tabs, if you want"],
+  ["check", "Agents in one click", "Settings › AI agents connects the Claude app, Claude Code, Codex or Cursor"],
   ["sun", "Light, dark or Windows", "Follows your Windows setting if you like"],
   ["palette", "Accent colour", "Any colour, and each space can have its own"],
   ["layers", "Glass", "Frosted or subtle, on Windows 11"],
@@ -187,6 +189,17 @@ fetch(`https://api.github.com/repos/${REPO}/releases?per_page=5`)
       $$(".js-size").forEach(e => e.textContent = (exe.size / 1048576).toFixed(1) + " MB");
     }
     $$(".js-version").forEach(e => e.textContent = "Version " + rel.tag_name.replace(/^v/, ""));
+    // The "New" pill is written by hand for each minor version (1.5, 1.6...). If a newer one
+    // is out before the page is updated, it shows that release's own headline instead.
+    const news = $(".news"), mm = v => v.replace(/^v/, "").split(".").map(Number);
+    const [a, b] = mm(rel.tag_name), [c, d] = mm(news?.dataset.v || "0.0");
+    if (news && (a > c || (a === c && b > d))) {
+      const first = list.find(r => r.tag_name === `v${a}.${b}.0`) || rel;
+      const head = (first.body || "").split("\n").map(s => s.trim()).find(Boolean) || "";
+      const m = head.match(/^Seek [\d.]+:\s*([^,.(]+)/);
+      $(".js-news", news).textContent = `Seek ${a}.${b}` + (m ? `: ${m[1].trim()}` : " is out");
+      news.href = rel.html_url;
+    }
     const fmt = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
     $("#rels").innerHTML = list.slice(0, 4).map(r => {
       const first = (r.body || "").split("\n").map(s => s.replace(/^[-*#\s]+/, "").trim()).find(Boolean) || r.name || "";
