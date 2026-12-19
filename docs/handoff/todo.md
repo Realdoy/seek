@@ -3,6 +3,8 @@
 ## Now
 - [ ] Search region fix (status.md, top): check on the real PC (search "apple" -> Luxembourg results; Settings >
       Browsing > Region; Windows' home location), then release with the next version.
+- [ ] Agent cursor (status.md, top): try it in real Seek with Claude (Watch the agent's tab, and a tab in front),
+      then release with the next version.
 - [ ] Saved passwords fix (status.md, top): tested on the real PC in a throwaway profile (simple form, frame,
       popup, two-step, Save card); release with the next version. One unexplained crash of the test copy after
       closing a popup (not reproduced in 3 tries; popup timer now stops when the popup closes).

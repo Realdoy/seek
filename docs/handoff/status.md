@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-14 (1.5.1, released 2026-12-14 and installed on the owner's PC)_
+_Last updated: 2026-12-19 (1.5.1 released and installed; search region fix and agent cursor on main, not released)_
 
 
 ## Search region fix (on main, not released yet, 2026-12-19)
@@ -12,6 +12,18 @@ Seek sent searches with no country or language and WebView2 sent Windows' own Ac
 - Every webview starts with `--accept-lang=<lang>-<CC>,<lang>` (extensions::browser_args(), replaces BROWSER_ARGS),
   so sites like apple.com pick the country page. Read once at start: a change shows on sites after a restart.
 - cargo check (Windows target) passes; not yet run on the real PC.
+
+## Agent cursor (on main, not released yet; 2026-12-19)
+Owner asked to see a mouse showing what Claude is doing. Nothing like it existed (only the column card).
+- When an agent clicks or types (also inside run_steps), a small cursor in the agent's colour (Claude orange)
+  with a "Claude · clicking" / "· typing" / "· scrolling" label slides to the element, then a ring shows the
+  click. It waits ~0.4 s before acting only when you can see that tab; in a background tab it just appears there
+  (visible if you press Watch). Fades after 8 s idle. Hidden from the agent's own screenshots.
+- Drawn by `src-tauri/src/agent_cursor.js` (closed shadow root, DOM + inline style only, no pointer events), so
+  strict pages (CSP + Trusted Types) still show it. Same-site frames: placed using the frame's position.
+- Setting: Settings › AI agents › "Show the agent's cursor" (`agentCursor`, on by default), also in Ctrl+K.
+- Checked: cargo check for Windows; the script in Chromium on a CSP + Trusted Types page (no errors, screenshots
+  look right). Not yet tried in real Seek with Claude.
 
 ## 1.5.1 released (2026-12-14)
 - Saved passwords fix (popups, frames, two-step sign-ins): https://github.com/Realdoy/seek/releases/tag/v1.5.1
