@@ -1,12 +1,17 @@
-// Bringing bookmarks and history over from another browser on this PC:
-// Chrome, Edge, Brave, Vivaldi, Opera and Firefox. Their files are copied
-// first, so it works while that browser is open, and nothing leaves the PC.
+// Bringing bookmarks, history and passwords over from another browser on this
+// PC: Chrome, Edge, Brave, Vivaldi, Opera (and Opera GX / Air) and Firefox.
+// Their files are copied first, so it works while that browser is open, and
+// nothing leaves the PC.
 //
-// Passwords can't come this way: Chrome and Edge lock them to themselves.
-// Seek's own password saving (WebView2's) fills in as you sign in again.
+// Passwords: Chromium browsers seal them with a key that Windows itself
+// protects for you (DPAPI), so Seek can open them the same way. New Chrome
+// (and Edge) add "app-bound" encryption that only they can open; those are
+// counted as locked and the CSV export in Settings › Passwords is the way.
+// Opera, Brave and Vivaldi open fine. Firefox passwords need its export file.
 
 use crate::bookmarks::Bookmark;
 use crate::history::Visit;
+use crate::passwords::Login;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -17,6 +22,9 @@ pub struct Source {
     pub profile: String,
     #[serde(skip)]
     pub dir: PathBuf,
+    /// The folder with "Local State" (profile names, the passwords key).
+    #[serde(skip)]
+    pub root: PathBuf,
     #[serde(skip)]
     pub firefox: bool,
 }
@@ -25,6 +33,9 @@ pub struct Source {
 pub struct Report {
     pub bookmarks: usize,
     pub history: usize,
+    pub passwords: usize,
+    /// Passwords the other browser locks to itself (new Chrome / Edge).
+    pub locked: usize,
     pub errors: Vec<String>,
 }
 
@@ -32,35 +43,59 @@ fn env_dir(var: &str) -> Option<PathBuf> {
     std::env::var_os(var).map(PathBuf::from)
 }
 
+fn is_profile(dir: &Path) -> bool {
+    ["Bookmarks", "History", "Login Data"].iter().any(|f| dir.join(f).exists())
+}
+
 /// Every browser profile found on this PC.
 pub fn sources() -> Vec<Source> {
     let mut out = Vec::new();
     let local = env_dir("LOCALAPPDATA");
     let roaming = env_dir("APPDATA");
-    let chromium: [(&str, Option<PathBuf>); 5] = [
+    let chromium: [(&str, Option<PathBuf>); 4] = [
         ("Chrome", local.as_ref().map(|d| d.join("Google/Chrome/User Data"))),
         ("Edge", local.as_ref().map(|d| d.join("Microsoft/Edge/User Data"))),
         ("Brave", local.as_ref().map(|d| d.join("BraveSoftware/Brave-Browser/User Data"))),
         ("Vivaldi", local.as_ref().map(|d| d.join("Vivaldi/User Data"))),
-        ("Opera", roaming.as_ref().map(|d| d.join("Opera Software"))),
     ];
     for (browser, root) in chromium {
-        let Some(root) = root else { continue };
-        let Ok(entries) = std::fs::read_dir(&root) else { continue };
-        for e in entries.flatten() {
-            let dir = e.path();
-            if !(dir.join("Bookmarks").exists() || dir.join("History").exists()) {
+        if let Some(root) = root {
+            profiles_in(browser, &root, &mut out);
+        }
+    }
+    // Opera keeps one folder per edition: "Opera Stable", "Opera GX Stable",
+    // "Opera Air Stable"... The main profile is that folder itself; extra
+    // profiles sit inside it (in "_side_profiles", or "Default"/"Profile 1").
+    for base in [roaming.as_ref(), local.as_ref()].into_iter().flatten() {
+        let Ok(entries) = std::fs::read_dir(base.join("Opera Software")) else { continue };
+        let mut editions: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+        editions.sort();
+        for root in editions {
+            let folder = root.file_name().unwrap_or_default().to_string_lossy().to_string();
+            let browser = opera_name(&folder);
+            if out.iter().any(|s| s.root == root) {
                 continue;
             }
-            let folder = e.file_name().to_string_lossy().to_string();
-            let profile = profile_name(&root, &folder).unwrap_or_else(|| folder.clone());
-            out.push(Source {
-                id: format!("{browser}:{folder}"),
-                browser: browser.into(),
-                profile,
-                dir,
-                firefox: false,
-            });
+            if is_profile(&root) {
+                out.push(Source {
+                    id: format!("{browser}:{}", root.display()),
+                    browser: browser.clone(),
+                    profile: "Main profile".into(),
+                    dir: root.clone(),
+                    root: root.clone(),
+                    firefox: false,
+                });
+            }
+            profiles_in(&browser, &root, &mut out);
+            profiles_in(&browser, &root.join("_side_profiles"), &mut out);
+            // Side profiles take their names from the edition's Local State.
+            for s in out.iter_mut().filter(|s| s.dir.starts_with(root.join("_side_profiles"))) {
+                s.root = root.clone();
+                let key = format!("_side_profiles/{}", s.dir.file_name().unwrap_or_default().to_string_lossy());
+                if let Some(n) = profile_name(&root, &key) {
+                    s.profile = n;
+                }
+            }
         }
     }
     if let Some(root) = roaming.map(|d| d.join("Mozilla/Firefox/Profiles")) {
@@ -70,7 +105,7 @@ pub fn sources() -> Vec<Source> {
                 if dir.join("places.sqlite").exists() {
                     let folder = e.file_name().to_string_lossy().to_string();
                     let profile = folder.split_once('.').map(|(_, n)| n.to_string()).unwrap_or(folder.clone());
-                    out.push(Source { id: format!("Firefox:{folder}"), browser: "Firefox".into(), profile, dir, firefox: true });
+                    out.push(Source { id: format!("Firefox:{folder}"), browser: "Firefox".into(), profile, dir, root: root.clone(), firefox: true });
                 }
             }
         }
@@ -78,11 +113,36 @@ pub fn sources() -> Vec<Source> {
     out
 }
 
+/// "Opera GX Stable" -> "Opera GX", "Opera Stable" -> "Opera".
+fn opera_name(folder: &str) -> String {
+    let name = folder.strip_suffix(" Stable").unwrap_or(folder).trim();
+    if name.is_empty() { "Opera".into() } else { name.to_string() }
+}
+
+/// The profile folders directly inside a Chromium "User Data" folder.
+fn profiles_in(browser: &str, root: &Path, out: &mut Vec<Source>) {
+    let Ok(entries) = std::fs::read_dir(root) else { return };
+    let mut dirs: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| is_profile(p)).collect();
+    dirs.sort();
+    for dir in dirs {
+        let folder = dir.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let profile = profile_name(root, &folder).unwrap_or_else(|| folder.clone());
+        out.push(Source {
+            id: format!("{browser}:{}", dir.display()),
+            browser: browser.into(),
+            profile,
+            dir,
+            root: root.to_path_buf(),
+            firefox: false,
+        });
+    }
+}
+
 /// The name a Chromium browser shows for a profile folder ("Default" -> "Person 1").
 fn profile_name(root: &Path, folder: &str) -> Option<String> {
     let text = std::fs::read_to_string(root.join("Local State")).ok()?;
     let v: serde_json::Value = serde_json::from_str(&text).ok()?;
-    v["profile"]["info_cache"][folder]["name"].as_str().map(String::from)
+    v["profile"]["info_cache"][folder]["name"].as_str().filter(|n| !n.is_empty()).map(String::from)
 }
 
 pub fn import(ids: &[String]) -> Report {
@@ -91,9 +151,11 @@ pub fn import(ids: &[String]) -> Report {
         let label = format!("{} ({})", src.browser, src.profile);
         let result = if src.firefox { firefox(&src, &label) } else { chromium(&src, &label) };
         match result {
-            Ok((b, h)) => {
+            Ok((b, h, p)) => {
                 report.bookmarks += crate::bookmarks::import(b);
                 report.history += crate::history::import(h);
+                report.passwords += crate::passwords::add(p.logins);
+                report.locked += p.locked;
             }
             Err(e) => report.errors.push(format!("{label}: {e}")),
         }
@@ -101,7 +163,13 @@ pub fn import(ids: &[String]) -> Report {
     report
 }
 
-type Found = (Vec<Bookmark>, Vec<Visit>);
+#[derive(Default)]
+struct Passwords {
+    logins: Vec<Login>,
+    locked: usize,
+}
+
+type Found = (Vec<Bookmark>, Vec<Visit>, Passwords);
 
 fn chromium(src: &Source, label: &str) -> Result<Found, String> {
     let mut marks = Vec::new();
@@ -113,6 +181,13 @@ fn chromium(src: &Source, label: &str) -> Result<Found, String> {
                     "bookmark_bar" => "Bookmarks bar",
                     "other" => "Other bookmarks",
                     "synced" => "Mobile bookmarks",
+                    // Opera: Speed Dial, unsorted bookmarks and its own folders.
+                    "custom_root" => {
+                        for (sub, name) in [("speedDial", "Speed Dial"), ("unsorted", "Unsorted bookmarks"), ("userRoot", "My folders")] {
+                            walk(&node[sub], &format!("{label} / {name}"), &mut marks);
+                        }
+                        continue;
+                    }
                     _ => continue,
                 };
                 walk(node, &format!("{label} / {name}"), &mut marks);
@@ -148,7 +223,86 @@ fn chromium(src: &Source, label: &str) -> Result<Found, String> {
     }
     #[cfg(not(feature = "import-history"))]
     let _ = (history, label);
-    Ok((marks, visits))
+    // Passwords are a bonus: if they can't be read, bookmarks and history still come.
+    let passwords = chromium_passwords(src).unwrap_or_default();
+    // The other browser's own pages (opera://startpage) mean nothing in Seek.
+    marks.retain(|b| !["opera:", "chrome:", "edge:", "brave:", "vivaldi:", "about:"].iter().any(|p| b.url.starts_with(p)));
+    Ok((marks, visits, passwords))
+}
+
+#[cfg(not(all(windows, feature = "import-history")))]
+fn chromium_passwords(_src: &Source) -> Option<Passwords> {
+    None
+}
+
+/// Saved logins from a Chromium profile's "Login Data", opened with the key in
+/// "Local State" (itself sealed by Windows for this user).
+#[cfg(all(windows, feature = "import-history"))]
+fn chromium_passwords(src: &Source) -> Option<Passwords> {
+    use aes_gcm::aead::{Aead, KeyInit};
+    let db = src.dir.join("Login Data");
+    if !db.exists() {
+        return None;
+    }
+    let key = (|| {
+        let text = std::fs::read_to_string(src.root.join("Local State")).ok()?;
+        let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+        let sealed = base64(v["os_crypt"]["encrypted_key"].as_str()?)?;
+        let key = crate::passwords::unprotect(sealed.strip_prefix(b"DPAPI")?)?;
+        aes_gcm::Aes256Gcm::new_from_slice(&key).ok()
+    })();
+    let copy = copy_db(&db).ok()?;
+    let mut out = Passwords::default();
+    if let Ok(conn) = rusqlite::Connection::open(&copy) {
+        if let Ok(mut stmt) = conn.prepare("SELECT origin_url, username_value, password_value FROM logins WHERE blacklisted_by_user = 0") {
+            let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Vec<u8>>(2)?)));
+            for (url, user, blob) in rows.into_iter().flatten().flatten() {
+                if blob.is_empty() || !url.starts_with("http") {
+                    continue;
+                }
+                let plain = match blob.get(..3) {
+                    // v10/v11: AES-256-GCM, 12-byte nonce, then text and tag.
+                    Some(b"v10") | Some(b"v11") if blob.len() > 15 => {
+                        key.as_ref().and_then(|k| k.decrypt(aes_gcm::Nonce::from_slice(&blob[3..15]), &blob[15..]).ok())
+                    }
+                    // v20: app-bound, only that browser can open it.
+                    Some(b"v20") => None,
+                    // Very old Chromium: sealed with DPAPI directly.
+                    _ => crate::passwords::unprotect(&blob),
+                };
+                match plain.and_then(|p| String::from_utf8(p).ok()) {
+                    Some(pass) => out.logins.push(Login { host: crate::sites::host_of(&url), user, pass }),
+                    None => out.locked += 1,
+                }
+            }
+        }
+    }
+    let _ = std::fs::remove_file(copy);
+    Some(out)
+}
+
+/// Standard base64 (what Local State uses for the key).
+#[cfg_attr(not(all(windows, feature = "import-history")), allow(dead_code))]
+fn base64(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(text.len() * 3 / 4);
+    let (mut acc, mut bits) = (0u32, 0u32);
+    for c in text.bytes().filter(|c| !c.is_ascii_whitespace() && *c != b'=') {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        } as u32;
+        acc = (acc << 6) | v;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+        }
+    }
+    Some(out)
 }
 
 fn walk(node: &serde_json::Value, folder: &str, out: &mut Vec<Bookmark>) {
@@ -218,13 +372,58 @@ fn firefox(src: &Source, label: &str) -> Result<Found, String> {
     };
     drop(conn);
     let _ = std::fs::remove_file(copy);
-    Ok((marks, visits))
+    Ok((marks, visits, Passwords::default()))
 }
 
 /// A private copy of a database another browser may have open.
 #[cfg(feature = "import-history")]
 fn copy_db(path: &Path) -> Result<PathBuf, String> {
-    let copy = std::env::temp_dir().join(format!("seek-import-{}.sqlite", crate::history::now()));
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static N: AtomicU32 = AtomicU32::new(0);
+    let copy = std::env::temp_dir().join(format!("seek-import-{}-{}.sqlite", crate::history::now(), N.fetch_add(1, Ordering::Relaxed)));
     std::fs::copy(path, &copy).map_err(|e| format!("could not read {}: {e}", path.display()))?;
     Ok(copy)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opera_editions() {
+        assert_eq!(opera_name("Opera Stable"), "Opera");
+        assert_eq!(opera_name("Opera GX Stable"), "Opera GX");
+        assert_eq!(opera_name("Opera Air Stable"), "Opera Air");
+    }
+
+    #[test]
+    fn decodes_base64() {
+        assert_eq!(base64("RFBBUEk=").unwrap(), b"DPAPI");
+        assert_eq!(base64("aGVsbG8gd29ybGQ").unwrap(), b"hello world");
+        assert!(base64("no!").is_none());
+    }
+
+    #[test]
+    fn reads_opera_bookmarks() {
+        let dir = std::env::temp_dir().join(format!("seek-opera-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("Bookmarks"), r#"{"roots":{
+            "bookmark_bar":{"type":"folder","name":"Bookmarks bar","children":[{"type":"url","name":"A","url":"https://a.example/"}]},
+            "other":{"type":"folder","name":"Other","children":[]},
+            "custom_root":{
+                "speedDial":{"type":"folder","name":"Speed Dial","children":[{"type":"url","name":"YT","url":"https://youtube.com/"},{"type":"url","name":"x","url":"opera://startpage"}]},
+                "unsorted":{"type":"folder","name":"Unsorted","children":[{"type":"url","name":"U","url":"https://u.example/"}]},
+                "trash":{"type":"folder","name":"Trash","children":[{"type":"url","name":"T","url":"https://trash.example/"}]}
+            }}}"#).unwrap();
+        let src = Source { id: "x".into(), browser: "Opera".into(), profile: "Main profile".into(), dir: dir.clone(), root: dir.clone(), firefox: false };
+        let (marks, _, _) = chromium(&src, "Opera").unwrap();
+        let urls: Vec<&str> = marks.iter().map(|b| b.url.as_str()).collect();
+        for u in ["https://a.example/", "https://youtube.com/", "https://u.example/"] {
+            assert!(urls.contains(&u), "{u} missing");
+        }
+        assert_eq!(marks.len(), 3);
+        assert!(!urls.contains(&"https://trash.example/"));
+        assert!(marks.iter().any(|b| b.folder == "Opera / Speed Dial"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

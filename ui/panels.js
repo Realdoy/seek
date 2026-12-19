@@ -428,7 +428,7 @@
       );
     },
     async import(body) {
-      body.append(head("Import", "Bring bookmarks and history from another browser on this PC. It works while that browser is open, and nothing leaves your PC."));
+      body.append(head("Import", "Bring bookmarks, history and saved passwords from another browser on this PC: Chrome, Edge, Opera, Opera GX, Brave, Vivaldi or Firefox. It works while that browser is open, and nothing leaves your PC."));
       const sources = await invoke("import_sources");
       if (!sources.length) { body.append(el("p", "lead", "No other browser found on this PC.")); await passwords(body); return; }
       const g = group("Found on this PC");
@@ -437,7 +437,8 @@
         const row = el("label", "check");
         const cb = el("input");
         cb.type = "checkbox";
-        cb.checked = s.browser === "Chrome";
+        // Chrome by default; with no Chrome here, whatever was found.
+        cb.checked = s.browser === "Chrome" || !sources.some((x) => x.browser === "Chrome");
         cb.value = s.id;
         boxes.push(cb);
         row.append(cb, el("span", "", `<b>${esc(s.browser)}</b> · ${esc(s.profile)}`));
@@ -451,7 +452,7 @@
         go.textContent = "Importing…";
         const r = await invoke("import_run", { ids });
         go.textContent = "Import";
-        result.textContent = `Brought in ${r.bookmarks} bookmarks and ${r.history} history entries.` + (r.errors.length ? " Problems: " + r.errors.join("; ") : "");
+        result.textContent = importSummary(r);
       });
       body.append(g, go, result);
       await passwords(body);
@@ -472,6 +473,15 @@
     },
     about: (body) => Seek.pages.about(body),
   };
+
+  // What an import brought in, in one sentence.
+  function importSummary(r) {
+    let t = `Brought in ${r.bookmarks} bookmarks, ${r.history} history entries and ${r.passwords} passwords.`;
+    if (r.locked) t += ` ${r.locked} passwords are locked by that browser (new Chrome and Edge do this): export them there as a file and add it under Passwords below.`;
+    if (r.errors.length) t += " Problems: " + r.errors.join("; ");
+    return t;
+  }
+  Seek.importSummary = importSummary;
 
   // ------------------------------------------------------------ the panel frame
   function frame(navItems, onPick) {

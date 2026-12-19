@@ -139,12 +139,23 @@ pub fn import_csv(text: &str) -> Result<usize, String> {
     else {
         return Err("This doesn't look like a passwords export (no url, username and password columns).".into());
     };
+    let list = rows
+        .iter()
+        .skip(1)
+        .map(|row| {
+            let get = |i: usize| row.get(i).map(|s| s.trim().to_string()).unwrap_or_default();
+            Login { host: crate::sites::host_of(&get(url)), user: get(user), pass: get(pass) }
+        })
+        .collect();
+    Ok(add(list))
+}
+
+/// Logins read from another browser: new ones are added, a newer password for
+/// the same site and user replaces the old one. Returns how many were new.
+pub fn add(list: Vec<Login>) -> usize {
     let mut v = cell().lock().unwrap();
     let mut added = 0;
-    for row in rows.iter().skip(1) {
-        let get = |i: usize| row.get(i).map(|s| s.trim().to_string()).unwrap_or_default();
-        let host = crate::sites::host_of(&get(url));
-        let login = Login { host, user: get(user), pass: get(pass) };
+    for login in list {
         if login.host.is_empty() || login.pass.is_empty() {
             continue;
         }
@@ -156,7 +167,7 @@ pub fn import_csv(text: &str) -> Result<usize, String> {
         }
     }
     save(&v);
-    Ok(added)
+    added
 }
 
 /// What the Passwords page lists: never the password itself.
