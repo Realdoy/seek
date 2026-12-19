@@ -428,6 +428,43 @@ fn label_of(v: &Value) -> String {
     v.as_str().unwrap_or("").chars().take(40).collect()
 }
 
+/// The agent's cursor on the page (setting "Show the agent's cursor").
+const CURSOR_JS: &str = include_str!("agent_cursor.js");
+
+/// Moves the agent's cursor to the element `find` points at, with what it's
+/// doing beside it. When you can see the tab, it slides there and the action
+/// waits for it, so you can follow; otherwise it just appears there.
+fn point_at<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64, frame: Option<usize>, find: &str, doing: &str) {
+    if !crate::settings::get().agent_cursor {
+        return;
+    }
+    let seen = browser::with(app, |b| b.on_screen(id));
+    let js = format!(
+        "(()=>{{const e={find};if(!e)return false;e.scrollIntoView({{block:'center',behavior:'instant'}});return {CURSOR_JS}.at(e,{},{},{},{seen})}})()",
+        js_str(browser::agent_color(agent)),
+        js_str(agent),
+        js_str(doing)
+    );
+    if eval_in(app, id, frame, &js).ok().and_then(|v| v.as_bool()) == Some(true) && seen {
+        std::thread::sleep(Duration::from_millis(430));
+    }
+}
+
+/// The agent's cursor somewhere on the page, without an element (scrolling).
+fn point_xy<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64, doing: &str) {
+    if !crate::settings::get().agent_cursor {
+        return;
+    }
+    let seen = browser::with(app, |b| b.on_screen(id));
+    let js = format!(
+        "{CURSOR_JS}.to(innerWidth*0.62,innerHeight*0.55,{},{},{},{seen})",
+        js_str(browser::agent_color(agent)),
+        js_str(agent),
+        js_str(doing)
+    );
+    let _ = eval(app, id, &js);
+}
+
 /// One tool call from Claude.
 fn call<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Value) -> Res {
     if STOPPED.load(Ordering::SeqCst) && tool != "list_tabs" {
@@ -514,7 +551,8 @@ fn call<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Value) -
         "click" => {
             let id = target(app, args)?;
             let (frame, find) = finder(args)?;
-            let js = format!("(()=>{{const e={find};if(!e)throw new Error('No such element. Call read_page again for fresh refs.');e.scrollIntoView({{block:'center'}});e.focus&&e.focus();e.click();return (e.innerText||e.value||e.getAttribute('aria-label')||e.tagName).trim().slice(0,80)}})()");
+            point_at(app, agent, id, frame, &find, "clicking");
+            let js = format!("(()=>{{const e={find};if(!e)throw new Error('No such element. Call read_page again for fresh refs.');e.scrollIntoView({{block:'center'}});window.__seekCursor&&window.__seekCursor.click();e.focus&&e.focus();e.click();return (e.innerText||e.value||e.getAttribute('aria-label')||e.tagName).trim().slice(0,80)}})()");
             let clicked = eval_in(app, id, frame, &js)?;
             note(app, agent, id, format!("Clicking \u{201c}{}\u{201d}", label_of(&clicked)));
             std::thread::sleep(Duration::from_millis(500));
@@ -531,6 +569,7 @@ fn call<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Value) -
                 text = js_str(text)
             );
             note(app, agent, id, format!("Typing on {}", tab_info(app, id).map(|t| host_of(&t.0)).unwrap_or_default()));
+            point_at(app, agent, id, frame, &find, "typing");
             eval_in(app, id, frame, &js)?;
             if submit {
                 std::thread::sleep(Duration::from_millis(800));
@@ -540,6 +579,7 @@ fn call<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Value) -
         "scroll" => {
             let id = target(app, args)?;
             note(app, agent, id, "Scrolling".into());
+            point_xy(app, agent, id, "scrolling");
             let js = match args["direction"].as_str().unwrap_or("down") {
                 "up" => "scrollBy(0,-innerHeight*0.8)",
                 "top" => "scrollTo(0,0)",
@@ -604,8 +644,12 @@ fn call<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Value) -
             note(app, agent, id, "Looking at the page".into());
             let wv = webview(app, id, false)?;
             wait_ready(&wv);
+            // The agent's own cursor stays out of its screenshot.
+            let _ = raw_eval(&wv, "window.__seekCursor&&window.__seekCursor.hide()");
             std::thread::sleep(Duration::from_millis(300));
-            let out = crate::webview2::cdp(&wv, "Page.captureScreenshot", json!({ "format": "jpeg", "quality": 70 }).to_string(), Duration::from_secs(15))?;
+            let out = crate::webview2::cdp(&wv, "Page.captureScreenshot", json!({ "format": "jpeg", "quality": 70 }).to_string(), Duration::from_secs(15));
+            let _ = raw_eval(&wv, "window.__seekCursor&&window.__seekCursor.show()");
+            let out = out?;
             let v: Value = serde_json::from_str(&out).map_err(|e| e.to_string())?;
             Ok(json!({ "tabId": id, "mimeType": "image/jpeg", "data": v["data"] }))
         }

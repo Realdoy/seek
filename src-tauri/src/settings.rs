@@ -29,6 +29,7 @@ pub struct Settings {
     // Browsing
     pub search_engine: String, // duckduckgo | google | bing | brave | startpage | ecosia | kagi | custom
     pub custom_search: String, // with %s where the words go
+    pub region: String,        // auto (from Windows) | a language-country tag like de-LU
     pub https_first: bool,
     pub adblock: bool,
     pub dark_pages: bool,
@@ -57,6 +58,7 @@ pub struct Settings {
     pub claude_url: String,
     pub claude_control: bool, // let the Claude app see and use Seek's tabs (control.rs)
     pub agents_own_space: bool, // AI agents (Claude, Codex...) open and work in their own space, in the background
+    pub agent_cursor: bool, // show a cursor on the page where the agent clicks and types (control.rs)
     pub asked_default: bool, // the one-time "make Seek your default browser?" was answered
     pub asked_claude_plugin: bool, // "Don't ask again" (or set up) on the Seek plugin for Claude card
 
@@ -97,6 +99,7 @@ impl Default for Settings {
             page_inset: true,
             search_engine: "google".into(),
             custom_search: String::new(),
+            region: "auto".into(),
             https_first: true,
             adblock: true,
             dark_pages: false,
@@ -121,6 +124,7 @@ impl Default for Settings {
             claude_url: "https://claude.ai/new".into(),
             claude_control: false,
             agents_own_space: true,
+            agent_cursor: true,
             asked_default: false,
             asked_claude_plugin: false,
             auto_update: true,
@@ -136,7 +140,14 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// The search address, with your country and language for the engines
+    /// that take them (otherwise Google may answer for the wrong region).
     pub fn search_url(&self) -> String {
+        let url = self.plain_search_url();
+        if self.search_engine == "custom" { url } else { crate::region::localize_search(&self.search_engine, url, &self.region) }
+    }
+
+    fn plain_search_url(&self) -> String {
         match self.search_engine.as_str() {
             "duckduckgo" => "https://duckduckgo.com/?q=%s".into(),
             "bing" => "https://www.bing.com/search?q=%s".into(),

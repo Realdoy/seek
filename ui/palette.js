@@ -60,7 +60,7 @@
     ["browsing", "Default browser"], ["browsing", "Search engine"], ["browsing", "Try HTTPS first", "httpsFirst"], ["browsing", "Page zoom"],
     ["browsing", "Dark pages", "darkPages"], ["browsing", "Clear history when Seek closes", "clearHistoryOnExit"],
     ["privacy", "Block ads and trackers", "adblock"], ["privacy", "Filter lists"], ["newtab", "Shortcut tiles"], ["passwords", "Offer to save passwords"],
-    ["passwords", "Import passwords (CSV)"], ["cards", "Saved cards"], ["agents", "Let AI agents use Seek (Claude, Codex, Cursor...)"], ["agents", "Agents work in their own space", "agentsOwnSpace"], ["agents", "Connect Codex, Claude Code or Cursor"], ["claude", "Claude beside the page"],
+    ["passwords", "Import passwords (CSV)"], ["cards", "Saved cards"], ["agents", "Let AI agents use Seek (Claude, Codex, Cursor...)"], ["agents", "Agents work in their own space", "agentsOwnSpace"], ["agents", "Show the agent's cursor", "agentCursor"], ["agents", "Connect Codex, Claude Code or Cursor"], ["claude", "Claude beside the page"],
     ["music", "Pause music when another tab plays"], ["sync", "Sync folder (OneDrive)"], ["sync", "Sync passphrase for passwords"], ["sync", "Sync history", "syncHistory"], ["downloads", "Ask where to save downloads"], ["sites", "Site permissions (camera, microphone...)"],
   ];
   const settingActions = () => [

@@ -20,6 +20,7 @@ mod music;
 mod permissions;
 mod preview;
 mod readlist;
+mod region;
 mod island;
 mod sync;
 mod shortcuts;
@@ -283,7 +284,7 @@ fn main() {
             let mut ui = WebviewBuilder::new("ui", WebviewUrl::App("index.html".into()))
                 .transparent(true)
                 .disable_drag_drop_handler()
-                .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::BROWSER_ARGS);
+                .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args());
             if let Some(dir) = bench::webview_dir() {
                 ui = ui.data_directory(dir);
             }

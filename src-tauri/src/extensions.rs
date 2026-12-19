@@ -25,8 +25,13 @@ pub fn enabled() -> bool {
 /// WebView2's start-up switches, the same for every webview (one shared
 /// browser process). Tauri's default also turns off SmartScreen, Microsoft's
 /// check for dangerous sites and downloads; a browser keeps it on. Only the
-/// selection mini-menu and the PDF one are turned off.
-pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI";
+/// selection mini-menu and the PDF one are turned off. --accept-lang tells
+/// sites your language and country (region.rs), so they don't guess.
+pub fn browser_args() -> &'static str {
+    use std::sync::OnceLock;
+    static ARGS: OnceLock<String> = OnceLock::new();
+    ARGS.get_or_init(|| format!("--disable-features=msWebOOUI,msPdfOOUI --accept-lang={}", crate::region::accept_lang()))
+}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -243,7 +248,7 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, which: &str) -> Result<(),
         .title(&m.name)
         .inner_size(w, h)
         .initialization_script(format!("({})({front});", include_str!("../scripts/extpopup.js")))
-        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::BROWSER_ARGS);
+        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args());
     if let Some(dir) = crate::bench::webview_dir() {
         b = b.data_directory(dir);
     }

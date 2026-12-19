@@ -863,6 +863,7 @@
       group("",
         opt("Let AI agents use Seek", "Agents can list, open and close tabs, read pages (frames and web components too), click, type and take screenshots. Only programs on this PC with Seek's secret key can connect; web pages can't. Private tabs, passwords and cards stay out of reach, and agents can't type into password fields.", control),
         opt("Agents work in their own space", "Off: pages an agent opens come to the front, in the space you're in.", toggle("agentsOwnSpace")),
+        opt("Show the agent's cursor", "A small cursor in the agent's colour moves over the page to what it clicks or types in, so you can follow along when you watch.", toggle("agentCursor")),
       ),
       group("Connect an agent", rows, opt("Another agent", "Any app that takes MCP servers: copies the settings to paste in.", other), otherBox, note),
     );

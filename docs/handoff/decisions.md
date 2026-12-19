@@ -139,3 +139,6 @@
 - **Connecting agents (1.5)**: agents.rs writes Seek's own "seek" entry only: Claude Code ~/.claude.json
   mcpServers (type stdio), Codex ~/.codex/config.toml [mcp_servers.seek] (plain text edit, literal string path),
   Cursor ~/.cursor/mcp.json; .before-seek.bak backups. A SEEK_DATA_DIR test copy refuses to touch the Claude app.
+- **Region (2026-12-19)**: searches carry the country/language (Google hl/gl etc.) and WebView2 gets --accept-lang,
+  from Settings > Browsing > Region, default "Same as Windows" (home location wins for the country, so an English
+  Windows in Luxembourg still gets LU). Nothing is sent anywhere new; it only changes what the search URL says.
