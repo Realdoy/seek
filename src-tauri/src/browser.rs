@@ -1032,7 +1032,7 @@ fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url, fe
         .window_features(features)
         .title(url.host_str().unwrap_or("Sign in"))
         .incognito(private)
-        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::BROWSER_ARGS)
+        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args())
         .initialization_script(webview2::FILL_JS)
         .on_document_title_changed(|w, title| {
             let _ = w.set_title(&title);
@@ -1085,7 +1085,7 @@ fn make_webview<R: Runtime>(
         // Site CSS, hidden elements, dark pages: also on the tab's first page
         // (prepare() re-registers it with fresh styles when they change).
         .initialization_script(&webview2::doc_script())
-        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::BROWSER_ARGS)
+        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args())
         .on_document_title_changed(move |_wv, title| {
             let url = with(&on_title, |b| {
                 b.get_mut(id).map(|t| {
@@ -1251,7 +1251,7 @@ pub fn new_window<R: Runtime>(app: &AppHandle<R>, at: Option<(f64, f64)>, space:
         .transparent(true)
         // Tabs are dragged with the page's own drag and drop (see main.rs).
         .disable_drag_drop_handler()
-        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::BROWSER_ARGS);
+        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args());
     if let Some(dir) = crate::bench::webview_dir() {
         ui = ui.data_directory(dir);
     }

@@ -29,6 +29,7 @@ pub struct Settings {
     // Browsing
     pub search_engine: String, // duckduckgo | google | bing | brave | startpage | ecosia | kagi | custom
     pub custom_search: String, // with %s where the words go
+    pub region: String,        // auto (from Windows) | a language-country tag like de-LU
     pub https_first: bool,
     pub adblock: bool,
     pub dark_pages: bool,
@@ -97,6 +98,7 @@ impl Default for Settings {
             page_inset: true,
             search_engine: "google".into(),
             custom_search: String::new(),
+            region: "auto".into(),
             https_first: true,
             adblock: true,
             dark_pages: false,
@@ -136,7 +138,14 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// The search address, with your country and language for the engines
+    /// that take them (otherwise Google may answer for the wrong region).
     pub fn search_url(&self) -> String {
+        let url = self.plain_search_url();
+        if self.search_engine == "custom" { url } else { crate::region::localize_search(&self.search_engine, url, &self.region) }
+    }
+
+    fn plain_search_url(&self) -> String {
         match self.search_engine.as_str() {
             "duckduckgo" => "https://duckduckgo.com/?q=%s".into(),
             "bing" => "https://www.bing.com/search?q=%s".into(),

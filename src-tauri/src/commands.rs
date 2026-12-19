@@ -50,7 +50,7 @@ pub async fn open_settings_window(app: AppHandle, panel: Option<String>, section
     let place: WindowPlace = crate::store::load(SETTINGS_PLACE);
     let mut b = tauri::WebviewWindowBuilder::new(&app, "settings", tauri::WebviewUrl::App(url.into()))
         .title("Seek Settings")
-        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::BROWSER_ARGS)
+        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args())
         .min_inner_size(640.0, 460.0)
         .inner_size(if place.w > 300.0 { place.w } else { 980.0 }, if place.h > 300.0 { place.h } else { 700.0 });
     b = if place.w > 300.0 { b.position(place.x, place.y) } else { b.center() };

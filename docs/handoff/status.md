@@ -3,6 +3,16 @@
 _Last updated: 2026-12-14 (1.5.1, released 2026-12-14 and installed on the owner's PC)_
 
 
+## Search region fix (on main, not released yet, 2026-12-19)
+Owner (Luxembourg): searching "apple" gave results for another region ("apple fl") instead of apple.com/de or /lu.
+Seek sent searches with no country or language and WebView2 sent Windows' own Accept-Language, so Google guessed.
+- New `region.rs`: language + country from Settings > Browsing > Region ("Same as Windows" = Windows user locale
+  for the language, Windows home location for the country; or pick e.g. de-LU by hand).
+- Searches get it: Google `&hl=..&gl=..`, Bing `setlang/cc`, Brave `country`, Startpage `lui`. DDG/Ecosia/Kagi/custom unchanged.
+- Every webview starts with `--accept-lang=<lang>-<CC>,<lang>` (extensions::browser_args(), replaces BROWSER_ARGS),
+  so sites like apple.com pick the country page. Read once at start: a change shows on sites after a restart.
+- cargo check (Windows target) passes; not yet run on the real PC.
+
 ## 1.5.1 released (2026-12-14)
 - Saved passwords fix (popups, frames, two-step sign-ins): https://github.com/Realdoy/seek/releases/tag/v1.5.1
 - Built with release.ps1 from a clean worktree of main (c2023f0) and installed on the owner's PC with
