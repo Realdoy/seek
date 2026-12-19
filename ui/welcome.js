@@ -53,24 +53,27 @@
       return f;
     },
     async () => {
-      const f = el("div", "wl-step", `<h2>Bring your things from Chrome</h2><p>Bookmarks, history and shortcuts come over in one click; nothing leaves your PC.</p>`);
+      const f = el("div", "wl-step", `<h2>Bring your things over</h2><p>Bookmarks, history, saved passwords and shortcuts come over in one click from Chrome, Opera, Edge, Brave or Vivaldi; nothing leaves your PC.</p>`);
       const msg = el("p", "wl-msg");
-      const go = el("button", "btn primary", "Import from Chrome");
+      const found = await invoke("import_sources").catch(() => []);
+      // Chrome if it's here, otherwise the first browser found (Opera, Edge...).
+      const from = found.some((s) => s.browser === "Chrome") ? "Chrome" : found.find((s) => s.browser !== "Firefox")?.browser || found[0]?.browser || "Chrome";
+      const go = el("button", "btn primary", `Import from ${from}`);
       const pw = el("button", "btn", "Passwords…");
       go.addEventListener("click", async () => {
         go.disabled = true; go.textContent = "Importing…";
         try {
           const sources = await invoke("import_sources");
-          const ids = sources.filter((s) => s.browser === "Chrome").map((s) => s.id);
+          const ids = sources.filter((s) => s.browser === from).map((s) => s.id);
           let text = "";
           if (ids.length) {
             const r = await invoke("import_run", { ids });
-            text = `Brought in ${r.bookmarks} bookmarks and ${r.history} history entries.`;
-          } else text = "Chrome isn't on this PC.";
-          try { const n = await invoke("shortcuts_import_chrome"); text += n ? ` Added ${n} shortcuts.` : ""; } catch {}
+            text = Seek.importSummary ? Seek.importSummary(r) : `Brought in ${r.bookmarks} bookmarks and ${r.history} history entries.`;
+          } else text = `${from} isn't on this PC.`;
+          if (from === "Chrome") { try { const n = await invoke("shortcuts_import_chrome"); text += n ? ` Added ${n} shortcuts.` : ""; } catch {} }
           msg.textContent = text;
           go.textContent = "Done";
-        } catch (e) { msg.textContent = String(e); go.disabled = false; go.textContent = "Import from Chrome"; }
+        } catch (e) { msg.textContent = String(e); go.disabled = false; go.textContent = `Import from ${from}`; }
       });
       pw.addEventListener("click", () => Seek.openPanel("settings", "passwords"));
       const row = el("div", "wl-actions");
