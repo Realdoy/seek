@@ -1,7 +1,25 @@
 # Status
 
-_Last updated: 2026-12-14 (1.5.1, released 2026-12-14 and installed on the owner's PC)_
+_Last updated: 2026-12-19 (1.5.1 released; "hide things for good" rework on main, unreleased)_
 
+
+## Hide things for good, reworked (main, not released; 2026-12-19)
+Owner (Luxembourgish): "Mach eppes dobai fir sachen emmer auszeblenden" (add something to always hide things).
+Seek already had a one-click hider (Ctrl+Shift+H); it is now a proper tool:
+- picker.js: stays on until Done / Esc / Enter / Ctrl+Shift+H again, so several things go in one round. Bar at the
+  top (count, Undo, Done); red box + label ("Floating box “We use cookies…” · 980×80"). Up/Down arrow = bigger box
+  around it / back. Shift+click = everything with the same tag + classes ("All 3 like this"). Ctrl+Z / Backspace =
+  undo the last one. Clicks and presses on the page are swallowed while picking. UI in a closed shadow root.
+- Each hide/undo is saved at once (webview2.rs message handler); the round's key stays valid until "hide-end".
+  The site is now taken from the tab's own address, not from the page's message.
+- sites.json keeps entries as `/* name */ selector` (still plain CSS; old bare selectors still work). Entries with
+  `{ } ; \` or comments in the selector are refused. css_by_host writes one rule per entry, so one bad selector no
+  longer un-hides everything else on the site.
+- Page menu (right-click the address): "Hidden on this site (N)…" lists them by name: click one to show it again,
+  "Hide more", "Show all N again". Settings › Sites shows names (selector on hover) and "Show all again".
+- Checked: picker.js in Chromium with a fake chrome.webview (hide, bigger, all-like-this, undo, second Ctrl+Shift+H
+  ends the round, messages as expected, no errors); sites unit test; cargo check for Windows. Not yet run in Seek
+  on the real PC.
 
 ## 1.5.1 released (2026-12-14)
 - Saved passwords fix (popups, frames, two-step sign-ins): https://github.com/Realdoy/seek/releases/tag/v1.5.1

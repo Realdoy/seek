@@ -1299,24 +1299,44 @@ mod imp {
                         }
                         return Ok(());
                     }
-                    if v["seek"] != "hide" {
+                    // "Hide anything" (picker.js): each thing hidden or shown
+                    // again is saved at once; the round's key holds until Done.
+                    let kind = v["seek"].as_str().unwrap_or("");
+                    if !matches!(kind, "hide" | "unhide" | "hide-end") {
                         return Ok(());
                     }
-                    let expected = picker_keys().lock().unwrap().remove(&id);
+                    let expected = picker_keys().lock().unwrap().get(&id).copied();
                     if expected.is_none() || v["nonce"].as_u64() != expected {
                         return Ok(());
                     }
-                    let (Some(host), Some(sel)) = (v["host"].as_str(), v["selector"].as_str()) else { return Ok(()) };
-                    let (host, sel) = (host.to_string(), sel.to_string());
+                    // The site really showing, never one the page names.
+                    if host.is_empty() {
+                        return Ok(());
+                    }
                     let app = app_msg.clone();
-                    tauri::async_runtime::spawn(async move {
-                        crate::sites::edit(&host, |s| {
-                            if !s.hidden.contains(&sel) {
-                                s.hidden.push(sel)
-                            }
+                    if kind == "hide-end" {
+                        picker_keys().lock().unwrap().remove(&id);
+                        let count = v["count"].as_u64().unwrap_or(0);
+                        tauri::async_runtime::spawn(async move {
+                            browser::emit_tab(&app, id, "sites", serde_json::json!({ "host": host, "count": count }));
                         });
+                        return Ok(());
+                    }
+                    let Some(sel) = v["selector"].as_str().map(str::trim).map(String::from) else { return Ok(()) };
+                    let label = v["label"].as_str().unwrap_or("").to_string();
+                    let hide = kind == "hide";
+                    tauri::async_runtime::spawn(async move {
+                        if hide {
+                            let Some(entry) = crate::sites::hidden_entry(&label, &sel) else { return };
+                            crate::sites::edit(&host, |s| {
+                                if !s.hidden.iter().any(|h| crate::sites::hidden_selector(h) == sel) {
+                                    s.hidden.push(entry)
+                                }
+                            });
+                        } else {
+                            crate::sites::edit(&host, |s| s.hidden.retain(|h| crate::sites::hidden_selector(h) != sel));
+                        }
                         refresh_site_styles(&app);
-                        browser::emit_tab(&app, id, "sites", ());
                     });
                     Ok(())
                 }));

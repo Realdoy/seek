@@ -22,8 +22,9 @@ No code is shared; Search's design is the blueprint.
 - **Fold the column** (`Ctrl+S`) for a full-width page; it peeks out at the edge.
   `Ctrl+Shift+S` swaps between the column and a top tab strip.
 - **Ad and tracker blocking** built in (EasyList + EasyPrivacy, updated weekly).
-- **Hide anything on a page** (`Ctrl+Shift+H` element picker) and **custom CSS
-  per site**, both remembered.
+- **Hide anything on a page for good** (`Ctrl+Shift+H`): click as many things as you like,
+  arrow keys for a bigger/smaller box, Shift+click hides everything like it, undo; listed by
+  name in the page menu to show again. Plus **custom CSS per site**.
 - **Reader mode** (`Ctrl+Shift+R`), **picture in picture** (`Ctrl+Shift+P`),
   mute a tab (`Ctrl+Shift+M`), private tabs (`Ctrl+Shift+N`).
 - **Import** bookmarks, history and passwords from Chrome, Edge, Brave, Vivaldi, Opera and Firefox.

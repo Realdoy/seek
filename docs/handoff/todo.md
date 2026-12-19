@@ -1,6 +1,8 @@
 # To do
 
 ## Now
+- [ ] "Hide things for good" rework (status.md, top): try it in Seek on the real PC (several hides in one round, Up/Down,
+      Shift+click, undo, page menu list, Settings › Sites), then release with the next version.
 - [ ] Saved passwords fix (status.md, top): tested on the real PC in a throwaway profile (simple form, frame,
       popup, two-step, Save card); release with the next version. One unexplained crash of the test copy after
       closing a popup (not reproduced in 3 tries; popup timer now stops when the popup closes).

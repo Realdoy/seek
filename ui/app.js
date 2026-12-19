@@ -790,12 +790,29 @@ async function pageMenu(x, y) {
     { label: "Save for later", icon: "reader", key: "Ctrl+Shift+L", run: () => invoke("shortcut", { name: "save-for-later" }) },
     ...(/^https?:/.test(t.url) ? [{ label: "Translate with Google", icon: "globe", run: () => invoke("navigate", { input: translateUrl(t) }) }] : []),
     "-",
+    ...(host && (site.hidden || []).length ? [{ label: `Hidden on this site (${site.hidden.length})…`, icon: "eye", run: () => hiddenMenu(host, site.hidden, x, y) }] : []),
     ...(host ? [{ label: site.dark ? `Stop making ${host} dark` : `Always dark on ${host}`, icon: "moon", run: () => invoke("edit_site", { host, dark: !site.dark }) }] : []),
     ...(host && zoomed ? [{ label: `Reset zoom (${Math.round(t.zoom * 100)} %)`, icon: "search", key: "Ctrl+0", run: () => invoke("edit_site", { host, zoom: 0 }) }] : []),
     { label: `Site settings for ${hostOf(t.url)}`, icon: "shield", run: () => Seek.openPanel("settings", "sites", hostOf(t.url)) },
   ], x, y);
 }
 Seek.pageMenu = pageMenu;
+
+// What you hid on a site ("/* name */ selector" each), to show one again or all.
+const hiddenName = (h) => { const m = /^\s*\/\*\s*(.*?)\s*\*\/\s*([\s\S]*)$/.exec(h); return m ? m[1] : h; };
+Seek.hiddenName = hiddenName;
+function hiddenMenu(host, hidden, x, y) {
+  openMenu([
+    { custom: el("div", "menu-title", esc(`Hidden on ${host}`)) },
+    ...hidden.map((h) => ({ label: hiddenName(h), icon: "eye", run: () => {
+      invoke("edit_site", { host, hidden: hidden.filter((o) => o !== h) });
+      toast("Showing it again");
+    } })),
+    "-",
+    { label: "Hide more", icon: "eyeoff", key: "Ctrl+Shift+H", run: () => invoke("shortcut", { name: "hide" }) },
+    ...(hidden.length > 1 ? [{ label: `Show all ${hidden.length} again`, icon: "eye", run: () => { invoke("edit_site", { host, hidden: [] }); toast(`Showing everything on ${host} again`); } }] : []),
+  ], x, y);
+}
 
 // ------------------------------------------------------------ keys while the interface has the keyboard
 document.addEventListener("keydown", (e) => {
@@ -871,7 +888,10 @@ listen("panel", (e) => Seek.openPanel(e.payload.panel));
 listen("toast", (e) => toast(String(e.payload)));
 listen("newtab-image", () => { Seek.ntImage = null; applyLook(); });
 listen("copy", (e) => { navigator.clipboard.writeText(e.payload); toast("Link copied"); });
-listen("sites", () => toast("Hidden on this site. Undo it in Settings › Sites."));
+listen("sites", (e) => {
+  const n = (e.payload && e.payload.count) || 0;
+  if (n) toast(`${n === 1 ? "1 thing" : n + " things"} hidden on ${e.payload.host} for good. Page menu › Show hidden to undo.`);
+});
 
 (async function start() {
   paintIcons();

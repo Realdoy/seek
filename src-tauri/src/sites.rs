@@ -78,8 +78,10 @@ pub fn css_by_host() -> HashMap<String, String> {
         .iter()
         .map(|(host, s)| {
             let mut css = String::new();
-            if !s.hidden.is_empty() {
-                css.push_str(&s.hidden.join(",\n"));
+            // One rule each: a selector the browser doesn't understand
+            // only loses its own rule, not every hidden thing on the site.
+            for h in &s.hidden {
+                css.push_str(h);
                 css.push_str("{display:none!important}\n");
             }
             css.push_str(&s.css);
@@ -89,8 +91,46 @@ pub fn css_by_host() -> HashMap<String, String> {
         .collect()
 }
 
+/// A hidden element as kept in sites.json: `/* what it was */ selector`.
+/// The name is a CSS comment, so the entry is still plain CSS and older
+/// entries (just a selector) keep working. None if the selector could break
+/// out of its rule.
+pub fn hidden_entry(label: &str, selector: &str) -> Option<String> {
+    let sel = selector.trim();
+    if sel.is_empty() || sel.len() > 600 || sel.contains(['{', '}', ';', '\\']) || sel.contains("/*") || sel.contains("*/") {
+        return None;
+    }
+    let name: String = label
+        .replace("*/", "")
+        .replace("/*", "")
+        .chars()
+        .filter(|c| !c.is_control() && !matches!(c, '{' | '}' | '\\'))
+        .take(90)
+        .collect();
+    let name = name.trim();
+    Some(if name.is_empty() { sel.to_string() } else { format!("/* {name} */ {sel}") })
+}
+
+/// The selector part of a hidden entry (without its name).
+pub fn hidden_selector(entry: &str) -> &str {
+    match entry.trim_start().strip_prefix("/*").and_then(|r| r.split_once("*/")) {
+        Some((_, sel)) => sel.trim(),
+        None => entry.trim(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hidden_entries() {
+        let e = super::hidden_entry("Box “We use */ cookies {x}”", "div.cookie > p").unwrap();
+        assert_eq!(e, "/* Box “We use  cookies x” */ div.cookie > p");
+        assert_eq!(super::hidden_selector(&e), "div.cookie > p");
+        assert_eq!(super::hidden_selector("#ad"), "#ad");
+        assert!(super::hidden_entry("x", "a{} body{display:none").is_none());
+        assert!(super::hidden_entry("x", "a/**/b").is_none());
+    }
+
     #[test]
     fn hosts() {
         assert_eq!(super::host_of("https://www.Example.com:8080/a?b"), "example.com");

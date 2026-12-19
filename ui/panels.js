@@ -326,7 +326,8 @@
         const hidden = el("div", "list-rows");
         const drawHidden = () => {
           hidden.replaceChildren(...site.hidden.map((sel, n) => {
-            const r = el("div", "lrow", `<span class="t" style="font-family:Consolas,monospace;font-size:12px">${esc(sel)}</span>`);
+            const name = Seek.hiddenName(sel);
+            const r = el("div", "lrow", `<span class="t" title="${esc(sel)}">${esc(name)}</span>`);
             const x = el("button", "ib", icon("trash", 14));
             x.title = "Show it again";
             x.addEventListener("click", () => { site.hidden.splice(n, 1); invoke("edit_site", { host, hidden: site.hidden }); drawHidden(); });
@@ -334,6 +335,11 @@
             return r;
           }));
           if (!site.hidden.length) hidden.append(el("div", "lead", "Nothing hidden here. Ctrl+Shift+H on the page."));
+          else if (site.hidden.length > 1) {
+            const allBtn = el("button", "btn", `Show all ${site.hidden.length} again`);
+            allBtn.addEventListener("click", () => { site.hidden = []; invoke("edit_site", { host, hidden: [] }); drawHidden(); });
+            hidden.append(allBtn);
+          }
         };
         drawHidden();
         const cssRow = el("div", "opt");
