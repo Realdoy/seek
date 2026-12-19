@@ -26,7 +26,7 @@ No code is shared; Search's design is the blueprint.
   per site**, both remembered.
 - **Reader mode** (`Ctrl+Shift+R`), **picture in picture** (`Ctrl+Shift+P`),
   mute a tab (`Ctrl+Shift+M`), private tabs (`Ctrl+Shift+N`).
-- **Import** bookmarks, history and passwords from Chrome, Edge, Brave, Vivaldi, Opera and Firefox.
+- **Import** bookmarks, history and passwords from Chrome, Edge, Brave, Vivaldi, Opera (also GX and Air, with Speed Dial and every profile) and Firefox.
 - **History** (`Ctrl+H` / `Ctrl+Y`) and **bookmarks** (`Ctrl+D`) panels.
 - **Settings** (`Ctrl+,`): light/dark/system theme, accent colour, Mica glass,
   density, corners, font, layout, search engine (or your own), HTTPS first,
@@ -38,8 +38,9 @@ No code is shared; Search's design is the blueprint.
 
 ## Limitations
 
-- Passwords come in from the browser's export file (Settings › Import ›
-  Passwords), not automatically: Chrome locks its saved passwords to itself.
+- Passwords come straight over from Opera, Brave and Vivaldi (and older Chrome/Edge).
+  New Chrome and Edge lock their saved passwords to themselves ("app-bound"), so for
+  those use the browser's export file (Settings › Import › Passwords).
   Seek keeps them encrypted for your Windows account and fills them in on sign-in pages.
 - Spaces share cookies and logins; private tabs don't.
 - No extensions.

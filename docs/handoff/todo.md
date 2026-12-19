@@ -1,6 +1,8 @@
 # To do
 
 ## Now
+- [ ] Opera import (status.md): on main, not released. Test on the owner's PC (do they have Opera? try
+      Opera GX too, and Chrome to see the "locked" count), then release with the next version.
 - [ ] Search region fix (status.md, top): check on the real PC (search "apple" -> Luxembourg results; Settings >
       Browsing > Region; Windows' home location), then release with the next version.
 - [ ] Agent cursor (status.md, top): try it in real Seek with Claude (Watch the agent's tab, and a tab in front),

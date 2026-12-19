@@ -1,7 +1,23 @@
 # Status
 
-_Last updated: 2026-12-19 (1.5.1 released and installed; search region fix and agent cursor on main, not released)_
+_Last updated: 2026-12-19 (1.5.1 released and installed; search region fix, agent cursor and Opera import on main, not released)_
 
+
+## Opera import (on main, not released or tested on the PC yet, 2026-12-19)
+Owner asked for importing from Opera. Import already listed "Opera" but only found the old layout. Now
+(import.rs, panels.js, welcome.js):
+- Finds every Opera edition under %APPDATA%\Opera Software ("Opera Stable" -> Opera, "Opera GX Stable" ->
+  Opera GX, "Opera Air Stable"...): the main profile is that folder itself, extra profiles in
+  `_side_profiles\*` (names from its Local State) or Default/Profile N.
+- Opera bookmarks: also Speed Dial, Unsorted bookmarks and "My folders" (custom_root); trash skipped;
+  opera://, chrome:// etc. links dropped.
+- Passwords straight from any Chromium profile's Login Data: key from Local State (DPAPI), AES-256-GCM
+  (v10/v11). v20 (app-bound: new Chrome/Edge) can't be opened -> counted as "locked", the result line says
+  to use that browser's CSV export. Opera/Brave/Vivaldi aren't app-bound as far as known: verify on the PC.
+- Settings › Import: no Chrome on the PC -> everything found is ticked. Welcome step imports from Chrome,
+  or from the first browser found (e.g. Opera) when there's no Chrome.
+- Checked: `cargo check` for Windows, with and without rusqlite (rusqlite built without "bundled" only to
+  type-check); base64 decoder and edition names tested by hand. Not run on Windows yet.
 
 ## Search region fix (on main, not released yet, 2026-12-19)
 Owner (Luxembourg): searching "apple" gave results for another region ("apple fl") instead of apple.com/de or /lu.
