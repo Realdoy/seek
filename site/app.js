@@ -65,6 +65,10 @@ const paintIcons = (root = document) => $$("i[data-i]", root).forEach(el => el.o
 
 // ---- everything else ----
 const ALL = [
+  ["mouse", "See where Claude clicks", "An orange cursor shows what the agent clicks and types, as it does it"],
+  ["import", "Import from Opera", "Opera, Opera GX and Air, every profile, passwords too"],
+  ["eyeoff", "Hide things for good", "Ctrl Shift H, pick several, undo, and see the list for each site"],
+  ["globe", "Results for your country", "Searches and sites follow your region. Settings › Browsing › Region"],
   ["spark", "AI agents get their own space", "Claude, Codex or Cursor work in the background. Watch, take over or stop"],
   ["key", "Passwords in popups and frames", "Sign in with Google or Microsoft, and two-step sign-ins, fill and save"],
   ["window", "Tabs in their own window", "Move a tab out into a window of its own"],

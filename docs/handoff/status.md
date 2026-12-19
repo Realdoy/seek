@@ -1,13 +1,27 @@
-# Status
+﻿# Status
 
-_Last updated: 2026-12-19 (1.5.1 released and installed; search region fix, agent cursor and Opera import and "hide things for good" on main, not released)_
+_Last updated: 2026-12-20 (1.6.0 released and installed: search region, agent cursor, Opera import, hide things for good; website updated)_
+
+
+## 1.6.0 released (2026-12-20)
+- Built from main e2641dc with release.ps1, published at https://github.com/Realdoy/seek/releases/tag/v1.6.0,
+  installed on the owner's PC with install.ps1 (seek.exe reports 1.6.0 and starts; seek-mcp.exe in
+  %APPDATA% was in use by Claude, so that copy is still the old one).
+- Smoke test of the release build in a throwaway SEEK_DATA_DIR profile on the owner's PC:
+  - Region: pass (Settings â€º Browsing â€º Region "Same as Windows"; "apple" -> &hl=de&gl=lu, German results with
+    "Apple (Luxembourg)"; apple.com shows its Luxembourg store banner).
+  - Agent cursor: pass (Settings â€º AI agents â€º "Show the agent's cursor" on; a `type` call through the control
+    API showed the orange "Claude Code Â· typing" cursor and the "Claude Code is working" card).
+  - Hide things for good and Opera import: not run in Seek (need real keyboard/mouse; the owner was using the PC,
+    so no screen takeover). Opera and Opera GX are installed on the PC: test the import next.
+- Website: "New" pill now Seek 1.6; four new items at the top of the full list; Opera in the import panel.
 
 
 ## Hide things for good, reworked (main, not released; 2026-12-19)
 Owner (Luxembourgish): "Mach eppes dobai fir sachen emmer auszeblenden" (add something to always hide things).
 Seek already had a one-click hider (Ctrl+Shift+H); it is now a proper tool:
 - picker.js: stays on until Done / Esc / Enter / Ctrl+Shift+H again, so several things go in one round. Bar at the
-  top (count, Undo, Done); red box + label ("Floating box “We use cookies…” · 980×80"). Up/Down arrow = bigger box
+  top (count, Undo, Done); red box + label ("Floating box â€œWe use cookiesâ€¦â€ Â· 980Ã—80"). Up/Down arrow = bigger box
   around it / back. Shift+click = everything with the same tag + classes ("All 3 like this"). Ctrl+Z / Backspace =
   undo the last one. Clicks and presses on the page are swallowed while picking. UI in a closed shadow root.
 - Each hide/undo is saved at once (webview2.rs message handler); the round's key stays valid until "hide-end".
@@ -15,8 +29,8 @@ Seek already had a one-click hider (Ctrl+Shift+H); it is now a proper tool:
 - sites.json keeps entries as `/* name */ selector` (still plain CSS; old bare selectors still work). Entries with
   `{ } ; \` or comments in the selector are refused. css_by_host writes one rule per entry, so one bad selector no
   longer un-hides everything else on the site.
-- Page menu (right-click the address): "Hidden on this site (N)…" lists them by name: click one to show it again,
-  "Hide more", "Show all N again". Settings › Sites shows names (selector on hover) and "Show all again".
+- Page menu (right-click the address): "Hidden on this site (N)â€¦" lists them by name: click one to show it again,
+  "Hide more", "Show all N again". Settings â€º Sites shows names (selector on hover) and "Show all again".
 - Checked: picker.js in Chromium with a fake chrome.webview (hide, bigger, all-like-this, undo, second Ctrl+Shift+H
   ends the round, messages as expected, no errors); sites unit test; cargo check for Windows. Not yet run in Seek
   on the real PC.
@@ -33,7 +47,7 @@ Owner asked for importing from Opera. Import already listed "Opera" but only fou
 - Passwords straight from any Chromium profile's Login Data: key from Local State (DPAPI), AES-256-GCM
   (v10/v11). v20 (app-bound: new Chrome/Edge) can't be opened -> counted as "locked", the result line says
   to use that browser's CSV export. Opera/Brave/Vivaldi aren't app-bound as far as known: verify on the PC.
-- Settings › Import: no Chrome on the PC -> everything found is ticked. Welcome step imports from Chrome,
+- Settings â€º Import: no Chrome on the PC -> everything found is ticked. Welcome step imports from Chrome,
   or from the first browser found (e.g. Opera) when there's no Chrome.
 - Checked: `cargo check` for Windows, with and without rusqlite (rusqlite built without "bundled" only to
   type-check); base64 decoder and edition names tested by hand. Not run on Windows yet.
@@ -51,12 +65,12 @@ Seek sent searches with no country or language and WebView2 sent Windows' own Ac
 ## Agent cursor (on main, not released yet; 2026-12-19)
 Owner asked to see a mouse showing what Claude is doing. Nothing like it existed (only the column card).
 - When an agent clicks or types (also inside run_steps), a small cursor in the agent's colour (Claude orange)
-  with a "Claude · clicking" / "· typing" / "· scrolling" label slides to the element, then a ring shows the
+  with a "Claude Â· clicking" / "Â· typing" / "Â· scrolling" label slides to the element, then a ring shows the
   click. It waits ~0.4 s before acting only when you can see that tab; in a background tab it just appears there
   (visible if you press Watch). Fades after 8 s idle. Hidden from the agent's own screenshots.
 - Drawn by `src-tauri/src/agent_cursor.js` (closed shadow root, DOM + inline style only, no pointer events), so
   strict pages (CSP + Trusted Types) still show it. Same-site frames: placed using the frame's position.
-- Setting: Settings › AI agents › "Show the agent's cursor" (`agentCursor`, on by default), also in Ctrl+K.
+- Setting: Settings â€º AI agents â€º "Show the agent's cursor" (`agentCursor`, on by default), also in Ctrl+K.
 - Checked: cargo check for Windows; the script in Chromium on a CSP + Trusted Types page (no errors, screenshots
   look right). Not yet tried in real Seek with Claude.
 
@@ -107,7 +121,7 @@ Owner: "passwords are sometimes not working". Causes found and fixed (fill.js, p
 ## 1.5.0 (2026-12-13): AI agents get their own space
 - Released: https://github.com/Realdoy/seek/releases/tag/v1.5.0 (from c59d6e9), installed on the owner's PC.
   The Claude app's copy of seek-mcp.exe was in use during install, so it's still the old one (the card then says
-  "Your agent"): quit Claude fully, Settings › AI agents › Claude app › Connect again, reopen Claude.
+  "Your agent"): quit Claude fully, Settings â€º AI agents â€º Claude app â€º Connect again, reopen Claude.
   The owner's PC repo keeps a stash "pre-1.5 local changes" (same test-copy guard as main; can be dropped).
 - Also in 1.5.0: the address bar follows in-page moves (YouTube/TikTok switching videos, #links), tested 2026-12-13.
 - Any MCP agent (Claude app, Claude Code, Codex, Cursor...) opens pages in a space named after it, loading in the
@@ -117,8 +131,8 @@ Owner: "passwords are sometimes not working". Causes found and fixed (fill.js, p
   rebuilt card used to be lost).
 - read_page reads web components (shadow DOM) and frames (same-site in place, other sites under `frames`, refs "f2-5");
   new tools run_steps and wait; typing into a hidden field explains itself.
-- Settings › AI agents: "Let AI agents use Seek", "Agents work in their own space", Connect buttons (write each app's
-  MCP settings, with a backup), "Another agent › Show setup".
+- Settings â€º AI agents: "Let AI agents use Seek", "Agents work in their own space", Connect buttons (write each app's
+  MCP settings, with a backup), "Another agent â€º Show setup".
 - Tested on the owner's PC (throwaway profile, 3 rounds): spaces per agent, card, Stop/Continue/Watch, frames, shadow
   DOM, the three Connect buttons (into temp files). Memory, test copy with 4 tabs (3 agent tabs loaded, agent space
   in front): 11 processes, 1.2 GB working set, 890 MB private. Not yet seen: Codex/Cursor connected for real.
@@ -132,7 +146,7 @@ Results go here when the owner reports back.
 
 ## 1.4.1 (2026-12-02)
 - Links opened in a new tab (middle-click, Ctrl+click, context menu, target=_blank, window.open without
-  size) open in the background right after their opener, in order, same group. Settings › Tabs ›
+  size) open in the background right after their opener, in order, same group. Settings â€º Tabs â€º
   "Switch to new tabs opened from links" (off by default). Ctrl+T, command bar and sign-in popups unchanged.
 - Search box at the top of the Settings sidebar (Ctrl+F or just type, Esc clears, Enter jumps and flashes).
 - Built and released on the owner's PC; not yet confirmed by the owner in daily use.
@@ -186,11 +200,11 @@ Results go here when the owner reports back.
 - **Passwords** (tested over DevTools on github.com/login, values never read):
   - autofill on a tab's first page (needed `initialization_script`, see decisions);
   - key button in the address field lists the site's logins and fills one;
-  - "Save password for …?" card in the column after a sign-in form is sent
+  - "Save password for â€¦?" card in the column after a sign-in form is sent
     (Save stores it, Not now doesn't, Never here remembers the site);
-  - Settings › Passwords lists all 88 imported logins with search, show, copy, edit, delete,
+  - Settings â€º Passwords lists all 88 imported logins with search, show, copy, edit, delete,
     add, "never saved on" list, and the CSV import.
-- **Cards**: vault save/list/delete, Luhn check rejects bad numbers, label "Brand •••• 1234".
+- **Cards**: vault save/list/delete, Luhn check rejects bad numbers, label "Brand â€¢â€¢â€¢â€¢ 1234".
   Card button appears when a page reports card fields. Filling a real checkout form is
   untested (same message path as password fill, which works).
 - **Shortcut tiles** on the new tab screen and in the Ctrl+T bar (most visited until edited;
@@ -234,7 +248,7 @@ Results go here when the owner reports back.
 ## Measurements (owner's PC)
 - One YouTube tab: ~640 MB total (YouTube ~280 MB, GPU ~290 MB, Seek app ~25 MB, WebView2 browser ~48 MB).
 - 5 sites (Wikipedia, Reddit, GitHub, The Verge, YouTube): 1.19 GB right after, 1.21 GB
-  after 4 min (GPU 400→510 MB). Tabs hadn't hit the 5-min suspend yet.
+  after 4 min (GPU 400â†’510 MB). Tabs hadn't hit the 5-min suspend yet.
 - 1.2 (bench/perf.ps1, 10 sites): empty 205 MB; 10 tabs ~1.7 GB; after 6 min (frozen) ~1.6 GB;
   with 9 of 10 asleep 1.05 GB. Idle CPU with 10 tabs ~3 % of one core, Seek's own interface ~0 %.
 

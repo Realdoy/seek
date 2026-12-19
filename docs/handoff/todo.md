@@ -1,14 +1,15 @@
 # To do
 
 ## Now
-- [ ] "Hide things for good" rework (status.md, top): try it in Seek on the real PC (several hides in one round, Up/Down,
-      Shift+click, undo, page menu list, Settings › Sites), then release with the next version.
-- [ ] Opera import (status.md): on main, not released. Test on the owner's PC (do they have Opera? try
-      Opera GX too, and Chrome to see the "locked" count), then release with the next version.
-- [ ] Search region fix (status.md, top): check on the real PC (search "apple" -> Luxembourg results; Settings >
-      Browsing > Region; Windows' home location), then release with the next version.
-- [ ] Agent cursor (status.md, top): try it in real Seek with Claude (Watch the agent's tab, and a tab in front),
-      then release with the next version.
+- [ ] "Hide things for good" (released in 1.6.0): not yet tried in real Seek (needs real keys/clicks; the owner
+      was at the PC during the 1.6.0 test). Try several hides in one round, Up/Down, Shift+click, undo, page menu
+      list, Settings › Sites.
+- [ ] Opera import (released in 1.6.0): the owner HAS Opera and Opera GX (%APPDATA%\Opera Software). Not yet run
+      in Seek: import into a test profile, check bookmark/password counts (and Chrome's "locked" count).
+- [x] Search region (1.6.0): tested on the PC, "apple" -> google.com/search?...&hl=de&gl=lu, German results with
+      "Apple (Luxembourg)"; apple.com offers the Luxembourg store. Settings › Browsing › Region is there.
+- [x] Agent cursor (1.6.0): tested on the PC via the control API: orange "Claude Code · typing" cursor + card.
+- [ ] Welcome tour still says "Welcome to Seek 1.0": make it use the real version (or no number).
 - [ ] Saved passwords fix (status.md, top): tested on the real PC in a throwaway profile (simple form, frame,
       popup, two-step, Save card); release with the next version. One unexplained crash of the test copy after
       closing a popup (not reproduced in 3 tries; popup timer now stops when the popup closes).
