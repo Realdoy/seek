@@ -620,8 +620,8 @@ fn call<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Value) -
             let mut results = vec![];
             for (i, step) in steps.iter().enumerate() {
                 let what = step["do"].as_str().unwrap_or("");
-                if !matches!(what, "navigate" | "go" | "read_page" | "click" | "type" | "scroll" | "wait") {
-                    return Ok(json!({ "done": i, "results": results, "error": format!("Step {}: \"do\" must be navigate, go, read_page, click, type, scroll or wait.", i + 1) }));
+                if !matches!(what, "navigate" | "go" | "read_page" | "click" | "type" | "upload_file" | "scroll" | "wait") {
+                    return Ok(json!({ "done": i, "results": results, "error": format!("Step {}: \"do\" must be navigate, go, read_page, click, type, upload_file, scroll or wait.", i + 1) }));
                 }
                 let mut a = step.clone();
                 if a["tabId"].is_null() {
@@ -638,6 +638,34 @@ fn call<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Value) -
                 }
             }
             Ok(json!({ "done": steps.len(), "results": results }))
+        }
+        "upload_file" => {
+            let id = target(app, args)?;
+            let mut paths: Vec<String> = args["paths"].as_array().map(|a| a.iter().filter_map(|p| p.as_str().map(String::from)).collect()).unwrap_or_default();
+            if let Some(p) = args["path"].as_str() {
+                paths.insert(0, p.to_string());
+            }
+            let files = crate::upload::allowed_files(&paths, &crate::settings::get().upload_folders)?;
+            let given = !args["ref"].is_null() || args["selector"].is_string() || args["text"].is_string();
+            let find = if given {
+                let (frame, find) = finder(args)?;
+                if frame.is_some() {
+                    return Err("upload_file works on the page and its same-site frames, not on a frame by number. Leave out ref/selector to use the page's file box.".into());
+                }
+                Some(find)
+            } else {
+                None
+            };
+            let names: Vec<String> = files.iter().map(|f| std::path::Path::new(f).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()).collect();
+            note(app, agent, id, format!("Adding {} on {}", if names.len() == 1 { format!("\u{201c}{}\u{201d}", names[0]) } else { format!("{} files", names.len()) }, tab_info(app, id).map(|t| host_of(&t.0)).unwrap_or_default()));
+            if let Some(f) = &find {
+                point_at(app, agent, id, None, f, "uploading");
+            }
+            let wv = webview(app, id, false)?;
+            wait_ready(&wv);
+            let out = crate::upload::set_files(&wv, find.as_deref(), &files)?;
+            std::thread::sleep(Duration::from_millis(300));
+            Ok(json!({ "tabId": id, "uploaded": out }))
         }
         "screenshot" => {
             let id = target(app, args)?;

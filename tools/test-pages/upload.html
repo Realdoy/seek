@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Seek upload_file test</title>
+<style>body{font:14px system-ui;margin:24px} section{border:1px solid #ccc;padding:10px;margin:8px 0} #log{white-space:pre;background:#f4f4f4;padding:8px}</style>
+<h1>upload_file test page</h1>
+<section>1. Plain: <input id="plain" type="file"></section>
+<section>2. Several: <input id="multi" type="file" multiple></section>
+<section>3. Hidden behind a button: <button id="pickbtn">Select files</button><input id="hidden" type="file" accept="video/*" style="display:none"></section>
+<section>4. Open shadow DOM: <open-box id="openbox"></open-box></section>
+<section>5. Closed shadow DOM (like YouTube Studio): <closed-box id="closedbox"></closed-box></section>
+<section>6. Images only: <input id="img" type="file" accept="image/*"></section>
+<div id="log"></div>
+<script>
+const log = (id, input) => input.addEventListener("change", () => {
+  document.getElementById("log").textContent += `${id}: change -> ${[...input.files].map(f => f.name + " (" + f.size + " B)").join(", ")}\n`;
+});
+for (const id of ["plain", "multi", "hidden", "img"]) log(id, document.getElementById(id));
+document.getElementById("pickbtn").onclick = () => document.getElementById("hidden").click();
+customElements.define("open-box", class extends HTMLElement { constructor() { super(); const r = this.attachShadow({ mode: "open" }); r.innerHTML = '<label>Drop here <input type="file" accept="video/mp4"></label>'; log("open-shadow", r.querySelector("input")); } });
+let closedInput;
+customElements.define("closed-box", class extends HTMLElement { constructor() { super(); const r = this.attachShadow({ mode: "closed" }); r.innerHTML = '<div class="drop">Drag a video <input type="file" accept="video/*" hidden></div>'; closedInput = r.querySelector("input"); log("closed-shadow", closedInput); } });
+</script>

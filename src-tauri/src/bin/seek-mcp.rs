@@ -23,6 +23,12 @@ fn tools() -> Value {
     type_props["text"] = json!({ "type": "string", "description": "What to type" });
     type_props["submit"] = json!({ "type": "boolean", "description": "Press Enter / send the form afterwards" });
     type_props["clear"] = json!({ "type": "boolean", "description": "Clear the field first (default true)" });
+    let mut up_props = target.clone();
+    up_props["selector"] = json!({ "type": "string", "description": "CSS selector of the file box, or of the upload button or drop area around it (also looks inside shadow DOM). Leave out ref and selector to use the page's file box that takes these files." });
+    up_props["text"] = json!({ "type": "string", "description": "Visible text of the upload button/label the file box belongs to" });
+    up_props.as_object_mut().unwrap().remove("frame");
+    up_props["path"] = json!({ "type": "string", "description": "Full path of one file on this PC, e.g. C:\\Users\\me\\Videos\\clip.mp4" });
+    up_props["paths"] = json!({ "type": "array", "items": { "type": "string" }, "description": "Several files at once (the file box must take several)" });
     json!([
         { "name": "list_tabs", "description": "List the tabs open in Seek (the user's browser): id, title, address, which one is in front, and their space. Private tabs are never shown.",
           "inputSchema": { "type": "object", "properties": {} } },
@@ -42,11 +48,13 @@ fn tools() -> Value {
           "inputSchema": { "type": "object", "properties": target } },
         { "name": "type", "description": "Type into a field (never password fields), or pick an option in a dropdown list, by ref, selector or label text.",
           "inputSchema": { "type": "object", "properties": type_props, "required": ["text"] } },
+        { "name": "upload_file", "description": "Put files from this PC into a page's file upload box (<input type=file>) without the Open dialog, like choosing them by hand: the page gets its usual change event. Works on hidden file boxes and ones inside web components (YouTube Studio, TikTok Studio). If the page has no file box yet, click its Upload / Select files button first. Only files in folders the user allowed in Seek (Settings › AI agents) can be used. This only chooses the files: it doesn't press Publish or Send.",
+          "inputSchema": { "type": "object", "properties": up_props } },
         { "name": "scroll", "description": "Scroll a page.",
           "inputSchema": { "type": "object", "properties": { "direction": { "type": "string", "enum": ["down", "up", "top", "bottom"] }, "tabId": tab } } },
         { "name": "wait", "description": "Wait for some text to show up on the page (up to `seconds`, default 10), or just pause.",
           "inputSchema": { "type": "object", "properties": { "text": { "type": "string" }, "seconds": { "type": "number" }, "tabId": tab } } },
-        { "name": "run_steps", "description": "Do several steps in one call (faster than one call each): navigate, go, read_page, click, type, scroll, wait. Each step is an object with \"do\" and that tool's arguments, e.g. [{\"do\":\"type\",\"ref\":3,\"text\":\"socks\",\"submit\":true},{\"do\":\"wait\",\"text\":\"results\"},{\"do\":\"read_page\"}]. Stops at the first step that fails and says which.",
+        { "name": "run_steps", "description": "Do several steps in one call (faster than one call each): navigate, go, read_page, click, type, upload_file, scroll, wait. Each step is an object with \"do\" and that tool's arguments, e.g. [{\"do\":\"type\",\"ref\":3,\"text\":\"socks\",\"submit\":true},{\"do\":\"wait\",\"text\":\"results\"},{\"do\":\"read_page\"}]. Stops at the first step that fails and says which.",
           "inputSchema": { "type": "object", "properties": { "steps": { "type": "array", "items": { "type": "object" } }, "tabId": tab }, "required": ["steps"] } },
         { "name": "screenshot", "description": "See what a tab looks like. Works for tabs in the background too, without showing them to the user.",
           "inputSchema": { "type": "object", "properties": { "tabId": tab } } }

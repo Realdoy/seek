@@ -37,6 +37,7 @@ mod store;
 mod suggest;
 mod tab;
 mod updater;
+mod upload;
 mod webview2;
 
 use tauri::{

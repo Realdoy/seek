@@ -846,6 +846,15 @@
         return opt(a.name, a.connected ? "Connected." : a.installed ? "Not connected yet." : "Not installed on this PC.", b);
       }));
     }
+    const folders = el("textarea", "text-in");
+    folders.rows = 3;
+    folders.style.minWidth = "320px";
+    folders.placeholder = "C:\\Users\\you\\Videos\\to-upload";
+    folders.value = (Seek.settings.uploadFolders || []).join("\n");
+    folders.addEventListener("change", () => {
+      const list = folders.value.split("\n").map((s) => s.trim().replace(/^"|"$/g, "")).filter(Boolean);
+      Seek.ui.set({ uploadFolders: list });
+    });
     const other = el("button", "btn", "Show setup");
     const otherBox = el("pre", "code-box");
     otherBox.hidden = true;
@@ -865,6 +874,7 @@
         opt("Agents work in their own space", "Off: pages an agent opens come to the front, in the space you're in.", toggle("agentsOwnSpace")),
         opt("Show the agent's cursor", "A small cursor in the agent's colour moves over the page to what it clicks or types in, so you can follow along when you watch.", toggle("agentCursor")),
       ),
+      group("Uploads", opt("Folders agents can upload from", "Agents can put files from these folders (and folders inside them) into a page's upload box, for example a video on YouTube Studio. Nothing else on your PC. One folder per line.", folders)),
       group("Connect an agent", rows, opt("Another agent", "Any app that takes MCP servers: copies the settings to paste in.", other), otherBox, note),
     );
     load();
