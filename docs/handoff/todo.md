@@ -1,6 +1,8 @@
 # To do
 
 ## Now
+- [ ] upload_file (status.md): release with the next version. Try TikTok Studio too. YouTube's dialog X didn't
+      close on an agent click (tooltip only): look at why. Owner: delete the private draft "test sync" in YouTube Studio if unwanted.
 - [ ] "Hide things for good" (released in 1.6.0): not yet tried in real Seek (needs real keys/clicks; the owner
       was at the PC during the 1.6.0 test). Try several hides in one round, Up/Down, Shift+click, undo, page menu
       list, Settings › Sites.

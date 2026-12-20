@@ -17,6 +17,25 @@ Owner: "make the onboarding better, and add the import from opera". welcome.js +
 - Not shown again automatically to people who saw the 1.0 tour (onboardingDone stays "1.0.0").
 - Checked in Chromium with a stub (screenshots looked right); not yet seen in real Seek.
 
+## upload_file (main 7901f4f, not released; installed on the owner's PC 2026-12-20)
+Owner asked for an MCP tool that puts local files on a page's <input type=file> without the file dialog.
+- `upload_file(tabId, ref|selector|text, path|paths[])` (upload.rs, control.rs, seek-mcp.rs): finds the file box
+  given, or inside/near it, or the page's file box that takes the file (accept=), also hidden ones and ones in
+  open or closed shadow roots (DevTools DOM tree with pierce), and sets the files with DOM.setFileInputFiles.
+- Only files inside Settings › AI agents › "Folders agents can upload from" (`uploadFolders`); `..` and links are
+  resolved first. The owner's Seek has `C:\Users\numah\Desktop\town-studio\episodes` (set in settings.json while
+  Seek was closed; backup: settings.before-upload-folders.json next to it).
+- Tested on the PC, release build, throwaway profile, tools/test-pages/upload.html: plain, multiple, hidden behind
+  a button (with and without selector), open shadow, closed shadow: all pass (change events with names).
+  Refused: file outside the folder, `..\` climbing out to C:\Windows\win.ini, two files into a single box.
+- YouTube Studio, owner's real Seek, agent's own space in the background: Create › Upload videos, upload_file with
+  no selector and episodes\_test\render\test_sync.mp4 (0.9 MB) -> YouTube showed the Details step ("test sync",
+  upload done). Nothing pressed after that; YouTube keeps it as a PRIVATE DRAFT "test sync" (left, not deleted).
+  The dialog's X (ytcp-icon-button "Schließen") only showed its tooltip on click; the tab was closed instead.
+- seek-mcp.exe in %APPDATA%\app.seek.browser was from 29 Nov: its 4 processes (under claude.exe) were stopped and
+  the new copy put in place (lists upload_file). Claude doesn't restart it by itself: Claude Code needs
+  /mcp -> seek -> Reconnect (or a new session), the Claude desktop app a quit and reopen.
+
 ## 1.6.0 released (2026-12-20)
 - Built from main e2641dc with release.ps1, published at https://github.com/Realdoy/seek/releases/tag/v1.6.0,
   installed on the owner's PC with install.ps1 (seek.exe reports 1.6.0 and starts; seek-mcp.exe in
