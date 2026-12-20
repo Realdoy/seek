@@ -1,6 +1,7 @@
-// The welcome tour: shown once to everyone on Seek 1.0 (new and existing
-// users; existing choices are simply pre-selected), and again from
-// Settings › About. Every step can be skipped; nothing is changed unless you pick it.
+// The welcome tour: shown once (new users, and anyone who never saw it;
+// existing choices are simply pre-selected), and again from Settings › About
+// or Ctrl+K › Welcome tour. Every step can be skipped; nothing is changed
+// unless you pick it.
 (function () {
   const { invoke } = window.__TAURI__.core;
   const { el, esc } = Seek;
@@ -26,6 +27,7 @@
     system: `<i class="mini half"><b></b><s></s></i>`,
     side: `<i class="mini lay side"><b></b><s></s></i>`,
     top: `<i class="mini lay top"><b></b><s></s></i>`,
+    island: `<i class="mini lay island"><b></b><s></s></i>`,
   };
   function sw(key, title, help) {
     const b = el("button", "switch" + (Seek.settings[key] ? " on" : ""));
@@ -35,50 +37,122 @@
     return r;
   }
 
+  // A small round badge for each browser: its colour and a letter, no logos.
+  const badge = {
+    Chrome: ["#1a73e8", "C"], Edge: ["#0c8fd6", "E"], Brave: ["#fb542b", "B"], Vivaldi: ["#ef3939", "V"],
+    Opera: ["#ff1b2d", "O"], "Opera GX": ["#fa1e4e", "GX"], "Opera Air": ["#7c5cff", "Air"], Firefox: ["#ff7139", "F"],
+  };
+  const badgeFor = (name) => {
+    const [c, t] = badge[name] || ["#6e6e73", (name || "?")[0]];
+    return `<i class="wl-badge" style="--c:${c}">${esc(t)}</i>`;
+  };
+  // "Chrome", "Chrome and Opera", "Chrome, Opera and Edge".
+  const joinNames = (a) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+
+  // Import is the step people care about most, so it comes right after hello.
+  // Every browser found on the PC is a card (Opera, Opera GX, Edge... not just
+  // Chrome); pick one or more and bring them over in one go.
+  async function importStep() {
+    const f = el("div", "wl-step", `<h2>Bring your things over</h2><p>Bookmarks, history and saved passwords come over from the browsers you used before. Opera's Speed Dial comes too. Nothing leaves your PC.</p>`);
+    const sources = await invoke("import_sources").catch(() => []);
+    const names = [...new Set(sources.map((s) => s.browser))];
+    if (!names.length) {
+      f.append(el("p", "wl-msg", "No other browser was found on this PC, so there's nothing to bring over. You can import later in Settings › Import."));
+      return f;
+    }
+    // Chrome if it's here, otherwise the first browser found. Keep what was
+    // picked when coming Back to this step.
+    const picked = importStep.picked || new Set([names.includes("Chrome") ? "Chrome" : names[0]]);
+    importStep.picked = picked;
+    const grid = el("div", "wl-browsers");
+    const go = el("button", "btn primary");
+    const label = () => {
+      const p = names.filter((n) => picked.has(n));
+      go.disabled = !p.length;
+      go.textContent = p.length ? `Import from ${joinNames(p)}` : "Pick a browser";
+    };
+    for (const n of names) {
+      const count = sources.filter((s) => s.browser === n).length;
+      const b = el("button", "wl-browser" + (picked.has(n) ? " on" : ""),
+        `${badgeFor(n)}<span><b>${esc(n)}</b><small>${count === 1 ? "1 profile" : `${count} profiles`}</small></span><i class="wl-tick"></i>`);
+      b.addEventListener("click", () => {
+        picked.has(n) ? picked.delete(n) : picked.add(n);
+        b.classList.toggle("on", picked.has(n));
+        label();
+      });
+      grid.append(b);
+    }
+    const msg = el("p", "wl-msg");
+    const pw = el("button", "btn", "Passwords from a file…");
+    label();
+    go.addEventListener("click", async () => {
+      const from = names.filter((n) => picked.has(n));
+      go.disabled = true; go.textContent = "Importing…";
+      try {
+        const ids = sources.filter((s) => picked.has(s.browser)).map((s) => s.id);
+        const r = await invoke("import_run", { ids });
+        let text = Seek.importSummary ? Seek.importSummary(r) : `Brought in ${r.bookmarks} bookmarks and ${r.history} history entries.`;
+        if (from.includes("Chrome")) { try { const n = await invoke("shortcuts_import_chrome"); text += n ? ` Added ${n} new-tab shortcuts.` : ""; } catch {} }
+        msg.textContent = text;
+        go.textContent = "Done";
+        f.classList.add("wl-done");
+      } catch (e) { msg.textContent = String(e); label(); }
+    });
+    pw.addEventListener("click", () => Seek.openPanel("settings", "passwords"));
+    const row = el("div", "wl-actions");
+    row.append(go, pw);
+    f.append(grid, row, msg);
+    return f;
+  }
+
+  const colours = ["#5b6cff", "#0091ff", "#12a594", "#30a46c", "#f76b15", "#e5484d", "#d6409f", "#8e4ec6", "#6e6e73"];
+
   const steps = [
     () => {
       const f = el("div", "wl-step wl-hello");
-      f.innerHTML = `<img src="logo.png" alt="" class="wl-logo"><h1>Welcome to Seek 1.0</h1>
-        <p>A small, quiet browser for Windows. Let's set it up the way you like. It takes about a minute, and you can skip any step.</p>`;
+      f.innerHTML = `<img src="logo.png" alt="" class="wl-logo"><h1>Welcome to Seek</h1>
+        <p>A small, quiet browser for Windows that stays light on memory. Let's make it yours. It takes about a minute, and you can skip any step.</p>
+        <div class="wl-pills"><span>Your bookmarks and passwords</span><span>Ad blocking built in</span><span>Claude and AI agents</span></div>`;
       return f;
     },
+    importStep,
     () => {
-      const f = el("div", "wl-step", `<h2>How should Seek look?</h2><p>You can change this any time in Settings › Look.</p>`);
+      const f = el("div", "wl-step", `<h2>How should Seek look?</h2><p>Pick a theme and a colour. Each space can have its own colour later.</p>`);
       f.append(card([["light", "Light", art.light], ["dark", "Dark", art.dark], ["system", "Like Windows", art.system]], "theme"));
+      const space = Seek.currentSpace && Seek.currentSpace();
+      if (space) {
+        const row = el("div", "swatches wl-swatches");
+        for (const c of colours) {
+          const b = el("button", "swatch" + (space.color === c ? " on" : ""));
+          b.style.setProperty("--c", c);
+          b.title = "Colour";
+          b.addEventListener("click", () => {
+            invoke("edit_space", { id: space.id, color: c });
+            row.querySelectorAll(".swatch").forEach((x) => x.classList.toggle("on", x === b));
+          });
+          row.append(b);
+        }
+        f.append(row);
+      }
       return f;
     },
     () => {
-      const f = el("div", "wl-step", `<h2>Where do your tabs go?</h2><p>Down the side gives pages the most room. Ctrl+Shift+S switches.</p>`);
-      f.append(card([["side", "Down the side", art.side], ["top", "Across the top", art.top]], "layout"));
+      const f = el("div", "wl-step", `<h2>Where do your tabs go?</h2><p>Down the side gives pages the most room. Island floats a small dock over the page. Ctrl+Shift+S switches any time.</p>`);
+      f.append(card([["side", "Down the side", art.side], ["top", "Across the top", art.top], ["island", "Island", art.island]], "layout"));
       return f;
     },
-    async () => {
-      const f = el("div", "wl-step", `<h2>Bring your things over</h2><p>Bookmarks, history, saved passwords and shortcuts come over in one click from Chrome, Opera, Edge, Brave or Vivaldi; nothing leaves your PC.</p>`);
-      const msg = el("p", "wl-msg");
-      const found = await invoke("import_sources").catch(() => []);
-      // Chrome if it's here, otherwise the first browser found (Opera, Edge...).
-      const from = found.some((s) => s.browser === "Chrome") ? "Chrome" : found.find((s) => s.browser !== "Firefox")?.browser || found[0]?.browser || "Chrome";
-      const go = el("button", "btn primary", `Import from ${from}`);
-      const pw = el("button", "btn", "Passwords…");
-      go.addEventListener("click", async () => {
-        go.disabled = true; go.textContent = "Importing…";
-        try {
-          const sources = await invoke("import_sources");
-          const ids = sources.filter((s) => s.browser === from).map((s) => s.id);
-          let text = "";
-          if (ids.length) {
-            const r = await invoke("import_run", { ids });
-            text = Seek.importSummary ? Seek.importSummary(r) : `Brought in ${r.bookmarks} bookmarks and ${r.history} history entries.`;
-          } else text = `${from} isn't on this PC.`;
-          if (from === "Chrome") { try { const n = await invoke("shortcuts_import_chrome"); text += n ? ` Added ${n} shortcuts.` : ""; } catch {} }
-          msg.textContent = text;
-          go.textContent = "Done";
-        } catch (e) { msg.textContent = String(e); go.disabled = false; go.textContent = `Import from ${from}`; }
-      });
-      pw.addEventListener("click", () => Seek.openPanel("settings", "passwords"));
-      const row = el("div", "wl-actions");
-      row.append(go, pw);
-      f.append(row, msg);
+    () => {
+      const f = el("div", "wl-step", `<h2>Which search do you like?</h2><p>What you type in the address bar searches here. Results come in your language and region.</p>`);
+      const row = el("div", "wl-chips");
+      for (const [v, t] of [["google", "Google"], ["duckduckgo", "DuckDuckGo"], ["bing", "Bing"], ["brave", "Brave Search"], ["ecosia", "Ecosia"], ["startpage", "Startpage"]]) {
+        const b = el("button", "wl-chip" + (Seek.settings.searchEngine === v ? " on" : ""), esc(t));
+        b.addEventListener("click", async () => {
+          await Seek.ui.set({ searchEngine: v });
+          row.querySelectorAll(".wl-chip").forEach((x) => x.classList.toggle("on", x === b));
+        });
+        row.append(b);
+      }
+      f.append(row);
       return f;
     },
     async () => {
@@ -104,8 +178,10 @@
     },
     () => {
       const f = el("div", "wl-step wl-hello");
+      const keys = [["Ctrl+T", "New tab"], ["Ctrl+K", "Switch tabs"], ["Ctrl+J", "Ask Claude"], ["Ctrl+,", "Settings"]];
       f.innerHTML = `<img src="logo.png" alt="" class="wl-logo small"><h1>You're all set</h1>
-        <p>Ctrl+T opens a new tab, Ctrl+K switches tabs, Ctrl+J asks Claude, and Ctrl+, opens Settings.</p>`;
+        <p>A few keys worth knowing. This tour is in Settings › About if you want it again.</p>
+        <div class="wl-keys">${keys.map(([k, t]) => `<span><kbd>${esc(k)}</kbd>${esc(t)}</span>`).join("")}</div>`;
       return f;
     },
   ];
@@ -130,7 +206,10 @@
     document.body.append(box);
     let i = 0;
     async function show() {
-      body.replaceChildren(await steps[i]());
+      const n = i;
+      const step = await steps[n]();
+      if (n !== i) return; // moved on while this step was loading
+      body.replaceChildren(step);
       dots.replaceChildren(...steps.map((_, n) => el("i", n === i ? "on" : "")));
       back.style.visibility = i ? "" : "hidden";
       next.textContent = i === 0 ? "Let's go" : i === steps.length - 1 ? "Start browsing" : "Next";
@@ -143,9 +222,17 @@
     }
     next.addEventListener("click", () => { if (i < steps.length - 1) { i++; show(); } else finish(); });
     back.addEventListener("click", () => { if (i) { i--; show(); } });
+    dots.addEventListener("click", (e) => { const n = [...dots.children].indexOf(e.target); if (n >= 0 && n !== i) { i = n; show(); } });
     skip.addEventListener("click", finish);
-    box.addEventListener("keydown", (e) => { if (e.key === "Escape") finish(); });
-    show();
+    // Esc closes, the arrow keys step through (not while typing).
+    box.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") finish();
+      else if (e.target.matches("input, textarea")) return;
+      else if (e.key === "ArrowRight") next.click();
+      else if (e.key === "ArrowLeft") back.click();
+    });
+    panel.tabIndex = -1;
+    show().then(() => panel.focus());
   };
 
   window.__TAURI__.webview.getCurrentWebview().listen("welcome", () => Seek.welcome());

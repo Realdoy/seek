@@ -9,7 +9,8 @@
 - [x] Search region (1.6.0): tested on the PC, "apple" -> google.com/search?...&hl=de&gl=lu, German results with
       "Apple (Luxembourg)"; apple.com offers the Luxembourg store. Settings › Browsing › Region is there.
 - [x] Agent cursor (1.6.0): tested on the PC via the control API: orange "Claude Code · typing" cursor + card.
-- [ ] Welcome tour still says "Welcome to Seek 1.0": make it use the real version (or no number).
+- [ ] New welcome tour (main, not released): open it in real Seek (Ctrl+K › Welcome tour), import from Opera there,
+      then release. Fixed: it no longer says "Seek 1.0".
 - [ ] Saved passwords fix (status.md, top): tested on the real PC in a throwaway profile (simple form, frame,
       popup, two-step, Save card); release with the next version. One unexplained crash of the test copy after
       closing a popup (not reproduced in 3 tries; popup timer now stops when the popup closes).

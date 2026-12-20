@@ -1,7 +1,21 @@
 # Status
 
-_Last updated: 2026-12-20 (1.6.0 released and installed: search region, agent cursor, Opera import, hide things for good; website updated)_
+_Last updated: 2026-12-20 (welcome tour redone, on main, not released; 1.6.0 released and installed)_
 
+
+## Welcome tour redone (main, not released; 2026-12-20)
+Owner: "make the onboarding better, and add the import from opera". welcome.js + theme.css only:
+- "Welcome to Seek" (no version number), three small pills under the text.
+- Import is now step 2 (right after hello). Every browser found on the PC is a card (badge with its
+  colour + letter, no logos; profile count; tick). Pick one or more, one "Import from Chrome and Opera" button
+  imports all their profiles. Chrome pre-picked if present, else the first found. Picks survive Back.
+  Nothing found -> says so and points to Settings › Import. Chrome's new-tab shortcuts still come with Chrome.
+- Look step: theme + colour swatches (colour of the current space). Tabs step: Side / Top / Island.
+- New step: search engine chips (Google, DuckDuckGo, Bing, Brave, Ecosia, Startpage).
+- Last step shows 4 shortcuts as keys and says the tour is in Settings › About (also Ctrl+K › Welcome tour).
+- Arrow keys step through, dots are clickable, Esc closes (the panel now takes focus, so Esc really works).
+- Not shown again automatically to people who saw the 1.0 tour (onboardingDone stays "1.0.0").
+- Checked in Chromium with a stub (screenshots looked right); not yet seen in real Seek.
 
 ## 1.6.0 released (2026-12-20)
 - Built from main e2641dc with release.ps1, published at https://github.com/Realdoy/seek/releases/tag/v1.6.0,
