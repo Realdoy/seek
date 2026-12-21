@@ -68,7 +68,7 @@ function icon(name, size = 16, stroke = 1.75) {
 
 // Seek's own arrow (the logo), filled. turn: degrees; 135 points it down,
 // which is how downloads wear it.
-const SEEK_ARROW = "M21.6 2.4Q13 5.6 3.4 10.3Q1.7 11.3 3.5 11.9Q8.4 12 10.9 13.1Q12 15.6 12.3 20.5Q12.8 22.2 13.6 20.6Q16.6 10.8 21.6 2.4Z";
+const SEEK_ARROW = "M2 10.93 22 2.56 14.22 21.44 12.09 15.03 5.08 19.65 12.43 11.96 14.05 16.83 14.56 9.39Z";
 function seekArrow(size = 16, turn = 0) {
   return `<svg class="icon seek-arrow" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" transform="rotate(${turn} 12 12)" d="${SEEK_ARROW}"/></svg>`;
 }

@@ -5,7 +5,7 @@ import math, random, os
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "site", "art")
 W, H = 1200, 900
-ARROW = "M-56 22 L-48 6 C-41 -8 -31 -14 -24 -17 L46 -45 C51 -47 54 -43 52 -39 L19 56 C18 58 16 58 15 56 L0 18 C-3 10 -8 7 -16 10 Z"
+ARROW = "M-55 -6 55 -52 12 52 0 17 -38 42 2 0 11 27 14 -14 Z"
 
 def grain(op=.15):
     return f'''<filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3" stitchTiles="stitch"/>

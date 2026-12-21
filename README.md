@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/brand/horizontal-white.svg">
+    <img src="assets/logo/brand/horizontal-black.svg" alt="Seek" height="64">
+  </picture>
+</p>
+<p align="center"><b>Browse your way.</b></p>
+
 # Seek Browser
 
 **Website and download: [realdoy.github.io/seek](https://realdoy.github.io/seek/)** ·

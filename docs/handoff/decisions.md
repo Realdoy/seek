@@ -86,10 +86,16 @@
 - **Spaces share cookies** (Tauri doesn't expose per-space WebView2 profiles). Private
   tabs use incognito.
 - Repo: github.com/Realdoy/seek, push straight to `main`, commits authored as Realdoy.
-- **App icon / logo**: the owner's own logo (2026-11-30): white arrow on a near-black rounded square. Original in `assets/logo/seek-logo-original.png`, cleaned 1024 px icon in `assets/logo/seek-icon-1024.png`; app icons in `src-tauri/icons` are made from it (replaced the earlier "Column" icon).
-  The first PNG/ICO render (1e1cb57) came out almost empty; re-rendered on the owner's PC with
-  headless Chrome (512 px PNG) and downscaled; icon.ico holds PNG frames 16–256. Changing only
-  icon files doesn't make cargo rebuild seek.exe: touch build.rs, then run install.ps1.
+- **App icon / logo** (rebrand 2026-12-21): the owner's new brand kit, a paper-plane arrow, a custom "Seek"
+  wordmark, tagline "Browse your way." with a mint dot (#1fe0a0 on light; art uses ~#23f9b0). Source SVGs
+  (arrow, wordmark, horizontal and stacked lockups, black and white) and the brand picture are in
+  `assets/logo/brand/`. The app icon stays a white arrow on a near-black rounded tile.
+  **All icons come from `node tools/make_icons.js`** (Playwright/Chromium render): assets/logo/seek-icon-1024.png
+  + .svg, src-tauri/icons (png + ico with PNG frames 16-256; small sizes get a fuller tile and bigger arrow),
+  ui/logo.png, site/logo.png, site/favicon.png. In-app the arrow is `SEEK_ARROW` in ui/icons.js (same shape
+  in a 24 box; downloads marks, eggs and fly-away animation use it). Site art arrows come from
+  tools/make_art.py's ARROW. Previous logo: assets/logo/seek-logo-original.png (2026-11-30).
+  Changing only icon files doesn't make cargo rebuild seek.exe: touch build.rs, then run install.ps1.
 - **Website**: static site in `site/`, GitHub Pages via Actions (repo is public, so free). No framework,
   no build step. Benchmarks only ever come from bench/results.json (schema: measured, machine, notes,
   browsers[{name, version, installer_mb, disk_mb, ram_idle_mb, ram_5tabs_mb, startup_ms, ...}];

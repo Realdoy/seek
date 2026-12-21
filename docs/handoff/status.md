@@ -1,6 +1,18 @@
 # Status
 
-_Last updated: 2026-12-21 (Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-21 (Rebrand on a branch, waiting on the owner; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+
+## Rebrand: new logo, "Browse your way." (branch claude/project-thread-s8jxx8, 2026-12-21, not released)
+- Owner sent a brand kit (paper-plane arrow, own "Seek" wordmark, "Seek | Browse your way." with a mint dot).
+  SVGs kept in assets/logo/brand/. All icons re-made with `node tools/make_icons.js`: exe/installer icon
+  (icon.ico, icon.png), the Claude plugin icon (pack-mcpb copies icon.png), ui/logo.png (column logo, welcome,
+  About, Now playing mark), site logo/favicon/home-screen icon.
+- In-app arrow (`SEEK_ARROW`, ui/icons.js) is the new shape, so the downloads button, card, window, the fly-away
+  and lean animations and the arrow easter eggs all use it. Site art arrows re-made (tools/make_art.py).
+- Website: nav and footer show the brand lockup (SVG, inline); hero gets "Seek | Browse your way." above the
+  headline; new og.jpg share picture. README opens with the lockup (dark/light).
+- Checked only by renders in the cloud (Chromium). Not built or run on the PC yet. The site screenshots
+  (site/shots/*.webp) still show the old logo in the column; retake them after the release.
 
 ## Seek from the command line + agent skill (main, not released; 2026-12-21)
 - `seek-mcp.exe tools` / `seek-mcp.exe call <tool> [json] [--as <agent>] [--out file.jpg]`: the same tools as the MCP
@@ -27,7 +39,6 @@ changed ones, as text like "Ctrl+Shift+T") and are turned once into one number t
 - Checked: cargo check for Windows; keys.rs logic in a small Linux test crate (defaults round-trip, no
   clashes, move/take/reset/numbers); Settings page + recording in Chromium with a stubbed Tauri. NOT yet in
   real Seek on the PC.
-
 
 ## Now playing redo (main, 2026-12-21, not released)
 Owner asked: better music player, "make an app on spotify.com to get a key?", other providers, transitions.
@@ -276,7 +287,6 @@ welcome.js + theme.css only, no Rust change:
   each app's own "restart it" message. "Another AI app…" copies the MCP JSON (agent_manual) to the clipboard.
 - Checked in Chromium with a stub (pictures in the project files, ai-onboarding-2026-12-21); not yet in real Seek.
 
-
 ## Welcome tour redone (main, not released; 2026-12-20)
 Owner: "make the onboarding better, and add the import from opera". welcome.js + theme.css only:
 - "Welcome to Seek" (no version number), three small pills under the text.
@@ -323,7 +333,6 @@ Owner asked for an MCP tool that puts local files on a page's <input type=file> 
     so no screen takeover). Opera and Opera GX are installed on the PC: test the import next.
 - Website: "New" pill now Seek 1.6; four new items at the top of the full list; Opera in the import panel.
 
-
 ## Hide things for good, reworked (main, not released; 2026-12-19)
 Owner (Luxembourgish): "Mach eppes dobai fir sachen emmer auszeblenden" (add something to always hide things).
 Seek already had a one-click hider (Ctrl+Shift+H); it is now a proper tool:
@@ -341,7 +350,6 @@ Seek already had a one-click hider (Ctrl+Shift+H); it is now a proper tool:
 - Checked: picker.js in Chromium with a fake chrome.webview (hide, bigger, all-like-this, undo, second Ctrl+Shift+H
   ends the round, messages as expected, no errors); sites unit test; cargo check for Windows. Not yet run in Seek
   on the real PC.
-
 
 ## Opera import (on main, not released or tested on the PC yet, 2026-12-19)
 Owner asked for importing from Opera. Import already listed "Opera" but only found the old layout. Now
