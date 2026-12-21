@@ -181,6 +181,8 @@
         ...rank(marks.filter((m) => !openUrls.has(m.url)), (m) => m.title + " " + m.url).slice(0, 6).map((m) => ({ kind: "bookmark", title: m.title || m.url, url: m.url, section: "Bookmarks" })),
         ...rank(hist.filter((h) => !openUrls.has(h.url)), (h) => h.title + " " + h.url).slice(0, 8).map((h) => ({ kind: "history", title: h.title || h.url, url: h.url, section: "History" })),
       ];
+      const egg = Seek.eggFor && q && Seek.eggFor(q);
+      if (egg) items.unshift({ ...egg, kind: "action", title: egg.t, section: "" });
       sel = Math.min(sel, Math.max(0, items.length - 1));
       return render();
     }
@@ -215,6 +217,9 @@
       : null;
     items = direct ? [ask, first, ...sugg.filter((s) => s.kind === "tab"), ...actions, ...sugg.filter((s) => s.kind !== "tab")]
       : [first, ...(ask ? [ask] : []), ...sugg.filter((s) => s.kind === "tab"), ...actions, ...sugg.filter((s) => s.kind !== "tab")];
+    // A hidden phrase (eggs.js): above the search, or right under it.
+    const egg = Seek.eggFor && Seek.eggFor(q);
+    if (egg) items.splice(egg.first ? 0 : 1, 0, { ...egg, kind: "action", title: egg.t, section: "" });
     sel = 0;
     render();
   }

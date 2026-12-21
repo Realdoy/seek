@@ -3,6 +3,17 @@
 _Last updated: 2026-12-21 (Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
 
+## Easter eggs (main, 2026-12-21, not released)
+Owner: "add easter eggs!". All in `ui/eggs.js` (UI only, nothing runs until triggered; the hidden list is at the
+top of that file). Ctrl+K phrases (palette.js asks `Seek.eggFor(q)`, shown above or under the search so real
+searches still work): "do a barrel roll" (whole window spins), "hide and seek" (a tiny Seek arrow hides in the
+column/top bar for 60 s; click it), "moien" (Luxembourg-coloured arrow confetti), "party", "credits" (Realdoy +
+BitBoxBusiness), "let it snow" (switch). Konami code anywhere in Seek's UI; 7 clicks on the About logo. Snow on the
+new tab screen 1-26 Dec (30 fps, only while that screen shows, off on battery / reduced motion); 1 Jan cheer once.
+"Easter egg n of 7" counter in localStorage `seek-eggs`. Effects over a page use `cover` (the page's picture) for
+their length. `toast(text, ms)` now takes a duration. Checked: node --check, and every egg in a mock page in a
+browser (confetti, hide and seek find, Konami, logo, counter, snow). NOT yet run in real Seek on the PC.
+
 ## Menus over the page no longer turn it gray (main, 2026-12-21)
 Owner: clicking the Translate globe made "the whole page turn gray". Cause: any menu/card that reaches over
 the page calls `cover`, which hid the native page (it can't draw under the UI), leaving the empty stage.

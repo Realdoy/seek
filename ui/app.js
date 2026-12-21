@@ -74,12 +74,12 @@ function splitPair() {
 }
 
 let toastTimer;
-function toast(text) {
+function toast(text, ms = 1800) {
   const t = $("#toast");
   t.textContent = text;
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), 1800);
+  toastTimer = setTimeout(() => (t.hidden = true), ms);
 }
 Seek.toast = toast;
 
