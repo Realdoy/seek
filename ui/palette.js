@@ -55,7 +55,7 @@
 
   // Every setting can be reached from here: switches flip at once, the rest
   // open their page in Settings. (Keep in step with panels.js.)
-  const SETTING_PAGES = [["look", "Look"], ["layout", "Layout"], ["tabs", "Tabs and memory"], ["browsing", "Browsing"], ["newtab", "New tab and shortcuts"],
+  const SETTING_PAGES = [["look", "Look"], ["profiles", "Profiles"], ["layout", "Layout"], ["tabs", "Tabs and memory"], ["browsing", "Browsing"], ["newtab", "New tab and shortcuts"],
     ["passwords", "Passwords"], ["cards", "Payment cards"], ["claude", "Claude"], ["agents", "AI agents"], ["music", "Music"], ["extensions", "Extensions"], ["downloads", "Downloads"],
     ["privacy", "Privacy and blocking"], ["sites", "Sites"], ["import", "Import"], ["sync", "Sync between PCs"], ["keys", "Shortcuts"], ["about", "About Seek"]];
   const SETTINGS = [
@@ -164,7 +164,7 @@
     const q = query.trim();
     const tabsById = new Map(Seek.state.tabs.map((t) => [t.id, t]));
     const hasTab = !!Seek.activeTab();
-    const actions = (q ? [...ACTIONS, ...routineActions, ...settingActions()].map((a) => [fuzzy(q, a.t), a]).filter(([s]) => s >= 500 || (q.length >= 4 && s >= q.length * 14)).sort((x, y) => y[0] - x[0]).map(([, a]) => a) : [])
+    const actions = (q ? [...ACTIONS, ...(Seek.profileActions ? Seek.profileActions() : []), ...routineActions, ...settingActions()].map((a) => [fuzzy(q, a.t), a]).filter(([s]) => s >= 500 || (q.length >= 4 && s >= q.length * 14)).sort((x, y) => y[0] - x[0]).map(([, a]) => a) : [])
       .filter((a) => hasTab || !a.tab)
       .slice(0, 6)
       .map((a) => ({ ...a, kind: "action", title: a.t, section: "Actions" }));

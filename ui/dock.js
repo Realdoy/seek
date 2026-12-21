@@ -10,6 +10,8 @@
   const part = new URLSearchParams(location.search).get("part") || "dock";
   let state = { tabs: [], spaces: [], active: null, activeSpace: 0 };
   let settings = {};
+  let profile = null; // shown only once there's more than one
+  const setProfile = (v) => { profile = v.list.length > 1 ? v.list.find((p) => p.id === v.current) : null; };
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
@@ -95,6 +97,11 @@
       items.push(sp);
     }
     items.push(btn("ib", icon("settings", 16), "Settings (Ctrl+,)", () => invoke("shortcut", { name: "settings" })));
+    if (profile) {
+      const face = btn("face-btn", `<span class="face">${profile.icon ? `<span class="emoji">${esc(profile.icon)}</span>` : esc([...profile.name][0].toUpperCase())}</span>`, `Profile: ${profile.name}`, () => invoke("shortcut", { name: "profiles" }));
+      face.firstChild.style.setProperty("--c", profile.color);
+      items.push(face);
+    }
     dock.className = "dock";
     dock.replaceChildren(...items);
     const on = strip.querySelector(".on");
@@ -104,6 +111,8 @@
   const draw = () => (part === "controls" ? drawControls() : drawDock());
   listen("tabs", (e) => { state = e.payload; draw(); });
   listen("settings", (e) => { settings = e.payload; applyLook(); draw(); });
+  listen("profiles", (e) => { setProfile(e.payload); draw(); });
+  if (part === "dock") invoke("profiles").then((v) => { setProfile(v); draw(); }).catch(() => {});
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyLook(); });
   Promise.all([invoke("snapshot"), invoke("get_settings")]).then(([s, st]) => { state = s; settings = st; applyLook(); draw(); });
   // Wheel over the tab icons scrolls them sideways.

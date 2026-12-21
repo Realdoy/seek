@@ -706,7 +706,8 @@ function openMenu(items, x, y) {
   for (const it of items) {
     if (it === "-") { m.append(el("hr")); continue; }
     if (it.custom) { m.append(it.custom); continue; }
-    const b = el("button", it.danger ? "danger" : "", `${icon(it.icon || "arrowright", 15)}<span>${esc(it.label)}</span>${it.key ? `<span class="k">${esc(it.key)}</span>` : ""}`);
+    const b = el("button", it.danger ? "danger" : it.on ? "on" : "", `${icon(it.icon || "arrowright", 15)}<span>${esc(it.label)}</span>${it.key ? `<span class="k">${esc(it.key)}</span>` : ""}`);
+    if (it.face) b.firstChild.replaceWith(it.face); // a profile's picture instead of an icon
     b.addEventListener("click", () => { closeMenu(); it.run(); });
     m.append(b);
   }
@@ -977,6 +978,7 @@ document.addEventListener("keydown", (e) => {
 function tick() {
   const d = new Date();
   $("#clock").textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  $("#clock").dataset.at = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; // a few times wear something (theme.css)
 }
 setInterval(() => { if (!document.hidden && $("#empty").style.display !== "none") tick(); }, 15000);
 

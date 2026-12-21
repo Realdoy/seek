@@ -590,6 +590,41 @@ pub async fn shortcut(app: AppHandle, name: String) {
     browser::shortcut(&app, key);
 }
 
+// ---- profiles (profiles.rs)
+
+#[tauri::command]
+pub async fn profiles() -> crate::profiles::View {
+    crate::profiles::view()
+}
+
+#[tauri::command]
+pub async fn profile_open(id: String) -> Res<()> {
+    crate::profiles::open(&id)
+}
+
+/// Makes a profile and opens it.
+#[tauri::command]
+pub async fn profile_add(app: AppHandle, name: String, color: String, icon: String) -> Res<()> {
+    let p = crate::profiles::add(&name, &color, &icon)?;
+    browser::emit_all(&app, "profiles", crate::profiles::view());
+    crate::profiles::open(&p.id)
+}
+
+#[tauri::command]
+pub async fn profile_edit(app: AppHandle, id: String, name: Option<String>, color: Option<String>, icon: Option<String>) -> Res<()> {
+    crate::profiles::edit(&id, name, color, icon)?;
+    browser::emit_all(&app, "profiles", crate::profiles::view());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn profile_delete(app: AppHandle, id: String) -> Res<()> {
+    // Its WebView2 folder can be hundreds of MB: off the async threads.
+    tauri::async_runtime::spawn_blocking(move || crate::profiles::delete(&id)).await.map_err(|e| e.to_string())??;
+    browser::emit_all(&app, "profiles", crate::profiles::view());
+    Ok(())
+}
+
 // ---- keyboard shortcuts you can change (keys.rs)
 
 #[tauri::command]

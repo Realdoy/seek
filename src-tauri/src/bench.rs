@@ -21,9 +21,9 @@ pub fn mark(step: &str) {
     }
 }
 
-/// The WebView2 profile folder every webview must share.
+/// The WebView2 folder every webview must share (None: Tauri's usual one).
 pub fn webview_dir() -> Option<std::path::PathBuf> {
-    data_dir().map(|d| d.join("EBWebView"))
+    data_dir().map(|d| d.join("EBWebView")).or_else(crate::profiles::webview_dir)
 }
 
 pub fn start<R: Runtime>(app: AppHandle<R>) {

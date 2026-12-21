@@ -167,6 +167,7 @@
   // ------------------------------------------------------------ settings sections
   const SECTIONS = {
     look: { t: "Look", i: "palette" },
+    profiles: { t: "Profiles", i: "user" },
     layout: { t: "Layout", i: "layout" },
     tabs: { t: "Tabs and memory", i: "tab" },
     browsing: { t: "Browsing", i: "globe" },
@@ -306,6 +307,7 @@
         ),
       );
     },
+    profiles: (body, arg) => Seek.pages.profiles(body, arg),
     newtab: (body) => Seek.pages.newtab(body),
     passwords: (body, arg) => Seek.pages.passwords(body, arg),
     cards: (body) => Seek.pages.cards(body),
@@ -645,10 +647,11 @@
   // Dark pages), across every section.
   const KEYWORDS = {
     look: "appearance theme dark light colour color accent glass mica acrylic font corners rounded square density compact new tab background wallpaper picture",
+    profiles: "profile profiles person people account user users work school switch guest",
     layout: "column sidebar side top tabs island dock fold width right toolbar bar address arc page",
     tabs: "sleep memory ram freeze suspend battery close old tabs new tab position preview hover double click switch links background restore session",
     browsing: "default browser search engine region country language luxembourg google duckduckgo bing https zoom dark pages history clear",
-    newtab: "new tab shortcuts tiles speed dial",
+    newtab: "new tab shortcuts tiles speed dial snow christmas fun easter eggs",
     passwords: "password passwords login logins sign in save fill autofill import csv",
     cards: "card cards credit payment pay autofill",
     claude: "claude ai assistant control plugin mcp",

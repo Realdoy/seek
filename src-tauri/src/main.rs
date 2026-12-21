@@ -21,6 +21,7 @@ mod music;
 mod spotify;
 mod permissions;
 mod preview;
+mod profiles;
 mod readlist;
 mod routines;
 mod region;
@@ -97,6 +98,13 @@ fn main() {
         defaultbrowser::unregister();
         std::process::exit(0);
     }
+    let args: Vec<String> = std::env::args().collect();
+    // Which profile this Seek is decides every folder it uses.
+    profiles::init(&args);
+    let mut context = tauri::generate_context!();
+    if let Some(name) = profiles::instance_name() {
+        context.config_mut().identifier = name; // single-instance: one Seek per profile
+    }
     let benching = bench::data_dir().is_some();
     if !benching {
         std::thread::spawn(defaultbrowser::repair);
@@ -153,6 +161,11 @@ fn main() {
             commands::add_space,
             commands::edit_space,
             commands::delete_space,
+            commands::profiles,
+            commands::profile_open,
+            commands::profile_add,
+            commands::profile_edit,
+            commands::profile_delete,
             commands::move_to_space,
             commands::bookmarks,
             commands::toggle_bookmark,
@@ -273,7 +286,7 @@ fn main() {
             // "the tab in front" means that window's. Not for things that
             // happen without you acting there (hover, reads).
             move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
-                const PASSIVE: &[&str] = &["peek", "snapshot", "page_area", "get_settings", "tab_preview", "tab_memory", "sync_status", "power_saving", "picture_front", "downloads_list", "update_status"];
+                const PASSIVE: &[&str] = &["peek", "snapshot", "page_area", "get_settings", "tab_preview", "tab_memory", "sync_status", "power_saving", "picture_front", "downloads_list", "update_status", "profiles"];
                 if !PASSIVE.contains(&invoke.message.command()) {
                     let wv = invoke.message.webview();
                     browser::focus_window(wv.app_handle(), wv.window().label());
@@ -281,12 +294,13 @@ fn main() {
                 handler(invoke)
             }
         })
-        .setup(|app| {
+        .setup(move |app| {
             bench::mark("setup start");
-            store::init(match bench::data_dir() {
+            store::init(match bench::data_dir().or_else(profiles::data_dir) {
                 Some(d) => d,
                 None => app.path().app_data_dir()?,
             });
+            profiles::started();
             shield::start();
             let s = settings::get();
             bench::mark("settings read");
@@ -331,7 +345,10 @@ fn main() {
             let handle = app.handle().clone();
             window.on_window_event(move |event| match event {
                 WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => browser::layout_window(&handle, "main"),
-                WindowEvent::Focused(true) => browser::focus_window(&handle, "main"),
+                WindowEvent::Focused(true) => {
+                    profiles::used();
+                    browser::focus_window(&handle, "main");
+                }
                 WindowEvent::CloseRequested { .. } => {
                     browser::save_now(&handle);
                     control::shutdown();
@@ -356,7 +373,7 @@ fn main() {
             // were on gets a webview.
             let restored = session::load();
             let handle = app.handle().clone();
-            let link = link_in(&std::env::args().collect::<Vec<_>>());
+            let link = link_in(&args);
             tauri::async_runtime::spawn(async move {
                 browser::restore(&handle, restored);
                 if let Some(url) = link {
@@ -375,6 +392,6 @@ fn main() {
             bench::start(app.handle().clone());
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Seek could not start");
 }

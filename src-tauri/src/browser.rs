@@ -511,10 +511,12 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, saved: Session) {
     let active = with(app, |b| {
         b.spaces = saved.spaces;
         if b.spaces.is_empty() {
+            // A new profile's first space wears the profile's name and colour.
+            let (name, color) = crate::profiles::extra().map_or(("Personal".into(), SPACE_COLORS[0].into()), |p| (p.name, p.color));
             b.spaces.push(Space {
                 id: 1,
-                name: "Personal".into(),
-                color: SPACE_COLORS[0].into(),
+                name,
+                color,
                 icon: String::new(),
                 active: None,
                 split: None,
@@ -1328,7 +1330,10 @@ pub fn new_window<R: Runtime>(app: &AppHandle<R>, at: Option<(f64, f64)>, space:
     let l2 = label.clone();
     window.on_window_event(move |e| match e {
         tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. } => layout_window(&app2, &l2),
-        tauri::WindowEvent::Focused(true) => focus_window(&app2, &l2),
+        tauri::WindowEvent::Focused(true) => {
+            crate::profiles::used();
+            focus_window(&app2, &l2);
+        }
         tauri::WindowEvent::CloseRequested { api, .. } => {
             // Its tabs close first (Ctrl+Shift+T brings them back), then the window.
             api.prevent_close();
@@ -1987,6 +1992,7 @@ pub enum Shortcut {
     Field,
     Switcher,
     AskSelection,
+    Profiles,
     NextTab,
     PreviousTab,
     TabAt(usize),
@@ -2118,6 +2124,7 @@ pub fn shortcut<R: Runtime>(app: &AppHandle<R>, key: Shortcut) {
         NewPrivateTab => ui_open(app, "palette", serde_json::json!({ "mode": "private" })),
         Field => ui_open(app, "palette", serde_json::json!({ "mode": "edit" })),
         AskSelection => emit_here(app, "ask-selection", ()),
+        Profiles => ui_open(app, "profile-menu", serde_json::json!({})),
         Switcher => ui_open(app, "palette", serde_json::json!({ "mode": "tabs" })),
         History => ui_open(app, "panel", serde_json::json!({ "panel": "history" })),
         Settings => ui_open(app, "panel", serde_json::json!({ "panel": "settings" })),
