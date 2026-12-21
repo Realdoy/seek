@@ -74,12 +74,12 @@ function splitPair() {
 }
 
 let toastTimer;
-function toast(text) {
+function toast(text, ms = 1800) {
   const t = $("#toast");
   t.textContent = text;
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), 1800);
+  toastTimer = setTimeout(() => (t.hidden = true), ms);
 }
 Seek.toast = toast;
 
@@ -95,6 +95,8 @@ function applyLook() {
   root.classList.toggle("mono", s.font === "mono");
   root.classList.toggle("top-layout", s.layout === "top");
   root.classList.toggle("island-layout", s.layout === "island");
+  for (const l of ["sidetop", "pagebar", "arc"]) root.classList.toggle(l + "-layout", s.layout === l);
+  placeBar();
   root.classList.toggle("folded", !!s.folded && s.layout !== "top");
   root.classList.toggle("right", !!s.columnRight);
   root.classList.toggle("no-inset", !s.pageInset);
@@ -117,7 +119,19 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyLook)
 function placeStage([x, y, w, h]) {
   Seek.area = [x, y, w, h];
   Object.assign($("#stage").style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px", right: "auto", bottom: "auto" });
+  placeBar();
   drawSplitHandle();
+  // Settings open over the page: keep them on the page when the layout changes.
+  const panel = Seek.overlayOpen === "panel" && !Seek.windowed && $("#overlay .panel");
+  if (panel) Object.assign(panel.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+}
+// "Bar above the page" and Slim bar (layout "arc"): the bar sits exactly over the page.
+var ARC_BAR = 36; // keep in step with browser.rs ARC_BAR
+function placeBar() {
+  const tb = $("#topbar"), a = Seek.area;
+  const pagebar = root.classList.contains("pagebar-layout"), arc = root.classList.contains("arc-layout");
+  if (!a || !(pagebar || arc)) { Object.assign(tb.style, { left: "", width: "", right: "", top: "", height: "" }); return; }
+  Object.assign(tb.style, { left: a[0] + "px", width: a[2] + "px", right: "auto", top: (arc ? a[1] - ARC_BAR : 0) + "px", height: (arc ? ARC_BAR : 46) + "px" });
 }
 
 // ------------------------------------------------------------ drawing
@@ -278,6 +292,8 @@ function draw() {
   // The tab in front crashed: a card with Reload instead of a white page.
   $("#crashed").hidden = !(tab && tab.crashed);
   if (tab && tab.crashed) $("#crashed .crash-sub").textContent = `${nameOf(tab)} stopped working. Your other tabs are fine.`;
+  // Phone preview: the page sits phone-sized in the middle; dim the card around it.
+  $("#stage").classList.toggle("phone", !!(tab && phoneSizes.has(tab.id)));
   const wasHidden = $("#empty").style.display === "none";
   $("#empty").style.display = tab ? "none" : "";
   if (!tab && wasHidden && Seek.reloadTiles) Seek.reloadTiles();
@@ -314,7 +330,7 @@ function paintIcons() {
   });
   $("#new-tab .fav").innerHTML = icon("plus", 13, 2);
   $("#big-field").innerHTML = `${icon("search", 17)}<span>Search or enter address</span>`;
-  $("#empty .hint").innerHTML = [["Ctrl T", "new tab"], ["Ctrl K", "switch tabs"], ["Ctrl J", "Claude"], ["Ctrl ,", "settings"]]
+  $("#empty .hint").innerHTML = [["Ctrl T", "new tab"], ["Ctrl K", "switch tabs"], ["Ctrl J", "AI chat"], ["Ctrl ,", "settings"]]
     .map(([k, w]) => `<span><kbd>${k}</kbd>${w}</span>`).join("");
 }
 
@@ -330,10 +346,10 @@ function tabClick(e) {
     if (g) invoke("group_edit", { id: g.id, collapsed: !g.collapsed });
     return;
   }
-  const row = e.target.closest("[data-id]");
-  if (!row) return;
-  const id = Number(row.dataset.id);
-  const act = e.target.closest("[data-act]")?.dataset.act;
+  // Close and mute act on press + release (tabRelease), not on click: a
+  // redraw between the two swallowed the click, so closing took two clicks.
+}
+function tabAct(id, act) {
   if (act === "close") invoke("close_tab", { id });
   else if (act === "mute") invoke("toggle_mute", { id });
 }
@@ -341,17 +357,25 @@ function tabClick(e) {
 // on that same tab without moving switches to it. Moving starts a drag instead.
 let press = null;
 function tabPress(e) {
-  if (e.button !== 0 || e.target.closest("[data-act]")) { press = null; return; }
+  if (e.button !== 0) { press = null; return; }
   const row = e.target.closest("[data-id]");
-  press = row ? { id: Number(row.dataset.id), x: e.clientX, y: e.clientY } : null;
+  const act = e.target.closest("[data-act]")?.dataset.act || "";
+  press = row ? { id: Number(row.dataset.id), x: e.clientX, y: e.clientY, act } : null;
 }
 function tabRelease(e) {
   const p = press;
   press = null;
-  if (!p || e.button !== 0 || Seek.settings.doubleClickTabs) return;
+  if (!p || e.button !== 0) return;
   const row = e.target.closest("[data-id]");
   if (!row || Number(row.dataset.id) !== p.id) return;
+  if (p.act) {
+    // Same button under the mouse when let go (found again by id after a redraw).
+    if ((e.target.closest("[data-act]")?.dataset.act || "") === p.act) tabAct(p.id, p.act);
+    return;
+  }
+  if (Seek.settings.doubleClickTabs) return;
   if (Math.abs(e.clientX - p.x) > 4 || Math.abs(e.clientY - p.y) > 4) return;
+  if (Seek.overlayOpen === "panel") Seek.closeOverlay(); // clicking a tab leaves Settings
   if (p.id !== Seek.state.active) invoke("select_tab", { id: p.id });
 }
 document.addEventListener("dragstart", () => { press = null; }, true);
@@ -448,7 +472,16 @@ $("#address").addEventListener("click", (e) => {
   Seek.openPalette(activeTab() ? "edit" : "new");
 });
 $("#address").addEventListener("contextmenu", (e) => { e.preventDefault(); pageMenu(e.clientX, e.clientY); });
-$("#t-address").addEventListener("click", (e) => { if (!fieldButton(e)) Seek.openPalette(activeTab() ? "edit" : "new"); });
+$("#t-address").addEventListener("click", (e) => {
+  if (fieldButton(e)) return;
+  if (e.target.closest(".star")) {
+    const t = activeTab();
+    if (t) invoke("toggle_bookmark", { url: t.url, title: t.title }).then((on) => toast(on ? "Bookmarked" : "Bookmark removed"));
+    return;
+  }
+  Seek.openPalette(activeTab() ? "edit" : "new");
+});
+$("#t-address").addEventListener("contextmenu", (e) => { e.preventDefault(); pageMenu(e.clientX, e.clientY); });
 for (const b of ["#claude", "#t-claude"]) $(b).addEventListener("click", () => invoke("open_claude"));
 $("#music").addEventListener("click", () => invoke("open_music"));
 for (const [a, b, to] of [["#back", "#t-back", "back"], ["#forward", "#t-forward", "forward"], ["#reload", "#t-reload", "reload"]]) {
@@ -458,7 +491,23 @@ for (const [a, b, to] of [["#back", "#t-back", "back"], ["#forward", "#t-forward
 $("#open-settings").addEventListener("click", () => Seek.openPanel("settings"));
 $("#t-settings").addEventListener("click", () => Seek.openPanel("settings"));
 $("#add-space").addEventListener("click", () => invoke("add_space", { name: "", color: "" }));
-document.querySelectorAll("[data-win]").forEach((b) => b.addEventListener("click", () => invoke("window_action", { action: b.dataset.win })));
+// An overlay can cover the title bar and consume the first click.
+document.addEventListener("mousedown", e=>{
+  if(e.button!==0 || !Seek.overlayOpen || e.target!==$("#overlay")) return;
+  const close=Array.from(document.querySelectorAll('[data-win="close"]')).find(b=>{
+    const r=b.getBoundingClientRect();
+    return r.width && e.clientX>=r.left && e.clientX<=r.right && e.clientY>=r.top && e.clientY<=r.bottom;
+  });
+  if(close){ e.preventDefault();e.stopPropagation();
+    const release=up=>{
+      const r=close.getBoundingClientRect();
+      if(up.button===0 && up.clientX>=r.left && up.clientX<=r.right && up.clientY>=r.top && up.clientY<=r.bottom)
+        invoke("window_action",{action:"close"});
+    };
+    document.addEventListener("mouseup",release,{once:true,capture:true});
+  }
+},true);
+document.querySelectorAll("[data-win]").forEach(b=>b.addEventListener("click",()=>invoke("window_action",{action:b.dataset.win})));
 // Every empty bit of Seek's own chrome moves the window (and a double-click
 // there maximizes: Tauri does that itself, so no handler of ours, or it would
 // toggle twice). Only the element itself counts, never the buttons in it.
@@ -652,6 +701,7 @@ Seek.closeMenu = closeMenu;
 
 function openMenu(items, x, y) {
   const m = $("#menu");
+  if (!m.hidden) closeMenu();
   m.replaceChildren();
   for (const it of items) {
     if (it === "-") { m.append(el("hr")); continue; }
@@ -662,14 +712,20 @@ function openMenu(items, x, y) {
   }
   m.hidden = false;
   Seek.menuOpen = true;
+  // Sidebar menus can stay entirely outside the page webview.
+  const [sx,sy,sw,sh] = Seek.area;
+  const rail = x <= sx ? [0,sx] : x >= sx + sw ? [sx+sw,innerWidth] : null;
+  const fit = rail && rail[1]-rail[0] >= 175 && !Seek.overlayOpen && !items.some(it => it.custom && !it.custom.classList?.contains("menu-title"));
+  m.classList.toggle("in-rail", !!fit);
+  m.style.width = fit ? (rail[1]-rail[0]-12)+"px" : "";
   const r = m.getBoundingClientRect();
-  const left = Math.min(x, innerWidth - r.width - 8);
-  const top = Math.min(y, innerHeight - r.height - 8);
+  const left = fit ? rail[0]+6 : Math.min(x, innerWidth - r.width - 8);
+  const top = Math.max(8,Math.min(y, innerHeight - r.height - 8));
   m.style.left = Math.max(8, left) + "px";
   m.style.top = Math.max(8, top) + "px";
   // A menu reaching over the page needs the page out of the way.
   const [ax, ay, aw, ah] = Seek.area;
-  const overlaps = !(left + r.width < ax || left > ax + aw || top + r.height < ay || top > ay + ah);
+  const overlaps = !fit && !(left + r.width < ax || left > ax + aw || top + r.height < ay || top > ay + ah);
   if (overlaps && !Seek.overlayOpen && activeTab()) { Seek.menuCovered = true; invoke("cover", { on: true }); }
 }
 Seek.openMenu = openMenu;
@@ -793,6 +849,26 @@ function translateMenu(t, x, y) {
 }
 Seek.translateActive = () => { const t = activeTab(); if (t && /^https?:/.test(t.url)) invoke("navigate", { input: translateUrl(t) }); };
 
+const phoneSizes = new Map();
+Seek.phoneMenu = function(id, x = 14, y = 90) {
+  const size = phoneSizes.get(id);
+  async function apply(width, height) {
+    try {
+      await invoke("phone_preview", { id, width, height });
+      if (width) phoneSizes.set(id, [width, height]); else phoneSizes.delete(id);
+      draw();
+      toast(width ? "Phone preview · " + width + " × " + height : "Desktop view");
+    } catch (e) { toast(String(e)); }
+  }
+  openMenu([
+    {custom: el("div", "menu-title", size ? "Preview · " + size.join(" × ") : "Responsive preview")},
+    ...[[360,800],[390,844],[430,932],[768,1024]].map(([w,h]) => ({
+      label: (w === 768 ? "Tablet" : "Phone") + " · " + w + " × " + h, icon:"globe", run:()=>apply(w,h)
+    })),
+    ...(size ? [{label:"Rotate", icon:"reload",run:()=>apply(size[1],size[0])}] : []),
+    "-", {label:"Desktop view",icon:"window",run:()=>apply(0,0)}
+  ], x, y);
+};
 async function pageMenu(x, y) {
   const t = activeTab();
   if (!t) return;
@@ -801,6 +877,10 @@ async function pageMenu(x, y) {
   const zoomed = t.zoom && Math.abs(t.zoom - (Seek.settings.pageZoom || 100) / 100) > 0.01;
   openMenu([
     { label: "Copy link", icon: "copy", key: Seek.keyFor("copy-address"), run: () => { navigator.clipboard.writeText(t.url); toast("Link copied"); } },
+    { label: "Ask about selection", key: Seek.keyFor("ask-selection"), icon:"claude", run:()=>Seek.askSelection() },
+    { label: "Check link on VirusTotal", icon:"shield", run:()=>Seek.checkLink() },
+    { label: "Manage cookies", icon:"settings", run:()=>Seek.cookies() },
+    { label: "Phone preview", icon: "globe", run: () => Seek.phoneMenu(t.id, x, y) },
     { label: "Reading mode", icon: "reader", key: Seek.keyFor("reader"), run: () => invoke("shortcut", { name: "reader" }) },
     { label: "Hide something on this page", icon: "eyeoff", key: Seek.keyFor("hide"), run: () => invoke("shortcut", { name: "hide" }) },
     { label: "Floating video", icon: "pip", key: Seek.keyFor("float"), run: () => invoke("shortcut", { name: "float" }) },
@@ -856,6 +936,7 @@ function runKey(id, tab) {
     "duplicate": () => tab && invoke("duplicate_tab", { id: tab.id }),
     "history": () => Seek.openPanel("history"),
     "settings": () => Seek.openPanel("settings"),
+    "ask-selection": () => Seek.askSelection(),
   }[id];
   if (local) local(); else invoke("shortcut", { name: id });
 }
@@ -877,6 +958,7 @@ document.addEventListener("keydown", (e) => {
     invoke("focus_page");
     return;
   }
+  if (Seek.overlayOpen === "utility") return;
   if (Seek.overlayOpen === "palette") return; // the palette handles its own keys
   const tab = activeTab();
   // Your shortcuts (Settings › Shortcuts): the same table the pages use, from keys.rs.
@@ -907,8 +989,25 @@ listen("tabs", (e) => {
   if (s === lastState) return;
   lastState = s;
   Seek.state = e.payload; draw(); if (Seek.onState) Seek.onState();
+  // Another tab came to the front: the old page's picture must not linger.
+  if (!$("#cover-pic").hidden && String(Seek.state.active) !== $("#cover-pic").dataset.tab) clearCoverPic();
 });
 listen("settings", (e) => { Seek.settings = e.payload; draw(); });
+// A menu goes over the page: the app sends a picture of the page, we draw it
+// in the page's place, and only then does the real page hide. So the page
+// stays as it was under the menu instead of turning into a gray box.
+let coverTurn = 0;
+function clearCoverPic() { const img = $("#cover-pic"); coverTurn++; img.hidden = true; img.removeAttribute("src"); }
+listen("cover-picture", async (e) => {
+  const p = e.payload, img = $("#cover-pic"), turn = ++coverTurn;
+  if (!p) { clearCoverPic(); return; }
+  img.src = p.src;
+  img.dataset.tab = p.tab;
+  try { await img.decode(); } catch {}
+  if (turn !== coverTurn) return;
+  img.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (turn === coverTurn) invoke("cover_ready", { gen: p.gen }); }));
+});
 // Battery saver: no animations while the PC runs on battery.
 listen("power", (e) => root.classList.toggle("battery", !!e.payload));
 invoke("power_saving").then((on) => root.classList.toggle("battery", !!on)).catch(() => {});

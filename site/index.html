@@ -3,17 +3,146 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Seek, a small and quiet browser for Windows</title>
-<meta name="description" content="Seek is a small, quiet browser for Windows. A column of tabs that folds away, split view, reading mode, Chrome extensions and ad blocking built in. Free and open source.">
-<meta property="og:title" content="Seek, a small and quiet browser for Windows">
-<meta property="og:description" content="Built on the WebView2 already in Windows, so it's a 3 MB download. Free and open source.">
-<meta property="og:image" content="logo.png">
+<title>Seek Browser: a small, quiet web browser for Windows</title>
+<meta name="description" content="Seek is a free, open-source web browser for Windows 10 and 11. Tabs in a column that folds away, split view, ad blocking, Chrome extensions and your choice of AI built in. A 3 MB download that uses less memory than Chrome.">
+<link rel="canonical" href="https://realdoy.github.io/seek/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Seek Browser">
+<meta property="og:url" content="https://realdoy.github.io/seek/">
+<meta property="og:title" content="Seek Browser: a small, quiet web browser for Windows">
+<meta property="og:description" content="Free and open source. Built on the WebView2 already in Windows, so it's a 3 MB download that uses less memory than Chrome.">
+<meta property="og:image" content="https://realdoy.github.io/seek/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Seek Browser on Windows, with a column of tabs on the left">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Seek Browser: a small, quiet web browser for Windows">
+<meta name="twitter:description" content="Free and open source. A 3 MB download that uses less memory than Chrome.">
+<meta name="twitter:image" content="https://realdoy.github.io/seek/og.jpg">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://realdoy.github.io/seek/#app",
+      "name": "Seek Browser",
+      "alternateName": ["Seek", "Seek web browser"],
+      "description": "A small, quiet, free and open-source web browser for Windows, built on Microsoft WebView2 (Chromium) with Tauri and Rust. Tabs in a column, split view, built-in ad blocking, Chrome extensions, passwords, and a choice of AI (Claude, ChatGPT, Gemini, Perplexity, Codex).",
+      "applicationCategory": "BrowserApplication",
+      "operatingSystem": "Windows 10, Windows 11",
+      "url": "https://realdoy.github.io/seek/",
+      "downloadUrl": "https://github.com/Realdoy/seek/releases/latest",
+      "installUrl": "https://github.com/Realdoy/seek/releases/latest",
+      "image": "https://realdoy.github.io/seek/og.jpg",
+      "screenshot": "https://realdoy.github.io/seek/shots/light-side.webp",
+      "datePublished": "2026-11-29",
+      "license": "https://opensource.org/licenses/MIT",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+      "author": { "@type": "Person", "name": "Realdoy", "url": "https://github.com/Realdoy" },
+      "sameAs": ["https://github.com/Realdoy/seek"]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://realdoy.github.io/seek/#site",
+      "name": "Seek Browser",
+      "alternateName": "Seek",
+      "url": "https://realdoy.github.io/seek/"
+    }
+  ]
+}
+</script>
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="logo.png">
+<link rel="manifest" href="./seek.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Seek">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+#home-screen { max-width:32rem; margin:1.2rem auto; padding:14px 18px; border:1px solid #dfe3e9; border-radius:16px; background:#f7f9fb; color:#19232c; font:500 14px/1.55 Inter,system-ui,sans-serif; text-align:left }
+#home-screen summary { cursor:pointer; font-weight:600 }
+#home-screen p { margin:10px 0 0; color:#475465; font-size:14px; line-height:1.55 }
+@media(display-mode:standalone){#home-screen {display:none}}
+</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "FAQPage",
+ "mainEntity": [
+  {
+   "@type": "Question",
+   "name": "What is Seek Browser?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Seek is a free web browser for Windows 10 and 11. Your tabs sit in a column on the left that folds away, the page gets the rest of the window, and ads are blocked from the first page. It's built in Rust on WebView2, the Chromium engine that's already part of Windows, so the download is only about 3 MB."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Is Seek free and safe to use?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes. Seek is free and open source under the MIT licence, and every line of its code is on GitHub. It sends no usage data. Because it's new, Windows may show “Windows protected your PC” the first time: choose More info, then Run anyway."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Does Seek use less memory than Chrome?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "In our test on a real Windows PC, with a fresh profile and the same sites open, Seek used less memory than Chrome, Brave, Opera and Firefox, and far less disk space. Tabs you aren't using go to sleep and give their memory back. The numbers are in the comparison above."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Do websites and Chrome extensions work in Seek?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes. Seek uses the same Chromium engine as Chrome and Edge, so sites work the same way. You can add Chrome extensions like Bitwarden or uBlock Origin Lite by pasting their Chrome Web Store link."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Can I bring my bookmarks and passwords from Chrome?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes. The welcome tour imports bookmarks, history, shortcuts and passwords from Chrome, Edge, Opera and others, and can make Seek your default browser."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Which AI does Seek use?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "The one you pick. Ctrl+J opens Claude, ChatGPT, Gemini or Perplexity beside the page, and Ctrl+K can hand a task to Claude Code, Codex or Gemini, which do it in Seek while you watch. You can turn all of it off."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Who makes Seek, and how old is it?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Seek is made by Realdoy. The first version came out on 29 November 2026 and it gets new versions often; it updates itself. Its look was inspired by Search, a browser for the Mac, and by the Arc browser."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Is Seek the same as other apps called Seek?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "No. This Seek is a desktop browser for Windows PCs. It isn't related to phone apps with similar names, such as “Seek Browser - Fast & Safe” for Android or the Seekr browser."
+   }
+  }
+ ]
+}
+</script>
 </head>
 <body>
 
@@ -22,7 +151,8 @@
   <nav class="links">
     <a href="#features">Features</a>
     <a href="#yours">Make it yours</a>
-    <a href="#vergleich">Vergleich</a>
+    <a href="#compare">Compare</a>
+    <a href="#faq">FAQ</a>
     <a href="#open">Open source</a>
   </nav>
   <a class="btn btn-ink btn-sm dl" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="download"></i>Download</a>
@@ -32,9 +162,18 @@
 
 <!-- hero -->
 <section class="hero">
-  <a class="news rv" href="#rest" data-v="1.7"><span>New</span><em class="js-news">Seek 1.7: ask your AI from Ctrl+K, one-click routines</em><i data-i="arrow"></i></a>
-  <h1 class="rv">A quiet browser for Windows, made to stay out of the way.</h1>
+  <a class="news rv" href="#rest" data-v="1.8"><span>New</span><em class="js-news">Seek 1.8: phone preview, Arc style layout, easter eggs</em><i data-i="arrow"></i></a>
+  <h1 class="rv">Seek is a quiet browser for Windows, made to stay out of the way.</h1>
   <p class="rv">Seek uses the engine that already comes with Windows, so it's a <span class="js-size">3 MB</span> download. It blocks ads on its own, and it's free and open source.</p>
+  <details id="home-screen" hidden>
+    <summary>Add Seek to your Home Screen</summary>
+    <p>In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if shown, then tap Add.</p>
+    <p>The icon opens this website. The Seek desktop browser runs on Windows.</p>
+  </details>
+  <script>
+    if ((/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1)) && !navigator.standalone)
+      document.getElementById("home-screen").hidden=false;
+  </script>
   <div class="ctas rv">
     <a class="btn btn-ink dl" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="windows"></i>Download for Windows</a>
     <a class="btn btn-soft" href="https://github.com/Realdoy/seek">Source on GitHub</a>
@@ -124,7 +263,7 @@
     <div class="picker" role="tablist">
       <button class="on" data-p="play"><i data-i="music"></i><span><b>One thing plays at a time</b>Start a video and Spotify pauses. It comes back after.</span></button>
       <button data-p="spaces"><i data-i="layers"></i><span><b>Spaces</b>Work, school and home, each with its own tabs and colour.</span></button>
-      <button data-p="claude"><i data-i="spark"></i><span><b>Claude beside the page</b><kbd>Ctrl</kbd><kbd>J</kbd> and Claude opens next to what you're reading. Agents get a space of their own, and you see where they click.</span></button>
+      <button data-p="claude"><i data-i="spark"></i><span><b>Your AI beside the page</b><kbd>Ctrl</kbd><kbd>J</kbd> and Claude, ChatGPT, Gemini or Perplexity opens next to what you're reading. Agents get a space of their own, and you see where they click.</span></button>
       <button data-p="keys"><i data-i="key"></i><span><b>Passwords and cards</b>Filled in for you, sign-in popups too, locked to your Windows account.</span></button>
       <button data-p="import"><i data-i="import"></i><span><b>Bring it all over</b>Bookmarks, history and passwords from Chrome, Opera and others.</span></button>
       <button data-p="sleep"><i data-i="moon"></i><span><b>Tabs that sleep</b>Idle tabs give their memory back. Music keeps playing.</span></button>
@@ -207,9 +346,9 @@
   </div>
 </section>
 
-<!-- Vergleich -->
-<section id="vergleich" class="sec">
-  <p class="eyebrow rv">Vergleich</p>
+<!-- compare -->
+<section id="compare" class="sec">
+  <p class="eyebrow rv">Compare</p>
   <h2 class="rv">Seek next to the others.</h2>
   <p class="lead rv">What's built in, and what you'd have to add yourself.</p>
   <div class="tbl rv">
@@ -222,7 +361,7 @@
         <tr><th>Chrome extensions</th><td class="me"><b class="y">Yes</b></td><td><b class="y">Yes</b></td><td><b class="y">Yes</b></td><td><b class="y">Yes</b></td><td><b class="p">Own add-ons</b></td></tr>
         <tr><th>Open source</th><td class="me"><b class="y">Yes</b></td><td><b class="n">No</b></td><td><b class="n">No</b></td><td><b class="y">Yes</b></td><td><b class="y">Yes</b></td></tr>
         <tr><th>No usage data sent by default</th><td class="me"><b class="y">Yes</b></td><td><b class="n">No</b></td><td><b class="n">No</b></td><td><b class="n">No</b></td><td><b class="n">No</b></td></tr>
-        <tr><th>AI assistant</th><td class="me">Claude</td><td>Gemini</td><td>Copilot</td><td>Leo</td><td>Your choice</td></tr>
+        <tr><th>AI assistant</th><td class="me">Your choice</td><td>Gemini</td><td>Copilot</td><td>Leo</td><td>Your choice</td></tr>
         <tr><th>Engine</th><td class="me">Chromium</td><td>Chromium</td><td>Chromium</td><td>Chromium</td><td>Gecko</td></tr>
       </tbody>
     </table>
@@ -250,6 +389,22 @@
   </div>
 </section>
 
+<!-- questions -->
+<section id="faq" class="sec">
+  <p class="eyebrow rv">Questions</p>
+  <h2 class="rv">Good to know.</h2>
+  <div class="faq">
+    <details class="q rv" open><summary>What is Seek Browser?<i data-i="down"></i></summary><p>Seek is a free web browser for Windows 10 and 11. Your tabs sit in a column on the left that folds away, the page gets the rest of the window, and ads are blocked from the first page. It's built in Rust on WebView2, the Chromium engine that's already part of Windows, so the download is only about 3 MB.</p></details>
+    <details class="q rv"><summary>Is Seek free and safe to use?<i data-i="down"></i></summary><p>Yes. Seek is free and open source under the MIT licence, and every line of its code is on GitHub. It sends no usage data. Because it's new, Windows may show “Windows protected your PC” the first time: choose More info, then Run anyway.</p></details>
+    <details class="q rv"><summary>Does Seek use less memory than Chrome?<i data-i="down"></i></summary><p>In our test on a real Windows PC, with a fresh profile and the same sites open, Seek used less memory than Chrome, Brave, Opera and Firefox, and far less disk space. Tabs you aren't using go to sleep and give their memory back. The numbers are in the comparison above.</p></details>
+    <details class="q rv"><summary>Do websites and Chrome extensions work in Seek?<i data-i="down"></i></summary><p>Yes. Seek uses the same Chromium engine as Chrome and Edge, so sites work the same way. You can add Chrome extensions like Bitwarden or uBlock Origin Lite by pasting their Chrome Web Store link.</p></details>
+    <details class="q rv"><summary>Can I bring my bookmarks and passwords from Chrome?<i data-i="down"></i></summary><p>Yes. The welcome tour imports bookmarks, history, shortcuts and passwords from Chrome, Edge, Opera and others, and can make Seek your default browser.</p></details>
+    <details class="q rv"><summary>Which AI does Seek use?<i data-i="down"></i></summary><p>The one you pick. Ctrl+J opens Claude, ChatGPT, Gemini or Perplexity beside the page, and Ctrl+K can hand a task to Claude Code, Codex or Gemini, which do it in Seek while you watch. You can turn all of it off.</p></details>
+    <details class="q rv"><summary>Who makes Seek, and how old is it?<i data-i="down"></i></summary><p>Seek is made by Realdoy. The first version came out on 29 November 2026 and it gets new versions often; it updates itself. Its look was inspired by Search, a browser for the Mac, and by the Arc browser.</p></details>
+    <details class="q rv"><summary>Is Seek the same as other apps called Seek?<i data-i="down"></i></summary><p>No. This Seek is a desktop browser for Windows PCs. It isn't related to phone apps with similar names, such as “Seek Browser - Fast &amp; Safe” for Android or the Seekr browser.</p></details>
+  </div>
+</section>
+
 <!-- end -->
 <section class="end">
   <div class="panel art art-rose welcome rv"><div class="crop wide"><img src="shots/light-welcome.webp" alt="Seek's welcome tour" loading="lazy"></div></div>
@@ -264,7 +419,7 @@
 
 <footer>
   <span class="brand"><img src="logo.png" alt="" width="18" height="18">Seek</span>
-  <span>MIT licensed. Inspired by <a href="https://searchbrowser.app/">Search</a> for the Mac.</span>
+  <span>MIT licensed. Inspired by <a href="https://searchbrowser.app/">Search</a> for the Mac and <a href="https://arc.net/">Arc</a>.</span>
   <span><a href="https://github.com/Realdoy/seek">GitHub</a> · <a href="https://github.com/Realdoy/seek/releases">Releases</a></span>
 </footer>
 

@@ -18,6 +18,8 @@ use tauri::{
 
 /// Height of the bar when tabs are across the top.
 pub const TOP_BAR: f64 = 46.0;
+/// Arc style: the slim back/forward/reload strip on top of the page card.
+pub const ARC_BAR: f64 = 36.0;
 /// The strip left showing when the column is folded away; hover it to peek.
 pub const FOLD_STRIP: f64 = 6.0;
 
@@ -380,10 +382,17 @@ pub fn page_area_of<R: Runtime>(app: &AppHandle<R>, win: &str) -> (f64, f64, f64
         return (x, y, (size.width - 2.0 * inset).max(1.0), (size.height - y - inset).max(1.0));
     }
     let column = if s.folded && !peek { FOLD_STRIP.max(inset) } else { s.column() };
+    // Tabs down the side, with a bar: across the whole top (sidetop), above the
+    // page only (pagebar), or a slim strip on the page card (arc).
+    let y = match s.layout.as_str() {
+        "sidetop" | "pagebar" => TOP_BAR,
+        "arc" => inset + ARC_BAR,
+        _ => inset,
+    };
     let w = (size.width - column - inset).max(1.0);
-    let h = (size.height - 2.0 * inset).max(1.0);
+    let h = (size.height - y - inset).max(1.0);
     let x = if s.column_right { inset } else { column };
-    (x, inset, w, h)
+    (x, y, w, h)
 }
 
 fn place<R: Runtime>(wv: &Webview<R>, area: (f64, f64, f64, f64)) {
@@ -392,9 +401,39 @@ fn place<R: Runtime>(wv: &Webview<R>, area: (f64, f64, f64, f64)) {
 }
 
 /// Where each visible page goes: one, or two side by side.
+// ---- phone preview: a tab shown at a phone's or tablet's size, centred in the
+// page area. The page really gets that size (so its phone layout kicks in);
+// commands::phone_preview also tells it it's a phone (user agent, touch).
+struct Phone { size: (f64, f64), user_agent: Option<String> }
+fn phones() -> &'static Mutex<std::collections::HashMap<u64, Phone>> {
+    static P: std::sync::OnceLock<Mutex<std::collections::HashMap<u64, Phone>>> = std::sync::OnceLock::new();
+    P.get_or_init(Default::default)
+}
+pub fn phone_on(id: u64, width: f64, height: f64, user_agent: Option<String>) {
+    let mut p = phones().lock().unwrap();
+    // Rotating keeps the user agent saved when the preview first started.
+    let keep = p.remove(&id).and_then(|x| x.user_agent);
+    p.insert(id, Phone { size: (width, height), user_agent: keep.or(user_agent) });
+}
+pub fn is_phone(id: u64) -> bool {
+    phones().lock().unwrap().contains_key(&id)
+}
+/// Ends the preview; gives back the page's own user agent.
+pub fn phone_off(id: u64) -> Option<String> {
+    phones().lock().unwrap().remove(&id).and_then(|x| x.user_agent)
+}
+fn phone_slot(id: u64, area: (f64, f64, f64, f64)) -> (f64, f64, f64, f64) {
+    let Some((pw, ph)) = phones().lock().unwrap().get(&id).map(|p| p.size) else { return area };
+    let (w, h) = (pw.min(area.2), ph.min(area.3 - 24.0).max(200.0).min(area.3));
+    (area.0 + ((area.2 - w) / 2.0).round(), area.1 + ((area.3 - h) / 2.0).round(), w, h)
+}
+
 fn page_slots<R: Runtime>(app: &AppHandle<R>, active: u64) -> Vec<(u64, (f64, f64, f64, f64))> {
     let win = with(app, |b| b.get(active).map_or(MAIN.to_string(), |t| t.win().to_string()));
     let area = page_area_of(app, &win);
+    if let Some(full)=with(app, |b| b.fullscreen.filter(|id| b.get(*id).is_some_and(|t|t.win()==win))) {
+        return vec![(full,area)];
+    }
     match with(app, |b| b.partner(active)) {
         Some((a, b, share)) => {
             let gap = 6.0;
@@ -404,7 +443,7 @@ fn page_slots<R: Runtime>(app: &AppHandle<R>, active: u64) -> Vec<(u64, (f64, f6
                 (b, (area.0 + left + gap, area.1, area.2 - left - gap, area.3)),
             ]
         }
-        None => vec![(active, area)],
+        None => vec![(active, phone_slot(active, area))],
     }
 }
 
@@ -1526,8 +1565,20 @@ pub fn page_fullscreen<R: Runtime>(app: &AppHandle<R>, id: u64, on: bool) {
         Some(w)
     });
     let Some(win) = win else { return };
+    if on {
+        if let Some((a,b,_))=with(app,|state|state.partner(id)) {
+            let other=if a==id{b}else{a};
+            if let Some(view)=app.get_webview(&tab::label(other)){let _=view.hide();}
+        }
+    }
+    let inside = crate::settings::get().youtube_windowed && with(app, |b| {
+        let host = b.get(id).map(|t| crate::sites::host_of(&t.url)).unwrap_or_default();
+        ["youtube.com", "youtube-nocookie.com"].iter().any(|d| host == *d || host.ends_with(&format!(".{d}")))
+    });
     if let Some(w) = app.get_window(&win) {
-        let _ = w.set_fullscreen(on);
+        if !inside || (!on && w.is_fullscreen().unwrap_or(false)) {
+            let _ = w.set_fullscreen(on);
+        }
     }
     layout_window(app, &win);
     crate::island::sync(app, &win);
@@ -1776,27 +1827,83 @@ pub fn set_split_share<R: Runtime>(app: &AppHandle<R>, share: f64) {
 
 /// Hides the pages so the interface behind them can be used (command bar,
 /// settings, menus). `uncover` puts them back.
+/// Counts covers and uncovers, so a late picture or "ready" from an earlier
+/// cover does nothing.
+static COVER_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// The interface goes over the page (a menu, the command bar, settings). A
+/// native page can't be drawn under the interface, so it has to hide; on its
+/// own that leaves an empty gray box. So a single page first sends a still
+/// picture of itself to the interface, which draws it where the page was and
+/// then says `cover_ready`: only then does the page hide, and nothing looks
+/// changed except the menu on top.
 pub fn cover<R: Runtime>(app: &AppHandle<R>) {
-    let ids = with(app, |b| {
+    let gen = COVER_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    let (ids, win) = with(app, |b| {
         b.covered = true;
-        let Some(a) = b.active else { return vec![] };
+        let win = b.cur().to_string();
+        let Some(a) = b.active else { return (vec![], win) };
+        match b.partner(a) {
+            Some((x, y, _)) => (vec![x, y], win),
+            None => (vec![a], win),
+        }
+    });
+    if let [id] = ids[..] {
+        if let Some(wv) = app.get_webview(&tab::label(id)) {
+            let app2 = app.clone();
+            webview2::capture(&wv, move |data| {
+                if COVER_GEN.load(std::sync::atomic::Ordering::SeqCst) != gen || !with(&app2, |b| b.covered) {
+                    return;
+                }
+                match data {
+                    Some(jpeg) => {
+                        let src = format!("data:image/jpeg;base64,{jpeg}");
+                        let _ = app2.emit_to(ui_of(&win).as_str(), "cover-picture", serde_json::json!({ "gen": gen, "tab": id, "src": src }));
+                    }
+                    None => cover_ready(&app2, gen),
+                }
+            });
+            // No picture in time (a busy page): hide it anyway.
+            let app3 = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(700));
+                cover_ready(&app3, gen);
+            });
+            return;
+        }
+    }
+    hide_pages(app, &ids);
+}
+
+/// The interface has drawn the page's picture: the page itself can hide now.
+pub fn cover_ready<R: Runtime>(app: &AppHandle<R>, gen: u64) {
+    if COVER_GEN.load(std::sync::atomic::Ordering::SeqCst) != gen {
+        return;
+    }
+    let ids = with(app, |b| {
+        let Some(a) = b.active.filter(|_| b.covered) else { return vec![] };
         match b.partner(a) {
             Some((x, y, _)) => vec![x, y],
             None => vec![a],
         }
     });
+    hide_pages(app, &ids);
+}
+
+fn hide_pages<R: Runtime>(app: &AppHandle<R>, ids: &[u64]) {
     for id in ids {
-        if let Some(wv) = app.get_webview(&tab::label(id)) {
+        if let Some(wv) = app.get_webview(&tab::label(*id)) {
             let _ = wv.hide();
         }
     }
 }
 
 pub fn uncover<R: Runtime>(app: &AppHandle<R>) {
-    let active = with(app, |b| {
+    COVER_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let (active, win) = with(app, |b| {
         let was = b.covered;
         b.covered = false;
-        b.active.filter(|_| was)
+        (b.active.filter(|_| was), b.cur().to_string())
     });
     let Some(id) = active else { return };
     for (tid, area) in page_slots(app, id) {
@@ -1805,6 +1912,8 @@ pub fn uncover<R: Runtime>(app: &AppHandle<R>) {
             let _ = wv.show();
         }
     }
+    // The page is back on top: its picture can go.
+    let _ = app.emit_to(ui_of(&win).as_str(), "cover-picture", serde_json::Value::Null);
     if let Some(wv) = app.get_webview(&tab::label(id)) {
         let _ = wv.set_focus();
     }
@@ -1877,6 +1986,7 @@ pub enum Shortcut {
     ReopenClosed,
     Field,
     Switcher,
+    AskSelection,
     NextTab,
     PreviousTab,
     TabAt(usize),
@@ -1911,11 +2021,48 @@ pub fn save_for_later_info<R: Runtime>(app: &AppHandle<R>) -> Option<(String, St
 pub fn claude<R: Runtime>(app: &AppHandle<R>) {
     let s = crate::settings::get();
     let url = if s.claude_url.trim().is_empty() { "https://claude.ai/new".to_string() } else { s.claude_url.clone() };
+    if s.ai_window {
+        // Only minimize the dedicated chat window. Never close a conversation.
+        static CHAT: Mutex<Option<(String, String, u64)>> = Mutex::new(None);
+        static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        use std::sync::atomic::Ordering;
+        if BUSY.swap(true, Ordering::SeqCst) { return; }
+        let app = app.clone();
+        let space = with(&app, |b| b.active_space);
+        tauri::async_runtime::spawn_blocking(move || {
+            let old = CHAT.lock().unwrap().clone();
+            if let Some((label, address, id)) = old {
+                if address == url && with(&app, |b| b.get(id).is_some_and(|t| t.win() == label)) {
+                    if let Some(w) = app.get_window(&label) {
+                        if w.is_minimized().unwrap_or(false) {
+                            let _ = w.unminimize();
+                            let _ = w.set_focus();
+                        } else {
+                            let _ = w.minimize();
+                        }
+                        BUSY.store(false, Ordering::SeqCst);
+                        return;
+                    }
+                }
+            }
+            match new_window(&app, None, Some(space)) {
+                Ok(label) => {
+                    focus_window(&app, &label);
+                    if let Some(id) = open(&app, url.clone(), false, false) {
+                        *CHAT.lock().unwrap() = Some((label, url, id));
+                    }
+                }
+                Err(e) => emit_here(&app, "toast", e),
+            }
+            BUSY.store(false, Ordering::SeqCst);
+        });
+        return;
+    }
     // "Claude" here is whichever chat site is set (Your AI can be ChatGPT, Gemini...).
     let ai_host = crate::sites::host_of(&url);
     let is_claude = |u: &str| {
         let h = crate::sites::host_of(u);
-        h.ends_with("claude.ai") || (!ai_host.is_empty() && h == ai_host)
+        !ai_host.is_empty() && (h == ai_host || h.ends_with(&format!(".{ai_host}")))
     };
     let (active, existing, split_with_claude) = with(app, |b| {
         let active = b.active;
@@ -1929,7 +2076,7 @@ pub fn claude<R: Runtime>(app: &AppHandle<R>) {
         return unsplit(app);
     }
     let on_claude = active.map_or(false, |a| Some(a) == existing);
-    match (active, s.claude_beside && !on_claude) {
+    match (active, !on_claude) {
         (Some(_), true) => {
             let id = existing.or_else(|| open(app, url, true, false));
             if let Some(id) = id {
@@ -1970,6 +2117,7 @@ pub fn shortcut<R: Runtime>(app: &AppHandle<R>, key: Shortcut) {
         NewTab => ui_open(app, "palette", serde_json::json!({ "mode": "new" })),
         NewPrivateTab => ui_open(app, "palette", serde_json::json!({ "mode": "private" })),
         Field => ui_open(app, "palette", serde_json::json!({ "mode": "edit" })),
+        AskSelection => emit_here(app, "ask-selection", ()),
         Switcher => ui_open(app, "palette", serde_json::json!({ "mode": "tabs" })),
         History => ui_open(app, "panel", serde_json::json!({ "panel": "history" })),
         Settings => ui_open(app, "panel", serde_json::json!({ "panel": "settings" })),

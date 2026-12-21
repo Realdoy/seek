@@ -18,6 +18,7 @@ mod defaultbrowser;
 mod downloads;
 mod extensions;
 mod music;
+mod spotify;
 mod permissions;
 mod preview;
 mod readlist;
@@ -144,6 +145,7 @@ fn main() {
             commands::unsplit,
             commands::split_share,
             commands::cover,
+            commands::cover_ready,
             commands::focus_page,
             commands::peek,
             commands::suggest,
@@ -189,6 +191,9 @@ fn main() {
             commands::shortcuts_import_chrome,
             commands::default_browser_status,
             commands::make_default_browser,
+            commands::site_cookies,
+            commands::selected_text,
+            commands::phone_preview,
             commands::open_claude,
             commands::connect_claude_app,
             commands::claude_app_connected,
@@ -229,6 +234,8 @@ fn main() {
             commands::extension_enable,
             commands::extension_open,
             commands::media_action,
+            spotify::spotify_action,
+            commands::media_seek,
             commands::open_music,
             commands::open_welcome,
             commands::detach_tab,
@@ -278,6 +285,8 @@ fn main() {
             shield::start();
             let s = settings::get();
             bench::mark("settings read");
+            // Warm the same DPAPI vault used by the key menu off the UI thread.
+            if s.fill_passwords { std::thread::spawn(crate::passwords::count); }
 
             let window = WindowBuilder::new(app, "main")
                 .title("Seek")

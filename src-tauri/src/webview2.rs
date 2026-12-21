@@ -150,6 +150,11 @@ mod imp {
     thread_local! {
         /// Downloads in progress (main thread only: COM objects).
         static OPS: std::cell::RefCell<HashMap<u64, (ICoreWebView2DownloadOperation, Option<ICoreWebView2_9>)>> = Default::default();
+        /// Programs waiting for Seek's own "Keep this file?" (download id ->
+        /// WebView2's security check, held until Keep or Delete).
+        static CHECKS: std::cell::RefCell<HashMap<u64, (ICoreWebView2SaveFileSecurityCheckStartingEventArgs, ICoreWebView2Deferral)>> = Default::default();
+        /// Checks that came before their download was in the list (file path, lower case).
+        static EARLY: std::cell::RefCell<Vec<(String, ICoreWebView2SaveFileSecurityCheckStartingEventArgs, ICoreWebView2Deferral)>> = Default::default();
         /// Permission requests waiting for Allow / Block.
         static PERMS: std::cell::RefCell<HashMap<u64, (ICoreWebView2PermissionRequestedEventArgs, ICoreWebView2Deferral)>> = Default::default();
         /// Each tab's frames (iframes), for card boxes from payment companies.
@@ -574,6 +579,9 @@ mod imp {
                     d.file = file.clone();
                 }
             });
+            if !file.is_empty() && state == "in_progress" {
+                take_early(app, did, &file);
+            }
             let after = crate::downloads::get(did);
             if state != "in_progress" {
                 OPS.with(|m| m.borrow_mut().remove(&did));
@@ -589,14 +597,57 @@ mod imp {
         }
     }
 
-    /// A download Windows wants a "Keep this file?" answer for: shows WebView2's
-    /// own download box, the only place that answer can be given (main thread).
-    pub fn confirm_download(id: u64) {
+    /// Answers "Keep this file?" for a program (main thread). Keep: Windows' file
+    /// type warning is skipped and the download finishes. Delete: it is cancelled.
+    /// With no held check (older WebView2), WebView2's own box is the fallback.
+    pub fn confirm_download<R: Runtime>(app: &AppHandle<R>, id: u64, keep: bool) {
+        if let Some((args, deferral)) = CHECKS.with(|m| m.borrow_mut().remove(&id)) {
+            unsafe {
+                let _ = if keep { args.SetSuppressDefaultPolicy(true) } else { args.SetCancelSave(true) };
+                let _ = deferral.Complete();
+            }
+            crate::downloads::update(id, |d| d.check = false);
+            crate::downloads::changed(app);
+            return;
+        }
         OPS.with(|m| {
-            if let Some((_, Some(wv))) = m.borrow().get(&id) {
-                let _ = unsafe { wv.OpenDefaultDownloadDialog() };
+            if let Some((op, wv)) = m.borrow().get(&id) {
+                unsafe {
+                    if !keep {
+                        let _ = op.Cancel();
+                    } else if let Some(wv) = wv {
+                        let _ = wv.OpenDefaultDownloadDialog();
+                    }
+                }
             }
         });
+    }
+
+    fn ext_of(path: &str) -> String {
+        std::path::Path::new(path).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default()
+    }
+
+    /// File types Windows asks "Keep this file?" about.
+    fn is_program(ext: &str) -> bool {
+        matches!(
+            ext,
+            "exe" | "msi" | "msix" | "msixbundle" | "appx" | "appinstaller" | "bat" | "cmd" | "com" | "scr" | "ps1"
+                | "vbs" | "vbe" | "js" | "jse" | "wsf" | "hta" | "jar" | "dll" | "reg" | "lnk" | "cpl" | "msc" | "pif"
+        )
+    }
+
+    /// A held check for this download that came before it was listed.
+    fn take_early<R: Runtime>(app: &AppHandle<R>, did: u64, path: &str) {
+        let key = path.to_lowercase();
+        let found = EARLY.with(|v| {
+            let mut v = v.borrow_mut();
+            v.iter().position(|(p, ..)| *p == key).map(|i| v.remove(i))
+        });
+        if let Some((_, args, deferral)) = found {
+            CHECKS.with(|m| m.borrow_mut().insert(did, (args, deferral)));
+            crate::downloads::update(did, |d| d.check = true);
+            crate::downloads::changed(app);
+        }
     }
 
     /// Answers a waiting permission request (call on the main thread).
@@ -812,6 +863,21 @@ mod imp {
                 Ok(())
             }));
             let _ = unsafe { c.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(script), &done) };
+        });
+    }
+
+    /// A full-size picture of the page as it is on screen now (JPEG, base64),
+    /// for the interface to show in its place while a menu covers it.
+    pub fn capture<R: Runtime>(wv: &Webview<R>, done: impl FnOnce(Option<String>) + Send + 'static) {
+        let params = serde_json::json!({ "format": "jpeg", "quality": 82, "optimizeForSpeed": true, "captureBeyondViewport": false }).to_string();
+        let _ = wv.with_webview(move |pw| {
+            let Some(c) = core(&pw) else { return done(None) };
+            let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |res, json| {
+                let data = res.ok().and_then(|_| serde_json::from_str::<serde_json::Value>(&json).ok()).and_then(|v| v["data"].as_str().map(String::from));
+                done(data);
+                Ok(())
+            }));
+            let _ = unsafe { c.CallDevToolsProtocolMethod(&HSTRING::from("Page.captureScreenshot"), &HSTRING::from(params), &handler) };
         });
     }
 
@@ -1133,6 +1199,69 @@ mod imp {
                 if let Ok(c4) = c.cast::<ICoreWebView2_4>() {
                     let app = app.clone();
                     let c9 = c.cast::<ICoreWebView2_9>().ok();
+                    // Programs: Windows' "Keep this file?" answered in Seek's list.
+                    let has_check = match c.cast::<ICoreWebView2_26>() {
+                        Ok(c26) => {
+                            let app = app.clone();
+                            let check = SaveFileSecurityCheckStartingEventHandler::create(Box::new(move |_, args| {
+                                let Some(args) = args else { return Ok(()) };
+                                // Raised for every download: only programs wait for Keep.
+                                let ext = read(|p| args.FileExtension(p)).trim_start_matches('.').to_ascii_lowercase();
+                                if !is_program(&ext) {
+                                    return Ok(());
+                                }
+                                let path = read(|p| args.FilePath(p));
+                                let deferral = args.GetDeferral()?;
+                                let key = path.to_lowercase();
+                                let running: Vec<_> = crate::downloads::list().into_iter().filter(|d| d.state == "in_progress" && !d.check).collect();
+                                let listed = running.iter().find(|d| d.file.to_lowercase() == key).cloned();
+                                match listed {
+                                    Some(d) => {
+                                        CHECKS.with(|m| m.borrow_mut().insert(d.id, (args, deferral)));
+                                        crate::downloads::update(d.id, |x| x.check = true);
+                                        crate::downloads::changed(&app);
+                                    }
+                                    None => {
+                                        EARLY.with(|v| v.borrow_mut().push((key.clone(), args, deferral)));
+                                        // Not a download after all (Save as...): Windows' usual
+                                        // rules after a moment.
+                                        let app = app.clone();
+                                        std::thread::spawn(move || {
+                                            std::thread::sleep(Duration::from_secs(3));
+                                            let main = app.clone();
+                                            let _ = main.run_on_main_thread(move || {
+                                                let left = EARLY.with(|v| {
+                                                    let mut v = v.borrow_mut();
+                                                    v.iter().position(|(p, ..)| *p == key).map(|i| v.remove(i))
+                                                });
+                                                if let Some((_, args, deferral)) = left {
+                                                    // Its download may have been renamed ("x (1).exe"):
+                                                    // the newest program still running without a check.
+                                                    let d = crate::downloads::list().into_iter().find(|d| {
+                                                        d.state == "in_progress" && !d.check && is_program(&ext_of(&d.file))
+                                                    });
+                                                    match d {
+                                                        Some(d) => {
+                                                            CHECKS.with(|m| m.borrow_mut().insert(d.id, (args, deferral)));
+                                                            crate::downloads::update(d.id, |x| x.check = true);
+                                                            crate::downloads::changed(&app);
+                                                        }
+                                                        None => {
+                                                            let _ = deferral.Complete();
+                                                        }
+                                                    }
+                                                }
+                                            });
+                                        });
+                                    }
+                                }
+                                Ok(())
+                            }));
+                            let mut t = 0i64;
+                            c26.add_SaveFileSecurityCheckStarting(&check, &mut t).is_ok()
+                        }
+                        Err(_) => false,
+                    };
                     let handler = DownloadStartingEventHandler::create(Box::new(move |_sender, args| {
                         let Some(args) = args else { return Ok(()) };
                         let op = args.DownloadOperation()?;
@@ -1149,15 +1278,17 @@ mod imp {
                                 }
                             }
                         }
-                        // Always Seek's own list, never WebView2's box. A program Windows
-                        // wants a "Keep this file?" answer for stops near the end; Seek's
-                        // list then offers "Check", which opens WebView2's box just
-                        // for that (confirm_download).
-                        args.SetHandled(true)?;
+                        // Seek's own list, not WebView2's box. A program gets Windows'
+                        // "Keep this file?" check: Seek asks it itself, through
+                        // SaveFileSecurityCheckStarting (below). A WebView2 too old for
+                        // that keeps its own box for programs, or they'd hang (seen).
+                        let program = is_program(&ext_of(&path));
+                        args.SetHandled(!program || has_check)?;
                         let url = read(|p| op.Uri(p));
                         let mut total = 0i64;
                         let _ = op.TotalBytesToReceive(&mut total);
-                        let did = crate::downloads::add(url, path, total.max(0) as u64);
+                        let did = crate::downloads::add(url, path.clone(), total.max(0) as u64);
+                        take_early(&app, did, &path);
                         OPS.with(|m| m.borrow_mut().insert(did, (op.clone(), c9.clone())));
                         let mut tok = 0i64;
                         let app_b = app.clone();
@@ -1278,6 +1409,15 @@ mod imp {
                         return Ok(());
                     }
                     // "Now playing": what the page plays, for the card in the column.
+                    if v["seek"] == "trackProgress" {
+                        let duration = v["duration"].as_u64().unwrap_or(0).min(604_800_000);
+                        let position = v["position"].as_u64().unwrap_or(0).min(duration);
+                        let art = v["art"].as_str().filter(|s| s.starts_with("data:image/jpeg;base64,") && s.len()<40000);
+                        if browser::with(&app_msg,|b| b.get(id).is_some_and(|t| !t.private)) {
+                            browser::emit_tab(&app_msg,id,"track-progress",serde_json::json!({"id":id,"duration":duration,"position":position,"art":art,"playing":v["playing"]==true}));
+                        }
+                        return Ok(());
+                    }
                     if v["seek"] == "media" {
                         let s = |k: &str| v[k].as_str().unwrap_or("").chars().take(200).collect::<String>();
                         let media = crate::tab::Media {
@@ -1473,6 +1613,7 @@ mod imp {
     pub fn lower<R: Runtime>(_: &Webview<R>) {}
     pub fn post_json<R: Runtime>(_: &Webview<R>, _: String) {}
     pub fn thumbnail<R: Runtime>(_: &Webview<R>, _: u64, _: f64, _: f64) {}
+    pub fn capture<R: Runtime>(_: &Webview<R>, done: impl FnOnce(Option<String>) + Send + 'static) { done(None) }
     pub fn page_processes<R: Runtime>(_: &AppHandle<R>) -> HashMap<u64, u32> { HashMap::new() }
     pub fn process_memory(_: u32) -> u64 { 0 }
     pub fn apply_zoom<R: Runtime>(_: &Webview<R>, _: &str) {}
@@ -1480,7 +1621,7 @@ mod imp {
     pub fn run_in_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String) {}
     pub fn eval_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String, _: Option<usize>, _: std::time::Duration) -> Vec<(usize, String)> { vec![] }
     pub fn cancel_download(_: u64) {}
-    pub fn confirm_download(_: u64) {}
+    pub fn confirm_download<R: Runtime>(_: &AppHandle<R>, _: u64, _: bool) {}
     pub fn close_with_page<R: Runtime>(_: &tauri::WebviewWindow<R>) {}
     pub fn popup_passwords<R: Runtime>(_: &tauri::WebviewWindow<R>, _: u64) {}
     pub fn answer_permission<R: Runtime>(_: &AppHandle<R>, _: u64, _: bool, _: &str, _: &str, _: u64) {}
