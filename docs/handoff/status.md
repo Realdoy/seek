@@ -3,7 +3,8 @@
 _Last updated: 2026-12-21 (1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
 
-## After 1.8.0 (2026-12-21, not released yet)
+## Release 1.8.1 (2026-12-21)
+https://github.com/Realdoy/seek/releases/tag/v1.8.1 (update feed checked: 1.8.1). Contents:
 - Phone preview reworked (owner: "does not work"): 1.8.0 squeezed the page with a device-metrics override.
   Now the tab's webview really gets the phone/tablet size, centred in the page area
   (browser::phone_slot, registry `phones()`), plus a phone user agent (iPhone/Android/iPad by width),
