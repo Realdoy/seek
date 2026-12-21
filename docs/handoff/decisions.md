@@ -180,3 +180,10 @@
   The search box opens only once you type (owner's choice). Private tabs still open the search box straight away.
 - **Style named elements, not bare `span`, in rows that hold controls** (2026-12-21): the avatar is made of spans, and a
   `.space-title span` rule meant for the name broke it. Menus belonging to a button pass its rectangle to `openMenu`.
+- **Profile looks across processes** (2026-12-21): theme, accent and wallpaper live in each profile's own
+  settings, which a running profile would overwrite. Editing another profile leaves `look-next.json` (only those
+  keys) in its folder; it applies it at start or when its window next gets focus. Spaces still wearing the old
+  accent follow it; hand-coloured ones don't. Photos are small data URLs in the shared `avatars/<id>.txt`.
+- **Duplicate copies files by name** (settings minus sync/agent/upload/AI-chat choices, keys, wallpaper, photo),
+  never a folder, so cookies, history and passwords can't come along.
+- **Profile reordering uses pointer events**: HTML drag and drop depends on Tauri's drop catcher being off.

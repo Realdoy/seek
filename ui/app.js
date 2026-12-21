@@ -720,7 +720,7 @@ function openMenu(items, x, y, anchor) {
   for (const it of items) {
     if (it === "-") { m.append(el("hr")); continue; }
     if (it.custom) { m.append(it.custom); continue; }
-    const b = el("button", it.danger ? "danger" : it.on ? "on" : "", `${icon(it.icon || "arrowright", 15)}<span>${esc(it.label)}</span>${it.key ? `<span class="k">${esc(it.key)}</span>` : ""}`);
+    const b = el("button", it.danger ? "danger" : it.on ? "on" : "", `${icon(it.icon || "arrowright", 15)}<span>${esc(it.label)}${it.sub ? `<small>${esc(it.sub)}</small>` : ""}</span>${it.key ? `<span class="k">${esc(it.key)}</span>` : ""}${it.tail || ""}`);
     if (it.face) b.firstChild.replaceWith(it.face); // a profile's picture instead of an icon
     b.addEventListener("click", () => { closeMenu(); it.run(); });
     m.append(b);

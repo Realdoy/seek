@@ -51,6 +51,9 @@ pub async fn open_settings_window(app: AppHandle, panel: Option<String>, section
     let mut b = tauri::WebviewWindowBuilder::new(&app, "settings", tauri::WebviewUrl::App(url.into()))
         .title("Seek Settings")
         .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args())
+        // As on the main interface: Windows' file-drop catcher would swallow a
+        // picture dropped on the profile editor.
+        .disable_drag_drop_handler()
         .min_inner_size(640.0, 460.0)
         .inner_size(if place.w > 300.0 { place.w } else { 980.0 }, if place.h > 300.0 { place.h } else { 700.0 });
     b = if place.w > 300.0 { b.position(place.x, place.y) } else { b.center() };
@@ -604,15 +607,67 @@ pub async fn profile_open(id: String) -> Res<()> {
 
 /// Makes a profile and opens it.
 #[tauri::command]
-pub async fn profile_add(app: AppHandle, name: String, color: String, icon: String) -> Res<()> {
-    let p = crate::profiles::add(&name, &color, &icon)?;
+pub async fn profile_add(app: AppHandle, draft: crate::profiles::Draft) -> Res<()> {
+    let p = crate::profiles::add(&draft)?;
     browser::emit_all(&app, "profiles", crate::profiles::view());
     crate::profiles::open(&p.id)
 }
 
 #[tauri::command]
-pub async fn profile_edit(app: AppHandle, id: String, name: Option<String>, color: Option<String>, icon: Option<String>) -> Res<()> {
-    crate::profiles::edit(&id, name, color, icon)?;
+pub async fn profile_edit(app: AppHandle, id: String, draft: crate::profiles::Draft) -> Res<()> {
+    let look = crate::profiles::edit(&id, &draft)?;
+    wear(&app, look);
+    browser::emit_all(&app, "profiles", crate::profiles::view());
+    Ok(())
+}
+
+/// Puts a profile's new look on in this Seek.
+fn wear<R: Runtime>(app: &AppHandle<R>, look: crate::profiles::Look) {
+    if look.is_empty() {
+        return;
+    }
+    if let (Some(old), Some(new)) = (&look.old_accent, &look.accent) {
+        browser::recolor_spaces(app, old, new);
+    }
+    apply_settings(app, look.patch());
+    if look.picture {
+        let _ = tauri::Emitter::emit(app, "newtab-image", ());
+    }
+}
+
+/// At start and whenever a window comes to the front: what another profile
+/// changed about this one, or about the list, since.
+pub fn profile_catch_up<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(look) = crate::profiles::take_look() {
+        wear(app, look);
+    }
+    if crate::profiles::list_changed() {
+        browser::emit_all(app, "profiles", crate::profiles::view());
+    }
+}
+
+#[tauri::command]
+pub async fn profile_look(id: String) -> Res<crate::profiles::LookView> {
+    crate::profiles::look(&id)
+}
+
+#[tauri::command]
+pub async fn profile_favorite(app: AppHandle, id: String, on: bool) -> Res<()> {
+    crate::profiles::favorite(&id, on)?;
+    browser::emit_all(&app, "profiles", crate::profiles::view());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn profile_reorder(app: AppHandle, ids: Vec<String>) -> Res<()> {
+    crate::profiles::reorder(&ids)?;
+    browser::emit_all(&app, "profiles", crate::profiles::view());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn profile_duplicate(app: AppHandle, id: String) -> Res<()> {
+    crate::profiles::duplicate(&id)?;
     browser::emit_all(&app, "profiles", crate::profiles::view());
     Ok(())
 }

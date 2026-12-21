@@ -1,6 +1,20 @@
 # Status
 
-_Last updated: 2026-12-21 (1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-21 (profiles redesign on branch claude/dazzling-mccarthy-ctw0hy, not on main; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+
+## Profiles that feel personal (branch claude/dazzling-mccarthy-ctw0hy, 2026-12-21, not on main, not released)
+Owner asked for personal, premium profiles. Owner's choices: built-in avatars are a mix of animals/nature and abstract
+plus own photos; wallpaper on the new tab only; "custom profile icons" = the profile pictures (no taskbar badge).
+- Picture: own photo (PNG/JPG/WebP, crop and zoom, saved as 256 px WebP, original not kept), 24 built-in avatars
+  (tools/make_avatars.py -> ui/avatars), any emoji, initials with colour or gradient background, reset.
+- Settings > Profiles: cards (drag or Alt+Up/Down to reorder, star, Edit, Duplicate, Delete with a question),
+  editor with live preview, Save/Cancel: name, description, accent, theme, wallpaper.
+- Switcher: favourites first, description, tick on the active one, dot on open ones. Same face everywhere
+  (ui/face.js), also in the Island dock with a single profile.
+- Also fixed: the wallpaper-swatch CSS (`.look-gradient i` etc.) matched every `<i>` while that look was on.
+- Checked: cargo check for Windows; profiles.rs tests (10) in a small Linux crate; UI in Chromium with a stubbed
+  Tauri (crop with PNG/JPG/WebP/9000 px/sideways photo, edit, cancel, create, duplicate, reorder, delete;
+  face in all layouts). NOT built or run on Windows.
 
 ## Profile button fixed in Slim bar (main, 2026-12-21, not released)
 The avatar was squashed with its letter pushed out: Slim bar's space-name chip style matched every `span` in that row,

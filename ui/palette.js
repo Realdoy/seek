@@ -99,7 +99,7 @@
   }
 
   function iconFor(item) {
-    if (item.kind === "action") return icon(item.i, 16);
+    if (item.kind === "action") return item.face ? item.face.outerHTML : icon(item.i, 16);
     if (item.kind === "search") return icon("search", 16);
     if (item.kind === "go") return icon("globe", 16);
     if (item.favicon) return `<img src="${esc(item.favicon)}" alt="" data-letter="${esc((hostOf(item.url) || "?")[0].toUpperCase())}">`;

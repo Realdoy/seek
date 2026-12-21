@@ -166,6 +166,10 @@ fn main() {
             commands::profile_add,
             commands::profile_edit,
             commands::profile_delete,
+            commands::profile_look,
+            commands::profile_favorite,
+            commands::profile_reorder,
+            commands::profile_duplicate,
             commands::move_to_space,
             commands::bookmarks,
             commands::toggle_bookmark,
@@ -286,7 +290,7 @@ fn main() {
             // "the tab in front" means that window's. Not for things that
             // happen without you acting there (hover, reads).
             move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
-                const PASSIVE: &[&str] = &["peek", "snapshot", "page_area", "get_settings", "tab_preview", "tab_memory", "sync_status", "power_saving", "picture_front", "downloads_list", "update_status", "profiles"];
+                const PASSIVE: &[&str] = &["peek", "snapshot", "page_area", "get_settings", "tab_preview", "tab_memory", "sync_status", "power_saving", "picture_front", "downloads_list", "update_status", "profiles", "profile_look"];
                 if !PASSIVE.contains(&invoke.message.command()) {
                     let wv = invoke.message.webview();
                     browser::focus_window(wv.app_handle(), wv.window().label());
@@ -348,6 +352,8 @@ fn main() {
                 WindowEvent::Focused(true) => {
                     profiles::used();
                     browser::focus_window(&handle, "main");
+                    let app = handle.clone();
+                    tauri::async_runtime::spawn(async move { commands::profile_catch_up(&app) });
                 }
                 WindowEvent::CloseRequested { .. } => {
                     browser::save_now(&handle);
@@ -376,6 +382,7 @@ fn main() {
             let link = link_in(&args);
             tauri::async_runtime::spawn(async move {
                 browser::restore(&handle, restored);
+                commands::profile_catch_up(&handle);
                 if let Some(url) = link {
                     browser::open(&handle, url, false, false);
                 }

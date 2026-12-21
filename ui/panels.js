@@ -14,6 +14,17 @@
     row.append(control);
     return row;
   }
+  // A picture made small enough to keep as a new-tab background.
+  Seek.shrinkPicture = async function (file) {
+    const img = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / img.width, 1000 / img.height);
+    const c = el("canvas");
+    c.width = Math.round(img.width * scale);
+    c.height = Math.round(img.height * scale);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    img.close();
+    return c.toDataURL("image/jpeg", 0.82);
+  };
   // The new-tab screen's look: built-in backgrounds, or your own picture
   // (made small first and kept in Seek's folder, so it costs little memory).
   function newTabGallery() {
@@ -30,13 +41,7 @@
             f.addEventListener("change", async () => {
               const file = f.files[0];
               if (!file) return;
-              const img = await createImageBitmap(file);
-              const scale = Math.min(1, 1600 / img.width, 1000 / img.height);
-              const c = el("canvas");
-              c.width = Math.round(img.width * scale);
-              c.height = Math.round(img.height * scale);
-              c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-              await invoke("newtab_image_set", { data: c.toDataURL("image/jpeg", 0.82) });
+              await invoke("newtab_image_set", { data: await Seek.shrinkPicture(file) });
               await set({ newTabLook: "image" });
               draw();
             });
