@@ -54,6 +54,9 @@ pub struct Settings {
     // New tab and Claude
     pub show_shortcuts: bool,
     pub show_claude_button: bool,
+    pub ai_window: bool,
+    pub youtube_windowed: bool,
+    pub smooth_tracks: bool,
     pub claude_beside: bool, // Claude opens beside the page (split) or as its own tab
     pub claude_url: String,
     pub claude_control: bool, // let the Claude app see and use Seek's tabs (control.rs)
@@ -124,6 +127,9 @@ impl Default for Settings {
             new_tab_position: "next".into(),
             show_shortcuts: true,
             show_claude_button: true,
+            ai_window: false,
+            youtube_windowed: true,
+            smooth_tracks: true,
             claude_beside: true,
             claude_url: "https://claude.ai/new".into(),
             claude_control: false,

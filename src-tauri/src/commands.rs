@@ -816,10 +816,7 @@ fn front_page(app: &AppHandle) -> Option<(tauri::Webview, String)> {
 #[tauri::command]
 pub async fn fill_login(app: AppHandle, host: String, user: String) -> Res<()> {
     let (wv, page_host) = front_page(&app).ok_or("Open the sign-in page first.")?;
-    let login = crate::passwords::for_host(&page_host)
-        .into_iter()
-        .map(|(l, _)| l)
-        .find(|l| l.host == host && l.user == user)
+    let login = crate::passwords::selected(&page_host, &host, &user)
         .ok_or("That login isn't for this site.")?;
     webview2::post_json(&wv, serde_json::json!({ "seekFill": { "user": login.user, "pass": login.pass } }).to_string());
     Ok(())
@@ -1024,4 +1021,90 @@ pub async fn agent_connect(app: AppHandle, id: String) -> Res<String> {
 #[tauri::command]
 pub async fn agent_manual() -> Res<serde_json::Value> {
     tauri::async_runtime::spawn_blocking(crate::agents::manual).await.map_err(|e| e.to_string())?
+}
+
+/// Emulate a mobile viewport on just the selected tab. No navigation or reload.
+#[tauri::command]
+pub async fn phone_preview(app: AppHandle, id: u64, width: u32, height: u32) -> Res<()> {
+    let wv = app.get_webview(&crate::tab::label(id)).ok_or("Select a loaded tab first.")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let send = |name: &str, value: Value| webview2::cdp(&wv, name, value.to_string(), std::time::Duration::from_secs(3));
+        if width == 0 && height == 0 {
+            send("Emulation.clearDeviceMetricsOverride", serde_json::json!({}))?;
+            send("Emulation.setTouchEmulationEnabled", serde_json::json!({"enabled":false}))?;
+        } else {
+            if !(280..=1600).contains(&width) || !(280..=1600).contains(&height) { return Err("Invalid size".to_string()); }
+            let size = wv.size().map_err(|e| e.to_string())?;
+            let scale = (size.width as f64 / width as f64).min(size.height as f64 / height as f64).min(1.0).max(0.1);
+            send("Emulation.setDeviceMetricsOverride",serde_json::json!({"width":width,"height":height,
+                "screenWidth":width,"screenHeight":height,"deviceScaleFactor":2,"scale":scale,"mobile":true,
+                "screenOrientation":{"type":if width>height {"landscapePrimary"} else {"portraitPrimary"},"angle":if width>height {90} else {0}}}))?;
+            if let Err(e) = send("Emulation.setTouchEmulationEnabled",serde_json::json!({"enabled":true,"maxTouchPoints":5})) {
+                let _ = send("Emulation.clearDeviceMetricsOverride",serde_json::json!({}));
+                return Err(e);
+            }
+        }
+        Ok(())
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn media_seek(app:AppHandle,id:Option<u64>,ms:u64,title:String) -> Res<()> {
+    if ms>604_800_000 {return Err("Invalid playback position".into())}
+    if let Some(id)=id {
+        let wv=app.get_webview(&crate::tab::label(id)).ok_or("Tab closed")?;
+        webview2::post_json(&wv,serde_json::json!({"seekMedia":"seekto","seconds":ms as f64/1000.0}).to_string());
+        return Ok(());
+    }
+    tauri::async_runtime::spawn_blocking(move||crate::music::seek(ms,&title)).await.map_err(|e|e.to_string())?
+}
+
+/// Explicit user gesture only. Return plain text, never field values from a password input.
+#[tauri::command]
+pub async fn selected_text(app: AppHandle) -> Res<String> {
+    let (id,view)=browser::active_webview(&app).ok_or("Select text in a page first.")?;
+    if browser::with(&app,|b|b.get(id).is_none_or(|t|t.private)){return Err("Selection sharing is off in private tabs.".into())}
+    tauri::async_runtime::spawn_blocking(move||{
+        let js=r#"(()=>{let a=document.activeElement;while(a?.shadowRoot?.activeElement)a=a.shadowRoot.activeElement;
+          if(a?.type==='password')return '';
+          if((a?.tagName==='INPUT'||a?.tagName==='TEXTAREA')&&a.selectionEnd>a.selectionStart)
+            return a.value.slice(a.selectionStart,a.selectionEnd).slice(0,4000);
+          return String(getSelection()).slice(0,4000)})()"#;
+        let params=serde_json::json!({"expression":js,"returnByValue":true}).to_string();
+        let reply=webview2::cdp(&view,"Runtime.evaluate",params,std::time::Duration::from_secs(3))?;
+        let data:Value=serde_json::from_str(&reply).map_err(|_|"Could not read the selection.")?;
+        let text=data["result"]["value"].as_str().unwrap_or("").trim();
+        if text.is_empty(){return Err("Highlight some text on the page first.".into())}
+        Ok(text.to_owned())
+    }).await.map_err(|e|e.to_string())?
+}
+
+/// Only expose cookie metadata for the active page, in the current WebView profile.
+#[tauri::command]
+pub async fn site_cookies(app: AppHandle, id:u64, origin:String, remove:Option<Vec<String>>) -> Res<Value> {
+    let (active,view)=browser::active_webview(&app).ok_or("No active page.")?;
+    if active!=id{return Err("The active tab changed.".into())}
+    tauri::async_runtime::spawn_blocking(move||{
+        let url=view.url().map_err(|e|e.to_string())?;
+        if !matches!(url.scheme(),"http"|"https") || url.origin().ascii_serialization()!=origin {
+            return Err("The page changed. Reopen Cookies.".into());
+        }
+        let identify=|name:&str,domain:&str,path:&str|serde_json::json!([name,domain,path]).to_string();
+        let get=|| view.cookies_for_url(url.clone()).map_err(|e|e.to_string());
+        if let Some(keys)=remove {
+            for c in get()? {
+                if keys.contains(&identify(c.name(),c.domain().unwrap_or_default(),c.path().unwrap_or("/"))){
+                    view.delete_cookie(c).map_err(|e|e.to_string())?;
+                }
+            }
+        }
+        let mut rows=Vec::new();
+        for c in get()? {
+            let domain=c.domain().unwrap_or_default();
+            let path=c.path().unwrap_or("/");
+            rows.push(serde_json::json!({"key":identify(c.name(),domain,path),"name":c.name(),"domain":domain,
+                "path":path,"secure":c.secure().unwrap_or(false),"httpOnly":c.http_only().unwrap_or(false)}));
+        }
+        Ok(serde_json::json!(rows))
+    }).await.map_err(|e|e.to_string())?
 }

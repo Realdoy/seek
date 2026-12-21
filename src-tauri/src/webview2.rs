@@ -1121,6 +1121,7 @@ mod imp {
             (0x57, false, false) => CloseTab,        // Ctrl+W
             (0x4C, false, false) => Field,           // Ctrl+L
             (0x4C, true, false) => SaveForLater,     // Ctrl+Shift+L
+            (0x41, true, false) => AskSelection,
             (0x4B, false, false) => Switcher,        // Ctrl+K
             (0x4A, false, false) => Claude,          // Ctrl+J
             (0x4A, true, false) => Downloads,        // Ctrl+Shift+J
@@ -1447,6 +1448,15 @@ mod imp {
                         return Ok(());
                     }
                     // "Now playing": what the page plays, for the card in the column.
+                    if v["seek"] == "trackProgress" {
+                        let duration = v["duration"].as_u64().unwrap_or(0).min(604_800_000);
+                        let position = v["position"].as_u64().unwrap_or(0).min(duration);
+                        let art = v["art"].as_str().filter(|s| s.starts_with("data:image/jpeg;base64,") && s.len()<40000);
+                        if browser::with(&app_msg,|b| b.get(id).is_some_and(|t| !t.private)) {
+                            browser::emit_tab(&app_msg,id,"track-progress",serde_json::json!({"id":id,"duration":duration,"position":position,"art":art,"playing":v["playing"]==true}));
+                        }
+                        return Ok(());
+                    }
                     if v["seek"] == "media" {
                         let s = |k: &str| v[k].as_str().unwrap_or("").chars().take(200).collect::<String>();
                         let media = crate::tab::Media {

@@ -119,6 +119,10 @@ pub struct AppMedia {
     pub title: String,
     pub artist: String,
     pub state: String,
+    pub duration_ms: u64,
+    pub position_ms: u64,
+    pub can_seek: bool,
+    pub artwork: String,
     pub can_next: bool,
     pub can_prev: bool,
 }
@@ -177,10 +181,37 @@ fn read_app_media() -> Option<AppMedia> {
             _ => "",
         };
         let controls = info.as_ref().and_then(|i| i.Controls().ok());
+        let line = s.GetTimelineProperties().ok();
+        let millis = |t:windows::Foundation::TimeSpan| (t.Duration.max(0)/10_000) as u64;
+        let duration_ms = line.as_ref().and_then(|l|l.EndTime().ok()).map(millis).unwrap_or_default();
+        let position_ms = line.as_ref().and_then(|l|l.Position().ok()).map(millis).unwrap_or_default();
+        let artist=props.Artist().map(|h|h.to_string()).unwrap_or_default();
+        let key=format!("{aumid}\\{title}\\{artist}");
+        static ART: Mutex<(String,String)> = Mutex::new((String::new(),String::new()));
+        let mut cache=ART.lock().unwrap();
+        if key!=cache.0 {
+            let image=(||->Option<String>{
+                use base64::{Engine,engine::general_purpose::STANDARD};
+                use windows::Storage::Streams::DataReader;
+                let stream=props.Thumbnail().ok()?.OpenReadAsync().ok()?.join().ok()?;
+                let size=stream.Size().ok()?;
+                if size==0 || size>512*1024{return None}
+                let input=stream.GetInputStreamAt(0).ok()?;
+                let reader=DataReader::CreateDataReader(&input).ok()?;
+                let n=reader.LoadAsync(size as u32).ok()?.join().ok()?;
+                let mut data=vec![0;n as usize];
+                reader.ReadBytes(&mut data).ok()?;
+                let kind=if data.starts_with(&[255,216,255]){"jpeg"}else if data.starts_with(b"\x89PNG"){"png"}else{return None};
+                Some(format!("data:image/{kind};base64,{}",STANDARD.encode(data)))
+            })();
+            *cache=(key,image.unwrap_or_default());
+        }
         out = Some(AppMedia {
+            position_ms, duration_ms, artwork:cache.1.clone(),
+            can_seek:controls.as_ref().and_then(|c|c.IsPlaybackPositionEnabled().ok()).unwrap_or(false),
             app: app_name(&aumid),
             title,
-            artist: props.Artist().map(|h| h.to_string()).unwrap_or_default(),
+            artist,
             state: state.into(),
             can_next: controls.as_ref().and_then(|c| c.IsNextEnabled().ok()).unwrap_or(false),
             can_prev: controls.as_ref().and_then(|c| c.IsPreviousEnabled().ok()).unwrap_or(false),
@@ -245,4 +276,17 @@ pub fn open<R: Runtime>(app: &AppHandle<R>) {
         crate::browser::toggle_pin(app, id);
     }
     crate::browser::select(app, id);
+}
+
+pub fn seek(ms:u64,title:&str)->Result<(),String>{
+    let mut ok=false;
+    #[cfg(windows)]
+    with_sessions(|sessions|{
+        let Some(s)=pick(sessions) else{return};
+        let current=s.TryGetMediaPropertiesAsync().and_then(|op|op.join()).and_then(|p|p.Title()).map(|t|t.to_string()).unwrap_or_default();
+        if current==title && !title.is_empty(){
+            ok=s.TryChangePlaybackPositionAsync((ms*10_000) as i64).and_then(|op|op.join()).unwrap_or(false);
+        }
+    });
+    if ok{Ok(())}else{Err("This player cannot seek right now.".into())}
 }
