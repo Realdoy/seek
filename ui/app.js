@@ -390,6 +390,24 @@ for (const s of ["#spaces", "#t-spaces"]) {
     e.preventDefault();
     spaceMenu(Number(d.dataset.space), e.clientX, e.clientY);
   });
+  // Middle click closes a space, like a tab. An empty space goes at once;
+  // one with tabs asks first (one more click), since its tabs go with it.
+  $(s).addEventListener("mousedown", (e) => { if (e.button === 1 && e.target.closest("[data-space]")) e.preventDefault(); });
+  $(s).addEventListener("auxclick", (e) => {
+    const d = e.target.closest("[data-space]");
+    if (!d || e.button !== 1) return;
+    e.preventDefault();
+    closeSpace(Number(d.dataset.space), e.clientX, e.clientY);
+  });
+}
+function closeSpace(id, x, y) {
+  const s = Seek.state.spaces.find((s) => s.id === id);
+  if (!s) return;
+  if (Seek.state.spaces.length < 2) { toast("This is your only space, so it stays"); return; }
+  const n = Seek.state.tabs.filter((t) => t.space === id).length;
+  if (!n) { invoke("delete_space", { id }); return; }
+  openMenu([{ label: `Close "${s.name || "space"}" and its ${n} tab${n > 1 ? "s" : ""}`, icon: "trash", danger: true,
+    run: () => invoke("delete_space", { id }) }], x, y);
 }
 // Two fingers sideways on the column (or Shift+wheel) moves between spaces.
 let wheelAcc = 0, wheelTimer;

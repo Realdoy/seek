@@ -82,6 +82,14 @@
       for (const s of state.spaces) {
         const d = btn("dot" + (s.id === state.activeSpace ? " on" : ""), s.icon ? `<span class="emoji">${esc(s.icon)}</span>` : "<i></i>", s.name, () => invoke("switch_space", { id: s.id }));
         d.style.setProperty("--c", s.color);
+        // Middle click closes the space (asks first when it still has tabs).
+        d.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
+        d.addEventListener("auxclick", (e) => {
+          if (e.button !== 1) return;
+          e.preventDefault();
+          const n = state.tabs.filter((t) => t.space === s.id).length;
+          if (!n || confirm(`Close "${s.name || "space"}" and its ${n} tab${n > 1 ? "s" : ""}?`)) invoke("delete_space", { id: s.id });
+        });
         sp.append(d);
       }
       items.push(sp);

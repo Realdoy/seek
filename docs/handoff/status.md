@@ -1,6 +1,14 @@
 # Status
 
-_Last updated: 2026-12-20 (welcome tour redone, on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-21 (middle-click closes a space; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+
+## Middle-click closes a space (main, not released; 2026-12-21)
+Owner: "make the different spaces close with middle click". app.js + dock.js only:
+- Middle click on a space dot (column, top bar, Island dock) closes that space, like a tab.
+- Empty space: closes at once. Space with tabs: a one-item menu at the cursor, "Close "Work" and its 3 tabs"
+  (one more click; Island dock uses a plain confirm box), because delete_space closes its tabs too.
+- Last space: not closed, toast "This is your only space, so it stays".
+- Not yet tried in real Seek (JS syntax checked only).
 
 
 ## Welcome tour redone (main, not released; 2026-12-20)

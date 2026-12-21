@@ -1,6 +1,7 @@
 # To do
 
 ## Now
+- [ ] Middle-click closes a space (status.md, main, not released): try it in real Seek, then release.
 - [ ] upload_file (status.md): release with the next version. Try TikTok Studio too. YouTube's dialog X didn't
       close on an agent click (tooltip only): look at why. Owner: delete the private draft "test sync" in YouTube Studio if unwanted.
 - [ ] "Hide things for good" (released in 1.6.0): not yet tried in real Seek (needs real keys/clicks; the owner
