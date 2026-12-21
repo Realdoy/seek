@@ -446,11 +446,37 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .btn:has(.icon) { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .dl-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 26px 10px 22px; text-align: center; color: var(--quiet); font-size: 12.5px; }
 .dl-empty b { color: var(--ink); font-size: 13.5px; }
+/* The marks look like Seek's icon: the white arrow on a dark tile. */
 .dl-empty .mark, .dlpop-head .mark, .dl-head .mark {
-  display: grid; place-items: center; border-radius: 12px; color: var(--space);
-  background: color-mix(in srgb, var(--space) 13%, transparent);
+  display: grid; place-items: center; border-radius: 12px; color: #fff;
+  background: linear-gradient(180deg, #2c2c30, #0d0d0f); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 1px 3px rgba(0,0,0,.18);
 }
-.dl-empty .mark { width: 48px; height: 48px; margin-bottom: 8px; border-radius: 15px; }
+:root.dark .dl-empty .mark, :root.dark .dlpop-head .mark, :root.dark .dl-head .mark { box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 0 0 1px rgba(255,255,255,.1); }
+.dl-empty .mark { width: 52px; height: 52px; margin-bottom: 8px; border-radius: 14px; }
+
+/* The arrow flies away (up and right) and comes back from the other side:
+   once when a mark appears or a file finishes, and on hover. */
+.fly, .ftile, #dl { overflow: hidden; }
+.fly.flying .seek-arrow, .fly:hover .seek-arrow, #dl.flying .seek-arrow, #dl:not(.busy):hover .seek-arrow { animation: seek-fly .9s var(--ease, ease) both; }
+#dl.flying .seek-arrow { animation-delay: var(--fly-delay, 0ms); }
+@keyframes seek-fly {
+  0% { transform: none; }
+  14% { transform: translate(-14%, 14%) scale(.92); animation-timing-function: cubic-bezier(.55, 0, .9, .45); }
+  42% { transform: translate(170%, -170%) scale(.9); }
+  42.01% { transform: translate(-170%, 170%) scale(.9); animation-timing-function: cubic-bezier(.15, .7, .25, 1); }
+  100% { transform: none; }
+}
+/* Loading: the arrow leans forward, ready to go. */
+.ftile.going .seek-arrow, #dl.busy .seek-arrow { animation: seek-lean 1.3s ease-in-out infinite; }
+@keyframes seek-lean { 50% { transform: translate(14%, -14%); } }
+/* A file that just finished: the arrow flies off, its type fades in. */
+.ftile.landed { position: relative; }
+.ftile.landed .seek-arrow { position: absolute; color: var(--space); animation: seek-off .9s var(--ease, ease) both; animation-delay: var(--fly-delay, 0ms); }
+.ftile.landed .x { animation: seek-in .9s var(--ease, ease) both; animation-delay: var(--fly-delay, 0ms); }
+@keyframes seek-off { 0% { transform: none; } 18% { transform: translate(-14%, 14%) scale(.92); animation-timing-function: cubic-bezier(.55, 0, .9, .45); } 55%, 100% { transform: translate(190%, -190%) scale(.9); } }
+@keyframes seek-in { 0%, 45% { opacity: 0; transform: scale(.85); } 100% { opacity: 1; transform: none; } }
+:root.battery .seek-arrow, :root.battery .ftile .x { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .seek-arrow, .ftile .x { animation: none !important; } }
 
 /* the card from the column */
 .dlpop {

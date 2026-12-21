@@ -438,7 +438,20 @@
   // arrow, pointing down), and the full list in its own window
   // (Ctrl+Shift+J). WebView2's grey box only comes up when Windows needs a
   // "Keep this file?" answer, and only when you press Check.
-  const DL_TURN = 135; // the Seek arrow, turned to point down
+  // The Seek arrow, as in the logo. While a file loads it strains forward;
+  // anything not loading (a file that just finished, the marks) flies away
+  // up and to the right and comes back.
+  const justDone = new Map(); // id -> when it finished (ms)
+  const FLY_MS = 900;
+  function flyDelay(id) {
+    const t = justDone.get(id);
+    if (t == null) return null;
+    const gone = performance.now() - t;
+    if (gone > FLY_MS) { justDone.delete(id); return null; }
+    return -Math.round(gone);
+  }
+  document.addEventListener("animationend", (e) => { if (e.animationName === "seek-fly") e.target.closest(".fly")?.classList.remove("flying"); });
+  const mark = (px, cls = "mark") => `<span class="${cls} fly flying">${seekArrow(px)}</span>`;
   let dlList = [];
   const size = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : b >= 1e3 ? Math.round(b / 1e3) + " KB" : b + " B");
   let dlSeen = new Set(), dlDrawPage = null, dlDrawPop = null;
@@ -475,8 +488,15 @@
     const x = extOf(d.name);
     const k = KINDS.find(([, list]) => list.split(" ").includes(x));
     const going = d.state === "in_progress";
-    const t = el("span", "ftile" + (going ? " going" : ""), going ? seekArrow(15, DL_TURN) : esc((x || "file").slice(0, 4).toUpperCase()));
+    const t = el("span", "ftile" + (going ? " going" : ""), going ? seekArrow(15) : `<span class="x">${esc((x || "file").slice(0, 4).toUpperCase())}</span>`);
     t.style.setProperty("--c", going ? "var(--space)" : k ? k[0] : "#8b8d98");
+    const delay = d.state === "done" ? flyDelay(d.id) : null;
+    if (delay != null) {
+      // Just finished: the arrow flies off and the file's type takes its place.
+      t.classList.add("landed");
+      t.style.setProperty("--fly-delay", delay + "ms");
+      t.insertAdjacentHTML("afterbegin", seekArrow(15));
+    }
     return t;
   }
   function dayName(t) {
@@ -528,7 +548,7 @@
     return r;
   }
   function emptyNote(text) {
-    return el("div", "dl-empty", `<span class="mark">${seekArrow(22, DL_TURN)}</span><b>${esc(text)}</b><span>Files you download in Seek land here.</span>`);
+    return el("div", "dl-empty", `${mark(22)}<b>${esc(text)}</b><span>Files you download in Seek land here.</span>`);
   }
 
   function drawDlButton() {
@@ -538,8 +558,11 @@
     const recent = dlList.some((d) => d.started > Seek.startedAt);
     b.hidden = !active.length && !recent;
     const pct = active.length ? Math.round(100 * active.reduce((a, d) => a + d.received, 0) / Math.max(1, active.reduce((a, d) => a + (d.total || 0), 0))) : 100;
-    b.innerHTML = seekArrow(15, DL_TURN) + (active.length ? `<svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="${pct} 100"/></svg>` : "");
+    b.innerHTML = seekArrow(15) + (active.length ? `<svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="${pct} 100"/></svg>` : "");
     b.classList.toggle("busy", !!active.length);
+    const last = [...justDone.keys()].map(flyDelay).find((x) => x != null);
+    b.classList.toggle("flying", last != null);
+    if (last != null) b.style.setProperty("--fly-delay", last + "ms");
     b.classList.toggle("ask", active.some(needsOk));
     b.title = active.length ? `Downloading ${active.length} file${active.length > 1 ? "s" : ""}… (Ctrl+Shift+J)` : "Downloads (Ctrl+Shift+J)";
   }
@@ -559,6 +582,7 @@
       const key = d.id + d.state;
       if (dlSeen.has(key)) continue;
       const fresh = d.started >= Seek.startedAt;
+      if (d.state === "done" && dlSeen.has(d.id + "in_progress")) justDone.set(d.id, performance.now());
       if (fresh && d.state === "in_progress" && !Seek.windowed && $("#dlpop").hidden) Seek.toast(`Downloading ${d.name}`);
       if (fresh && d.state === "done" && dlSeen.size && !Seek.windowed && $("#dlpop").hidden) Seek.toast(`Downloaded ${d.name}`);
       dlSeen.add(key);
@@ -585,7 +609,7 @@
     const p = $("#dlpop"), b = $("#dl");
     if (!p || Seek.windowed) return;
     Seek.closeMenu && Seek.closeMenu();
-    const head = el("div", "dlpop-head", `<span class="mark">${seekArrow(14, DL_TURN)}</span><b>Downloads</b>`);
+    const head = el("div", "dlpop-head", `${mark(14)}<b>Downloads</b>`);
     head.append(
       act(icon("folder", 15), "Open the Downloads folder", () => invoke("downloads_folder")),
       act(icon("close", 15), "Close (Esc)", closeDlPop),
@@ -645,7 +669,7 @@
     search.placeholder = "Search downloads";
     const folder = act(`${icon("folder", 14)}<span>Open folder</span>`, "Open the Downloads folder", () => invoke("downloads_folder"), "btn");
     const clear = act("Clear list", "Forgets the list. The files stay where they are.", () => invoke("downloads_clear"), "btn ghost");
-    const top = el("div", "dl-head", `<span class="mark">${seekArrow(18, DL_TURN)}</span><h3>Downloads</h3>`);
+    const top = el("div", "dl-head", `${mark(18)}<h3>Downloads</h3>`);
     top.append(search, folder, clear);
     const list = el("div", "dl-list");
     const ask = el("button", "switch" + (Seek.settings.askWhereToSave ? " on" : ""));
