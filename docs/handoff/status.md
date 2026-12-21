@@ -1,7 +1,16 @@
 # Status
 
-_Last updated: 2026-12-21 (Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-21 (1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+
+## Release 1.8.0 (2026-12-21)
+https://github.com/Realdoy/seek/releases/tag/v1.8.0 from aec8912 (installer 3.3 MB, .sig, latest.json, Seek.mcpb).
+Update feed checked: latest.json says 1.8.0. Contents: everything in the sections below marked "not released"
+(easter eggs, layouts, tab close fix, Codex 1.8.0 work, Ctrl+K finds tabs again). Only smoke-tested in a test copy
+(starts, layouts draw); the Codex features weren't clicked through. Claude Code CLI was at its 5-hour limit when the
+owner tried Ask AI (not a Seek bug). Google: Search Console shows the sitemap "couldn't fetch" on day one; the file
+is fine (200, valid); resubmitted; wait. iPhone: owner asked for a real iPhone Seek; told them it needs the App Store
+(paid account + Mac) or sideloading (free Apple ID, 7 days); offered Seek Remote via Tailscale, not chosen yet.
 
 ## 1.8.0 work rescued from the Codex copy (main, 2026-12-21, not released)
 Codex built "1.8.0" in a separate, non-git copy (C:\Users\numah\Documents\Codex\2026-12-21\new-chat-4\seek)
