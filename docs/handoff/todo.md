@@ -1,7 +1,7 @@
 # To do
 
 ## Now
-- [ ] New tab -> Start page (branch claude/dazzling-mccarthy-ctw0hy): merge to main, then on the PC: Ctrl+T on a page
+- [ ] New tab -> Start page (status.md, main, not released): on the PC build, then Ctrl+T on a page
       and type at once (does the first letter arrive? keyboard focus is the untested part); Ctrl+T twice; open a site
       from it (same row); Ctrl+W; switch spaces; split; a second window; restart. Then release.
 - [ ] Now playing order (status.md top, main, not released): on the PC play YouTube

@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-21 (1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## New tab goes to the Start page (branch claude/dazzling-mccarthy-ctw0hy, 2026-12-21; not on main, not released)
+## New tab goes to the Start page (main, 2026-12-21, not released)
 Owner: "If the User opens a new Tab they should get send to the Start page". Ctrl+T and every + button now add (or
 return to) a "New Tab" row showing the Start page; typing a letter or pasting opens the search box with it. At start with
 no tabs, the search box no longer opens by itself. How it works: decisions.md.
