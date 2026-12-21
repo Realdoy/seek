@@ -53,14 +53,9 @@ pub fn set(list: Option<Vec<Shortcut>>) -> Tiles {
 }
 
 fn most_visited(n: usize) -> Vec<Shortcut> {
-    let mut visits = crate::history::all();
-    visits.sort_by(|a, b| b.count.cmp(&a.count).then(b.last.cmp(&a.last)));
     let mut seen = std::collections::HashSet::new();
-    visits
+    crate::history::top(n, |a, b| b.count.cmp(&a.count).then(b.last.cmp(&a.last)), |v| v.url.starts_with("http") && seen.insert(crate::sites::host_of(&v.url)))
         .into_iter()
-        .filter(|v| v.url.starts_with("http"))
-        .filter(|v| seen.insert(crate::sites::host_of(&v.url)))
-        .take(n)
         .map(|v| {
             let host = crate::sites::host_of(&v.url);
             let url = v.url.split(['?', '#']).next().unwrap_or(&v.url).to_string();

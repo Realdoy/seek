@@ -165,21 +165,17 @@
 
     if (mode === "tabs") {
       // Every open tab (all windows and spaces), then bookmarks and history,
-      // matched loosely ("gthb" finds GitHub), best matches first.
-      const [tabs, marks, hist] = await Promise.all([
-        invoke("all_tabs"), q ? invoke("bookmarks") : [], q ? invoke("history", { query: "", limit: 400 }) : [],
-      ]);
+      // matched loosely ("gthb" finds GitHub), best matches first. Seek ranks
+      // them (suggest.rs find_tabs) and sends only the results.
+      const found = await invoke("find_tabs", { query: q });
       if (my !== seq) return;
       const spaceName = (id) => (Seek.state.spaces.find((s) => s.id === id) || {}).name || "";
       const many = (Seek.state.windows || []).length > 1;
       const where = (t) => [many ? `Window ${t.window}` : "", Seek.state.spaces.length > 1 ? spaceName(t.space) : ""].filter(Boolean).join(" · ");
-      const min = q.replace(/\s/g, "").length * 11;
-      const rank = (list, f) => list.map((x) => [fuzzy(q, f(x)), x]).filter(([s]) => s >= Math.min(500, min)).sort((a, b) => b[0] - a[0]).map(([, x]) => x);
-      const openUrls = new Set(tabs.map((t) => t.url));
       items = [
-        ...rank(tabs, (t) => t.title + " " + t.url).map((t) => ({ kind: "tab", title: t.title || t.url, url: t.url, tabId: t.id, favicon: t.favicon, section: "Open tabs", k: where(t) })),
-        ...rank(marks.filter((m) => !openUrls.has(m.url)), (m) => m.title + " " + m.url).slice(0, 6).map((m) => ({ kind: "bookmark", title: m.title || m.url, url: m.url, section: "Bookmarks" })),
-        ...rank(hist.filter((h) => !openUrls.has(h.url)), (h) => h.title + " " + h.url).slice(0, 8).map((h) => ({ kind: "history", title: h.title || h.url, url: h.url, section: "History" })),
+        ...found.tabs.map((t) => ({ kind: "tab", title: t.title || t.url, url: t.url, tabId: t.id, favicon: t.favicon, section: "Open tabs", k: where(t) })),
+        ...found.bookmarks.map((m) => ({ kind: "bookmark", title: m.title || m.url, url: m.url, section: "Bookmarks" })),
+        ...found.history.map((h) => ({ kind: "history", title: h.title || h.url, url: h.url, section: "History" })),
       ];
       sel = Math.min(sel, Math.max(0, items.length - 1));
       return render();
