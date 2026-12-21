@@ -1,7 +1,7 @@
 # To do
 
 ## Now
-- [ ] Profiles (status.md top, main, not released, never built on Windows): test BEFORE any release; build on the PC, then: existing tabs/logins still there; make a profile, sign in
+- [ ] Profiles (status.md top, RELEASED in 1.9.1 on the owner's word, not yet hands-on tested): test now; build on the PC, then: existing tabs/logins still there; make a profile, sign in
       to a site in both; close and reopen both; click a link in another app (opens in the last used); try deleting an open one,
       then a closed one; measure RAM with two open (bench/measure.ps1). Then snow, blizzard, the peeking animals. Then release.
 - [ ] Rebrand (released in 1.9.0): once Seek updated itself, check the taskbar/Start/desktop icon, then retake

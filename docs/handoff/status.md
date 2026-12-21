@@ -1,8 +1,10 @@
 # Status
 
-_Last updated: 2026-12-21 (1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-21 (1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## 1.9.1 (next release): profiles, better snow, little surprises (main, 2026-12-21, not released, not yet built on Windows)
+## 1.9.1: profiles, better snow, little surprises (released 2026-12-21)
+
+Built on the PC (clean, one dead-code warning), released with release.ps1 (https://github.com/Realdoy/seek/releases/tag/v1.9.1: setup .exe, .sig, latest.json, Seek.mcpb) and installed with install.ps1; installed seek.exe reports 1.9.1 and runs. Released on the owner's word without the hands-on profiles test from todo.md: that test is still open. install.ps1 kept the old seek-mcp.exe because Claude had it open.
 
 The merge and its handoff commit call this "Seek 9.1"; that was a typo. Numa says it is 1.9.1. Version bumped to 1.9.1 on main (Cargo, tauri.conf, website news pill); Numa asked to release it. Release notes to use:
 `Seek 1.9.1: profiles, snow that piles up, new easter eggs. Profiles like Chrome's (Ctrl+Shift+U). Snow with wind that settles and falls off; type "blizzard" in Ctrl+K. New eggs: boop the animal peeking over the search field, double-click the logo for googly eyes, say hi to the snowman. 10 easter eggs in all.`
