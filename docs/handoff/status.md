@@ -4,7 +4,8 @@ _Last updated: 2026-12-21 (1.9.0 released: rebrand, shortcuts, Now playing, seek
 
 ## 1.9.1 (next release): profiles, better snow, little surprises (main, 2026-12-21, not released, not yet built on Windows)
 
-The merge and its handoff commit call this "Seek 9.1"; that was a typo. Numa says it is 1.9.1. Bump the version to 1.9.1 when it ships.
+The merge and its handoff commit call this "Seek 9.1"; that was a typo. Numa says it is 1.9.1. Version bumped to 1.9.1 on main (Cargo, tauri.conf, website news pill); Numa asked to release it. Release notes to use:
+`Seek 1.9.1: profiles, snow that piles up, new easter eggs. Profiles like Chrome's (Ctrl+Shift+U). Snow with wind that settles and falls off; type "blizzard" in Ctrl+K. New eggs: boop the animal peeking over the search field, double-click the logo for googly eyes, say hi to the snowman. 10 easter eggs in all.`
 Asked for by a collaborator on the owner's behalf: "different profiles like in chrome, make the snow better, hidden cute UI elements".
 - **Profiles** (profiles.rs, ui/profiles.js): each is its own seek.exe (`--profile <id>`) with its own data and WebView2
   folder under `...\app.seek.browser\profiles\<id>` (roaming + local). The first one ("main") keeps the old folders:
