@@ -19,7 +19,7 @@ New-Item -ItemType Directory $tmp | Out-Null
 $shield = Join-Path $env:APPDATA "app.seek.browser\shield.dat"
 if (Test-Path $shield) { Copy-Item $shield $tmp }
 $envArgs = if ($ExtraArgs) { "set SEEK_BROWSER_ARGS=$ExtraArgs&& " } else { "" }
-$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "cmd /c set SEEK_DATA_DIR=$tmp&& $envArgs`"$SeekExe`""; CurrentDirectory = $env:TEMP }
+$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "cmd /c set SEEK_DATA_DIR=$tmp&& set SEEK_TIMING=1&& $envArgs`"$SeekExe`" 2> `"$tmp.log`""; CurrentDirectory = $env:TEMP }
 $rootId = [int]$r.ProcessId
 
 function Tree {
@@ -55,7 +55,11 @@ function Cpu([int]$sec) {
 $res = [ordered]@{ label = $Label; exe = $SeekExe; version = (Get-Item $SeekExe).VersionInfo.ProductVersion; args = $ExtraArgs; when = (Get-Date -Format s) }
 try {
   $cf = Join-Path $tmp "control.json"
-  for ($i = 0; $i -lt 150 -and -not (Test-Path $cf); $i++) { Start-Sleep -Milliseconds 100 }
+  for ($i = 0; $i -lt 900 -and -not (Test-Path $cf); $i++) { Start-Sleep -Milliseconds 100 }
+  if (-not (Test-Path $cf)) {
+    $alive = @(Tree).Count
+    throw "Seek wrote no control.json in 90 s ($alive processes alive). Files: $((Get-ChildItem $tmp -Name) -join ', '). Log ($tmp.log): $(if (Test-Path "$tmp.log") { Get-Content "$tmp.log" -Raw })"
+  }
   $ctl = Get-Content $cf -Raw | ConvertFrom-Json
   function Open([string]$url) {
     $body = @{ tool = "open_url"; args = @{ url = $url; background = $false } } | ConvertTo-Json -Compress
