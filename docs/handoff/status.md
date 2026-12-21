@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-21 (middle-click closes a space; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-21 (middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
 ## Middle-click closes a space (main, not released; 2026-12-21)
 Owner: "make the different spaces close with middle click". app.js + dock.js only:
@@ -9,6 +9,17 @@ Owner: "make the different spaces close with middle click". app.js + dock.js onl
   (one more click; Island dock uses a plain confirm box), because delete_space closes its tabs too.
 - Last space: not closed, toast "This is your only space, so it stays".
 - Not yet tried in real Seek (JS syntax checked only).
+
+## Welcome tour: connect AI apps (main, not released; 2026-12-21)
+Owner: "remake the onboarding so you can directly download/install the claude plugin, same for other AIs".
+welcome.js + theme.css only, no Rust change:
+- New step after search, before default browser: "Bring your AI along". One card per agent from
+  `agents_status` (agents.rs decides the list, so agents added there appear by themselves). Installed and not
+  connected = pre-picked; connected = ticked and fixed; not installed = "Get it" opens its download page in a
+  background tab (URLs in welcome.js `aiInfo`; unknown ids get a grey letter badge and no link).
+- One button "Connect Claude app and Codex" calls `agent_connect` for each (turns on claudeControl too) and shows
+  each app's own "restart it" message. "Another AI app…" copies the MCP JSON (agent_manual) to the clipboard.
+- Checked in Chromium with a stub (pictures in the project files, ai-onboarding-2026-12-21); not yet in real Seek.
 
 
 ## Welcome tour redone (main, not released; 2026-12-20)

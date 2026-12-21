@@ -481,6 +481,10 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .wl-browser.on .wl-tick { background: var(--space); box-shadow: none; }
 .wl-browser.on .wl-tick::after { content: ""; display: block; width: 5px; height: 9px; margin: 3px 0 0 6px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .wl-done .wl-browser { pointer-events: none; }
+.wl-ais { grid-template-columns: repeat(2, 1fr); }
+.wl-browser.wl-fixed { cursor: default; }
+.wl-browser.wl-get b { color: var(--quiet); }
+.wl-link { flex: none; font-style: normal; font-size: 12px; font-weight: 600; color: var(--space); padding: 3px 8px; border-radius: 999px; background: color-mix(in srgb, var(--space) 10%, transparent); }
 .wl-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .wl-chip { padding: 9px 16px; border-radius: 999px; font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
 .wl-chip:hover { background: var(--hover); }

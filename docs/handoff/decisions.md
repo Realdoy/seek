@@ -68,7 +68,7 @@
 - **Music**: one thing plays at a time: a tab starting audio pauses other tabs (seekMedia pause via
   media.js) and Windows media sessions of other apps (GlobalSystemMediaTransportControlsSessionManager,
   TryPauseAsync), resumed 3 s after Seek goes quiet. Music tab = pinned + keep_awake.
-- **Onboarding** (2026-12-20 redo: import second, every found browser is a choice, no forced re-show): welcome.js, shown when settings.onboardingDone < 1.0 (so existing users see it once
+- **Onboarding** (2026-12-20 redo: import second, every found browser is a choice, no forced re-show; 2026-12-21: AI step lists whatever agents.rs knows, so new agents need no tour change): welcome.js, shown when settings.onboardingDone < 1.0 (so existing users see it once
   after updating to 1.0); existing choices are pre-selected.
 - **Tab switching happens on mouse-up on the same tab id** (1.0's mousedown redraw cancelled drags);
   redraws are held while a drag is in progress (Seek.dragging / pendingDraw).

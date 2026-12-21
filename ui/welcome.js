@@ -105,6 +105,87 @@
     return f;
   }
 
+  // Connect AI apps: each agent Seek knows (agents.rs decides the list, so new
+  // ones show up here by themselves) is a card. Installed ones are picked; one
+  // button adds Seek's plugin to all of them. Not installed: a "Get it" link.
+  const aiInfo = {
+    "claude-app": ["#d97757", "C", "https://claude.ai/download"],
+    "claude-code": ["#d97757", ">_", "https://claude.com/product/claude-code"],
+    codex: ["#10a37f", "Cx", "https://developers.openai.com/codex"],
+    cursor: ["#1f1f1f", "Cu", "https://cursor.com/download"],
+  };
+  const aiBadge = (a) => {
+    const [c, t] = aiInfo[a.id] || ["#6e6e73", (a.name || "?")[0]];
+    return `<i class="wl-badge" style="--c:${c}">${esc(t)}</i>`;
+  };
+  async function aiStep() {
+    const f = el("div", "wl-step", `<h2>Bring your AI along</h2><p>Seek's plugin lets Claude and other AI apps open pages, read and click for you, in a space of their own. You see what they do and can stop them any time. Optional.</p>`);
+    let list = await invoke("agents_status").catch(() => []);
+    const grid = el("div", "wl-browsers wl-ais");
+    const go = el("button", "btn primary");
+    const msg = el("p", "wl-msg");
+    const picked = aiStep.picked || new Set(list.filter((a) => a.installed && !a.connected).map((a) => a.id));
+    aiStep.picked = picked;
+    const label = () => {
+      const p = list.filter((a) => picked.has(a.id) && !a.connected);
+      go.disabled = !p.length;
+      go.textContent = p.length ? `Connect ${joinNames(p.map((a) => a.name))}` : list.some((a) => a.connected) ? "Connected" : "Pick an AI app";
+    };
+    function draw() {
+      // Installed first, then the ones to get.
+      const sorted = [...list].sort((a, b) => (b.installed || b.connected) - (a.installed || a.connected));
+      grid.replaceChildren(...sorted.map((a) => {
+        const ready = a.installed || a.connected;
+        const on = a.connected || picked.has(a.id);
+        const sub = a.connected ? "Connected" : a.installed ? "Found on this PC" : "Not installed";
+        const b = el("button", "wl-browser" + (on ? " on" : "") + (a.connected ? " wl-fixed" : "") + (ready ? "" : " wl-get"),
+          `${aiBadge(a)}<span><b>${esc(a.name)}</b><small>${sub}</small></span>` + (ready ? `<i class="wl-tick"></i>` : `<i class="wl-link">Get it</i>`));
+        b.addEventListener("click", () => {
+          if (a.connected) return;
+          if (!ready) {
+            const url = (aiInfo[a.id] || [])[2];
+            if (url) { invoke("open_url", { input: url, background: true }); msg.textContent = `${a.name}'s download page opened in a new tab. Install it, then come back to this step (Ctrl+K › Welcome tour) or Settings › AI agents.`; }
+            return;
+          }
+          picked.has(a.id) ? picked.delete(a.id) : picked.add(a.id);
+          b.classList.toggle("on", picked.has(a.id));
+          label();
+        });
+        return b;
+      }));
+      label();
+    }
+    go.addEventListener("click", async () => {
+      const todo = list.filter((a) => picked.has(a.id) && !a.connected);
+      go.disabled = true; go.textContent = "Connecting…";
+      const lines = [];
+      for (const a of todo) {
+        try { lines.push(`${a.name}: ${await invoke("agent_connect", { id: a.id })}`); picked.delete(a.id); }
+        catch (e) { lines.push(`${a.name}: ${e}`); }
+      }
+      msg.textContent = lines.join(" ");
+      list = await invoke("agents_status").catch(() => list);
+      draw();
+    });
+    const other = el("button", "btn", "Another AI app…");
+    other.addEventListener("click", async () => {
+      try {
+        const m = await invoke("agent_manual");
+        await navigator.clipboard.writeText(m.json);
+        msg.textContent = "Copied. Paste it into your AI app's MCP settings (the plugin setup). Settings › AI agents shows it again.";
+      } catch (e) { msg.textContent = String(e); }
+    });
+    if (!list.length) {
+      f.append(el("p", "wl-msg", "You can connect AI apps later in Settings › AI agents."));
+      return f;
+    }
+    draw();
+    const row = el("div", "wl-actions");
+    row.append(go, other);
+    f.append(grid, row, msg);
+    return f;
+  }
+
   const colours = ["#5b6cff", "#0091ff", "#12a594", "#30a46c", "#f76b15", "#e5484d", "#d6409f", "#8e4ec6", "#6e6e73"];
 
   const steps = [
@@ -155,6 +236,7 @@
       f.append(row);
       return f;
     },
+    aiStep,
     async () => {
       const f = el("div", "wl-step", `<h2>Make Seek your browser</h2><p>Links you click in other apps will open in Seek. Windows asks you to confirm with one click.</p>`);
       const msg = el("p", "wl-msg");
