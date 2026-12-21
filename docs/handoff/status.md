@@ -2,6 +2,12 @@
 
 _Last updated: 2026-12-21 (Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Background tabs load at once (1.7.0, 2026-12-21)
+Owner: "when you open something in a new tab, it doesn't directly load". Tabs opened in the background (links:
+middle-click, Ctrl+click, target=_blank; open_url background) were only entries until you clicked them. Now
+browser::load_behind makes their webview off screen right away (run_behind, as for agent tabs), waits for the load
+(max 30 s), then hides it so the lifecycle can freeze/sleep it as usual. Costs RAM per opened tab until it sleeps.
+
 ## Your AI, Ask from Ctrl+K, saved routines (main, not released; 2026-12-21)
 Owner: "do 1 and 2 (ask an AI from Ctrl+K, saved routines), improve the AI coworking, in onboarding add a section
 to select any AI model and let the user change that later". New ask.rs, routines.rs, routine_path.js.

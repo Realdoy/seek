@@ -741,6 +741,7 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, url: String, background: bool, priva
     let id = with(app, |b| b.add(url.clone(), url, private));
     if background {
         changed(app);
+        load_behind(app, id);
     } else {
         select(app, id);
     }
@@ -775,8 +776,34 @@ pub fn open_from_link<R: Runtime>(app: &AppHandle<R>, opener: u64, url: String, 
         select(app, id);
     } else {
         changed(app);
+        load_behind(app, id);
     }
     Some(id)
+}
+
+/// A tab opened in the background starts loading at once (off screen, like an
+/// agent's tab), so it's ready when you switch to it. It sleeps later like any
+/// other tab you don't look at.
+fn load_behind<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    let app = app.clone();
+    // Off the caller's thread: this can be inside WebView2's new-window handler.
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        if !with(&app, |b| b.get(id).map_or(false, |t| !t.state.has_webview())) {
+            return;
+        }
+        let Ok(wv) = run_behind(&app, id) else { return };
+        // Loaded: hidden like any tab in the background (so it can freeze and
+        // sleep later), unless you've switched to it meanwhile.
+        let until = Instant::now() + std::time::Duration::from_secs(30);
+        while Instant::now() < until && with(&app, |b| b.get(id).map_or(false, |t| t.loading)) {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        if with(&app, |b| b.get(id).is_some() && !b.on_screen(id)) {
+            let _ = wv.hide();
+        }
+    });
 }
 
 // ---------------------------------------------------------------- agents' spaces
