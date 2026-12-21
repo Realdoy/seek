@@ -3,6 +3,18 @@
 _Last updated: 2026-12-21 (Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
 
+## 1.8.0 work rescued from the Codex copy (main, 2026-12-21, not released)
+Codex built "1.8.0" in a separate, non-git copy (C:\Users\numah\Documents\Codex\2026-12-21\new-chat-4\seek)
+and never committed or released it (latest release is still 1.7.2). Its base was 5c65019; its 15 changed files
+are commit 7486a61 on branch codex-1.8.0, merged into main (edb6e97). Contents: phone/tablet preview per tab
+(phone_preview, page menu + Ctrl+K), Ctrl+J "AI chat" beside the page or in its own window (aiWindow),
+YouTube fullscreen inside the window (youtubeWindowed), Ctrl+K tab mode is now "Ask AI or find a tab" (Enter asks),
+ask AI about selected text (Ctrl+Shift+A, selected_text), VirusTotal link check, site cookie manager
+(site_cookies), faster password key (passwords::selected + warm-up), Spotify cover art + progress/seek
+(spotify.rs, media_seek, smoothTracks), version 1.8.0. Merge: kept our tab close fix (press+release, covers
+mute) over Codex's; easter eggs go before Ask AI in Ctrl+K. Builds; the merged test copy starts and draws.
+None of the Codex features have been clicked through on the PC yet. Don't edit the Codex copy any more.
+
 ## Layouts with a bar, Arc style; tab close on first click (main, 2026-12-21, not released)
 Owner wanted tabs on the side with back/forward/reload and the address on top, then "an option for all of
 them" plus an Arc-like one, picked in the welcome tour and changeable in Settings. Layout values now:

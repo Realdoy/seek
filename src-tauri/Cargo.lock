@@ -3335,10 +3335,11 @@ dependencies = [
 
 [[package]]
 name = "seek"
-version = "1.7.2"
+version = "1.8.0"
 dependencies = [
  "adblock",
  "aes-gcm",
+ "base64 0.21.7",
  "pbkdf2",
  "psl",
  "rusqlite",
