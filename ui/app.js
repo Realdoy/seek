@@ -325,7 +325,7 @@ function paintIcons() {
   });
   $("#new-tab .fav").innerHTML = icon("plus", 13, 2);
   $("#big-field").innerHTML = `${icon("search", 17)}<span>Search or enter address</span>`;
-  $("#empty .hint").innerHTML = [["Ctrl T", "new tab"], ["Ctrl K", "switch tabs"], ["Ctrl J", "Claude"], ["Ctrl ,", "settings"]]
+  $("#empty .hint").innerHTML = [["Ctrl T", "new tab"], ["Ctrl K", "switch tabs"], ["Ctrl J", "AI chat"], ["Ctrl ,", "settings"]]
     .map(([k, w]) => `<span><kbd>${k}</kbd>${w}</span>`).join("");
 }
 
@@ -485,7 +485,23 @@ for (const [a, b, to] of [["#back", "#t-back", "back"], ["#forward", "#t-forward
 $("#open-settings").addEventListener("click", () => Seek.openPanel("settings"));
 $("#t-settings").addEventListener("click", () => Seek.openPanel("settings"));
 $("#add-space").addEventListener("click", () => invoke("add_space", { name: "", color: "" }));
-document.querySelectorAll("[data-win]").forEach((b) => b.addEventListener("click", () => invoke("window_action", { action: b.dataset.win })));
+// An overlay can cover the title bar and consume the first click.
+document.addEventListener("mousedown", e=>{
+  if(e.button!==0 || !Seek.overlayOpen || e.target!==$("#overlay")) return;
+  const close=Array.from(document.querySelectorAll('[data-win="close"]')).find(b=>{
+    const r=b.getBoundingClientRect();
+    return r.width && e.clientX>=r.left && e.clientX<=r.right && e.clientY>=r.top && e.clientY<=r.bottom;
+  });
+  if(close){ e.preventDefault();e.stopPropagation();
+    const release=up=>{
+      const r=close.getBoundingClientRect();
+      if(up.button===0 && up.clientX>=r.left && up.clientX<=r.right && up.clientY>=r.top && up.clientY<=r.bottom)
+        invoke("window_action",{action:"close"});
+    };
+    document.addEventListener("mouseup",release,{once:true,capture:true});
+  }
+},true);
+document.querySelectorAll("[data-win]").forEach(b=>b.addEventListener("click",()=>invoke("window_action",{action:b.dataset.win})));
 // Every empty bit of Seek's own chrome moves the window (and a double-click
 // there maximizes: Tauri does that itself, so no handler of ours, or it would
 // toggle twice). Only the element itself counts, never the buttons in it.
@@ -679,6 +695,7 @@ Seek.closeMenu = closeMenu;
 
 function openMenu(items, x, y) {
   const m = $("#menu");
+  if (!m.hidden) closeMenu();
   m.replaceChildren();
   for (const it of items) {
     if (it === "-") { m.append(el("hr")); continue; }
@@ -689,14 +706,20 @@ function openMenu(items, x, y) {
   }
   m.hidden = false;
   Seek.menuOpen = true;
+  // Sidebar menus can stay entirely outside the page webview.
+  const [sx,sy,sw,sh] = Seek.area;
+  const rail = x <= sx ? [0,sx] : x >= sx + sw ? [sx+sw,innerWidth] : null;
+  const fit = rail && rail[1]-rail[0] >= 175 && !Seek.overlayOpen && !items.some(it => it.custom && !it.custom.classList?.contains("menu-title"));
+  m.classList.toggle("in-rail", !!fit);
+  m.style.width = fit ? (rail[1]-rail[0]-12)+"px" : "";
   const r = m.getBoundingClientRect();
-  const left = Math.min(x, innerWidth - r.width - 8);
-  const top = Math.min(y, innerHeight - r.height - 8);
+  const left = fit ? rail[0]+6 : Math.min(x, innerWidth - r.width - 8);
+  const top = Math.max(8,Math.min(y, innerHeight - r.height - 8));
   m.style.left = Math.max(8, left) + "px";
   m.style.top = Math.max(8, top) + "px";
   // A menu reaching over the page needs the page out of the way.
   const [ax, ay, aw, ah] = Seek.area;
-  const overlaps = !(left + r.width < ax || left > ax + aw || top + r.height < ay || top > ay + ah);
+  const overlaps = !fit && !(left + r.width < ax || left > ax + aw || top + r.height < ay || top > ay + ah);
   if (overlaps && !Seek.overlayOpen && activeTab()) { Seek.menuCovered = true; invoke("cover", { on: true }); }
 }
 Seek.openMenu = openMenu;
@@ -820,6 +843,25 @@ function translateMenu(t, x, y) {
 }
 Seek.translateActive = () => { const t = activeTab(); if (t && /^https?:/.test(t.url)) invoke("navigate", { input: translateUrl(t) }); };
 
+const phoneSizes = new Map();
+Seek.phoneMenu = function(id, x = 14, y = 90) {
+  const size = phoneSizes.get(id);
+  async function apply(width, height) {
+    try {
+      await invoke("phone_preview", { id, width, height });
+      if (width) phoneSizes.set(id, [width, height]); else phoneSizes.delete(id);
+      toast(width ? "Phone preview · " + width + " × " + height : "Desktop view");
+    } catch (e) { toast(String(e)); }
+  }
+  openMenu([
+    {custom: el("div", "menu-title", size ? "Preview · " + size.join(" × ") : "Responsive preview")},
+    ...[[360,800],[390,844],[430,932],[768,1024]].map(([w,h]) => ({
+      label: (w === 768 ? "Tablet" : "Phone") + " · " + w + " × " + h, icon:"globe", run:()=>apply(w,h)
+    })),
+    ...(size ? [{label:"Rotate", icon:"reload",run:()=>apply(size[1],size[0])}] : []),
+    "-", {label:"Desktop view",icon:"window",run:()=>apply(0,0)}
+  ], x, y);
+};
 async function pageMenu(x, y) {
   const t = activeTab();
   if (!t) return;
@@ -828,6 +870,10 @@ async function pageMenu(x, y) {
   const zoomed = t.zoom && Math.abs(t.zoom - (Seek.settings.pageZoom || 100) / 100) > 0.01;
   openMenu([
     { label: "Copy link", icon: "copy", key: "Ctrl+Shift+C", run: () => { navigator.clipboard.writeText(t.url); toast("Link copied"); } },
+    { label: "Ask about selection", key:"Ctrl+Shift+A", icon:"claude", run:()=>Seek.askSelection() },
+    { label: "Check link on VirusTotal", icon:"shield", run:()=>Seek.checkLink() },
+    { label: "Manage cookies", icon:"settings", run:()=>Seek.cookies() },
+    { label: "Phone preview", icon: "globe", run: () => Seek.phoneMenu(t.id, x, y) },
     { label: "Reading mode", icon: "reader", key: "Ctrl+Shift+R", run: () => invoke("shortcut", { name: "reader" }) },
     { label: "Hide something on this page", icon: "eyeoff", key: "Ctrl+Shift+H", run: () => invoke("shortcut", { name: "hide" }) },
     { label: "Floating video", icon: "pip", key: "Ctrl+Shift+P", run: () => invoke("shortcut", { name: "float" }) },
@@ -874,6 +920,8 @@ document.addEventListener("keydown", (e) => {
     invoke("focus_page");
     return;
   }
+  if (Seek.overlayOpen === "utility") return;
+  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase()==="a"){e.preventDefault();Seek.askSelection();return;}
   if (Seek.overlayOpen === "palette") return; // the palette handles its own keys
   const k = e.key.toLowerCase();
   const tab = activeTab();

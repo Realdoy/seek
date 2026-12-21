@@ -171,7 +171,7 @@
     newtab: { t: "New tab and shortcuts", i: "grid" },
     passwords: { t: "Passwords", i: "key" },
     cards: { t: "Payment cards", i: "card" },
-    claude: { t: "Claude", i: "claude" },
+    claude: { t: "AI chat", i: "claude" },
     agents: { t: "AI agents", i: "agent" },
     music: { t: "Music", i: "music" },
     extensions: { t: "Extensions", i: "puzzle" },
@@ -477,7 +477,7 @@
     },
     keys(body) {
       const keys = [
-        ["Claude beside the page", "Ctrl+J"], ["Downloads", "Ctrl+Shift+J"], ["New tab", "Ctrl+T"], ["New private tab", "Ctrl+Shift+N"], ["Address and search", "Ctrl+L"], ["Switch tab", "Ctrl+K"],
+        ["Toggle AI chat", "Ctrl+J"], ["Downloads", "Ctrl+Shift+J"], ["New tab", "Ctrl+T"], ["New private tab", "Ctrl+Shift+N"], ["Address and search", "Ctrl+L"], ["Switch tab", "Ctrl+K"],
         ["Close tab", "Ctrl+W"], ["Reopen closed tab", "Ctrl+Shift+T"], ["Next / previous tab", "Ctrl+Tab / Ctrl+Shift+Tab"],
         ["Tab 1 to 8, last tab", "Ctrl+1 … Ctrl+9"], ["Space 1 to 9", "Ctrl+Shift+1 … 9"], ["Next / previous space", "Ctrl+Alt+Down / Up"],
         ["Fold the column", "Ctrl+S"], ["Tabs on the side or top", "Ctrl+Shift+S"], ["Bookmark", "Ctrl+D"], ["Duplicate tab", "Ctrl+Shift+D"],

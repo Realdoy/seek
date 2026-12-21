@@ -1000,3 +1000,36 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .mini.lay.l-pagebar::before { left: 34%; right: 6px; top: 4px; height: 12%; border-radius: 4px; }
 .mini.lay.l-pagebar s { top: 22%; }
 .mini.lay.l-arc::before { left: 34%; right: 6px; top: 6px; height: 10%; border-radius: 5px 5px 0 0; background: color-mix(in srgb, var(--space) 10%, var(--raise)); box-shadow: inset 0 -1px 0 var(--line); }
+
+.menu.in-rail { min-width:0; max-height:calc(100vh - 16px); overflow:auto; box-sizing:border-box }
+.menu.in-rail .k { display:none }
+.menu.in-rail button { padding:0 6px; gap:6px }
+.menu.in-rail button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.menu.in-rail button svg { flex:none }
+
+.nowplaying { position:relative; gap:6px; flex-wrap:wrap; }
+.nowplaying .track-art { width:32px; height:32px; object-fit:contain; flex:none }
+.nowplaying .np-text { flex:1 1 62px }
+.nowplaying .np-btns { margin-left:auto; }
+.nowplaying .np-btns .ib { width:21px }
+.track-position { flex:1 0 100%; margin:0; width:100%; min-width:0; height:12px; cursor:pointer; appearance:none; background:transparent }
+.track-position::-webkit-slider-runnable-track { height:3px; border-radius:3px; background:linear-gradient(to right,var(--space) var(--done,0%),var(--line) var(--done,0%)) }
+.track-position::-webkit-slider-thumb { appearance:none; width:9px; height:9px; border-radius:50%; margin-top:-3px; background:var(--space); opacity:0 }
+.track-position:is(:hover,:focus-visible)::-webkit-slider-thumb { opacity:1 }
+.track-position:disabled { cursor:default }
+
+.seek-utility { align-self:center; width:min(510px,92vw); max-height:82vh; display:flex; flex-direction:column; gap:14px; padding:20px; border-radius:18px; background:var(--raise); box-shadow:var(--pop); border:1px solid var(--line); color:var(--ink); overflow:auto; }
+.seek-utility .text-in { width:100%; min-height:36px; box-sizing:border-box }
+.util-head,.cookie-line,.util-row { display:flex; align-items:center; gap:8px; justify-content:space-between }
+.util-head { font-size:16px }
+.util-row { flex-wrap:wrap; justify-content:flex-end }
+.seek-utility p,.seek-utility small { display:block; font-size:12px; color:var(--quiet); margin:0; line-height:1.55 }
+.seek-utility blockquote { max-height:26vh; margin:0; padding:12px; white-space:pre-wrap; overflow:auto; background:var(--line); border-radius:9px; user-select:text }
+.cookie-list { overflow:auto; min-height:50px; max-height:45vh }
+.cookie-line { border-bottom:1px solid var(--line); padding:10px 0 }
+.cookie-line>div { min-width:0; overflow-wrap:anywhere }
+.cookie-line button { flex:none }
+.menu { max-height:calc(100vh - 16px); overflow:auto }
+
+.win .ib.close { position:relative }
+.win .ib.close svg,.row .x svg { pointer-events:none }

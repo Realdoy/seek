@@ -404,6 +404,9 @@ fn place<R: Runtime>(wv: &Webview<R>, area: (f64, f64, f64, f64)) {
 fn page_slots<R: Runtime>(app: &AppHandle<R>, active: u64) -> Vec<(u64, (f64, f64, f64, f64))> {
     let win = with(app, |b| b.get(active).map_or(MAIN.to_string(), |t| t.win().to_string()));
     let area = page_area_of(app, &win);
+    if let Some(full)=with(app, |b| b.fullscreen.filter(|id| b.get(*id).is_some_and(|t|t.win()==win))) {
+        return vec![(full,area)];
+    }
     match with(app, |b| b.partner(active)) {
         Some((a, b, share)) => {
             let gap = 6.0;
@@ -1535,8 +1538,20 @@ pub fn page_fullscreen<R: Runtime>(app: &AppHandle<R>, id: u64, on: bool) {
         Some(w)
     });
     let Some(win) = win else { return };
+    if on {
+        if let Some((a,b,_))=with(app,|state|state.partner(id)) {
+            let other=if a==id{b}else{a};
+            if let Some(view)=app.get_webview(&tab::label(other)){let _=view.hide();}
+        }
+    }
+    let inside = crate::settings::get().youtube_windowed && with(app, |b| {
+        let host = b.get(id).map(|t| crate::sites::host_of(&t.url)).unwrap_or_default();
+        ["youtube.com", "youtube-nocookie.com"].iter().any(|d| host == *d || host.ends_with(&format!(".{d}")))
+    });
     if let Some(w) = app.get_window(&win) {
-        let _ = w.set_fullscreen(on);
+        if !inside || (!on && w.is_fullscreen().unwrap_or(false)) {
+            let _ = w.set_fullscreen(on);
+        }
     }
     layout_window(app, &win);
     crate::island::sync(app, &win);
@@ -1944,6 +1959,7 @@ pub enum Shortcut {
     ReopenClosed,
     Field,
     Switcher,
+    AskSelection,
     NextTab,
     PreviousTab,
     TabAt(usize),
@@ -1978,11 +1994,48 @@ pub fn save_for_later_info<R: Runtime>(app: &AppHandle<R>) -> Option<(String, St
 pub fn claude<R: Runtime>(app: &AppHandle<R>) {
     let s = crate::settings::get();
     let url = if s.claude_url.trim().is_empty() { "https://claude.ai/new".to_string() } else { s.claude_url.clone() };
+    if s.ai_window {
+        // Only minimize the dedicated chat window. Never close a conversation.
+        static CHAT: Mutex<Option<(String, String, u64)>> = Mutex::new(None);
+        static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        use std::sync::atomic::Ordering;
+        if BUSY.swap(true, Ordering::SeqCst) { return; }
+        let app = app.clone();
+        let space = with(&app, |b| b.active_space);
+        tauri::async_runtime::spawn_blocking(move || {
+            let old = CHAT.lock().unwrap().clone();
+            if let Some((label, address, id)) = old {
+                if address == url && with(&app, |b| b.get(id).is_some_and(|t| t.win() == label)) {
+                    if let Some(w) = app.get_window(&label) {
+                        if w.is_minimized().unwrap_or(false) {
+                            let _ = w.unminimize();
+                            let _ = w.set_focus();
+                        } else {
+                            let _ = w.minimize();
+                        }
+                        BUSY.store(false, Ordering::SeqCst);
+                        return;
+                    }
+                }
+            }
+            match new_window(&app, None, Some(space)) {
+                Ok(label) => {
+                    focus_window(&app, &label);
+                    if let Some(id) = open(&app, url.clone(), false, false) {
+                        *CHAT.lock().unwrap() = Some((label, url, id));
+                    }
+                }
+                Err(e) => emit_here(&app, "toast", e),
+            }
+            BUSY.store(false, Ordering::SeqCst);
+        });
+        return;
+    }
     // "Claude" here is whichever chat site is set (Your AI can be ChatGPT, Gemini...).
     let ai_host = crate::sites::host_of(&url);
     let is_claude = |u: &str| {
         let h = crate::sites::host_of(u);
-        h.ends_with("claude.ai") || (!ai_host.is_empty() && h == ai_host)
+        !ai_host.is_empty() && (h == ai_host || h.ends_with(&format!(".{ai_host}")))
     };
     let (active, existing, split_with_claude) = with(app, |b| {
         let active = b.active;
@@ -1996,7 +2049,7 @@ pub fn claude<R: Runtime>(app: &AppHandle<R>) {
         return unsplit(app);
     }
     let on_claude = active.map_or(false, |a| Some(a) == existing);
-    match (active, s.claude_beside && !on_claude) {
+    match (active, !on_claude) {
         (Some(_), true) => {
             let id = existing.or_else(|| open(app, url, true, false));
             if let Some(id) = id {
@@ -2037,6 +2090,7 @@ pub fn shortcut<R: Runtime>(app: &AppHandle<R>, key: Shortcut) {
         NewTab => ui_open(app, "palette", serde_json::json!({ "mode": "new" })),
         NewPrivateTab => ui_open(app, "palette", serde_json::json!({ "mode": "private" })),
         Field => ui_open(app, "palette", serde_json::json!({ "mode": "edit" })),
+        AskSelection => emit_here(app, "ask-selection", ()),
         Switcher => ui_open(app, "palette", serde_json::json!({ "mode": "tabs" })),
         History => ui_open(app, "panel", serde_json::json!({ "panel": "history" })),
         Settings => ui_open(app, "panel", serde_json::json!({ "panel": "settings" })),

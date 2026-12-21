@@ -9,7 +9,11 @@
   const ENGINES = { google: "Google", duckduckgo: "DuckDuckGo", bing: "Bing", brave: "Brave Search", startpage: "Startpage", ecosia: "Ecosia", kagi: "Kagi", custom: "your search engine" };
 
   const ACTIONS = [
-    { t: "Ask Claude", i: "claude", k: "Ctrl+J", run: () => invoke("open_claude") },
+    { t: "Ask AI about selected text", i:"claude", k:"Ctrl+Shift+A", tab:true, run:()=>Seek.askSelection() },
+    { t: "Check link on VirusTotal", i:"shield", run:()=>Seek.checkLink() },
+    { t: "Manage site cookies", i:"settings", tab:true, run:()=>Seek.cookies() },
+    { t: "Phone preview · test mobile layout", i: "globe", run: () => { const t = Seek.activeTab(); if(t) Seek.phoneMenu(t.id); } },
+    { t: "Open AI chat", i: "claude", k: "Ctrl+J", run: () => invoke("open_claude") },
     { t: "Your AI (choose which AI Ctrl+K asks)", i: "settings", run: () => Seek.openPanel("settings", "agents") },
     { t: "Settings", i: "settings", k: "Ctrl+,", run: () => Seek.openPanel("settings") },
     { t: "Passwords", i: "key", run: () => Seek.openPanel("settings", "passwords") },
@@ -167,6 +171,12 @@
       .map((a) => ({ ...a, kind: "action", title: a.t, section: "Actions" }));
 
     if (mode === "tabs") {
+      // Install an AI action synchronously so quick Enter cannot fall through to web search.
+      const ask = q ? [{kind:"action", i:"claude", title:"Ask "+aiName+" · "+(askText(q)||q), k:"Enter",run:()=>Seek.askAi(askText(q)||q)}] : [];
+      // A hidden phrase (eggs.js) goes first, even before asking the AI.
+      const eggNow = Seek.eggFor && q && Seek.eggFor(q);
+      const eggs = eggNow ? [{ ...eggNow, kind: "action", title: eggNow.t, section: "" }] : [];
+      items=[...eggs,...ask,...actions];sel=0;render();
       // Every open tab (all windows and spaces), then bookmarks and history,
       // matched loosely ("gthb" finds GitHub), best matches first.
       const [tabs, marks, hist] = await Promise.all([
@@ -180,12 +190,12 @@
       const rank = (list, f) => list.map((x) => [fuzzy(q, f(x)), x]).filter(([s]) => s >= Math.min(500, min)).sort((a, b) => b[0] - a[0]).map(([, x]) => x);
       const openUrls = new Set(tabs.map((t) => t.url));
       items = [
+        ...ask, ...actions,
         ...rank(tabs, (t) => t.title + " " + t.url).map((t) => ({ kind: "tab", title: t.title || t.url, url: t.url, tabId: t.id, favicon: t.favicon, section: "Open tabs", k: where(t) })),
         ...rank(marks.filter((m) => !openUrls.has(m.url)), (m) => m.title + " " + m.url).slice(0, 6).map((m) => ({ kind: "bookmark", title: m.title || m.url, url: m.url, section: "Bookmarks" })),
         ...rank(hist.filter((h) => !openUrls.has(h.url)), (h) => h.title + " " + h.url).slice(0, 8).map((h) => ({ kind: "history", title: h.title || h.url, url: h.url, section: "History" })),
       ];
-      const egg = Seek.eggFor && q && Seek.eggFor(q);
-      if (egg) items.unshift({ ...egg, kind: "action", title: egg.t, section: "" });
+      items.unshift(...eggs);
       sel = Math.min(sel, Math.max(0, items.length - 1));
       return render();
     }
@@ -215,10 +225,10 @@
     if (first.kind === "search") first.title = q;
     // Ask your AI: right under the search, or first with "?" / "ask ".
     const direct = askText(q);
-    const ask = !looksLikeAddress(q) && q.length > 2
+    const ask = direct || (!looksLikeAddress(q) && q.length > 2)
       ? { kind: "action", i: "claude", title: `Ask ${aiName}: ${direct || q}`, k: "AI", section: "", run: () => Seek.askAi && Seek.askAi(direct || q) }
       : null;
-    items = direct ? [ask, first, ...sugg.filter((s) => s.kind === "tab"), ...actions, ...sugg.filter((s) => s.kind !== "tab")]
+    items = direct && ask ? [ask, first, ...sugg.filter((s) => s.kind === "tab"), ...actions, ...sugg.filter((s) => s.kind !== "tab")]
       : [first, ...(ask ? [ask] : []), ...sugg.filter((s) => s.kind === "tab"), ...actions, ...sugg.filter((s) => s.kind !== "tab")];
     // A hidden phrase (eggs.js): above the search, or right under it.
     const egg = Seek.eggFor && Seek.eggFor(q);
@@ -251,10 +261,10 @@
     ov.hidden = false;
     Seek.overlayOpen = "palette";
     if (tab) invoke("cover", { on: true });
-    const titles = { new: "New tab", private: "Private tab", edit: "", tabs: "Switch tab" };
+    const titles = { new: "New tab", private: "Private tab", edit: "", tabs: "Ask AI" };
     const box = el("div", "palette");
     box.innerHTML = `<div class="field">${icon(mode === "tabs" ? "tab" : mode === "private" ? "incognito" : "search", 18)}
-      <input spellcheck="false" autocomplete="off" placeholder="${mode === "tabs" ? "Find an open tab" : "Search or enter address"}">
+      <input spellcheck="false" autocomplete="off" placeholder="${mode === "tabs" ? "Ask your AI or find a tab" : "Search or enter address"}">
       <span class="mode">${esc(titles[mode] || "")}</span></div><div class="list"></div>`;
     // Centre it over the page area.
     const [x, , w] = Seek.area;
@@ -266,11 +276,18 @@
     input.value = query;
     input.addEventListener("input", () => { query = input.value; update(); });
     input.addEventListener("keydown", (e) => {
+      if (e.isComposing) return;
       if (e.key === "ArrowDown" || (e.key === "Tab" && !e.shiftKey)) { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); mark(); }
       else if (e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey)) { e.preventDefault(); sel = Math.max(0, sel - 1); mark(); }
       else if (e.key === "Enter") {
         e.preventDefault();
         const q = input.value.trim();
+        if (e.isComposing) return;
+        if (mode==="tabs" && q && sel<=0 && !(items[0] && items[0].egg)) {
+          Seek.closeOverlay(true);
+          Seek.askAi(askText(q)||q);
+          return;
+        }
         if (!items.length && q) choose(looksLikeAddress(q) ? { kind: "go", url: q } : { kind: "search", title: q }, e.altKey);
         else choose(items[sel], e.altKey);
       } else if (e.key === "Escape") { e.preventDefault(); Seek.closeOverlay(true); }

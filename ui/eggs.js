@@ -155,7 +155,7 @@
   ];
   Seek.eggFor = function (q) {
     q = q.trim().toLowerCase();
-    for (const [re, egg] of PHRASES) if (re.test(q)) return { ...egg, i: "sparkle", k: "✨" };
+    for (const [re, egg] of PHRASES) if (re.test(q)) return { ...egg, i: "sparkle", k: "✨", egg: true };
     return null;
   };
 
