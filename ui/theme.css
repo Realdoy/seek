@@ -559,8 +559,8 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .mini.half { background: linear-gradient(90deg, #f3f3f6 50%, #1b1b1f 50%); } .mini.half b { background: #e6e6ec; } .mini.half s { background: linear-gradient(90deg, #fff 30%, #2c2c31 30%); }
 .mini.lay { background: color-mix(in srgb, var(--space) 6%, var(--raise)); }
 .mini.lay b { background: color-mix(in srgb, var(--space) 18%, transparent); }
-.mini.lay.top b { width: auto; right: 0; bottom: auto; height: 22%; }
-.mini.lay.top s { left: 6px; top: 28%; }
+.mini.lay.l-top b { width: auto; right: 0; bottom: auto; height: 22%; }
+.mini.lay.l-top s { left: 6px; top: 28%; }
 .mini.lay s { background: var(--raise); box-shadow: 0 0 0 1px var(--line); }
 .wl-actions { display: flex; gap: 8px; margin-top: 6px; }
 .wl-msg { min-height: 20px; }
@@ -576,8 +576,8 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .wl-skip { position: absolute; top: 14px; right: 16px; color: var(--quiet); font-size: 12.5px; padding: 4px 8px; border-radius: 6px; }
 .wl-skip:hover { background: var(--hover); color: var(--ink); }
 .wl-dots i { cursor: pointer; transition: width .2s ease, background .2s ease; }
-.mini.lay.island b { z-index: 1; background: color-mix(in srgb, var(--space) 45%, var(--raise)); left: 50%; top: auto; bottom: 6px; width: 46%; height: 12%; transform: translateX(-50%); border-radius: 5px; }
-.mini.lay.island s { left: 6px; top: 6px; bottom: 6px; }
+.mini.lay.l-island b { z-index: 1; background: color-mix(in srgb, var(--space) 45%, var(--raise)); left: 50%; top: auto; bottom: 6px; width: 46%; height: 12%; transform: translateX(-50%); border-radius: 5px; }
+.mini.lay.l-island s { left: 6px; top: 6px; bottom: 6px; }
 .wl-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
 .wl-pills span { padding: 5px 11px; border-radius: 999px; font-size: 12.5px; color: var(--quiet); background: color-mix(in srgb, var(--space) 8%, transparent); box-shadow: 0 0 0 1px var(--line); }
 .wl-browsers { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; margin-top: 4px; max-height: 196px; overflow: auto; padding: 3px; }
@@ -993,10 +993,10 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 /* the little pictures */
 .wl-cards.wrap { flex-wrap: wrap; }
 .wl-cards.wrap .wl-card { flex: 1 1 28%; }
-.mini.lay.sidetop::before, .mini.lay.pagebar::before, .mini.lay.arc::before { content: ""; position: absolute; z-index: 1; background: color-mix(in srgb, var(--space) 18%, transparent); }
-.mini.lay.sidetop::before { left: 0; right: 0; top: 0; height: 18%; }
-.mini.lay.sidetop b { top: 18%; }
-.mini.lay.sidetop s { top: 24%; }
-.mini.lay.pagebar::before { left: 34%; right: 6px; top: 4px; height: 12%; border-radius: 4px; }
-.mini.lay.pagebar s { top: 22%; }
-.mini.lay.arc::before { left: 34%; right: 6px; top: 6px; height: 10%; border-radius: 5px 5px 0 0; background: color-mix(in srgb, var(--space) 10%, var(--raise)); box-shadow: inset 0 -1px 0 var(--line); }
+.mini.lay.l-sidetop::before, .mini.lay.l-pagebar::before, .mini.lay.l-arc::before { content: ""; position: absolute; z-index: 1; background: color-mix(in srgb, var(--space) 18%, transparent); }
+.mini.lay.l-sidetop::before { left: 0; right: 0; top: 0; height: 18%; }
+.mini.lay.l-sidetop b { top: 18%; }
+.mini.lay.l-sidetop s { top: 24%; }
+.mini.lay.l-pagebar::before { left: 34%; right: 6px; top: 4px; height: 12%; border-radius: 4px; }
+.mini.lay.l-pagebar s { top: 22%; }
+.mini.lay.l-arc::before { left: 34%; right: 6px; top: 6px; height: 10%; border-radius: 5px 5px 0 0; background: color-mix(in srgb, var(--space) 10%, var(--raise)); box-shadow: inset 0 -1px 0 var(--line); }

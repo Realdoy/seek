@@ -27,9 +27,9 @@
     light: `<i class="mini light"><b></b><s></s></i>`,
     dark: `<i class="mini dark"><b></b><s></s></i>`,
     system: `<i class="mini half"><b></b><s></s></i>`,
-    side: `<i class="mini lay side"><b></b><s></s></i>`,
-    top: `<i class="mini lay top"><b></b><s></s></i>`,
-    island: `<i class="mini lay island"><b></b><s></s></i>`,
+    side: `<i class="mini lay l-side"><b></b><s></s></i>`,
+    top: `<i class="mini lay l-top"><b></b><s></s></i>`,
+    island: `<i class="mini lay l-island"><b></b><s></s></i>`,
   };
   function sw(key, title, help) {
     const b = el("button", "switch" + (Seek.settings[key] ? " on" : ""));

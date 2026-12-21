@@ -61,7 +61,7 @@
   Seek.layoutCards = function () {
     const row = el("div", "wl-cards wrap");
     for (const [value, title] of Seek.LAYOUTS) {
-      const b = el("button", "wl-card" + (Seek.settings.layout === value ? " on" : ""), `<span class="wl-art"><i class="mini lay ${value}"><b></b><s></s></i></span><span>${esc(title)}</span>`);
+      const b = el("button", "wl-card" + (Seek.settings.layout === value ? " on" : ""), `<span class="wl-art"><i class="mini lay l-${value}"><b></b><s></s></i></span><span>${esc(title)}</span>`);
       b.addEventListener("click", async () => {
         await Seek.ui.set({ layout: value });
         row.querySelectorAll(".wl-card").forEach((x) => x.classList.toggle("on", x === b));
