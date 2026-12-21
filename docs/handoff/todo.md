@@ -3,6 +3,8 @@
 ## Now
 - [ ] Now playing redo (status.md top, main, not released): on the PC play Spotify, check cover, bar, drag to
       seek, soft skip (volume comes back!), then Connect Spotify with the owner's own Client ID (♥, Up next).
+- [ ] Shortcuts you can change (status.md top, main, not released): in real Seek change Ctrl+K to something
+      else, press it on a page and in the column; give a key to Alt+something and F9; Reset all. Then release.
 - [ ] Downloads redo (status.md top): in real Seek download an .exe (e.g. a Seek installer) and an unsigned one:
       does it stall at 100% and does Check open WebView2's box with Keep? Card in side/top/island layouts, the
       window (Ctrl+Shift+J), Open folder, Try again, the fly animation.

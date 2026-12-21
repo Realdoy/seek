@@ -4,7 +4,7 @@
 // scripts. Each call runs on the main thread through `with_webview`.
 // On other systems most of these do nothing, so the app still builds there.
 
-use crate::browser::{self, Shortcut};
+use crate::browser;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Manager, Runtime, Webview};
@@ -1109,45 +1109,6 @@ mod imp {
         unsafe { GetKeyState(key.0 as i32) < 0 }
     }
 
-    /// Seek's shortcuts while a page has the keyboard. Ctrl with Alt is AltGr
-    /// on many keyboards (typing @, € ...), so most of those stay the page's.
-    fn shortcut_for(vk: u32, shift: bool, alt: bool) -> Option<Shortcut> {
-        use Shortcut::*;
-        Some(match (vk, shift, alt) {
-            (0x54, false, false) => NewTab,          // Ctrl+T
-            (0x54, true, false) => ReopenClosed,     // Ctrl+Shift+T
-            (0x4E, true, false) => NewPrivateTab,    // Ctrl+Shift+N
-            (0x4E, false, false) => NewWindow,       // Ctrl+N
-            (0x57, false, false) => CloseTab,        // Ctrl+W
-            (0x4C, false, false) => Field,           // Ctrl+L
-            (0x4C, true, false) => SaveForLater,     // Ctrl+Shift+L
-            (0x41, true, false) => AskSelection,
-            (0x4B, false, false) => Switcher,        // Ctrl+K
-            (0x4A, false, false) => Claude,          // Ctrl+J
-            (0x4A, true, false) => Downloads,        // Ctrl+Shift+J
-            (0x09, false, false) => NextTab,         // Ctrl+Tab
-            (0x09, true, false) => PreviousTab,      // Ctrl+Shift+Tab
-            (0x53, false, false) => Fold,            // Ctrl+S
-            (0x53, true, false) => Layout,           // Ctrl+Shift+S
-            (0x44, false, false) => Bookmark,        // Ctrl+D
-            (0x44, true, false) => Duplicate,        // Ctrl+Shift+D
-            (0x52, true, false) => Reader,           // Ctrl+Shift+R
-            (0x48, true, false) => Hide,             // Ctrl+Shift+H
-            (0x50, true, false) => Float,            // Ctrl+Shift+P
-            (0x43, true, false) => CopyAddress,      // Ctrl+Shift+C
-            (0x4D, true, false) => Mute,             // Ctrl+Shift+M
-            (0xBF, true, false) => Split,            // Ctrl+Shift+/ (Ctrl+?)
-            (0x59, false, false) => History,         // Ctrl+Y
-            (0x48, false, false) => History,         // Ctrl+H
-            (0xBC, false, false) => Settings,        // Ctrl+,
-            (0x26, false, true) => PreviousSpace,    // Ctrl+Alt+Up
-            (0x28, false, true) => NextSpace,        // Ctrl+Alt+Down
-            (v @ 0x31..=0x39, false, false) => TabAt((v - 0x30) as usize), // Ctrl+1..9
-            (v @ 0x31..=0x39, true, false) => SpaceAt((v - 0x31) as usize), // Ctrl+Shift+1..9
-            _ => return None,
-        })
-    }
-
     /// Everything a page's webview needs once, right after it is made.
     pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
         apply_settings(wv);
@@ -1617,10 +1578,19 @@ mod imp {
                     let mut vk = 0u32;
                     args.KeyEventKind(&mut kind)?;
                     args.VirtualKey(&mut vk)?;
-                    if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN || !down(VK_CONTROL) {
+                    // Alt combinations arrive as "system" keys.
+                    if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && kind != COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN {
                         return Ok(());
                     }
-                    let Some(key) = shortcut_for(vk, down(VK_SHIFT), down(VK_MENU)) else { return Ok(()) };
+                    let mods = (down(VK_CONTROL) as u32) * crate::keys::CTRL
+                        | (down(VK_SHIFT) as u32) * crate::keys::SHIFT
+                        | (down(VK_MENU) as u32) * crate::keys::ALT;
+                    // Your shortcuts (keys.rs); Ctrl with Alt is AltGr on many
+                    // keyboards, so only exact matches are taken from the page.
+                    if !crate::keys::could_be(vk, mods) {
+                        return Ok(());
+                    }
+                    let Some(key) = crate::keys::lookup(vk, mods) else { return Ok(()) };
                     args.SetHandled(true)?;
                     let app = app_keys.clone();
                     // The key was pressed in this tab's window: that window is the one meant.

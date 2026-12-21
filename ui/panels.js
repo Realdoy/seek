@@ -480,19 +480,91 @@
       body.append(g, go, result);
       await passwords(body);
     },
-    keys(body) {
-      const keys = [
-        ["Toggle AI chat", "Ctrl+J"], ["Downloads", "Ctrl+Shift+J"], ["New tab", "Ctrl+T"], ["New private tab", "Ctrl+Shift+N"], ["Address and search", "Ctrl+L"], ["Switch tab", "Ctrl+K"],
-        ["Close tab", "Ctrl+W"], ["Reopen closed tab", "Ctrl+Shift+T"], ["Next / previous tab", "Ctrl+Tab / Ctrl+Shift+Tab"],
-        ["Tab 1 to 8, last tab", "Ctrl+1 … Ctrl+9"], ["Space 1 to 9", "Ctrl+Shift+1 … 9"], ["Next / previous space", "Ctrl+Alt+Down / Up"],
-        ["Fold the column", "Ctrl+S"], ["Tabs on the side or top", "Ctrl+Shift+S"], ["Bookmark", "Ctrl+D"], ["Duplicate tab", "Ctrl+Shift+D"],
-        ["Reading mode", "Ctrl+Shift+R"], ["Hide something", "Ctrl+Shift+H"], ["Floating video", "Ctrl+Shift+P"], ["Split view", "Ctrl+Shift+/"],
-        ["Mute tab", "Ctrl+Shift+M"], ["Copy address", "Ctrl+Shift+C"], ["History", "Ctrl+H"], ["Settings", "Ctrl+,"],
-        ["Find on page", "Ctrl+F"], ["Zoom", "Ctrl+Plus / Ctrl+Minus / Ctrl+0"], ["Back / forward", "Alt+Left / Alt+Right"], ["Print", "Ctrl+P"],
-      ];
-      const g = el("div", "keys");
-      for (const [what, key] of keys) g.append(el("span", "", esc(what)), el("kbd", "", esc(key)));
-      body.append(head("Shortcuts", ""), g);
+    async keys(body) {
+      let data = await invoke("keys_get");
+      Seek.keys = data;
+      let stop = null; // ends a recording in progress
+      const wrap = el("div");
+      const reset = el("button", "btn", "Reset all");
+      reset.addEventListener("click", async () => {
+        if (!confirm("Put every shortcut back the way Seek came?")) return;
+        data = await invoke("keys_reset", { id: null }); Seek.keys = data; draw(); Seek.toast("Shortcuts are back to normal");
+      });
+      const names = { Control: "Ctrl", Shift: "Shift", Alt: "Alt" };
+      // Click a key, press the new one: Esc cancels.
+      function record(row, chip, note) {
+        if (stop) stop();
+        chip.classList.add("rec");
+        chip.textContent = "Press keys…";
+        note.textContent = "Esc to cancel";
+        const onKey = async (e) => {
+          e.preventDefault(); e.stopImmediatePropagation();
+          if (e.key === "Escape") return end(true);
+          if (names[e.key] || e.key === "Meta") {
+            chip.textContent = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift"].filter(Boolean).join("+") + "+…";
+            return;
+          }
+          const code = e.keyCode | (((e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0)) << 8);
+          try {
+            const r = await invoke("keys_set", { id: row.id, code });
+            data = r.keys; Seek.keys = data; end(false); draw();
+            if (r.takenFrom) Seek.toast(`Taken from "${r.takenFrom}"`);
+          } catch (err) { note.textContent = String(err); chip.textContent = "Press keys…"; }
+        };
+        const onUp = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+        const onClick = (e) => { if (e.target !== chip) end(true); };
+        function end(redraw) {
+          window.removeEventListener("keydown", onKey, true);
+          window.removeEventListener("keyup", onUp, true);
+          window.removeEventListener("mousedown", onClick, true);
+          stop = null;
+          if (redraw) draw();
+        }
+        window.addEventListener("keydown", onKey, true);
+        window.addEventListener("keyup", onUp, true);
+        window.addEventListener("mousedown", onClick, true);
+        stop = () => end(false);
+      }
+      function control(row) {
+        const box = el("div", "keyset");
+        const note = el("small", "keynote");
+        const chips = row.keys.length ? row.keys : [null];
+        for (const k of chips) {
+          const chip = el("button", "keychip" + (k ? "" : " off"), esc(k || "No key"));
+          chip.title = "Click, then press the new keys";
+          chip.addEventListener("click", () => record(row, chip, note));
+          box.append(chip);
+        }
+        if (row.keys.length) {
+          const off = el("button", "ib keyx", icon("close", 13));
+          off.title = "No key for this";
+          off.addEventListener("click", async () => { const r = await invoke("keys_set", { id: row.id, code: null }); data = r.keys; Seek.keys = data; draw(); });
+          box.append(off);
+        }
+        if (row.changed) {
+          const back = el("button", "ib keyx", icon("reload", 13));
+          back.title = "Back to Seek's key";
+          back.addEventListener("click", async () => { data = await invoke("keys_reset", { id: row.id }); Seek.keys = data; draw(); });
+          box.append(back);
+        }
+        const cell = el("div", "keycell");
+        cell.append(box, note);
+        return cell;
+      }
+      function draw() {
+        const groups = [];
+        for (const r of data.rows) {
+          let g = groups.find((x) => x.name === r.group);
+          if (!g) groups.push((g = { name: r.group, rows: [] }));
+          g.rows.push(r);
+        }
+        wrap.replaceChildren(
+          ...groups.map((g) => group(g.name, ...g.rows.map((r) => opt(r.label, "", control(r))))),
+          group("Always the same", ...data.fixed.map(([what, key]) => opt(what, "", el("span", "keychip fixed", esc(key))))),
+        );
+      }
+      draw();
+      body.append(head("Shortcuts", "Click a key to change it, then press the keys you want. Hold Ctrl or Alt with them, or use F1 to F12."), reset, wrap);
     },
     about: (body) => Seek.pages.about(body),
   };
@@ -587,7 +659,7 @@
     sites: "sites site permissions camera microphone location notifications hidden css zoom dark",
     import: "import chrome edge brave firefox bookmarks history",
     sync: "sync onedrive dropbox other pc passphrase backup",
-    keys: "shortcuts keyboard keys hotkeys",
+    keys: "shortcuts keyboard keys hotkeys keybinds key binds rebind change keys",
     about: "about version update updates check welcome tour",
   };
   // Extra words for single rows (the section words above only find the section).

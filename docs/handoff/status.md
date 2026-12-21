@@ -1,6 +1,24 @@
 # Status
 
-_Last updated: 2026-12-21 (1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-21 (Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+
+## Shortcuts you can change (main, not released; 2026-12-21)
+Owner: "lets users change key binds- shortcuts. write more in rust so its faster". Settings › Shortcuts is now
+a list you can change: click a key, press the new keys (Esc cancels), × = no key, ↺ = back to Seek's key,
+"Reset all". New keys.rs holds the 27 actions (incl. 1.8's Ask about selection, Ctrl+Shift+A) and their default keys; your changes go in keys.json (only the
+changed ones, as text like "Ctrl+Shift+T") and are turned once into one number table (key code | mods << 8).
+- Pages: webview2.rs's AcceleratorKeyPressed now asks keys::lookup (one hash lookup) instead of the old
+  hard-coded match; it also takes Alt combos (SYSTEM_KEY_DOWN) and F-keys, so Alt+X / F9 can be shortcuts.
+- Seek's own interface: app.js gets the same table (keys_get, "keys" event) and runs the action locally
+  (runKey) or through the `shortcut` command, whose names are now keys.rs ids. Ctrl+R / F5 / Alt+Left/Right
+  stay built in. Menus and Ctrl+K show the key you set (Seek.keyFor).
+- Rules: Ctrl or Alt must be held, or an F-key; Ctrl+C/V/X/Z/A/F/P/R/0/=/-, Ctrl+Shift+Z/V/I, Alt+Left/Right,
+  Alt+F4, F3/F5/F7/F12 are refused ("pages and text boxes need it"). A key another action had moves over
+  (toast "Taken from X"). Ctrl+1..9 / Ctrl+Shift+1..9 stay tab/space numbers unless you give one away.
+- Not synced between PCs (keys.json isn't in sync.rs). Dock (island) tooltips still show default keys.
+- Checked: cargo check for Windows; keys.rs logic in a small Linux test crate (defaults round-trip, no
+  clashes, move/take/reset/numbers); Settings page + recording in Chromium with a stubbed Tauri. NOT yet in
+  real Seek on the PC.
 
 
 ## Now playing redo (main, 2026-12-21, not released)

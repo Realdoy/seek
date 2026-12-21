@@ -158,3 +158,6 @@
 - **Spotify key (2026-12-21)**: Seek ships no Spotify key (Spotify caps hobby apps at 5 Premium users; public
   keys only for companies with 250k MAU). Everyone gets Windows media sessions; Connect Spotify is optional with
   each person's own Client ID. Real crossfade = Spotify's own setting; Seek only fades on skip.
+- **Shortcuts live in keys.rs, one table for pages and the interface** (2026-12-21): the keys are kept as text
+  in keys.json (only what you changed), turned once into a HashMap of numbers. Pages look keys up in Rust;
+  the interface gets the same table, so a change works everywhere at once with no restart.

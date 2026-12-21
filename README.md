@@ -110,6 +110,7 @@ src-tauri/src/
   tab.rs         one tab and its states
   lifecycle.rs   hidden -> suspended -> asleep
   webview2.rs    raw WebView2 calls (memory level, suspend, audio, keys)
+  keys.rs        keyboard shortcuts you can change (keys.json, one lookup table)
   omnibox.rs     address or search
   suggest.rs     command bar suggestions
   session.rs     session.json

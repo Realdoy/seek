@@ -578,28 +578,38 @@ pub async fn go(app: AppHandle, to: String) {
 #[tauri::command]
 pub async fn shortcut(app: AppHandle, name: String) {
     use browser::Shortcut::*;
+    // Wheel on the column and a few buttons use these; the rest are keys.rs ids.
     let key = match name.as_str() {
-        "reader" => Reader,
-        "hide" => Hide,
-        "float" => Float,
-        "split" => Split,
-        "bookmark" => Bookmark,
-        "fold" => Fold,
-        "layout" => Layout,
         "next-space" => NextSpace,
         "previous-space" => PreviousSpace,
-        "next-tab" => NextTab,
-        "previous-tab" => PreviousTab,
-        "reopen" => ReopenClosed,
-        "new-window" => NewWindow,
-        "save-for-later" => SaveForLater,
-        "new-tab" => NewTab,
-        "switcher" => Switcher,
-        "field" => Field,
-        "settings" => Settings,
-        _ => return,
+        _ => match crate::keys::shortcut_of(&name) {
+            Some(k) => k,
+            None => return,
+        },
     };
     browser::shortcut(&app, key);
+}
+
+// ---- keyboard shortcuts you can change (keys.rs)
+
+#[tauri::command]
+pub async fn keys_get() -> crate::keys::Keys {
+    crate::keys::get()
+}
+
+/// Gives an action the key pressed in Settings (`code` = key code | modifiers << 8), or none.
+#[tauri::command]
+pub async fn keys_set(app: AppHandle, id: String, code: Option<u32>) -> Res<crate::keys::SetResult> {
+    let r = crate::keys::set(&id, code)?;
+    browser::emit_all(&app, "keys", r.keys.clone());
+    Ok(r)
+}
+
+#[tauri::command]
+pub async fn keys_reset(app: AppHandle, id: Option<String>) -> crate::keys::Keys {
+    let k = crate::keys::reset(id.as_deref());
+    browser::emit_all(&app, "keys", k.clone());
+    k
 }
 
 #[tauri::command]
