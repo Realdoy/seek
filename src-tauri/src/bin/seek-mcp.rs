@@ -201,7 +201,96 @@ fn tool_result(agent: &str, tool: &str, args: &Value) -> Value {
     }
 }
 
+/// Plain base64 (for saving screenshots from the command line).
+fn unbase64(s: &str) -> Vec<u8> {
+    let val = |c: u8| match c {
+        b'A'..=b'Z' => Some(c - b'A'),
+        b'a'..=b'z' => Some(c - b'a' + 26),
+        b'0'..=b'9' => Some(c - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    };
+    let (mut out, mut buf, mut bits) = (Vec::with_capacity(s.len() * 3 / 4), 0u32, 0u32);
+    for v in s.bytes().filter_map(val) {
+        buf = (buf << 6) | v as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+        }
+    }
+    out
+}
+
+const USAGE: &str = "Seek from the command line, for AI agents in a terminal (and people).
+
+  seek-mcp tools                      list the tools and what they take
+  seek-mcp call <tool> [json-args]    run one tool; prints its JSON answer
+  seek-mcp call screenshot '{\"tabId\":3}' --out page.jpg
+  seek-mcp call run_steps '{\"steps\":[{\"do\":\"click\",\"text\":\"Next\"},{\"do\":\"read_page\"}]}'
+  Add --as <name> to say who's working (shown in Seek's card). json-args can also come on stdin.
+  With no arguments it's an MCP server over stdio (what AI apps start).";
+
+/// The command-line mode: `seek-mcp call <tool> [json]`. Exit code 1 on error.
+fn cli(args: Vec<String>) -> i32 {
+    let flag = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
+    let agent = flag("--as").unwrap_or_else(|| "terminal".into());
+    let out_file = flag("--out");
+    let plain: Vec<&String> = {
+        let mut v = vec![];
+        let mut skip = false;
+        for a in &args[1..] {
+            if skip { skip = false; continue; }
+            if a == "--as" || a == "--out" { skip = true; continue; }
+            v.push(a);
+        }
+        v
+    };
+    match plain.first().map(|s| s.as_str()) {
+        Some("tools") => {
+            println!("{}", serde_json::to_string_pretty(&tools()).unwrap_or_default());
+            0
+        }
+        Some("call") => {
+            let Some(tool) = plain.get(1) else { eprintln!("{USAGE}"); return 2 };
+            let raw = match plain.get(2) {
+                Some(j) => j.to_string(),
+                None if !std::io::IsTerminal::is_terminal(&std::io::stdin()) => std::io::read_to_string(std::io::stdin()).unwrap_or_default(),
+                None => "{}".into(),
+            };
+            let tool_args: Value = if raw.trim().is_empty() { json!({}) } else {
+                match serde_json::from_str(&raw) {
+                    Ok(v) => v,
+                    Err(e) => { eprintln!("The arguments aren't valid JSON: {e}"); return 2; }
+                }
+            };
+            match call_seek(&agent, tool, &tool_args) {
+                Ok(mut r) => {
+                    if tool.as_str() == "screenshot" {
+                        let data = r["data"].as_str().unwrap_or("").to_string();
+                        let file = out_file.unwrap_or_else(|| format!("seek-tab-{}.jpg", r["tabId"]));
+                        if let Err(e) = std::fs::write(&file, unbase64(&data)) {
+                            eprintln!("Couldn't save {file}: {e}");
+                            return 1;
+                        }
+                        r = json!({ "tabId": r["tabId"], "saved": file });
+                    }
+                    println!("{}", serde_json::to_string_pretty(&r).unwrap_or_default());
+                    0
+                }
+                Err(e) => { eprintln!("{e}"); 1 }
+            }
+        }
+        _ => { eprintln!("{USAGE}"); 2 }
+    }
+}
+
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.len() > 1 {
+        std::process::exit(cli(args));
+    }
     let stdin = std::io::stdin();
     let mut out = std::io::stdout();
     // Which app is using Seek (Claude, Codex, Cursor...), so Seek can say who's working.

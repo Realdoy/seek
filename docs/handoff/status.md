@@ -2,6 +2,14 @@
 
 _Last updated: 2026-12-21 (Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Seek from the command line + agent skill (main, not released; 2026-12-21)
+- `seek-mcp.exe tools` / `seek-mcp.exe call <tool> [json] [--as <agent>] [--out file.jpg]`: the same tools as the MCP
+  server, for agents in a terminal (Ego Lite plan item). With no arguments seek-mcp is still the MCP server.
+- Connect for Claude Code / Codex also writes a skill (~/.claude/skills/seek-browser/SKILL.md, ~/.codex/skills/...)
+  explaining Seek's tools and the command line.
+- Only compile-checked (Windows target); not yet run on the owner's PC. Older branch with the same work on 1.5:
+  claude/agent-1.6-superseded (the rest of it was rebuilt on main by other threads).
+
 ## Shortcuts you can change (main, not released; 2026-12-21)
 Owner: "lets users change key binds- shortcuts. write more in rust so its faster". Settings › Shortcuts is now
 a list you can change: click a key, press the new keys (Esc cancels), × = no key, ↺ = back to Seek's key,
