@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-21 (1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## Now playing: the current tab first (2026-12-21, on claude/dazzling-mccarthy-ctw0hy, not released)
+## Now playing: the current tab first (main, 2026-12-21, not released)
 Owner: "show any sound from the tab the user is currently on", then "prioritize any kind of streaming site".
 - extras.js drawNowPlaying order: current tab, streaming site in another tab, music app, other tab; when nothing
   plays, paused ones in the same order. See decisions.md.
