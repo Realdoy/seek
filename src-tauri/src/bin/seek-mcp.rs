@@ -72,6 +72,10 @@ fn tools() -> Value {
           "inputSchema": { "type": "object", "properties": { "text": { "type": "string" }, "seconds": { "type": "number" }, "tabId": tab } } },
         { "name": "run_steps", "description": "Do several steps in one call (faster, and only one approval): navigate, go, read_page, click, type, press_key, upload_file, scroll, wait. Each step is an object with \"do\" and that tool's arguments, e.g. [{\"do\":\"type\",\"ref\":3,\"text\":\"socks\",\"submit\":true},{\"do\":\"wait\",\"text\":\"results\"},{\"do\":\"read_page\"}]. Stops at the first step that fails and says which.",
           "inputSchema": { "type": "object", "properties": { "steps": { "type": "array", "items": { "type": "object" } }, "tabId": tab }, "required": ["steps"] } },
+        { "name": "save_routine", "description": "Save the steps you did in Seek during this task (open, click, type, press_key, upload_file, the answers the user gave to ask_user...) as a routine the user can run again with one click, without you. Use it when the user asks to keep or repeat what you did. A routine with the same name is replaced.",
+          "inputSchema": { "type": "object", "properties": { "name": { "type": "string", "description": "Short name, e.g. \"Upload episode to YouTube\"" }, "task": { "type": "string", "description": "One line on what it's for" } }, "required": ["name"] } },
+        { "name": "run_routine", "description": "Start one of the user's saved routines in Seek (it runs by itself in Seek's Routines space; the user sees its card).",
+          "inputSchema": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] } },
         { "name": "screenshot", "description": "See what a tab looks like. Works for tabs in the background too, without showing them to the user.",
           "inputSchema": { "type": "object", "properties": { "tabId": tab } } }
     ]);
@@ -104,6 +108,8 @@ fn annotate(mut list: Value) -> Value {
             "press_key" => ("Press a key", false, true, false),
             "upload_file" => ("Choose files to upload", false, true, true),
             "run_steps" => ("Do several steps", false, true, false),
+            "save_routine" => ("Save as a routine", false, false, true),
+            "run_routine" => ("Run a saved routine", false, true, false),
             _ => ("", false, true, false),
         };
         t["annotations"] = json!({
@@ -111,7 +117,7 @@ fn annotate(mut list: Value) -> Value {
             "readOnlyHint": ro,
             "destructiveHint": destructive,
             "idempotentHint": idem,
-            "openWorldHint": !matches!(name.as_str(), "user_view" | "ask_user" | "list_tabs" | "select_tab" | "close_tab"),
+            "openWorldHint": !matches!(name.as_str(), "user_view" | "ask_user" | "list_tabs" | "select_tab" | "close_tab" | "save_routine"),
         });
         t["title"] = json!(title);
     }
@@ -177,7 +183,7 @@ fn main() {
                 "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2025-06-18"),
                 "capabilities": { "tools": { "listChanged": false } },
                 "serverInfo": { "name": "seek", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": "Seek is the user's web browser on this PC, signed in where the user is. You work beside them: pages you open go to your own space in Seek and run in the background, so they keep their own page; a card in Seek says what you're doing, and they can watch, take over or stop you.\n- \"This page\" / \"what I selected\" means user_view: it gives the tab in front and the selected text.\n- list_tabs shows what's open; read_page reads a tab (open_url and navigate take read:true to save a call); click, type and press_key act; run_steps does several steps in one call. Prefer run_steps and read:true: fewer calls is faster and means fewer approval prompts for the user.\n- Before anything that buys, sends, posts, publishes or deletes, use ask_user (a card inside Seek) unless the user already told you to go ahead. Also use ask_user when you need them to sign in, solve a CAPTCHA or pick between options, with tabId so they can see the page.\n- If Seek says the user pressed Stop, stop and ask them in the chat."
+                "instructions": "Seek is the user's web browser on this PC, signed in where the user is. You work beside them: pages you open go to your own space in Seek and run in the background, so they keep their own page; a card in Seek says what you're doing, and they can watch, take over or stop you.\n- \"This page\" / \"what I selected\" means user_view: it gives the tab in front and the selected text.\n- list_tabs shows what's open; read_page reads a tab (open_url and navigate take read:true to save a call); click, type and press_key act; run_steps does several steps in one call. Prefer run_steps and read:true: fewer calls is faster and means fewer approval prompts for the user.\n- Before anything that buys, sends, posts, publishes or deletes, use ask_user (a card inside Seek) unless the user already told you to go ahead. Also use ask_user when you need them to sign in, solve a CAPTCHA or pick between options, with tabId so they can see the page.\n- If the user wants to repeat what you did later, save_routine saves your steps as a one-click routine.\n- If Seek says the user pressed Stop, stop and ask them in the chat."
             }))
             }
             "ping" => Ok(json!({})),

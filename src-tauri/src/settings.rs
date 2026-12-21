@@ -60,6 +60,8 @@ pub struct Settings {
     pub agents_own_space: bool, // AI agents (Claude, Codex...) open and work in their own space, in the background
     pub agent_cursor: bool, // show a cursor on the page where the agent clicks and types (control.rs)
     pub upload_folders: Vec<String>, // folders agents may upload files from (upload_file, upload.rs)
+    pub ai_choice: String, // "Your AI" (ask.rs): claude-code, codex, gemini, claude-web, chatgpt...; "" = first found
+    pub ai_model: String,  // model for a command-line agent ("" = its default)
     pub agents_auto_approve: bool, // when connecting an agent, also tell it not to ask before each Seek step (agents.rs)
     pub asked_default: bool, // the one-time "make Seek your default browser?" was answered
     pub asked_claude_plugin: bool, // "Don't ask again" (or set up) on the Seek plugin for Claude card
@@ -129,6 +131,8 @@ impl Default for Settings {
             agent_cursor: true,
             upload_folders: vec![],
             agents_auto_approve: true,
+            ai_choice: String::new(),
+            ai_model: String::new(),
             asked_default: false,
             asked_claude_plugin: false,
             auto_update: true,

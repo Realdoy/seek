@@ -49,6 +49,8 @@ $manifest = [ordered]@{
     (& $tool "scroll" "Scroll a page"),
     (& $tool "wait" "Wait for text to show up on a page"),
     (& $tool "run_steps" "Do several steps in one go"),
+    (& $tool "save_routine" "Save what Claude did as a one-click routine"),
+    (& $tool "run_routine" "Run one of your saved routines"),
     (& $tool "screenshot" "See what a tab looks like")
   )
   compatibility    = [ordered]@{ platforms = @("win32") }

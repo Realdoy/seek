@@ -1,6 +1,42 @@
 # Status
 
-_Last updated: 2026-12-21 (AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-21 (Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+
+## Your AI, Ask from Ctrl+K, saved routines (main, not released; 2026-12-21)
+Owner: "do 1 and 2 (ask an AI from Ctrl+K, saved routines), improve the AI coworking, in onboarding add a section
+to select any AI model and let the user change that later". New ask.rs, routines.rs, routine_path.js.
+- **Your AI** (settings `aiChoice`, `aiModel`): command-line agents found on the PC (Claude Code `claude`, Codex
+  `codex`, Gemini CLI `gemini`; looked up on PATH, ~/.local/bin, %APPDATA%\npm, WinGet links) or chat sites
+  (Claude, ChatGPT, Gemini, Perplexity). "" = first agent found, else Claude's site. Model: Claude Code aliases
+  (fable/opus/sonnet/haiku), Gemini pro/flash, anything typed (only [A-Za-z0-9.-_:[]]). Picking a chat site also
+  sets claudeUrl, so Ctrl+J opens that site beside the page (browser::claude now treats that host as "Claude").
+  Picker: Settings › AI agents › Your AI (Seek.aiPicker in extras.js) and a new welcome step "Which AI should Seek
+  ask?" after "Bring your AI along" (cards + model chips).
+- **Ask from Ctrl+K**: any typed text gets "Ask <AI>: …" under the search line; "?task" or "ask task" puts it
+  first. Chat site: opens site?q=… (Gemini has no prefill: copied to clipboard + toast). Agent: Seek runs it
+  hidden (CREATE_NO_WINDOW) in %APPDATA%\app.seek.browser\ai-work, prompt through stdin (never on the command
+  line), with Seek's MCP:
+  `claude -p --output-format text --strict-mcp-config --mcp-config ai-work\seek-mcp.json --allowedTools mcp__seek --tools "" [--model m]`;
+  `codex exec --skip-git-repo-check -o ai-work\last-answer.txt -c mcp_servers.seek.command='…' -c mcp_servers.seek.default_tools_approval_mode="approve" [-m m] -`;
+  `gemini --yolo --allowed-mcp-server-names seek [-m m]` (connects Gemini first if needed).
+  The prompt includes the front tab's title/address. "ai" events: card "X is on it" (Stop) → answer card (Copy,
+  Save as routine) or "couldn't do it" (sign-in hint when stderr mentions login/auth). One run at a time,
+  20 min limit, Stop on any agent card kills it (ask::stop).
+- **Saved routines** (routines.json): control::call now writes down each action an agent does in a task
+  (open/navigate, go, click, type, press_key, upload_file, scroll, wait-for-text, answered ask_user). Refs become
+  selectors (routine_path.js: id / data-testid / name / aria-label / placeholder / title, else nth-of-type path,
+  relative to its document or shadow root; checked in Chromium, 9/9 elements found again incl. shadow DOM);
+  clicks keep their text as `label`. Starts over with each new task (first call after "finished").
+  Save: "Save as routine" on the agent's finished card or the AI answer card (name it in the card), or the agent
+  calls the new MCP tool `save_routine(name, task)`. Run: Ctrl+K "Run routine: X", Settings › AI agents ›
+  Routines (Run, rename, delete; steps on hover), or MCP `run_routine(name)`. Runs as agent "Routines" (own
+  space, card "Routine "X" is running" + Stop). Missing element: retried 4× over ~5 s, then by the button's text.
+  Upload steps ask on a card which file (4 newest of the same kind in that folder; for "next episode").
+  ask_user steps ask again and go on only with the same answer. Stuck: card says which step in plain words,
+  "Let your AI finish" hands the routine + steps + error to Your AI (only when it's an agent).
+- Checked: cargo check for Windows; node --check of the UI files; card looks in Chromium. NOT yet run on Windows:
+  the CLIs (flags taken from their docs on 2026-12-21: Claude Code cli-reference, Codex non-interactive page),
+  routines end to end, welcome step.
 
 ## AI agents: fewer "Allow?" prompts, coworking, more apps (main, not released; 2026-12-21)
 Owner: "make the plugin so you don't have to click Erlauben (Allow), make coworking with Claude / any AI better,

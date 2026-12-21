@@ -229,6 +229,71 @@
       });
       btn("Don't ask again", "", () => { Seek.ui.set({ askedClaudePlugin: true }); dropPrompt(p); });
       x.addEventListener("click", () => dropPrompt(p)); // not now: asks again next time Seek starts
+    } else if (p.naming) {
+      // "Save as routine": name it right in the card.
+      c.classList.add("agent", "ask");
+      if (p.color) c.style.setProperty("--agent", p.color);
+      c.append(el("div", "pt", `${icon("reload", 15)}<span>Save as a routine</span>`));
+      c.append(el("div", "ps ask-q", `${p.steps} step${p.steps === 1 ? "" : "s"}. Run it again any time from Ctrl+K, without the AI.`));
+      const input = el("input", "text-in ask-in");
+      input.placeholder = "Name, e.g. Upload episode";
+      input.value = p.task ? p.task.slice(0, 40) : "";
+      const save = async () => {
+        const name = input.value.trim();
+        if (!name) return input.focus();
+        try { await invoke("routine_save_last", { name, task: p.task || "" }); Seek.toast(`Routine \u201c${name}\u201d saved. Ctrl+K › Run ${name}`); dropPrompt(p); }
+        catch (e) { Seek.toast(String(e)); }
+      };
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); if (e.key === "Escape") { p.naming = false; drawPrompts(); } e.stopPropagation(); });
+      c.append(input);
+      setTimeout(() => input.focus(), 0);
+      btn("Save", "primary", save);
+      btn("Cancel", "", () => { p.naming = false; promptsKey = ""; drawPrompts(); });
+      x.addEventListener("click", () => dropPrompt(p));
+    } else if (p.kind === "ai") {
+      // Ctrl+K › Ask: the person's AI doing a task (ask.rs).
+      c.classList.add("agent", "ai", p.state);
+      c.style.setProperty("--agent", "#d97757");
+      const who = esc(p.name || "Your AI");
+      if (p.state === "running") {
+        c.append(el("div", "pt", `<span class="pulse"></span><span>${who} is on it</span>`));
+        c.append(el("div", "ps", esc(p.task)));
+        btn("Stop", "", () => invoke("agent_stop", { takeOver: false, tabId: null }));
+        x.title = "Hide";
+        x.addEventListener("click", () => dropPrompt(p));
+      } else if (p.state === "done") {
+        c.append(el("div", "pt", `${icon("claude", 15)}<span>${who}</span>`));
+        c.append(el("div", "ps ai-answer", esc(p.answer)));
+        btn("Copy", "", () => { navigator.clipboard.writeText(p.answer).catch(() => {}); Seek.toast("Copied"); });
+        if (p.steps > 0 && !p.routine) btn("Save as routine", "", () => { p.naming = true; promptsKey = ""; drawPrompts(); });
+        x.addEventListener("click", () => dropPrompt(p));
+      } else {
+        c.append(el("div", "pt", `${icon("claude", 15)}<span>${p.state === "stopped" ? `${who} stopped` : `${who} couldn't do it`}</span>`));
+        c.append(el("div", "ps ask-q", esc(p.state === "stopped" ? p.task : p.error)));
+        if (p.state === "stopped") btn("Let it continue", "", () => { invoke("agent_continue"); dropPrompt(p); });
+        x.addEventListener("click", () => dropPrompt(p));
+      }
+    } else if (p.kind === "routine") {
+      c.classList.add("agent", "routine", p.state);
+      c.style.setProperty("--agent", "#5b6cff");
+      const nm = `\u201c${esc(p.name)}\u201d`;
+      if (p.state === "running") {
+        c.append(el("div", "pt", `<span class="pulse"></span><span>Routine ${nm} is running</span>`));
+        c.append(el("div", "ps", `${p.steps} steps, in the Routines space`));
+        btn("Stop", "", () => invoke("agent_stop", { takeOver: false, tabId: null }));
+      } else if (p.state === "done") {
+        c.append(el("div", "pt", `${icon("reload", 15)}<span>Routine ${nm} done</span>`));
+      } else {
+        c.append(el("div", "pt", `${icon("reload", 15)}<span>Routine ${nm} stopped at step ${p.step}</span>`));
+        c.append(el("div", "ps ask-q", esc(p.error)));
+        if (p.canAskAi) btn("Let your AI finish", "primary", async () => {
+          dropPrompt(p);
+          invoke("agent_continue");
+          try { await invoke("routine_finish_with_ai", { id: p.id, step: p.step, error: p.error }); } catch (e) { Seek.toast(String(e)); }
+        });
+        btn("Edit routines", "", () => Seek.openPanel("settings", "agents"));
+      }
+      x.addEventListener("click", () => dropPrompt(p));
     } else if (p.kind === "ask") {
       // An agent's question (ask_user in control.rs): it waits for the answer.
       c.classList.add("agent", "ask");
@@ -270,6 +335,7 @@
           btn("Take over", "", () => invoke("agent_stop", { takeOver: true, tabId: p.tab }));
           btn("Stop", "", () => invoke("agent_stop", { takeOver: false, tabId: p.tab }));
         }
+        if (p.state === "done" && p.steps > 0 && p.agent !== "Routines") btn("Save as routine", "", () => { clearTimeout(agentTimer); p.naming = true; promptsKey = ""; drawPrompts(); });
         x.title = "Hide";
         x.addEventListener("click", () => { agentHidden = p.state === "working"; dropPrompt(p); });
       }
@@ -301,18 +367,45 @@
     const old = prompts.find((p) => p.kind === "agent");
     clearTimeout(agentTimer);
     if (a.gone) { if (old) dropPrompt(old); return; }
+    if (a.agent === "Routines" && !a.stopped) return;
     const state = a.stopped ? "stopped" : a.working ? "working" : "done";
     if (state === "working" && agentHidden) return;
     if (state !== "working") agentHidden = false;
     if (state === "done" && !old) return;
-    const p = { kind: "agent", tabId: null, state, tab: a.tabId ?? old?.tab ?? null, doing: a.doing || (state === "working" ? old?.doing : ""), title: a.title || old?.title || "", ownSpace: a.ownSpace ?? old?.ownSpace, agent: a.agent || old?.agent || "", color: a.color || old?.color || "" };
+    const p = { kind: "agent", tabId: null, state, tab: a.tabId ?? old?.tab ?? null, doing: a.doing || (state === "working" ? old?.doing : ""), title: a.title || old?.title || "", ownSpace: a.ownSpace ?? old?.ownSpace, agent: a.agent || old?.agent || "", color: a.color || old?.color || "", steps: a.steps || 0 };
     if (old && state === "working" && old.state === "working") {
       // Same card, new step: redraw it in place.
       Object.assign(old, p);
       drawPrompts();
     } else addPrompt(p);
-    if (state === "done") agentTimer = setTimeout(() => { const q = prompts.find((x) => x.kind === "agent" && x.state === "done"); if (q) dropPrompt(q); }, 20000);
+    if (state === "done") agentTimer = setTimeout(() => { const q = prompts.find((x) => x.kind === "agent" && x.state === "done" && !x.naming); if (q) dropPrompt(q); }, 20000);
   });
+  listen("ai", (e) => {
+    if (Seek.windowed) return;
+    const old = prompts.find((p) => p.kind === "ai");
+    if (old) dropPrompt(old);
+    addPrompt({ kind: "ai", tabId: null, ...e.payload });
+  });
+  listen("routine", (e) => {
+    if (Seek.windowed) return;
+    const r = e.payload || {};
+    if (r.state === "busy") return Seek.toast("A routine is already running. Wait for it, or press Stop.");
+    const old = prompts.find((p) => p.kind === "routine");
+    if (old) dropPrompt(old);
+    const p = { kind: "routine", tabId: null, ...r };
+    addPrompt(p);
+    if (r.state === "done") setTimeout(() => dropPrompt(p), 12000);
+  });
+  // Ask your AI (Ctrl+K): agents work in Seek, chat sites open with the question.
+  Seek.askAi = async function (task) {
+    try {
+      const r = await invoke("ask_ai", { task });
+      if (r.kind === "web") {
+        if (r.copy) { navigator.clipboard.writeText(r.copy).catch(() => {}); Seek.toast(`Question copied: paste it into ${r.name}`); }
+        invoke("open_url", { input: r.url });
+      }
+    } catch (e) { Seek.toast(String(e)); }
+  };
   listen("agent-ask", (e) => {
     if (Seek.windowed) return;
     addPrompt({ kind: "ask", tabId: null, ...e.payload });
@@ -855,6 +948,57 @@
     );
   };
 
+  // "Your AI": which AI Ctrl+K › Ask uses (and its model). Shared by Settings
+  // and the welcome tour. Chat sites also become what Ctrl+J opens.
+  Seek.aiPicker = async function () {
+    const box = el("div", "ai-pick");
+    let data = { list: [], current: "" };
+    try { data = await invoke("ai_choices"); } catch (e) {}
+    const pick = el("select", "text-in");
+    const groups = [["agent", "Does tasks in Seek for you"], ["web", "Answers on its website"]];
+    for (const [kind, label] of groups) {
+      const g = el("optgroup");
+      g.label = label;
+      for (const a of data.list.filter((x) => x.kind === kind)) {
+        const o = el("option", "", esc(a.name + (a.installed ? "" : " (not installed)")));
+        o.value = a.id;
+        o.disabled = !a.installed;
+        o.selected = a.id === data.current;
+        g.append(o);
+      }
+      pick.append(g);
+    }
+    const model = el("input", "text-in ai-model");
+    const dl = el("datalist");
+    dl.id = "ai-models-" + Math.random().toString(36).slice(2, 7);
+    model.setAttribute("list", dl.id);
+    model.placeholder = "Default model";
+    model.value = Seek.settings.aiModel || "";
+    model.spellcheck = false;
+    const note = el("small", "ai-note");
+    const sync = () => {
+      const a = data.list.find((x) => x.id === pick.value) || {};
+      model.hidden = a.kind !== "agent";
+      dl.replaceChildren(...(a.models || []).filter(([v]) => v).map(([v, l]) => { const o = el("option"); o.value = v; o.label = l; return o; }));
+      note.textContent = a.kind === "agent" ? "Does what you ask in Seek, in its own space. You see each step and can stop it." : a.kind === "web" ? "Ctrl+K › Ask opens your question on its site, and Ctrl+J opens it beside the page." : "";
+    };
+    pick.addEventListener("change", async () => {
+      const a = data.list.find((x) => x.id === pick.value) || {};
+      const patch = { aiChoice: pick.value, aiModel: "" };
+      if (a.kind === "web") patch.claudeUrl = a.url;
+      model.value = "";
+      await Seek.ui.set(patch);
+      sync();
+      Seek.toast(`Your AI: ${a.name}`);
+    });
+    model.addEventListener("change", () => Seek.ui.set({ aiModel: model.value.trim() }));
+    sync();
+    const row = el("div", "ai-row");
+    row.append(pick, model, dl);
+    box.append(row, note);
+    return box;
+  };
+
   Seek.pages.agents = function (body) {
     const { head, group, opt, toggle } = U();
     const control = toggle("claudeControl");
@@ -896,6 +1040,28 @@
         Seek.toast("Copied. Paste it into your agent's MCP settings.");
       } catch (e) { Seek.toast(String(e)); }
     });
+    // Saved routines: run, rename, delete; the steps on hover.
+    const routinesBox = el("div");
+    async function loadRoutines() {
+      let list = [];
+      try { list = await invoke("routines_list"); } catch (e) {}
+      if (!list.length) return routinesBox.replaceChildren(el("p", "lead", "None yet. When an AI has done something in Seek, press \u201cSave as routine\u201d on its card (or ask it to save it), and it runs again with one click, without the AI."));
+      routinesBox.replaceChildren(...list.map((r) => {
+        const row = el("div", "lrow", `<span class="fav">${icon("reload", 16)}</span><span class="t">${esc(r.name)}</span><span class="when">${r.steps.length} steps${r.runs ? ` · ran ${r.runs}×` : ""}</span>`);
+        row.title = r.steps.map((x, i) => `${i + 1}. ${x}`).join("\n");
+        const run = el("button", "btn primary", "Run");
+        run.addEventListener("click", () => { invoke("routine_run", { id: r.id }); Seek.toast(`Running \u201c${r.name}\u201d`); });
+        const ren = el("button", "ib", icon("edit", 14)); ren.title = "Rename";
+        ren.addEventListener("click", async () => { const n = prompt("New name", r.name); if (n && n.trim()) { try { await invoke("routine_rename", { id: r.id, name: n }); } catch (e) { Seek.toast(String(e)); } loadRoutines(); } });
+        const rm = el("button", "ib", icon("trash", 14)); rm.title = "Delete";
+        rm.addEventListener("click", async () => { if (confirm(`Delete the routine \u201c${r.name}\u201d?`)) { await invoke("routine_delete", { id: r.id }); loadRoutines(); } });
+        row.append(run, ren, rm);
+        row.querySelectorAll(".ib").forEach((b) => (b.style.visibility = "visible"));
+        return row;
+      }));
+    }
+    const aiBox = el("div");
+    Seek.aiPicker().then((p) => aiBox.append(p));
     body.append(
       head("AI agents", "Let AI agents such as Claude, Codex, Gemini or Cursor use Seek for you, signed in where you are. Each agent works in a space of its own, in the background, so you keep your page. A card in the column says what it's doing, with Watch, Take over and Stop, and when it needs you (to confirm, sign in or pick something) it asks on a card too. Say \u201cthis page\u201d to an agent and it sees the tab you're on and what you selected."),
       group("",
@@ -904,10 +1070,13 @@
         opt("Agents don't ask before each step", "Agents that let Seek set this (Claude Code, Codex, Gemini CLI) run Seek's steps without an \u201cAllow?\u201d question each time. They still ask you on a card in Seek before they buy, send, post or delete something, and Stop on their card always works. Other apps decide this themselves: see each one below.", toggle("agentsAutoApprove", async () => { try { const m = await invoke("agents_apply"); if (m) Seek.toast(m); } catch (e) { Seek.toast(String(e)); } load(); })),
         opt("Show the agent's cursor", "A small cursor in the agent's colour moves over the page to what it clicks or types in, so you can follow along when you watch.", toggle("agentCursor")),
       ),
+      group("Your AI", opt("Ask with Ctrl+K", "Type a task in the command bar (Ctrl+K) and pick \u201cAsk\u201d: your AI does it in Seek and answers on a card. Change it any time.", aiBox)),
+      group("Routines", routinesBox),
       group("Uploads", opt("Folders agents can upload from", "Agents can put files from these folders (and folders inside them) into a page's upload box, for example a video on YouTube Studio. Nothing else on your PC. One folder per line.", folders)),
       group("Connect an agent", rows, opt("Another agent", "Any app that takes MCP servers (Cline, Zed, Goose, Jan...): copies the settings to paste in. The ChatGPT app can only use online connectors, not programs on your PC, so it can't use Seek; Codex (also from OpenAI) can.", other), otherBox, note),
     );
     load();
+    loadRoutines();
   };
 
   // ------------------------------------------------------------ start

@@ -7,6 +7,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agents;
+mod ask;
 mod bench;
 mod bookmarks;
 mod browser;
@@ -20,6 +21,7 @@ mod music;
 mod permissions;
 mod preview;
 mod readlist;
+mod routines;
 mod region;
 mod island;
 mod sync;
@@ -190,6 +192,14 @@ fn main() {
             commands::agent_stop,
             commands::agent_answer,
             commands::agents_apply,
+            commands::ai_choices,
+            commands::ask_ai,
+            commands::routines_list,
+            commands::routine_save_last,
+            commands::routine_run,
+            commands::routine_delete,
+            commands::routine_rename,
+            commands::routine_finish_with_ai,
             commands::agent_continue,
             commands::agents_status,
             commands::agent_connect,

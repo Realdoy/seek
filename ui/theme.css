@@ -831,3 +831,14 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .search-group mark, .opt mark { background: color-mix(in srgb, var(--space) 28%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 .opt.flash { animation: flash 1.6s var(--ease); }
 @keyframes flash { 0%, 40% { background: var(--tint); } 100% { background: transparent; } }
+
+/* Your AI (Settings › AI agents, welcome tour) and its answers in the column */
+.ai-pick { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.ai-row { display: flex; gap: 8px; }
+.ai-row select { min-width: 190px; }
+.ai-row .ai-model { width: 140px; }
+.ai-note { color: var(--quiet); font-size: 12px; max-width: 340px; text-align: right; }
+.prompt.agent.ai .ai-answer { white-space: pre-wrap; color: var(--ink); line-height: 1.45; max-height: 220px; overflow: auto; user-select: text; text-overflow: clip; }
+.prompt.agent.ai.running .ps, .prompt.agent.routine .ps { white-space: normal; }
+.prompt.agent.ai .btn.primary, .prompt.agent.routine .btn.primary { background: var(--agent); border-color: transparent; color: #fff; }
+.wl-models { margin-top: 12px; }

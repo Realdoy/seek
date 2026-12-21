@@ -1884,7 +1884,12 @@ pub fn save_for_later_info<R: Runtime>(app: &AppHandle<R>) -> Option<(String, St
 pub fn claude<R: Runtime>(app: &AppHandle<R>) {
     let s = crate::settings::get();
     let url = if s.claude_url.trim().is_empty() { "https://claude.ai/new".to_string() } else { s.claude_url.clone() };
-    let is_claude = |u: &str| crate::sites::host_of(u).ends_with("claude.ai");
+    // "Claude" here is whichever chat site is set (Your AI can be ChatGPT, Gemini...).
+    let ai_host = crate::sites::host_of(&url);
+    let is_claude = |u: &str| {
+        let h = crate::sites::host_of(u);
+        h.ends_with("claude.ai") || (!ai_host.is_empty() && h == ai_host)
+    };
     let (active, existing, split_with_claude) = with(app, |b| {
         let active = b.active;
         let existing = b.tabs.iter().find(|t| t.space == b.active_space && b.here(t) && is_claude(&t.url)).map(|t| t.id);

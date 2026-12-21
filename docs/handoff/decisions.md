@@ -147,3 +147,8 @@
   (Claude Code allow rule, Codex approval mode, Gemini trust), behind "Agents don't ask before each step" (on by
   default, the owner asked for it). The safety net moves into Seek: ask_user cards before buy/send/post/delete,
   plus Stop. Not done: anything that edits the Claude desktop app's own permission store (undocumented).
+- **Ask from Ctrl+K runs the person's own agent CLI** (Claude Code / Codex / Gemini CLI, their own sign-in and plan)
+  with Seek's MCP, instead of Seek calling an AI API itself: no API keys in Seek, nothing extra in seek.exe (RAM),
+  and the same tools and card as any agent. Chat sites only get the question (they can't act in Seek).
+- **Routines replay recorded steps without an AI** (fast, free, works offline from the AI); when a step no longer
+  fits the page, the AI takes over from there rather than Seek guessing.

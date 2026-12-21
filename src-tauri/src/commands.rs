@@ -915,6 +915,69 @@ pub async fn agents_apply() -> Res<String> {
     tauri::async_runtime::spawn_blocking(crate::agents::apply_auto_approve).await.map_err(|e| e.to_string())?
 }
 
+/// "Your AI" choices (welcome tour, Settings › AI agents) and which one is in use.
+#[tauri::command]
+pub async fn ai_choices() -> serde_json::Value {
+    tauri::async_runtime::spawn_blocking(|| serde_json::json!({ "list": crate::ask::choices(), "current": crate::ask::current().id }))
+        .await
+        .unwrap_or_default()
+}
+
+/// Ctrl+K › Ask: hands a task to the person's AI (ask.rs).
+#[tauri::command]
+pub async fn ask_ai(app: AppHandle, task: String) -> Res<serde_json::Value> {
+    tauri::async_runtime::spawn_blocking(move || crate::ask::ask(&app, &task, None)).await.map_err(|e| e.to_string())?
+}
+
+/// Saved routines (routines.rs).
+#[tauri::command]
+pub async fn routines_list() -> serde_json::Value {
+    let list: Vec<serde_json::Value> = crate::routines::list()
+        .into_iter()
+        .map(|r| serde_json::json!({ "id": r.id, "name": r.name, "task": r.task, "runs": r.runs, "steps": r.steps.iter().map(crate::routines::describe).collect::<Vec<_>>() }))
+        .collect();
+    serde_json::json!(list)
+}
+
+/// "Save as routine" on an agent's finished card: the steps it just did.
+#[tauri::command]
+pub async fn routine_save_last(app: AppHandle, name: String, task: Option<String>) -> Res<usize> {
+    let steps = crate::control::recorded();
+    let n = steps.len();
+    crate::routines::save(&name, task.as_deref().unwrap_or(""), steps)?;
+    browser::emit_all(&app, "routines", serde_json::json!({}));
+    Ok(n)
+}
+
+#[tauri::command]
+pub async fn routine_run(app: AppHandle, id: u64) {
+    crate::routines::start(app, id);
+}
+
+#[tauri::command]
+pub async fn routine_delete(app: AppHandle, id: u64) {
+    crate::routines::delete(id);
+    browser::emit_all(&app, "routines", serde_json::json!({}));
+}
+
+#[tauri::command]
+pub async fn routine_rename(app: AppHandle, id: u64, name: String) -> Res<()> {
+    crate::routines::rename(id, &name)?;
+    browser::emit_all(&app, "routines", serde_json::json!({}));
+    Ok(())
+}
+
+/// A routine got stuck: the person's AI picks it up from there.
+#[tauri::command]
+pub async fn routine_finish_with_ai(app: AppHandle, id: u64, step: usize, error: String) -> Res<serde_json::Value> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let task = crate::routines::handover(id, step, &error).ok_or("That routine is gone.")?;
+        crate::ask::ask(&app, &task, Some(id))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Settings › AI agents: which agent apps are here and connected.
 #[tauri::command]
 pub async fn agents_status() -> Vec<crate::agents::AgentStatus> {

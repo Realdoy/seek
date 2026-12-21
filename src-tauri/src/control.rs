@@ -173,6 +173,10 @@ fn note<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64, doing: String) {
     *LAST_AGENT.lock().unwrap() = agent.to_string();
     browser::emit_all(app, "agent", json!({ "working": true, "agent": agent, "color": browser::agent_color(agent), "tabId": id, "doing": doing, "title": title, "ownSpace": own }));
     if !WATCHING.swap(true, Ordering::SeqCst) {
+        // A new task: what gets written down for "Save as routine" starts over.
+        if agent != ROUTINE_AGENT {
+            clear_record();
+        }
         let app = app.clone();
         std::thread::spawn(move || loop {
             std::thread::sleep(Duration::from_millis(1000));
@@ -185,7 +189,8 @@ fn note<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64, doing: String) {
                 let agent = LAST_AGENT.lock().unwrap().clone();
                 // Stopped: the card keeps saying so (with "Let it continue").
                 if !STOPPED.load(Ordering::SeqCst) {
-                    browser::emit_all(&app, "agent", json!({ "working": false, "agent": agent, "tabId": tab }));
+                    let steps = if agent == ROUTINE_AGENT { 0 } else { RECORD.lock().unwrap().len() };
+                    browser::emit_all(&app, "agent", json!({ "working": false, "agent": agent, "tabId": tab, "steps": steps }));
                 }
                 break;
             }
@@ -196,6 +201,7 @@ fn note<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64, doing: String) {
 /// The card's buttons.
 pub fn stop_claude<R: Runtime>(app: &AppHandle<R>) {
     STOPPED.store(true, Ordering::SeqCst);
+    crate::ask::stop();
     let agent = LAST_AGENT.lock().unwrap().clone();
     browser::emit_all(app, "agent", json!({ "working": false, "stopped": true, "agent": agent, "tabId": *LAST_TAB.lock().unwrap() }));
 }
@@ -622,8 +628,96 @@ fn press_key<R: Runtime>(app: &AppHandle<R>, agent: &str, args: &Value) -> Res {
     Ok(json!({ "tabId": id, "pressed": shown }))
 }
 
-/// One tool call from Claude.
-fn call<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Value) -> Res {
+// ---------------------------------------------------------------- recording (saved routines)
+
+/// What the agent did in its current task, as steps that can run again
+/// without it (routines.rs). Starts over when a new task starts (the first
+/// call after the card said "finished").
+static RECORD: Mutex<Vec<Value>> = Mutex::new(Vec::new());
+/// The tab the last recorded step was in, and the address it was on.
+static RECORD_TAB: Mutex<Option<u64>> = Mutex::new(None);
+/// Who runs saved routines (their own space and card).
+pub const ROUTINE_AGENT: &str = "Routines";
+const PATH_JS: &str = include_str!("routine_path.js");
+
+pub fn recorded() -> Vec<Value> {
+    RECORD.lock().unwrap().clone()
+}
+fn clear_record() {
+    RECORD.lock().unwrap().clear();
+    *RECORD_TAB.lock().unwrap() = None;
+}
+
+/// One tool call from an agent. Steps that change things are also written
+/// down (refs turned into selectors that work next time).
+pub fn call<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Value) -> Res {
+    let recording = agent != ROUTINE_AGENT && matches!(tool, "open_url" | "navigate" | "go" | "click" | "type" | "press_key" | "upload_file" | "scroll" | "wait" | "ask_user");
+    if !recording || STOPPED.load(Ordering::SeqCst) {
+        return call_inner(app, agent, tool, args);
+    }
+    let mut step = args.clone();
+    let tab = if tool == "open_url" || tool == "ask_user" { None } else { target(app, args).ok() };
+    let before_url = tab.and_then(|t| tab_info(app, t)).map(|t| t.0);
+    // A ref only means something on this page, now: swap it for a selector.
+    if !args["ref"].is_null() {
+        if let (Some(t), Ok((frame, find))) = (tab, finder(args)) {
+            match eval_in(app, t, frame, &format!("{PATH_JS}({find})")) {
+                Ok(Value::String(sel)) if !sel.is_empty() => {
+                    step["selector"] = json!(sel);
+                    if let Some(f) = frame {
+                        step["frame"] = json!(f);
+                    }
+                }
+                _ => {}
+            }
+            step.as_object_mut().map(|o| o.remove("ref"));
+        }
+    }
+    let out = call_inner(app, agent, tool, args)?;
+    let mut rec = RECORD.lock().unwrap();
+    if rec.len() >= 200 {
+        return Ok(out);
+    }
+    let o = step.as_object_mut().unwrap();
+    o.remove("tabId");
+    match tool {
+        "open_url" | "navigate" => {
+            let url = crate::omnibox::resolve_now(args["url"].as_str().unwrap_or(""));
+            rec.push(json!({ "do": "navigate", "url": url }));
+            *RECORD_TAB.lock().unwrap() = out["tabId"].as_u64();
+            return Ok(out);
+        }
+        "wait" if !args["text"].is_string() => return Ok(out),
+        "ask_user" => {
+            // Only a question that got a real answer: next time it asks again
+            // and goes on only with the same answer.
+            if out["answered"] == true && out["answer"].is_string() {
+                rec.push(json!({ "do": "ask_user", "question": args["question"], "choices": args["choices"], "expect": out["answer"] }));
+            }
+            return Ok(out);
+        }
+        _ => {}
+    }
+    // A step in another tab than the last one: go to where that tab was.
+    let mut last = RECORD_TAB.lock().unwrap();
+    if tab.is_some() && *last != tab {
+        if let Some(u) = before_url.filter(|u| u.starts_with("http")) {
+            rec.push(json!({ "do": "navigate", "url": u }));
+        }
+        *last = tab;
+    }
+    o.insert("do".into(), json!(tool));
+    // The button's text too: if its selector is gone next time, the text may still find it.
+    if tool == "click" && o.contains_key("selector") {
+        if let Some(l) = out["clicked"].as_str().map(str::trim).filter(|l| !l.is_empty() && l.len() < 60 && !l.contains('\n')) {
+            o.insert("label".into(), json!(l));
+        }
+    }
+    rec.push(step);
+    Ok(out)
+}
+
+fn call_inner<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Value) -> Res {
     if STOPPED.load(Ordering::SeqCst) && tool != "list_tabs" {
         return Err("The person using Seek pressed Stop on what you were doing. Don't do anything more in Seek until they say so (they can press \"Let it continue\" in Seek).".into());
     }
@@ -642,6 +736,23 @@ fn call<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Value) -
             Ok(json!({ "tabId": id, "title": title, "url": url, "selection": selection, "agentSpace": browser::in_agent_space(app, id) }))
         }
         "ask_user" => ask_user(app, agent, args),
+        "save_routine" => {
+            let name = args["name"].as_str().map(str::trim).filter(|n| !n.is_empty()).ok_or("Give the routine a name.")?;
+            let steps = recorded();
+            if steps.is_empty() {
+                return Err("Nothing to save yet: a routine is made of the steps you did in Seek in this task (open, click, type...).".into());
+            }
+            let n = steps.len();
+            crate::routines::save(name, args["task"].as_str().unwrap_or(""), steps)?;
+            browser::emit_all(app, "routines", json!({}));
+            Ok(json!({ "saved": name, "steps": n, "note": "The user can run it again from Ctrl+K (Run routine) or Settings › AI agents, without you." }))
+        }
+        "run_routine" => {
+            let name = args["name"].as_str().ok_or("Give the routine's name.")?;
+            let r = crate::routines::find(name).ok_or_else(|| format!("There's no routine called \u{201c}{name}\u{201d}. Saved ones: {}.", crate::routines::names().join(", ")))?;
+            crate::routines::start(app.clone(), r.id);
+            Ok(json!({ "started": r.name, "steps": r.steps.len(), "note": "It runs in Seek's Routines space; the user sees its card and can stop it." }))
+        }
         "press_key" => press_key(app, agent, args),
         "list_tabs" => {
             let snap = browser::snapshot(app);

@@ -1,6 +1,10 @@
 # To do
 
 ## Now
+- [ ] Your AI / Ctrl+K Ask / routines (status.md top, main, not released): on the PC with Claude Code installed and
+      signed in: Ctrl+K "ask open wikipedia and tell me today's featured article" (card, answer, Stop); Save as
+      routine, run it from Ctrl+K; an upload routine (file picker card); welcome step; chat-site choice + Ctrl+J.
+      Check whether `claude` is on PATH for Seek (the Claude desktop app's own Claude Code may not be).
 - [ ] AI agents round (status.md top, main, not released): on the PC, build, then with Claude Code / the Claude app:
       ask_user card (buttons, text box, X, Show me, Stop during a wait), user_view with a selection, press_key
       Escape on YouTube Studio's upload dialog (also with the tab in the background), Connect Claude Code/Codex

@@ -10,6 +10,7 @@
 
   const ACTIONS = [
     { t: "Ask Claude", i: "claude", k: "Ctrl+J", run: () => invoke("open_claude") },
+    { t: "Your AI (choose which AI Ctrl+K asks)", i: "settings", run: () => Seek.openPanel("settings", "agents") },
     { t: "Settings", i: "settings", k: "Ctrl+,", run: () => Seek.openPanel("settings") },
     { t: "Passwords", i: "key", run: () => Seek.openPanel("settings", "passwords") },
     { t: "Payment cards", i: "card", run: () => Seek.openPanel("settings", "cards") },
@@ -60,7 +61,7 @@
     ["browsing", "Default browser"], ["browsing", "Search engine"], ["browsing", "Try HTTPS first", "httpsFirst"], ["browsing", "Page zoom"],
     ["browsing", "Dark pages", "darkPages"], ["browsing", "Clear history when Seek closes", "clearHistoryOnExit"],
     ["privacy", "Block ads and trackers", "adblock"], ["privacy", "Filter lists"], ["newtab", "Shortcut tiles"], ["passwords", "Offer to save passwords"],
-    ["passwords", "Import passwords (CSV)"], ["cards", "Saved cards"], ["agents", "Let AI agents use Seek (Claude, Codex, Cursor...)"], ["agents", "Agents work in their own space", "agentsOwnSpace"], ["agents", "Show the agent's cursor", "agentCursor"], ["agents", "Connect Codex, Claude Code, Gemini, Cursor, VS Code or Windsurf"], ["claude", "Claude beside the page"],
+    ["passwords", "Import passwords (CSV)"], ["cards", "Saved cards"], ["agents", "Let AI agents use Seek (Claude, Codex, Cursor...)"], ["agents", "Agents work in their own space", "agentsOwnSpace"], ["agents", "Show the agent's cursor", "agentCursor"], ["agents", "Your AI and model"], ["agents", "Saved routines"], ["agents", "Connect Codex, Claude Code, Gemini, Cursor, VS Code or Windsurf"], ["claude", "Claude beside the page"],
     ["music", "Pause music when another tab plays"], ["sync", "Sync folder (OneDrive)"], ["sync", "Sync passphrase for passwords"], ["sync", "Sync history", "syncHistory"], ["downloads", "Ask where to save downloads"], ["sites", "Site permissions (camera, microphone...)"],
   ];
   const settingActions = () => [
@@ -71,6 +72,19 @@
   ];
 
   let mode = "new", items = [], sel = 0, query = "", seq = 0;
+  // Your AI's name and the saved routines, fetched when the bar opens.
+  let aiName = "your AI", routineActions = [];
+  async function loadAiBits() {
+    try {
+      const d = await invoke("ai_choices");
+      aiName = (d.list.find((a) => a.id === d.current) || {}).name || "your AI";
+    } catch (e) {}
+    try {
+      routineActions = (await invoke("routines_list")).map((r) => ({ t: `Run routine: ${r.name}`, i: "reload", run: () => { invoke("routine_run", { id: r.id }); Seek.toast(`Running \u201c${r.name}\u201d`); } }));
+    } catch (e) {}
+  }
+  // "?task" or "ask task" goes straight to your AI.
+  const askText = (q) => { const m = q.match(/^(?:\?|ask\s+)(.+)/i); return m ? m[1].trim() : ""; };
 
   function looksLikeAddress(q) {
     if (/\s/.test(q)) return false;
@@ -144,7 +158,7 @@
     const q = query.trim();
     const tabsById = new Map(Seek.state.tabs.map((t) => [t.id, t]));
     const hasTab = !!Seek.activeTab();
-    const actions = (q ? [...ACTIONS, ...settingActions()].map((a) => [fuzzy(q, a.t), a]).filter(([s]) => s >= 500 || (q.length >= 4 && s >= q.length * 14)).sort((x, y) => y[0] - x[0]).map(([, a]) => a) : [])
+    const actions = (q ? [...ACTIONS, ...routineActions, ...settingActions()].map((a) => [fuzzy(q, a.t), a]).filter(([s]) => s >= 500 || (q.length >= 4 && s >= q.length * 14)).sort((x, y) => y[0] - x[0]).map(([, a]) => a) : [])
       .filter((a) => hasTab || !a.tab)
       .slice(0, 6)
       .map((a) => ({ ...a, kind: "action", title: a.t, section: "Actions" }));
@@ -194,7 +208,13 @@
       return { kind: s.kind, title: s.title || s.url, url: s.url, tabId: s.tabId, favicon: t ? t.favicon : "", section: s.kind === "tab" ? "Open tabs" : "Bookmarks and history" };
     });
     if (first.kind === "search") first.title = q;
-    items = [first, ...sugg.filter((s) => s.kind === "tab"), ...actions, ...sugg.filter((s) => s.kind !== "tab")];
+    // Ask your AI: right under the search, or first with "?" / "ask ".
+    const direct = askText(q);
+    const ask = !looksLikeAddress(q) && q.length > 2
+      ? { kind: "action", i: "claude", title: `Ask ${aiName}: ${direct || q}`, k: "AI", section: "", run: () => Seek.askAi && Seek.askAi(direct || q) }
+      : null;
+    items = direct ? [ask, first, ...sugg.filter((s) => s.kind === "tab"), ...actions, ...sugg.filter((s) => s.kind !== "tab")]
+      : [first, ...(ask ? [ask] : []), ...sugg.filter((s) => s.kind === "tab"), ...actions, ...sugg.filter((s) => s.kind !== "tab")];
     sel = 0;
     render();
   }
@@ -248,7 +268,7 @@
       } else if (e.key === "Escape") { e.preventDefault(); Seek.closeOverlay(true); }
     });
     setTimeout(() => { input.focus(); input.select(); }, 0);
-    if (mode === "edit") { items = []; render(); } else update();
+    if (mode === "edit") { items = []; render(); } else { update(); loadAiBits().then(() => { if (query.trim()) update(); }); }
     if ((mode === "new" || mode === "private") && Seek.reloadTiles) Seek.reloadTiles();
   };
 

@@ -117,6 +117,10 @@
     vscode: ["#0078d4", "VS", "https://code.visualstudio.com/download"],
     windsurf: ["#0b8a74", "W", "https://windsurf.com/download"],
     lmstudio: ["#4b3fd6", "LM", "https://lmstudio.ai/download"],
+    "claude-web": ["#d97757", "C"],
+    chatgpt: ["#10a37f", "G"],
+    "gemini-web": ["#4285f4", "G"],
+    perplexity: ["#20808d", "P"],
   };
   const aiBadge = (a) => {
     const [c, t] = aiInfo[a.id] || ["#6e6e73", (a.name || "?")[0]];
@@ -190,6 +194,41 @@
     return f;
   }
 
+  // Your AI: which AI Ctrl+K › Ask hands tasks to, and its model.
+  async function yourAiStep() {
+    const f = el("div", "wl-step", `<h2>Which AI should Seek ask?</h2><p>Type a task in the command bar (Ctrl+K) and pick <b>Ask</b>. An AI app on this PC does it in Seek for you; a chat site answers on its page. You can change this any time in Settings › AI agents.</p>`);
+    let data = { list: [], current: "" };
+    try { data = await invoke("ai_choices"); } catch (e) {}
+    const shown = data.list.filter((a) => a.installed);
+    const grid = el("div", "wl-browsers wl-ais");
+    const models = el("div", "seg wl-models");
+    const draw = () => {
+      grid.replaceChildren(...shown.map((a) => {
+        const on = a.id === data.current;
+        const b = el("button", "wl-browser" + (on ? " on" : ""), `${aiBadge(a)}<span><b>${esc(a.name)}</b><small>${a.kind === "agent" ? "Does tasks in Seek" : "Chat site"}</small></span><i class="wl-tick"></i>`);
+        b.addEventListener("click", async () => {
+          data.current = a.id;
+          const patch = { aiChoice: a.id, aiModel: "" };
+          if (a.kind === "web") patch.claudeUrl = a.url;
+          await invoke("set_settings", { patch }).then((st) => { Seek.settings = st; });
+          draw();
+        });
+        return b;
+      }));
+      const a = shown.find((x) => x.id === data.current);
+      const list = a && a.kind === "agent" ? a.models : [];
+      models.hidden = list.length < 2;
+      models.replaceChildren(...list.map(([v, l]) => {
+        const b = el("button", (Seek.settings.aiModel || "") === v ? "on" : "", esc(l));
+        b.addEventListener("click", async () => { Seek.settings = await invoke("set_settings", { patch: { aiModel: v } }); draw(); });
+        return b;
+      }));
+    };
+    draw();
+    f.append(grid, models);
+    return f;
+  }
+
   const colours = ["#5b6cff", "#0091ff", "#12a594", "#30a46c", "#f76b15", "#e5484d", "#d6409f", "#8e4ec6", "#6e6e73"];
 
   const steps = [
@@ -241,6 +280,7 @@
       return f;
     },
     aiStep,
+    yourAiStep,
     async () => {
       const f = el("div", "wl-step", `<h2>Make Seek your browser</h2><p>Links you click in other apps will open in Seek. Windows asks you to confirm with one click.</p>`);
       const msg = el("p", "wl-msg");
