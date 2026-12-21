@@ -1,9 +1,8 @@
 # To do
 
 ## Now
-- [ ] Rebrand (status.md top, branch claude/project-thread-s8jxx8): owner OKs the previews, merge to main,
-      touch src-tauri/build.rs, build, check the taskbar/Start/desktop icon and installer, release. Then retake
-      site/shots with the new column logo.
+- [ ] Rebrand (released in 1.9.0): once Seek updated itself, check the taskbar/Start/desktop icon, then retake
+      site/shots with the new column logo. Shortcuts and Now playing tests below are now in 1.9.0 too.
 - [ ] Now playing redo (status.md top, main, not released): on the PC play Spotify, check cover, bar, drag to
       seek, soft skip (volume comes back!), then Connect Spotify with the owner's own Client ID (♥, Up next).
 - [ ] Shortcuts you can change (status.md top, main, not released): in real Seek change Ctrl+K to something

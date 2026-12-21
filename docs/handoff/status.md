@@ -1,8 +1,12 @@
 # Status
 
-_Last updated: 2026-12-21 (Rebrand on a branch, waiting on the owner; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-21 (1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## Rebrand: new logo, "Browse your way." (branch claude/project-thread-s8jxx8, 2026-12-21, not released)
+## Release 1.9.0 (2026-12-21): rebrand + shortcuts + Now playing + seek-mcp CLI
+- Built, signed and published on the PC from 0225d78: https://github.com/Realdoy/seek/releases/tag/v1.9.0
+  (installer 3.39 MB). Not installed by hand: the owner's Seek updates itself. Not yet checked on the PC.
+
+## Rebrand: new logo, "Browse your way." (released in 1.9.0, 2026-12-21)
 - Owner sent a brand kit (paper-plane arrow, own "Seek" wordmark, "Seek | Browse your way." with a mint dot).
   SVGs kept in assets/logo/brand/. All icons re-made with `node tools/make_icons.js`: exe/installer icon
   (icon.ico, icon.png), the Claude plugin icon (pack-mcpb copies icon.png), ui/logo.png (column logo, welcome,
