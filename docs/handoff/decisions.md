@@ -153,3 +153,6 @@
   and the same tools and card as any agent. Chat sites only get the question (they can't act in Seek).
 - **Routines replay recorded steps without an AI** (fast, free, works offline from the AI); when a step no longer
   fits the page, the AI takes over from there rather than Seek guessing.
+- **Shortcuts live in keys.rs, one table for pages and the interface** (2026-12-21): the keys are kept as text
+  in keys.json (only what you changed), turned once into a HashMap of numbers. Pages look keys up in Rust;
+  the interface gets the same table, so a change works everywhere at once with no restart.

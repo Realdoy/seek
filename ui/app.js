@@ -704,7 +704,7 @@ function tabMenu(id, x, y) {
     { label: "Copy link", icon: "copy", run: () => { navigator.clipboard.writeText(t.url); toast("Link copied"); } },
     { label: t.bookmarked ? "Remove bookmark" : "Bookmark", icon: "star", run: () => invoke("toggle_bookmark", { url: t.url, title: t.title }) },
     ...groupItems(t),
-    { label: "Save for later", icon: "reader", key: "Ctrl+Shift+L", run: () => invoke("readlist_add", { url: t.url, title: t.title }).then(() => toast("Saved to your reading list"), (e) => toast(String(e))) },
+    { label: "Save for later", icon: "reader", key: Seek.keyFor("save-for-later"), run: () => invoke("readlist_add", { url: t.url, title: t.title }).then(() => toast("Saved to your reading list"), (e) => toast(String(e))) },
     "-",
     pair && pair.includes(id)
       ? { label: "Separate split view", icon: "split", run: () => invoke("unsplit") }
@@ -800,12 +800,12 @@ async function pageMenu(x, y) {
   const site = host ? ((await invoke("sites").catch(() => ({})))[host] || {}) : {};
   const zoomed = t.zoom && Math.abs(t.zoom - (Seek.settings.pageZoom || 100) / 100) > 0.01;
   openMenu([
-    { label: "Copy link", icon: "copy", key: "Ctrl+Shift+C", run: () => { navigator.clipboard.writeText(t.url); toast("Link copied"); } },
-    { label: "Reading mode", icon: "reader", key: "Ctrl+Shift+R", run: () => invoke("shortcut", { name: "reader" }) },
-    { label: "Hide something on this page", icon: "eyeoff", key: "Ctrl+Shift+H", run: () => invoke("shortcut", { name: "hide" }) },
-    { label: "Floating video", icon: "pip", key: "Ctrl+Shift+P", run: () => invoke("shortcut", { name: "float" }) },
-    { label: "Split view", icon: "split", key: "Ctrl+Shift+/", run: () => invoke("shortcut", { name: "split" }) },
-    { label: "Save for later", icon: "reader", key: "Ctrl+Shift+L", run: () => invoke("shortcut", { name: "save-for-later" }) },
+    { label: "Copy link", icon: "copy", key: Seek.keyFor("copy-address"), run: () => { navigator.clipboard.writeText(t.url); toast("Link copied"); } },
+    { label: "Reading mode", icon: "reader", key: Seek.keyFor("reader"), run: () => invoke("shortcut", { name: "reader" }) },
+    { label: "Hide something on this page", icon: "eyeoff", key: Seek.keyFor("hide"), run: () => invoke("shortcut", { name: "hide" }) },
+    { label: "Floating video", icon: "pip", key: Seek.keyFor("float"), run: () => invoke("shortcut", { name: "float" }) },
+    { label: "Split view", icon: "split", key: Seek.keyFor("split"), run: () => invoke("shortcut", { name: "split" }) },
+    { label: "Save for later", icon: "reader", key: Seek.keyFor("save-for-later"), run: () => invoke("shortcut", { name: "save-for-later" }) },
     ...(/^https?:/.test(t.url) ? [{ label: "Translate with Google", icon: "globe", run: () => invoke("navigate", { input: translateUrl(t) }) }] : []),
     "-",
     ...(host && (site.hidden || []).length ? [{ label: `Hidden on this site (${site.hidden.length})…`, icon: "eye", run: () => hiddenMenu(host, site.hidden, x, y) }] : []),
@@ -827,12 +827,42 @@ function hiddenMenu(host, hidden, x, y) {
       toast("Showing it again");
     } })),
     "-",
-    { label: "Hide more", icon: "eyeoff", key: "Ctrl+Shift+H", run: () => invoke("shortcut", { name: "hide" }) },
+    { label: "Hide more", icon: "eyeoff", key: Seek.keyFor("hide"), run: () => invoke("shortcut", { name: "hide" }) },
     ...(hidden.length > 1 ? [{ label: `Show all ${hidden.length} again`, icon: "eye", run: () => { invoke("edit_site", { host, hidden: [] }); toast(`Showing everything on ${host} again`); } }] : []),
   ], x, y);
 }
 
 // ------------------------------------------------------------ keys while the interface has the keyboard
+// What a shortcut does while Seek's own interface has the keyboard. Most go
+// straight to the UI; the rest go to browser::shortcut like a page's keys.
+function runKey(id, tab) {
+  const m = /^(tab|space)-(\d)$/.exec(id);
+  if (m) {
+    const n = Number(m[2]);
+    if (m[1] === "space") { const s = Seek.state.spaces[n - 1]; if (s) invoke("switch_space", { id: s.id }); }
+    else { const ts = spaceTabs(); const t = n === 9 ? ts[ts.length - 1] : ts[n - 1]; if (t) invoke("select_tab", { id: t.id }); }
+    return;
+  }
+  const local = {
+    "new-tab": () => Seek.openPalette("new"),
+    "new-private-tab": () => Seek.openPalette("private"),
+    "new-window": () => invoke("new_window"),
+    "reopen": () => invoke("reopen_closed"),
+    "field": () => Seek.openPalette(tab ? "edit" : "new"),
+    "switcher": () => Seek.openPalette("tabs"),
+    "claude": () => invoke("open_claude"),
+    "downloads": () => Seek.openPanel("downloads"),
+    "close-tab": () => tab && invoke("close_tab", { id: tab.id }),
+    "duplicate": () => tab && invoke("duplicate_tab", { id: tab.id }),
+    "history": () => Seek.openPanel("history"),
+    "settings": () => Seek.openPanel("settings"),
+  }[id];
+  if (local) local(); else invoke("shortcut", { name: id });
+}
+// The key an action has now ("Ctrl+Shift+R"), for menus; "" if none.
+Seek.keyFor = (id) => ((Seek.keys && Seek.keys.rows.find((r) => r.id === id)) || { keys: [] }).keys[0] || "";
+listen("keys", (e) => { Seek.keys = e.payload; });
+
 document.addEventListener("keydown", (e) => {
   if (Seek.windowed) {
     // The Settings window: Esc or Ctrl+W closes it; other keys belong to its fields.
@@ -848,32 +878,14 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (Seek.overlayOpen === "palette") return; // the palette handles its own keys
-  const k = e.key.toLowerCase();
   const tab = activeTab();
+  // Your shortcuts (Settings › Shortcuts): the same table the pages use, from keys.rs.
+  const mods = (e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0);
+  const id = Seek.keys && (mods & 5 || (e.keyCode >= 112 && e.keyCode <= 135)) && Seek.keys.map[String(e.keyCode | (mods << 8))];
+  if (id) { e.preventDefault(); runKey(id, tab); return; }
   if (e.ctrlKey && !e.altKey) {
-    const map = {
-      t: () => (e.shiftKey ? invoke("reopen_closed") : Seek.openPalette("new")),
-      n: () => (e.shiftKey ? Seek.openPalette("private") : invoke("new_window")),
-      l: () => (e.shiftKey ? invoke("shortcut", { name: "save-for-later" }) : Seek.openPalette(tab ? "edit" : "new")),
-      k: () => Seek.openPalette("tabs"),
-      j: () => (e.shiftKey ? Seek.openPanel("downloads") : invoke("open_claude")),
-      w: () => tab && invoke("close_tab", { id: tab.id }),
-      s: () => invoke("shortcut", { name: e.shiftKey ? "layout" : "fold" }),
-      d: () => tab && (e.shiftKey ? invoke("duplicate_tab", { id: tab.id }) : invoke("shortcut", { name: "bookmark" })),
-      r: () => (e.shiftKey ? invoke("shortcut", { name: "reader" }) : invoke("go", { to: "reload" })),
-      h: () => (e.shiftKey ? invoke("shortcut", { name: "hide" }) : Seek.openPanel("history")),
-      y: () => Seek.openPanel("history"),
-      ",": () => Seek.openPanel("settings"),
-      tab: () => invoke("shortcut", { name: e.shiftKey ? "previous-tab" : "next-tab" }),
-    };
-    const run = map[k];
-    if (run) { e.preventDefault(); run(); return; }
-    if (/^[1-9]$/.test(e.key)) {
-      e.preventDefault();
-      const n = Number(e.key);
-      if (e.shiftKey) { const s = Seek.state.spaces[n - 1]; if (s) invoke("switch_space", { id: s.id }); }
-      else { const ts = spaceTabs(); const t = n === 9 ? ts[ts.length - 1] : ts[n - 1]; if (t) invoke("select_tab", { id: t.id }); }
-    }
+    const k = e.key.toLowerCase();
+    if (k === "r") { e.preventDefault(); invoke("go", { to: "reload" }); }
   } else if (e.altKey && e.key === "ArrowLeft") invoke("go", { to: "back" });
   else if (e.altKey && e.key === "ArrowRight") invoke("go", { to: "forward" });
   else if (e.key === "F5") { e.preventDefault(); invoke("go", { to: "reload" }); }
@@ -914,6 +926,7 @@ listen("sites", (e) => {
 (async function start() {
   paintIcons();
   Seek.settings = await invoke("get_settings");
+  invoke("keys_get").then((k) => { Seek.keys = k; }).catch(() => {});
   Seek.state = await invoke("snapshot");
   placeStage(await invoke("page_area"));
   tick();

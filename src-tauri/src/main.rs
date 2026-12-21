@@ -24,6 +24,7 @@ mod readlist;
 mod routines;
 mod region;
 mod island;
+mod keys;
 mod sync;
 mod shortcuts;
 mod history;
@@ -181,6 +182,9 @@ fn main() {
             commands::card_delete,
             commands::fill_card,
             commands::shortcuts_get,
+            commands::keys_get,
+            commands::keys_set,
+            commands::keys_reset,
             commands::shortcuts_set,
             commands::shortcuts_import_chrome,
             commands::default_browser_status,

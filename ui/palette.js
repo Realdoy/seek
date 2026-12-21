@@ -9,34 +9,34 @@
   const ENGINES = { google: "Google", duckduckgo: "DuckDuckGo", bing: "Bing", brave: "Brave Search", startpage: "Startpage", ecosia: "Ecosia", kagi: "Kagi", custom: "your search engine" };
 
   const ACTIONS = [
-    { t: "Ask Claude", i: "claude", k: "Ctrl+J", run: () => invoke("open_claude") },
+    { t: "Ask Claude", i: "claude", k: "Ctrl+J", key: "claude", run: () => invoke("open_claude") },
     { t: "Your AI (choose which AI Ctrl+K asks)", i: "settings", run: () => Seek.openPanel("settings", "agents") },
-    { t: "Settings", i: "settings", k: "Ctrl+,", run: () => Seek.openPanel("settings") },
+    { t: "Settings", i: "settings", k: "Ctrl+,", key: "settings", run: () => Seek.openPanel("settings") },
     { t: "Passwords", i: "key", run: () => Seek.openPanel("settings", "passwords") },
     { t: "Payment cards", i: "card", run: () => Seek.openPanel("settings", "cards") },
     { t: "Shortcuts on the new tab screen", i: "grid", run: () => Seek.openPanel("settings", "newtab") },
-    { t: "Downloads", i: "download", k: "Ctrl+Shift+J", run: () => Seek.openPanel("downloads") },
+    { t: "Downloads", i: "download", k: "Ctrl+Shift+J", key: "downloads", run: () => Seek.openPanel("downloads") },
     { t: "Music", i: "music", run: () => invoke("open_music") },
     { t: "Welcome tour", i: "info", run: () => Seek.welcome && Seek.welcome() },
     { t: "Extensions", i: "puzzle", run: () => Seek.openPanel("settings", "extensions") },
     { t: "Check for updates", i: "download", run: () => Seek.openPanel("settings", "about") },
-    { t: "History", i: "clock", k: "Ctrl+H", run: () => Seek.openPanel("history") },
+    { t: "History", i: "clock", k: "Ctrl+H", key: "history", run: () => Seek.openPanel("history") },
     { t: "Bookmarks", i: "star", run: () => Seek.openPanel("bookmarks") },
     { t: "Reading list", i: "reader", run: () => Seek.openPanel("bookmarks", "reading") },
     { t: "Translate this page (with Google)", i: "globe", tab: true, run: () => Seek.translateActive() },
-    { t: "Save for later (reading list)", i: "reader", k: "Ctrl+Shift+L", tab: true, run: () => invoke("shortcut", { name: "save-for-later" }) },
+    { t: "Save for later (reading list)", i: "reader", k: "Ctrl+Shift+L", key: "save-for-later", tab: true, run: () => invoke("shortcut", { name: "save-for-later" }) },
     { t: "Import from Chrome, Edge, Brave, Firefox", i: "import", run: () => Seek.openPanel("settings", "import") },
-    { t: "New private tab", i: "incognito", k: "Ctrl+Shift+N", run: () => Seek.openPalette("private") },
-    { t: "Reopen closed tab", i: "reload", k: "Ctrl+Shift+T", run: () => invoke("reopen_closed") },
+    { t: "New private tab", i: "incognito", k: "Ctrl+Shift+N", key: "new-private-tab", run: () => Seek.openPalette("private") },
+    { t: "Reopen closed tab", i: "reload", k: "Ctrl+Shift+T", key: "reopen", run: () => invoke("reopen_closed") },
     { t: "Sleep all other tabs (free memory)", i: "zzz", run: async () => { const n = await invoke("sleep_others"); Seek.toast(n ? `${n} tab${n > 1 ? "s" : ""} put to sleep` : "No other tabs to put to sleep"); } },
-    { t: "New window", i: "pip", k: "Ctrl+N", run: () => invoke("new_window") },
-    { t: "Reading mode", i: "reader", k: "Ctrl+Shift+R", tab: true, run: () => invoke("shortcut", { name: "reader" }) },
-    { t: "Hide something on this page", i: "eyeoff", k: "Ctrl+Shift+H", tab: true, run: () => invoke("shortcut", { name: "hide" }) },
-    { t: "Floating video", i: "pip", k: "Ctrl+Shift+P", tab: true, run: () => invoke("shortcut", { name: "float" }) },
-    { t: "Split view", i: "split", k: "Ctrl+Shift+/", tab: true, run: () => invoke("shortcut", { name: "split" }) },
-    { t: "Bookmark this page", i: "star", k: "Ctrl+D", tab: true, run: () => invoke("shortcut", { name: "bookmark" }) },
-    { t: "Fold the column", i: "sidebar", k: "Ctrl+S", run: () => invoke("shortcut", { name: "fold" }) },
-    { t: "Tabs on the side or on top", i: "layout", k: "Ctrl+Shift+S", run: () => invoke("shortcut", { name: "layout" }) },
+    { t: "New window", i: "pip", k: "Ctrl+N", key: "new-window", run: () => invoke("new_window") },
+    { t: "Reading mode", i: "reader", k: "Ctrl+Shift+R", key: "reader", tab: true, run: () => invoke("shortcut", { name: "reader" }) },
+    { t: "Hide something on this page", i: "eyeoff", k: "Ctrl+Shift+H", key: "hide", tab: true, run: () => invoke("shortcut", { name: "hide" }) },
+    { t: "Floating video", i: "pip", k: "Ctrl+Shift+P", key: "float", tab: true, run: () => invoke("shortcut", { name: "float" }) },
+    { t: "Split view", i: "split", k: "Ctrl+Shift+/", key: "split", tab: true, run: () => invoke("shortcut", { name: "split" }) },
+    { t: "Bookmark this page", i: "star", k: "Ctrl+D", key: "bookmark", tab: true, run: () => invoke("shortcut", { name: "bookmark" }) },
+    { t: "Fold the column", i: "sidebar", k: "Ctrl+S", key: "fold", run: () => invoke("shortcut", { name: "fold" }) },
+    { t: "Tabs on the side or on top", i: "layout", k: "Ctrl+Shift+S", key: "layout", run: () => invoke("shortcut", { name: "layout" }) },
     { t: "Island layout (floating dock)", i: "layout", run: () => invoke("set_settings", { patch: { layout: "island" } }) },
     { t: "Tabs down the side (column)", i: "sidebar", run: () => invoke("set_settings", { patch: { layout: "side" } }) },
     { t: "New space", i: "plus", run: () => invoke("add_space", { name: "", color: "" }) },
@@ -121,7 +121,7 @@
 
   function label(item) {
     if (item.kind === "tab" && item.k) return item.k;
-    return { tab: "Switch to tab", bookmark: "Bookmark", history: "", go: "Open", search: "Search", action: item.k || "" }[item.kind] ?? "";
+    return { tab: "Switch to tab", bookmark: "Bookmark", history: "", go: "Open", search: "Search", action: (item.key ? Seek.keyFor(item.key) : item.k) || "" }[item.kind] ?? "";
   }
 
   function render() {
