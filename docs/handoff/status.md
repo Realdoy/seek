@@ -8,7 +8,8 @@ still showed the previous page until that tab was closed. Cause: choosing a tab 
 same time; the two async commands could interleave so `uncover` re-showed the old page's webview after `select` hid it.
 That webview then stayed visible though its tab was "hidden". Fix: the palette sends only `select_tab` for tabs;
 `select` now ends the cover itself (clears the picture, cancels pending cover steps); `uncover` re-hides what it showed if
-another tab came to the front meanwhile. Checked: cargo check for Windows. NOT yet tried on Windows.
+another tab came to the front meanwhile. Checked: cargo check for Windows; built and tried on the PC 2026-12-21
+(separate test copy, 13 Ctrl+K pick-then-switch rounds fast and slow: old page never stayed). 1.9.1 not re-tested for comparison.
 
 ## New tab goes to the Start page (main, 2026-12-21, not released)
 Owner: "If the User opens a new Tab they should get send to the Start page". Ctrl+T and every + button now add (or
