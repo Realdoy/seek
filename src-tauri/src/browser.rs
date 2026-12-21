@@ -1776,27 +1776,83 @@ pub fn set_split_share<R: Runtime>(app: &AppHandle<R>, share: f64) {
 
 /// Hides the pages so the interface behind them can be used (command bar,
 /// settings, menus). `uncover` puts them back.
+/// Counts covers and uncovers, so a late picture or "ready" from an earlier
+/// cover does nothing.
+static COVER_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// The interface goes over the page (a menu, the command bar, settings). A
+/// native page can't be drawn under the interface, so it has to hide; on its
+/// own that leaves an empty gray box. So a single page first sends a still
+/// picture of itself to the interface, which draws it where the page was and
+/// then says `cover_ready`: only then does the page hide, and nothing looks
+/// changed except the menu on top.
 pub fn cover<R: Runtime>(app: &AppHandle<R>) {
-    let ids = with(app, |b| {
+    let gen = COVER_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    let (ids, win) = with(app, |b| {
         b.covered = true;
-        let Some(a) = b.active else { return vec![] };
+        let win = b.cur().to_string();
+        let Some(a) = b.active else { return (vec![], win) };
+        match b.partner(a) {
+            Some((x, y, _)) => (vec![x, y], win),
+            None => (vec![a], win),
+        }
+    });
+    if let [id] = ids[..] {
+        if let Some(wv) = app.get_webview(&tab::label(id)) {
+            let app2 = app.clone();
+            webview2::capture(&wv, move |data| {
+                if COVER_GEN.load(std::sync::atomic::Ordering::SeqCst) != gen || !with(&app2, |b| b.covered) {
+                    return;
+                }
+                match data {
+                    Some(jpeg) => {
+                        let src = format!("data:image/jpeg;base64,{jpeg}");
+                        let _ = app2.emit_to(ui_of(&win).as_str(), "cover-picture", serde_json::json!({ "gen": gen, "tab": id, "src": src }));
+                    }
+                    None => cover_ready(&app2, gen),
+                }
+            });
+            // No picture in time (a busy page): hide it anyway.
+            let app3 = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(700));
+                cover_ready(&app3, gen);
+            });
+            return;
+        }
+    }
+    hide_pages(app, &ids);
+}
+
+/// The interface has drawn the page's picture: the page itself can hide now.
+pub fn cover_ready<R: Runtime>(app: &AppHandle<R>, gen: u64) {
+    if COVER_GEN.load(std::sync::atomic::Ordering::SeqCst) != gen {
+        return;
+    }
+    let ids = with(app, |b| {
+        let Some(a) = b.active.filter(|_| b.covered) else { return vec![] };
         match b.partner(a) {
             Some((x, y, _)) => vec![x, y],
             None => vec![a],
         }
     });
+    hide_pages(app, &ids);
+}
+
+fn hide_pages<R: Runtime>(app: &AppHandle<R>, ids: &[u64]) {
     for id in ids {
-        if let Some(wv) = app.get_webview(&tab::label(id)) {
+        if let Some(wv) = app.get_webview(&tab::label(*id)) {
             let _ = wv.hide();
         }
     }
 }
 
 pub fn uncover<R: Runtime>(app: &AppHandle<R>) {
-    let active = with(app, |b| {
+    COVER_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let (active, win) = with(app, |b| {
         let was = b.covered;
         b.covered = false;
-        b.active.filter(|_| was)
+        (b.active.filter(|_| was), b.cur().to_string())
     });
     let Some(id) = active else { return };
     for (tid, area) in page_slots(app, id) {
@@ -1805,6 +1861,8 @@ pub fn uncover<R: Runtime>(app: &AppHandle<R>) {
             let _ = wv.show();
         }
     }
+    // The page is back on top: its picture can go.
+    let _ = app.emit_to(ui_of(&win).as_str(), "cover-picture", serde_json::Value::Null);
     if let Some(wv) = app.get_webview(&tab::label(id)) {
         let _ = wv.set_focus();
     }

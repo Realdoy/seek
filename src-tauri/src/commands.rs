@@ -586,6 +586,12 @@ pub async fn cover(app: AppHandle, on: bool) {
     }
 }
 
+/// The interface has drawn the covered page's picture (see browser::cover).
+#[tauri::command]
+pub async fn cover_ready(app: AppHandle, gen: u64) {
+    browser::cover_ready(&app, gen);
+}
+
 #[tauri::command]
 pub async fn focus_page(app: AppHandle) {
     browser::focus_page(&app);

@@ -3,6 +3,17 @@
 _Last updated: 2026-12-21 (Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
 
+## Menus over the page no longer turn it gray (main, 2026-12-21)
+Owner: clicking the Translate globe made "the whole page turn gray". Cause: any menu/card that reaches over
+the page calls `cover`, which hid the native page (it can't draw under the UI), leaving the empty stage.
+Google translate itself works (checked: github.com -> github-com.translate.goog loads in German).
+Now `browser::cover` (single page, not split) first takes a full-size JPEG (webview2::capture,
+Page.captureScreenshot), sends it as `cover-picture` {gen, tab, src}; the UI draws it in #cover-pic over the
+stage, waits for decode + 2 frames, then calls `cover_ready(gen)` and only then is the page hidden. 700 ms
+fallback hides anyway. `uncover` bumps the gen and sends `cover-picture` null; a tab switch also clears it.
+Covers every menu, the downloads card and the settings overlay. Checked: cargo check (Windows), node --check.
+NOT yet run on the PC: watch that the menu shows with the page still there and no flicker on close.
+
 ## Releases 2026-12-21
 - 1.7.0 https://github.com/Realdoy/seek/releases/tag/v1.7.0 (from 853c2cb: AI agents round, Your AI, Ctrl+K Ask,
   routines, middle-click spaces, welcome tour AI steps). Went out just before the owner's "wait".
@@ -138,6 +149,13 @@ Owner: "make the different spaces close with middle click". app.js + dock.js onl
   (one more click; Island dock uses a plain confirm box), because delete_space closes its tabs too.
 - Last space: not closed, toast "This is your only space, so it stays".
 - Not yet tried in real Seek (JS syntax checked only).
+
+## Welcome tour: real logos (main, not released; 2026-12-21)
+Owner: "add icons to the onboarding" (the letter circles). Browsers and AI apps now show their logo in white on
+the brand colour: SVGs in ui/brands from Simple Icons (CC0; loaded only when the tour shows). Not in Simple Icons:
+OpenAI (Codex, ChatGPT) uses chatgpt.com's favicon, Edge keeps an "E"; offline or unknown -> letter.
+AI step text now says you can connect as many AIs as you like; "Which AI should Seek ask?" says the others stay
+connected. Checked in Chromium with a stub (pictures: project files ai-onboarding-2026-12-21/logos-*.png).
 
 ## Welcome tour: connect AI apps (main, not released; 2026-12-21)
 Owner: "remake the onboarding so you can directly download/install the claude plugin, same for other AIs".
@@ -412,8 +430,18 @@ Results go here when the owner reports back.
   real screenshots (site/shots/*.webp, made from assets/shots/*.png). Fold, reading, extensions, hide and ads cards
   and the feature picker are still small HTML drawings. Retake assets/shots/ when the UI changes and re-run the webp step., published by `.github/workflows/pages.yml` to
   https://realdoy.github.io/seek/ on every push to main that touches site/ or bench/.
+- Search engines (2026-12-21): title/description say "Seek Browser"; canonical, Open Graph + Twitter card
+  (site/og.jpg, 1200x630, made from light-side.webp over dawn.svg); JSON-LD SoftwareApplication + WebSite +
+  FAQPage (the FAQPage block must match the visible "Questions" section word for word: edit both together);
+  site/sitemap.xml (bump lastmod on big changes). No robots.txt: Google only reads it at realdoy.github.io/,
+  which isn't this repo. The FAQ also says Seek isn't the Android "Seek Browser" or Seekr, because Google's AI
+  overview mixed them up. README now opens with "Seek Browser" and the website link.
+- Google Search Console: not set up yet (needs the owner's Google account). Plan: URL-prefix property
+  https://realdoy.github.io/seek/, verify with the HTML meta tag (Claude adds it to index.html <head>),
+  submit sitemap.xml, request indexing. Repo description/homepage/topics can't be set from a Claude cloud
+  session (proxy refuses repo settings): owner sets them on GitHub (About ⚙) or a PC session does it with gh.
 - Download button asks GitHub's API for the latest release's `-setup.exe` (falls back to the releases page).
-- "Vergleich" section draws bars from `bench/results.json` (copied in at deploy, raw main as fallback).
+- "Compare" section (was "Vergleich", id #compare) draws bars from `bench/results.json` (copied in at deploy, raw main as fallback).
   Shows a "measurements are running" note until that file exists. Since 2026-12-01 it shows the real run
   (Seek, Chrome, Brave, Firefox; Edge not installed): headline cards computed vs Chrome (memory, idle CPU; not disk,
   since Seek's disk excludes WebView2), charts only for metrics with 2+ browsers, and the caveats from RESULTS.md. Never put numbers in the HTML by hand.

@@ -895,8 +895,25 @@ listen("tabs", (e) => {
   if (s === lastState) return;
   lastState = s;
   Seek.state = e.payload; draw(); if (Seek.onState) Seek.onState();
+  // Another tab came to the front: the old page's picture must not linger.
+  if (!$("#cover-pic").hidden && String(Seek.state.active) !== $("#cover-pic").dataset.tab) clearCoverPic();
 });
 listen("settings", (e) => { Seek.settings = e.payload; draw(); });
+// A menu goes over the page: the app sends a picture of the page, we draw it
+// in the page's place, and only then does the real page hide. So the page
+// stays as it was under the menu instead of turning into a gray box.
+let coverTurn = 0;
+function clearCoverPic() { const img = $("#cover-pic"); coverTurn++; img.hidden = true; img.removeAttribute("src"); }
+listen("cover-picture", async (e) => {
+  const p = e.payload, img = $("#cover-pic"), turn = ++coverTurn;
+  if (!p) { clearCoverPic(); return; }
+  img.src = p.src;
+  img.dataset.tab = p.tab;
+  try { await img.decode(); } catch {}
+  if (turn !== coverTurn) return;
+  img.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (turn === coverTurn) invoke("cover_ready", { gen: p.gen }); }));
+});
 // Battery saver: no animations while the PC runs on battery.
 listen("power", (e) => root.classList.toggle("battery", !!e.payload));
 invoke("power_saving").then((on) => root.classList.toggle("battery", !!on)).catch(() => {});
