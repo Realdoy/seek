@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-21 (1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## Profiles, better snow, little surprises (branch claude/dazzling-mccarthy-ctw0hy, 2026-12-21, not merged or released)
+## Profiles, better snow, little surprises (main, 2026-12-21, not released, not yet built on Windows)
 Asked for by a collaborator on the owner's behalf: "different profiles like in chrome, make the snow better, hidden cute UI elements".
 - **Profiles** (profiles.rs, ui/profiles.js): each is its own seek.exe (`--profile <id>`) with its own data and WebView2
   folder under `...\app.seek.browser\profiles\<id>` (roaming + local). The first one ("main") keeps the old folders:
