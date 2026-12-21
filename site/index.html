@@ -56,6 +56,17 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="logo.png">
+<link rel="manifest" href="./seek.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Seek">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+#home-screen { max-width:32rem; margin:1.2rem auto; padding:14px 18px; border:1px solid #dfe3e9; border-radius:16px; background:#f7f9fb; color:#19232c; font:500 14px/1.55 Inter,system-ui,sans-serif; text-align:left }
+#home-screen summary { cursor:pointer; font-weight:600 }
+#home-screen p { margin:10px 0 0; color:#475465; font-size:14px; line-height:1.55 }
+@media(display-mode:standalone){#home-screen {display:none}}
+</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif&display=swap" rel="stylesheet">
@@ -154,6 +165,15 @@
   <a class="news rv" href="#rest" data-v="1.7"><span>New</span><em class="js-news">Seek 1.7: ask your AI from Ctrl+K, one-click routines</em><i data-i="arrow"></i></a>
   <h1 class="rv">Seek is a quiet browser for Windows, made to stay out of the way.</h1>
   <p class="rv">Seek uses the engine that already comes with Windows, so it's a <span class="js-size">3 MB</span> download. It blocks ads on its own, and it's free and open source.</p>
+  <details id="home-screen" hidden>
+    <summary>Add Seek to your Home Screen</summary>
+    <p>In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if shown, then tap Add.</p>
+    <p>The icon opens this website. The Seek desktop browser runs on Windows.</p>
+  </details>
+  <script>
+    if ((/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1)) && !navigator.standalone)
+      document.getElementById("home-screen").hidden=false;
+  </script>
   <div class="ctas rv">
     <a class="btn btn-ink dl" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="windows"></i>Download for Windows</a>
     <a class="btn btn-soft" href="https://github.com/Realdoy/seek">Source on GitHub</a>
