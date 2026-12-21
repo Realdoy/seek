@@ -475,6 +475,7 @@
   const RISKY = new Set("exe msi msix msixbundle appx appinstaller bat cmd com scr ps1 vbs vbe js jse wsf hta jar dll reg lnk cpl msc pif".split(" "));
   function needsOk(d) {
     if (d.state !== "in_progress") return false;
+    if (d.check) return true;
     const still = performance.now() - ((dlMoved.get(d.id) || {}).t || performance.now());
     return (d.total > 0 && d.received >= d.total && still > 1500) || (RISKY.has(extOf(d.name)) && still > 2500);
   }
@@ -529,7 +530,8 @@
     const m = el("div", "m");
     m.append(el("span", "n", esc(d.name)));
     let sub;
-    if (ok) sub = "Needs your OK";
+    if (d.check) sub = `A program from ${hostOf(d.url) || "a site"}. Only keep it if you trust that site.`;
+    else if (ok) sub = "Needs your OK";
     else if (going) {
       const bps = speedOf(d);
       const bits = [d.total ? `${size(d.received)} of ${size(d.total)}` : size(d.received)];
@@ -543,7 +545,11 @@
     r.append(m);
     if (withTime && !going) r.append(el("span", "when", esc(new Date(d.started * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))));
     const tools = el("span", "acts");
-    if (ok) tools.append(act("Check", "Windows checks programs before you keep them. This opens that check", () => invoke("download_confirm", { id: d.id }), "btn primary small"));
+    if (d.check) tools.append(
+      act("Keep", "Keep this program", () => invoke("download_confirm", { id: d.id, keep: true }), "btn primary small"),
+      act(icon("trash", 14), "Delete it", () => invoke("download_confirm", { id: d.id, keep: false })),
+    );
+    else if (ok) tools.append(act("Check", "Windows checks programs before you keep them. This opens that check", () => invoke("download_confirm", { id: d.id, keep: true }), "btn primary small"));
     else if (going) tools.append(act(icon("close", 14), "Cancel", () => invoke("download_cancel", { id: d.id })));
     else {
       if (bad) tools.append(act(icon("reload", 14), "Try again", () => invoke("open_url", { input: d.url, background: true })));
