@@ -1,7 +1,7 @@
 # To do
 
 ## Now
-- [ ] Profiles redesign (status.md top, branch claude/dazzling-mccarthy-ctw0hy): merge to main, build on the PC and
+- [ ] Profiles redesign (status.md top, main, not released): build on the PC and
       check: existing profile looks unchanged; pick a photo (file dialog, and drag one onto the editor in the panel
       and in the Settings window); two profiles open, edit one from the other then click its window (name, picture,
       theme, colour, wallpaper follow); sign-ins stay separate; pictures in every layout; drag to reorder;

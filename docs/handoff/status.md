@@ -1,8 +1,8 @@
 # Status
 
-_Last updated: 2026-12-21 (profiles redesign on branch claude/dazzling-mccarthy-ctw0hy, not on main; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-21 (profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## Profiles that feel personal (branch claude/dazzling-mccarthy-ctw0hy, 2026-12-21, not on main, not released)
+## Profiles that feel personal (main, 2026-12-21, not released)
 Owner asked for personal, premium profiles. Owner's choices: built-in avatars are a mix of animals/nature and abstract
 plus own photos; wallpaper on the new tab only; "custom profile icons" = the profile pictures (no taskbar badge).
 - Picture: own photo (PNG/JPG/WebP, crop and zoom, saved as 256 px WebP, original not kept), 24 built-in avatars
