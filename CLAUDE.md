@@ -30,4 +30,3 @@ Read `docs/handoff/` before doing anything. Start with `docs/handoff/README.md`.
 - Commit as `Realdoy <125243051+Realdoy@users.noreply.github.com>` (never another name).
 - Push to `main` on Realdoy/seek is approved. No PRs unless asked.
 - **Update `docs/handoff/` with every push** (status, decisions, to-do).
-ss
