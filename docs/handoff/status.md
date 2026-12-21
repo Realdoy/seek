@@ -1,7 +1,79 @@
 # Status
 
-_Last updated: 2026-12-21 (Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-21 (1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+
+## Release 1.8.1 (2026-12-21)
+https://github.com/Realdoy/seek/releases/tag/v1.8.1 (update feed checked: 1.8.1). Contents:
+- Phone preview reworked (owner: "does not work"): 1.8.0 squeezed the page with a device-metrics override.
+  Now the tab's webview really gets the phone/tablet size, centred in the page area
+  (browser::phone_slot, registry `phones()`), plus a phone user agent (iPhone/Android/iPad by width),
+  touch, and a reload; Desktop view gives back the page's own user agent. Checked by hand in a test copy:
+  realdoy.github.io switches to its phone layout (even shows "Add to Home Screen"), and back.
+- Layouts: "Arc style" renamed "Slim bar" (key stays `arc`); "Side + page bar" (`pagebar`) no longer offered
+  (still works if set). Layout page shows five small cards in a row and only the options that apply
+  (Island's autohide only in Island; column options not in Top/Island).
+- Settings, History, Bookmarks open over the page in the main window again (owner disliked the separate
+  window). The `?window=settings` window code is still there but nothing opens it. Clicking a tab closes Settings.
+  The panel follows layout changes (placeStage).
+
+## Release 1.8.0 (2026-12-21)
+https://github.com/Realdoy/seek/releases/tag/v1.8.0 from aec8912 (installer 3.3 MB, .sig, latest.json, Seek.mcpb).
+Update feed checked: latest.json says 1.8.0. Contents: everything in the sections below marked "not released"
+(easter eggs, layouts, tab close fix, Codex 1.8.0 work, Ctrl+K finds tabs again). Only smoke-tested in a test copy
+(starts, layouts draw); the Codex features weren't clicked through. Claude Code CLI was at its 5-hour limit when the
+owner tried Ask AI (not a Seek bug). Google: Search Console shows the sitemap "couldn't fetch" on day one; the file
+is fine (200, valid); resubmitted; wait. iPhone: owner asked for a real iPhone Seek; told them it needs the App Store
+(paid account + Mac) or sideloading (free Apple ID, 7 days); offered Seek Remote via Tailscale, not chosen yet.
+
+## 1.8.0 work rescued from the Codex copy (main, 2026-12-21, not released)
+Codex built "1.8.0" in a separate, non-git copy (C:\Users\numah\Documents\Codex\2026-12-21\new-chat-4\seek)
+and never committed or released it (latest release is still 1.7.2). Its base was 5c65019; its 15 changed files
+are commit 7486a61 on branch codex-1.8.0, merged into main (edb6e97). Contents: phone/tablet preview per tab
+(phone_preview, page menu + Ctrl+K), Ctrl+J "AI chat" beside the page or in its own window (aiWindow),
+YouTube fullscreen inside the window (youtubeWindowed), Ctrl+K tab mode is now "Ask AI or find a tab" (Enter asks),
+ask AI about selected text (Ctrl+Shift+A, selected_text), VirusTotal link check, site cookie manager
+(site_cookies), faster password key (passwords::selected + warm-up), Spotify cover art + progress/seek
+(spotify.rs, media_seek, smoothTracks), version 1.8.0. Merge: kept our tab close fix (press+release, covers
+mute) over Codex's; easter eggs go before Ask AI in Ctrl+K. Builds; the merged test copy starts and draws.
+None of the Codex features have been clicked through on the PC yet. Don't edit the Codex copy any more.
+
+## Layouts with a bar, Arc style; tab close on first click (main, 2026-12-21, not released)
+Owner wanted tabs on the side with back/forward/reload and the address on top, then "an option for all of
+them" plus an Arc-like one, picked in the welcome tour and changeable in Settings. Layout values now:
+side | sidetop (bar across the whole top, column below) | pagebar (bar only above the page, column full
+height) | arc (slim 36 px strip with nav + centred address on top of the page card, window controls in the
+column, space name as a pill) | top | island. Rust: page_area_of y = TOP_BAR for sidetop/pagebar,
+inset + ARC_BAR for arc. UI: #topbar is reused (its tab strip, +, spaces, Claude, settings hidden);
+app.js placeBar() puts it exactly over the page for pagebar/arc. Picker: Seek.layoutCards() (panels.js),
+little pictures, used in Settings › Layout and the welcome tour. Owner first found the bar "weird"; that test
+copy had an empty profile + dark theme. Checked on the PC in a test copy with the owner's own settings:
+arc and pagebar draw right. Not yet: folded column / column on the right with these layouts.
+Tab close/mute: acted on `click`, which a redraw between press and release swallowed ("still double click
+to close a tab"). Now on press + release by tab id (tabRelease), like switching. Not yet clicked by hand.
+README + website credit Arc as inspiration.
+
+## Easter eggs (main, 2026-12-21, not released)
+Owner: "add easter eggs!". All in `ui/eggs.js` (UI only, nothing runs until triggered; the hidden list is at the
+top of that file). Ctrl+K phrases (palette.js asks `Seek.eggFor(q)`, shown above or under the search so real
+searches still work): "do a barrel roll" (whole window spins), "hide and seek" (a tiny Seek arrow hides in the
+column/top bar for 60 s; click it), "moien" (Luxembourg-coloured arrow confetti), "party", "credits" (Realdoy +
+BitBoxBusiness), "let it snow" (switch). Konami code anywhere in Seek's UI; 7 clicks on the About logo. Snow on the
+new tab screen 1-26 Dec (30 fps, only while that screen shows, off on battery / reduced motion); 1 Jan cheer once.
+"Easter egg n of 7" counter in localStorage `seek-eggs`. Effects over a page use `cover` (the page's picture) for
+their length. `toast(text, ms)` now takes a duration. Checked: node --check, and every egg in a mock page in a
+browser (confetti, hide and seek find, Konami, logo, counter, snow). NOT yet run in real Seek on the PC.
+
+## Menus over the page no longer turn it gray (main, 2026-12-21)
+Owner: clicking the Translate globe made "the whole page turn gray". Cause: any menu/card that reaches over
+the page calls `cover`, which hid the native page (it can't draw under the UI), leaving the empty stage.
+Google translate itself works (checked: github.com -> github-com.translate.goog loads in German).
+Now `browser::cover` (single page, not split) first takes a full-size JPEG (webview2::capture,
+Page.captureScreenshot), sends it as `cover-picture` {gen, tab, src}; the UI draws it in #cover-pic over the
+stage, waits for decode + 2 frames, then calls `cover_ready(gen)` and only then is the page hidden. 700 ms
+fallback hides anyway. `uncover` bumps the gen and sends `cover-picture` null; a tab switch also clears it.
+Covers every menu, the downloads card and the settings overlay. Checked: cargo check (Windows), node --check.
+NOT yet run on the PC: watch that the menu shows with the page still there and no flicker on close.
 
 ## Releases 2026-12-21
 - 1.7.0 https://github.com/Realdoy/seek/releases/tag/v1.7.0 (from 853c2cb: AI agents round, Your AI, Ctrl+K Ask,
@@ -25,7 +97,16 @@ Owner: "i hate the download page" + a screenshot of WebView2's grey downloads bo
   sends NO BytesReceived/StateChanged events at all (file complete on disk, list stuck at "0 B of 709 KB").
   Fix: poll_download() reads State/BytesReceived every 0.8 s on the main thread while a download runs, and
   the UI shows "Needs your OK" for a program (.exe/.msi/...) that hasn't moved for 2.5 s (or any file stuck
-  at full size). NOT YET SEEN on the PC: that Check opens WebView2's box with Keep and the list then finishes.
+  at full size). PC test of 8fd80d4: polling works, but Check (OpenDefaultDownloadDialog) shows NOTHING for a
+  download that was SetHandled(true). So now: SaveFileSecurityCheckStarting (ICoreWebView2_26) is held with a
+  deferral and the row says "A program from <site>. Only keep it if you trust that site." with Keep (sets
+  SuppressDefaultPolicy) and Delete (CancelSave). Checks that arrive before DownloadStarting wait in EARLY (3 s,
+  then Windows' usual rules, e.g. Save as). WebView2 without _26: programs keep SetHandled(false) (grey box).
+  PC test of bf3122a: Keep works for an .exe (finishes, file on disk). But the event fires for EVERY download
+  (a .zip waited for Keep too): now only program types (is_program) are held; others pass at once. A renamed
+  download ("x (1).exe") missed its check: EARLY now also matches in poll_download by the current path, and
+  after 3 s attaches to the newest running program without a check. The stall "Check" heuristic is gone
+  (that button could do nothing). Delete (CancelSave) not yet tried on the PC.
 - The column's downloads button opens a card (#dlpop) inside the side column (no page cover); top/island
   layouts place it by the button and cover the page if it overlaps. Max 6 files, "See all downloads".
 - Ctrl+Shift+J / See all: its own window (openPanel("downloads") -> Seek.downloadsPage), by day, search,
@@ -129,6 +210,13 @@ Owner: "make the different spaces close with middle click". app.js + dock.js onl
   (one more click; Island dock uses a plain confirm box), because delete_space closes its tabs too.
 - Last space: not closed, toast "This is your only space, so it stays".
 - Not yet tried in real Seek (JS syntax checked only).
+
+## Welcome tour: real logos (main, not released; 2026-12-21)
+Owner: "add icons to the onboarding" (the letter circles). Browsers and AI apps now show their logo in white on
+the brand colour: SVGs in ui/brands from Simple Icons (CC0; loaded only when the tour shows). Not in Simple Icons:
+OpenAI (Codex, ChatGPT) uses chatgpt.com's favicon, Edge keeps an "E"; offline or unknown -> letter.
+AI step text now says you can connect as many AIs as you like; "Which AI should Seek ask?" says the others stay
+connected. Checked in Chromium with a stub (pictures: project files ai-onboarding-2026-12-21/logos-*.png).
 
 ## Welcome tour: connect AI apps (main, not released; 2026-12-21)
 Owner: "remake the onboarding so you can directly download/install the claude plugin, same for other AIs".
@@ -403,8 +491,18 @@ Results go here when the owner reports back.
   real screenshots (site/shots/*.webp, made from assets/shots/*.png). Fold, reading, extensions, hide and ads cards
   and the feature picker are still small HTML drawings. Retake assets/shots/ when the UI changes and re-run the webp step., published by `.github/workflows/pages.yml` to
   https://realdoy.github.io/seek/ on every push to main that touches site/ or bench/.
+- Search engines (2026-12-21): title/description say "Seek Browser"; canonical, Open Graph + Twitter card
+  (site/og.jpg, 1200x630, made from light-side.webp over dawn.svg); JSON-LD SoftwareApplication + WebSite +
+  FAQPage (the FAQPage block must match the visible "Questions" section word for word: edit both together);
+  site/sitemap.xml (bump lastmod on big changes). No robots.txt: Google only reads it at realdoy.github.io/,
+  which isn't this repo. The FAQ also says Seek isn't the Android "Seek Browser" or Seekr, because Google's AI
+  overview mixed them up. README now opens with "Seek Browser" and the website link.
+- Google Search Console: not set up yet (needs the owner's Google account). Plan: URL-prefix property
+  https://realdoy.github.io/seek/, verify with the HTML meta tag (Claude adds it to index.html <head>),
+  submit sitemap.xml, request indexing. Repo description/homepage/topics can't be set from a Claude cloud
+  session (proxy refuses repo settings): owner sets them on GitHub (About ⚙) or a PC session does it with gh.
 - Download button asks GitHub's API for the latest release's `-setup.exe` (falls back to the releases page).
-- "Vergleich" section draws bars from `bench/results.json` (copied in at deploy, raw main as fallback).
+- "Compare" section (was "Vergleich", id #compare) draws bars from `bench/results.json` (copied in at deploy, raw main as fallback).
   Shows a "measurements are running" note until that file exists. Since 2026-12-01 it shows the real run
   (Seek, Chrome, Brave, Firefox; Edge not installed): headline cards computed vs Chrome (memory, idle CPU; not disk,
   since Seek's disk excludes WebView2), charts only for metrics with 2+ browsers, and the caveats from RESULTS.md. Never put numbers in the HTML by hand.

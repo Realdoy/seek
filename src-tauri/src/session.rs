@@ -48,7 +48,75 @@ impl Default for SavedTab {
 }
 
 pub fn load() -> Session {
-    crate::store::load(FILE)
+    let mut session = crate::store::load(FILE);
+    consolidate_agents(&mut session);
+    session
+}
+
+// Repair repeated agent spaces before window and tab IDs are restored.
+// A personal space may have exactly the same title. Never use titles as IDs.
+fn consolidate_agents(session: &mut Session) {
+    use std::collections::HashMap;
+    let mut first = HashMap::new();
+    let mut moved = HashMap::new();
+    session.spaces.retain_mut(|s| {
+        if s.separate || s.agent.trim().is_empty() {
+            return true;
+        }
+        let key = s.agent.trim().to_ascii_lowercase();
+        let canonical = match key.as_str() {
+            "claude" | "claude desktop" | "claude-desktop" => "Claude",
+            "claude code" | "claude-code" => "Claude Code",
+            "codex" => "Codex",
+            _ => s.agent.trim(),
+        };
+        s.agent = canonical.to_owned();
+        let id = *first.entry(s.agent.to_ascii_lowercase()).or_insert(s.id);
+        if id == s.id {
+            return true;
+        }
+        moved.insert(s.id, (id, s.active, s.split));
+        false
+    });
+    let redirect = |id: &mut u64| {
+        if let Some(&(keep, _, _)) = moved.get(id) {
+            *id = keep;
+        }
+    };
+    if let Some(&(keep, active, split)) = moved.get(&session.active_space) {
+        if let Some(space) = session.spaces.iter_mut().find(|s| s.id == keep) {
+            space.active = active.or(space.active);
+            space.split = split.or(space.split);
+        }
+    }
+    redirect(&mut session.active_space);
+    for w in &mut session.windows { redirect(&mut w.active_space); }
+    for t in &mut session.tabs { redirect(&mut t.space); }
+    for g in &mut session.groups { redirect(&mut g.space); }
+}
+
+#[cfg(test)]
+#[test]
+fn restores_one_space_per_agent_without_mixing_profiles() {
+    let mut session = Session::default();
+    for (id, agent) in [(1, "Claude"), (2, " claude "), (3, ""), (4, "Claude"), (5, "Claude Code")] {
+        session.spaces.push(Space {
+            id, agent: agent.into(), name: "Claude".into(), separate: id == 4,
+            icon: String::new(), color: String::new(), active: Some(id), split: None,
+        });
+        session.tabs.push(SavedTab { id, space: id, ..Default::default() });
+    }
+    session.active_space = 2;
+    session.windows.push(SavedWindow { active_space: 2, active: Some(2) });
+    session.groups.push(Group { id: 8, space: 2, name: String::new(), color: String::new(), collapsed: false });
+    consolidate_agents(&mut session);
+    consolidate_agents(&mut session);
+    assert_eq!(session.spaces.len(), 4);
+    assert_eq!(session.active_space, 1);
+    assert_eq!(session.spaces[0].active, Some(2));
+    assert_eq!(session.windows[0].active_space, 1);
+    assert_eq!(session.groups[0].space, 1);
+    assert_eq!(session.tabs.iter().map(|t| t.space).collect::<Vec<_>>(), [1,1,3,4,5]);
 }
 
 static PENDING: AtomicBool = AtomicBool::new(false);

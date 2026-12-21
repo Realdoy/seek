@@ -111,6 +111,13 @@ pub fn relation(saved: &str, page: &str) -> Option<Match> {
     }
 }
 
+/// Explicit key-menu selection needs only this entry, never a sorted copy of every match.
+pub fn selected(page: &str, host: &str, user: &str) -> Option<Login> {
+    let site = page.trim_start_matches("www.").to_ascii_lowercase();
+    if site.is_empty() || relation(host, &site).is_none() { return None; }
+    cell().lock().unwrap().iter().find(|l| l.host == host && l.user == user).cloned()
+}
+
 /// The logins for a page's host, best match first.
 pub fn for_host(host: &str) -> Vec<(Login, Match)> {
     let host = host.trim_start_matches("www.").to_ascii_lowercase();

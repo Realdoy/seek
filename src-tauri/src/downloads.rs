@@ -20,6 +20,8 @@ pub struct Download {
     /// in_progress | done | cancelled | failed
     pub state: String,
     pub started: u64,
+    /// A program waiting for "Keep this file?" in Seek's list.
+    pub check: bool,
 }
 
 static LIST: OnceLock<Mutex<Vec<Download>>> = OnceLock::new();
@@ -47,7 +49,7 @@ fn save(v: &[Download]) {
 pub fn add(url: String, file: String, total: u64) -> u64 {
     let mut v = cell().lock().unwrap();
     let id = v.iter().map(|d| d.id).max().unwrap_or(0) + 1;
-    v.insert(0, Download { id, name: name_of(&file), url, file, total, received: 0, state: "in_progress".into(), started: crate::history::now() });
+    v.insert(0, Download { id, name: name_of(&file), url, file, total, received: 0, state: "in_progress".into(), started: crate::history::now(), check: false });
     v.truncate(300);
     id
 }

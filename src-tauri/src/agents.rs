@@ -27,16 +27,22 @@ fn roaming() -> Option<PathBuf> {
 }
 
 fn read_json(file: &PathBuf) -> Option<Value> {
-    std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok())
+    std::fs::read(file).ok().and_then(|b| serde_json::from_slice(b.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&b)).ok())
 }
 
 /// Claude Code keeps its own MCP servers ("user" scope) in ~/.claude.json.
 fn claude_code_file() -> Option<PathBuf> {
+    if let Some(dir) = custom_claude_dir() {
+        return Some(dir.join(".claude.json"));
+    }
     Some(home()?.join(".claude.json"))
+}
+fn custom_claude_dir() -> Option<PathBuf> {
+    std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from).filter(|dir| dir.is_absolute())
 }
 /// ...and its permission rules in ~/.claude/settings.json.
 fn claude_code_settings() -> Option<PathBuf> {
-    Some(home()?.join(".claude").join("settings.json"))
+    Some(custom_claude_dir().or_else(|| home().map(|h| h.join(".claude")))?.join("settings.json"))
 }
 /// Codex: ~/.codex/config.toml (CODEX_HOME if set).
 fn codex_file() -> Option<PathBuf> {
@@ -102,7 +108,7 @@ pub fn status() -> Vec<AgentStatus> {
     let gemini_trust = gemini_file().and_then(|f| read_json(&f)).map_or(false, |v| v["mcpServers"]["seek"]["trust"] == true);
     vec![
         AgentStatus { id: "claude-app", name: "Claude app", installed: crate::control::claude_app_installed(), connected: crate::control::claude_app_connected(),
-            asks: "The Claude app decides this itself: the first time it asks, pick \u{201c}Always allow\u{201d}. Seek marks its reading tools as read-only, so Claude can allow those as one group (Claude › Settings › Connectors › Seek).".into() },
+            asks: "In Claude › Settings › Connectors › Seek, set routine tools to Always allow. Claude controls approvals per tool and can still check sensitive actions.".into() },
         AgentStatus { id: "claude-code", name: "Claude Code", installed: exists(claude_code_file()), connected: json_has_seek(claude_code_file(), "mcpServers"), asks: set_by_seek(claude_code_allows_seek()) },
         AgentStatus { id: "codex", name: "Codex (OpenAI)", installed: parent_exists(codex_file()), connected: codex_has_seek(), asks: set_by_seek(codex_auto) },
         AgentStatus { id: "gemini", name: "Gemini CLI (Google)", installed: parent_exists(gemini_file()), connected: json_has_seek(gemini_file(), "mcpServers"), asks: set_by_seek(gemini_trust) },
@@ -138,7 +144,9 @@ fn edit_json(file: PathBuf, change: impl FnOnce(&mut Value)) -> Result<(), Strin
     if !v.is_object() {
         return Err("Its settings file looks unusual, so Seek left it alone.".into());
     }
+    let original = v.clone();
     change(&mut v);
+    if v == original { return Ok(()); }
     if file.exists() {
         let ext = file.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
         let _ = std::fs::copy(&file, file.with_extension(format!("{ext}.before-seek.bak")));
@@ -152,10 +160,17 @@ fn edit_json(file: PathBuf, change: impl FnOnce(&mut Value)) -> Result<(), Strin
 /// Claude Code: adds or removes the rule that lets Seek's tools run without asking.
 fn claude_code_allow(on: bool) -> Result<(), String> {
     let f = claude_code_settings().ok_or("No user folder.")?;
+    if f.exists() {
+        let v = read_json(&f).ok_or("Claude Code settings could not be read. Seek left them unchanged.")?;
+        let p = &v["permissions"];
+        if (!p.is_null() && !p.is_object()) || (!p["allow"].is_null() && !p["allow"].is_array()) {
+            return Err("Check permissions.allow in Claude Code settings. Seek left it unchanged.".into());
+        }
+    }
     if on == claude_code_allows_seek() {
         return Ok(());
     }
-    edit_json(f, |v| {
+    edit_json(f.clone(), |v| {
         if !v["permissions"].is_object() {
             v["permissions"] = json!({});
         }
@@ -167,7 +182,12 @@ fn claude_code_allow(on: bool) -> Result<(), String> {
         if on {
             list.push(json!(CLAUDE_CODE_RULE));
         }
-    })
+    })?;
+    let saved = read_json(&f).ok_or("Could not verify Claude Code settings.")?;
+    if saved["permissions"]["allow"].as_array().map(|a| a.iter().any(|r| r == CLAUDE_CODE_RULE)) != Some(on) {
+        return Err("Claude Code did not save the Seek rule. Check /permissions.".into());
+    }
+    Ok(())
 }
 
 /// Adds (or replaces) Seek's table in Codex's config.toml, by plain text so
@@ -209,7 +229,7 @@ fn add_to_codex(file: PathBuf, exe: &str, auto: bool) -> Result<(), String> {
 pub fn connect(id: &str) -> Result<String, String> {
     if id == "claude-app" {
         crate::control::connect_claude_app()?;
-        return Ok("Done. Quit the Claude app fully (tray icon › Quit) and open it again. The first time Claude wants to use Seek it asks: pick \u{201c}Always allow\u{201d}.".into());
+        return Ok("Done. Quit the Claude app fully (tray icon › Quit) and open it again. Manage individual tool approvals in Claude › Settings › Connectors › Seek.".into());
     }
     let exe = crate::control::mcp_exe()?;
     let exe_s = exe.to_string_lossy().to_string();
@@ -228,8 +248,8 @@ pub fn connect(id: &str) -> Result<String, String> {
                 return Err("Claude Code doesn't seem to be installed for this user.".into());
             }
             add_to_json(f, "mcpServers", json!({ "type": "stdio", "command": exe_s, "args": [] }))?;
-            let _ = claude_code_allow(auto);
-            Ok(format!("Done. Start a new Claude Code session; /mcp lists Seek.{}", if auto { " It won't ask before each Seek step." } else { "" }))
+            claude_code_allow(auto)?;
+            Ok(format!("Done. Start a new Claude Code session; /mcp lists Seek.{}", if auto { " Seek permission saved. Check /permissions if Claude still asks." } else { "" }))
         }
         "codex" => {
             add_to_codex(need(&codex_file(), "Codex")?, &exe_s, auto)?;
@@ -265,7 +285,8 @@ pub fn apply_auto_approve() -> Result<String, String> {
     let auto = auto();
     let exe = crate::control::mcp_exe()?.to_string_lossy().to_string();
     let mut done = vec![];
-    if json_has_seek(claude_code_file(), "mcpServers") && claude_code_allow(auto).is_ok() {
+    if json_has_seek(claude_code_file(), "mcpServers") {
+        claude_code_allow(auto)?;
         done.push("Claude Code");
     }
     if codex_has_seek() {

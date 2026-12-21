@@ -1,14 +1,18 @@
-# Seek
+# Seek Browser
 
-A small, quiet browser for Windows: a column of tabs on the left, the page on
+**Website and download: [realdoy.github.io/seek](https://realdoy.github.io/seek/)** ·
+[Latest release](https://github.com/Realdoy/seek/releases/latest)
+
+Seek is a small, quiet, free and open-source web browser for Windows 10 and 11: a column of tabs on the left, the page on
 the right, and very little else. Built with [Tauri 2](https://tauri.app) and
 the WebView2 engine that already ships with Windows, so nothing big is
 installed and tabs you aren't using give their memory back.
 
-Inspired by [Search](https://github.com/driceroland/Search) for the Mac (MIT).
-No code is shared; Search's design is the blueprint.
+Inspired by [Search](https://github.com/driceroland/Search) for the Mac (MIT) and by
+[Arc](https://arc.net/) from The Browser Company (the Arc style layout, spaces and pinned tiles).
+No code is shared with either; they're design inspiration only.
 
-**Status: v0.1.** Usable as a daily browser, not yet tested by many people.
+**Status:** in daily use, new versions often, updates itself. See the [releases](https://github.com/Realdoy/seek/releases).
 
 ## Features
 
