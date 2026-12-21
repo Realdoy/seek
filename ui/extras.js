@@ -807,8 +807,63 @@
         opt("Pause music apps", "A video in Seek pauses Spotify, Apple Music and other apps that are playing.", toggle("pauseOtherApps")),
         opt("Play them again afterwards", "When Seek is quiet again, those apps carry on.", toggle("resumeOtherApps")),
       ),
+      group("Now playing",
+        opt("Soft skip", "Next and Previous fade the music out and back in instead of cutting it off. For Spotify's own blend between songs, turn on Crossfade in Spotify's Settings › Playback.", toggle("musicSoftSkip")),
+      ),
+      spotifyGroup(group, opt),
     );
   };
+
+  // Settings › Music › Spotify: optional, with the person's own Spotify app.
+  // Spotify lets a hobby app have only five users (with Premium), so Seek
+  // can't share one key; each person makes their own in two minutes.
+  function spotifyGroup(group, opt) {
+    const wrap = el("div");
+    const draw = (st) => {
+      st = st || Seek.spotify || {};
+      const redirect = st.redirect || "http://127.0.0.1:43821/callback";
+      if (st.connected) {
+        const off = el("button", "btn", "Disconnect");
+        off.addEventListener("click", () => invoke("spotify_disconnect"));
+        wrap.replaceChildren(group("Spotify",
+          opt("Connected", "Now playing has a ♥ to save the song to your Liked Songs, and Up next (click the card).", off)));
+        return;
+      }
+      const steps = el("ol", "sp-steps");
+      const dash = el("button", "linkish", "developer.spotify.com/dashboard");
+      dash.addEventListener("click", () => invoke("open_url", { input: "https://developer.spotify.com/dashboard" }));
+      const copy = el("button", "linkish", `<code>${esc(redirect)}</code> (copy)`);
+      copy.addEventListener("click", () => { navigator.clipboard.writeText(redirect).catch(() => {}); Seek.toast("Copied"); });
+      const li = (...parts) => { const x = el("li"); x.append(...parts.map((p) => typeof p === "string" ? document.createTextNode(p) : p)); return x; };
+      steps.append(
+        li("Open ", dash, " and sign in with your Spotify account (it needs Premium)."),
+        li("Press Create app. Any name and description. As Redirect URI add ", copy, ". Tick Web API, accept, Save."),
+        li("Copy the Client ID from the app's page and paste it here."),
+      );
+      const input = el("input", "text-in");
+      input.placeholder = "Client ID";
+      input.spellcheck = false;
+      const go = el("button", "btn primary", "Connect");
+      const note = el("small", "sp-note", st.error ? esc(st.error) : "");
+      go.addEventListener("click", async () => {
+        note.textContent = "";
+        try { await invoke("spotify_connect", { clientId: input.value }); note.textContent = "Sign in on the Spotify tab that just opened."; }
+        catch (e) { note.textContent = String(e); }
+      });
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") go.click(); });
+      const row = el("div", "sp-row");
+      row.append(input, go);
+      const body = el("div", "sp-body");
+      body.append(steps, row, note);
+      wrap.replaceChildren(group("Spotify (optional)",
+        opt("Connect Spotify", "Adds a ♥ for the song playing and Up next to Now playing. Spotify only gives keys to companies, so you use a free app of your own:", el("span")),
+        body));
+    };
+    draw();
+    listen("spotify", (e) => { if (wrap.isConnected) draw(e.payload); });
+    invoke("spotify_status").then((st) => { if (wrap.isConnected) draw(st); }).catch(() => {});
+    return wrap;
+  }
 
   Seek.pages.about = async function (body) {
     const { head, group, opt, toggle } = U();
@@ -841,12 +896,122 @@
   };
 
   // ------------------------------------------------------------ now playing
+  // A small player at the bottom of the column: the cover, what's playing,
+  // the buttons, and a bar that shows (and moves) where the song is. The bar
+  // runs on one CSS transition per song, not a timer. With Spotify connected
+  // (Settings › Music) it also gets a ♥ and Up next.
   Seek.appMedia = null;
+  Seek.spotify = { connected: false };
+  let spotifyTrack = null; // { title, liked } for the song Spotify says is playing
   listen("appmedia", (e) => { Seek.appMedia = e.payload; drawNowPlaying(); });
+  listen("spotify", (e) => { Seek.spotify = e.payload || { connected: false }; if (!Seek.spotify.connected) spotifyTrack = null; drawNowPlaying(true); });
+  listen("spotifytrack", (e) => { spotifyTrack = e.payload; drawNowPlaying(true); });
+  invoke("spotify_status").then((st) => { if (st) { Seek.spotify = st; drawNowPlaying(true); } }).catch(() => {});
+
+  const clock = (sec) => {
+    sec = Math.max(0, Math.floor(sec || 0));
+    const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = String(sec % 60).padStart(2, "0");
+    return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`;
+  };
+  // What's showing: { key, playing, duration, position, positionAt, seek(sec) }
+  let shown = null, lastSig = "", lastKey = "", queueOpen = false, dragging = false;
+  const posNow = () => !shown ? 0 : Math.min(shown.duration, shown.position + (shown.playing ? (Date.now() - shown.positionAt) / 1000 : 0));
+
+  function setBar() {
+    const box = $("#nowplaying");
+    const fill = box && $(".np-fill", box);
+    if (!fill || dragging) return;
+    const d = shown && shown.duration;
+    if (!d) return;
+    const p = posNow();
+    fill.style.transition = "none";
+    fill.style.transform = `scaleX(${p / d})`;
+    // Battery saver stops transitions: the bar then moves only with news.
+    const still = document.documentElement.classList.contains("battery") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (shown.playing && p < d && !still) {
+      // One linear transition to the end of the song; redone at each news.
+      fill.getBoundingClientRect();
+      fill.style.transition = `transform ${d - p}s linear`;
+      fill.style.transform = "scaleX(1)";
+    }
+    const a = $(".np-at", box), b = $(".np-left", box);
+    if (a) a.textContent = clock(p);
+    if (b) b.textContent = "-" + clock(d - p);
+  }
+  // The times under the bar tick only while the pointer is on the card.
+  let tick = 0;
+  function startTick() {
+    clearInterval(tick);
+    tick = setInterval(() => {
+      const box = $("#nowplaying");
+      if (!box || !box.matches(":hover") || !shown || !shown.duration || dragging || !$(".np-at", box)) { clearInterval(tick); return; }
+      const d = shown.duration, p = posNow();
+      $(".np-at", box).textContent = clock(p);
+      $(".np-left", box).textContent = "-" + clock(d - p);
+    }, 1000);
+  }
+
+  function wireBar(box) {
+    const bar = $(".np-bar", box);
+    if (!bar) return;
+    const frac = (e) => { const r = bar.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
+    const show = (f) => {
+      const fill = $(".np-fill", box);
+      fill.style.transition = "none";
+      fill.style.transform = `scaleX(${f})`;
+      $(".np-at", box).textContent = clock(f * shown.duration);
+      $(".np-left", box).textContent = "-" + clock((1 - f) * shown.duration);
+    };
+    bar.addEventListener("click", (e) => e.stopPropagation());
+    bar.addEventListener("pointerdown", (e) => {
+      if (!shown || !shown.seek) return;
+      e.preventDefault(); e.stopPropagation();
+      dragging = true;
+      box.classList.add("dragging");
+      bar.setPointerCapture(e.pointerId);
+      show(frac(e));
+    });
+    bar.addEventListener("pointermove", (e) => { if (dragging) show(frac(e)); });
+    const end = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      box.classList.remove("dragging");
+      const sec = frac(e) * shown.duration;
+      shown.position = sec; shown.positionAt = Date.now();
+      shown.seek(sec);
+      setBar();
+    };
+    bar.addEventListener("pointerup", end);
+    bar.addEventListener("pointercancel", () => { dragging = false; box.classList.remove("dragging"); setBar(); });
+  }
+
+  async function toggleQueue(box) {
+    const old = $(".np-queue", box);
+    if (old) { old.remove(); queueOpen = false; return; }
+    queueOpen = true;
+    const q = el("div", "np-queue");
+    q.innerHTML = `<div class="np-q-head">Up next</div><div class="np-q-note">Asking Spotify…</div>`;
+    q.addEventListener("click", (e) => e.stopPropagation());
+    box.append(q);
+    try {
+      const items = await invoke("spotify_queue");
+      if (!q.isConnected) return;
+      q.innerHTML = `<div class="np-q-head">Up next</div>` + (items.length
+        ? items.map((it) => `<div class="np-q-row">${it.art ? `<img src="${esc(it.art)}" alt="">` : `<span class="np-q-ph">${icon("music", 12)}</span>`}<span class="np-q-text"><span class="np-q-title">${esc(it.title)}</span><span class="np-q-sub">${esc(it.artist)}</span></span></div>`).join("")
+        : `<div class="np-q-note">Nothing queued.</div>`);
+    } catch (err) {
+      if (q.isConnected) q.innerHTML = `<div class="np-q-head">Up next</div><div class="np-q-note">${esc(String(err))}</div>`;
+    }
+  }
+  document.addEventListener("pointerdown", (e) => {
+    const q = document.querySelector("#nowplaying .np-queue");
+    if (q && !e.target.closest("#nowplaying")) { q.remove(); queueOpen = false; }
+  });
+
   // The tab that most recently started playing; a paused one stays until
   // another plays or it's closed or leaves the page.
   const playedAt = new Map(); // tab id -> when it last started playing
-  function drawNowPlaying() {
+  function drawNowPlaying(force) {
     const box = $("#nowplaying");
     if (!box || Seek.windowed) return;
     const tabs = Seek.state.tabs.filter((t) => !t.private);
@@ -856,50 +1021,102 @@
     for (const id of [...playedAt.keys()]) if (!tabs.some((t) => t.id === id)) playedAt.delete(id);
     const order = tabs.filter((t) => playedAt.has(t.id)).sort((a, b) => playedAt.get(b.id) - playedAt.get(a.id));
     const t = order.find(playing) || order[0];
-    // Nothing in Seek playing: show the music app (Spotify, Apple Music...) instead.
     const am = Seek.appMedia;
-    if ((!t || (!playing(t) && am && am.state === "playing")) && am && am.title) {
-      box.hidden = false;
-      box.innerHTML = `<span class="fav"><span class="letter app">${esc(am.app[0] || "♪")}</span></span><span class="np-text" title="${esc(am.app)}"><span class="np-title">${esc(am.title)}</span><span class="np-sub">${esc(am.artist || am.app)}${am.artist ? " · " + esc(am.app) : ""}</span></span><span class="np-btns"></span>`;
-      const btns = box.querySelector(".np-btns");
-      const add = (ic, label, action, show = true) => {
-        if (!show) return;
-        const b = el("button", "ib", icon(ic, 14));
-        b.title = label;
-        b.addEventListener("click", (e) => { e.stopPropagation(); invoke("app_media_action", { action }); });
-        btns.append(b);
+    const useApp = (!t || (!playing(t) && am && am.state === "playing")) && am && am.title;
+    if (!useApp && !t) { box.hidden = true; box.replaceChildren(); shown = null; lastSig = lastKey = ""; return; }
+
+    // What to show, from the music app or the tab.
+    let v;
+    if (useApp) {
+      v = {
+        key: `app|${am.app}|${am.title}|${am.artist}`, title: am.title,
+        sub: `${am.artist || am.app}${am.artist ? " · " + am.app : ""}`, tip: am.app,
+        art: am.art, letter: am.app[0] || "♪", isPlaying: am.state === "playing",
+        prev: am.canPrev, next: am.canNext, spotify: am.app === "Spotify",
+        duration: am.duration, position: am.position, positionAt: am.positionAt,
+        seek: am.canSeek ? (sec) => invoke("app_media_seek", { seconds: sec }) : null,
       };
-      add("prev", "Previous", "previous", am.canPrev);
-      add(am.state === "playing" ? "pause" : "play", am.state === "playing" ? "Pause" : "Play", "playpause");
-      add("next", "Next", "next", am.canNext);
-      box.onclick = null;
-      return;
+    } else {
+      const m = t.media || {};
+      const others = order.filter((x) => x.id !== t.id && playing(x)).length;
+      const title = m.title || Seek.nameOf(t);
+      const host = hostOf(t.url);
+      const isPlaying = playing(t);
+      const acts = m.actions || [];
+      v = {
+        key: `tab|${t.id}|${title}|${m.artist}`, title,
+        sub: `${m.artist || (title === host ? (isPlaying ? "Playing" : "Paused") : host)}${others ? ` · +${others} more` : ""}`, tip: "Go to this tab",
+        art: m.art, tab: t, isPlaying,
+        prev: acts.includes("previoustrack"), next: acts.includes("nexttrack") || /youtube\.com$/.test(host),
+        spotify: /(^|\.)spotify\.com$/.test(host),
+        duration: m.duration, position: m.position, positionAt: m.positionAt,
+        seek: (sec) => invoke("media_seek", { id: t.id, seconds: sec }),
+      };
     }
-    if (!t) { box.hidden = true; box.replaceChildren(); return; }
-    const m = t.media || {};
-    const isPlaying = playing(t);
-    const others = order.filter((x) => x.id !== t.id && playing(x)).length;
-    const title = m.title || Seek.nameOf(t);
-    const host = hostOf(t.url);
-    const sub = m.artist || (title === host ? (isPlaying ? "Playing" : "Paused") : host);
+    const sp = Seek.spotify.connected && v.spotify;
+    const liked = sp && spotifyTrack && spotifyTrack.title === v.title ? spotifyTrack.liked : null;
+    shown = { key: v.key, playing: v.isPlaying, duration: v.duration || 0, position: v.position || 0, positionAt: v.positionAt || Date.now(), seek: v.duration ? v.seek : null };
+
+    // Only rebuild when something visible changed (the column redraws often).
+    const sig = JSON.stringify([v.key, v.sub, v.art, v.isPlaying, v.prev, v.next, !!v.duration, !!shown.seek, sp, liked, t && t.muted, t && t.id === Seek.state.active]);
+    if (sig === lastSig && !force) { setBar(); return; }
+    const songChanged = lastKey && v.key !== lastKey;
+    lastSig = sig; lastKey = v.key;
+    if (songChanged) { queueOpen = false; }
+    const keepQueue = queueOpen && $(".np-queue", box);
+
     box.hidden = false;
-    box.innerHTML = `${Seek.favicon(t, 16)}<span class="np-text" title="Go to this tab"><span class="np-title">${esc(title)}</span><span class="np-sub">${esc(sub)}${others ? ` · +${others} more` : ""}</span></span><span class="np-btns"></span>`;
-    const btns = box.querySelector(".np-btns");
-    const add = (ic, label, run, show = true) => {
+    box.classList.toggle("has-art", !!v.art);
+    box.classList.toggle("has-bar", !!v.duration || sp);
+    const cover = v.art
+      ? `<span class="np-art"><img src="${esc(v.art)}" alt=""></span>`
+      : v.tab ? `<span class="np-art icon-only">${Seek.favicon(v.tab, 16)}</span>` : `<span class="np-art icon-only"><span class="letter app">${esc(v.letter)}</span></span>`;
+    box.innerHTML = `${v.art ? `<span class="np-glow"><i></i></span>` : ""}<div class="np-row">${cover}<span class="np-text" title="${esc(v.tip)}"><span class="np-title">${esc(v.title)}</span><span class="np-sub">${esc(v.sub)}</span></span><span class="np-btns"></span></div>`
+      + (v.duration || sp ? `<div class="np-foot">${v.duration ? `<span class="np-at"></span><span class="np-bar${shown.seek ? " can-seek" : ""}"><span class="np-track"><span class="np-fill"></span></span></span><span class="np-left"></span>` : `<span class="np-spacer"></span>`}<span class="np-extra"></span></div>` : "");
+    if (v.art) $(".np-glow i", box).style.backgroundImage = `url(${JSON.stringify(v.art)})`;
+    if (keepQueue) box.append(keepQueue);
+    const btns = $(".np-btns", box);
+    const add = (where, ic, label, run, show = true, cls = "") => {
       if (!show) return;
-      const b = el("button", "ib", icon(ic, 14));
+      const b = el("button", "ib " + cls, icon(ic, where === btns ? 14 : 13));
       b.title = label;
-      b.addEventListener("click", (e) => { e.stopPropagation(); run(); });
-      btns.append(b);
+      b.addEventListener("click", (e) => { e.stopPropagation(); run(b); });
+      where.append(b);
     };
-    const acts = m.actions || [];
-    add("prev", "Previous", () => invoke("media_action", { id: t.id, action: "previoustrack" }), acts.includes("previoustrack"));
-    add(isPlaying ? "pause" : "play", isPlaying ? "Pause" : "Play", () => invoke("media_action", { id: t.id, action: isPlaying ? "pause" : "play" }));
-    add("next", "Next", () => invoke("media_action", { id: t.id, action: "nexttrack" }), acts.includes("nexttrack") || /youtube\.com$/.test(hostOf(t.url)));
-    add(t.muted ? "muted" : "sound", t.muted ? "Unmute" : "Mute", () => invoke("toggle_mute", { id: t.id }));
-    // Floating video, without going to the tab (only when it plays something).
-    add("pip", "Floating video", () => invoke("media_action", { id: t.id, action: "pip" }), isPlaying && t.id !== Seek.state.active);
-    box.onclick = () => invoke("select_tab", { id: t.id });
+    if (useApp) {
+      add(btns, "prev", "Previous", () => invoke("app_media_action", { action: "previous" }), v.prev);
+      add(btns, v.isPlaying ? "pause" : "play", v.isPlaying ? "Pause" : "Play", () => invoke("app_media_action", { action: "playpause" }));
+      add(btns, "next", "Next", () => invoke("app_media_action", { action: "next" }), v.next);
+    } else {
+      const id = t.id;
+      add(btns, "prev", "Previous", () => invoke("media_action", { id, action: "previoustrack" }), v.prev);
+      add(btns, v.isPlaying ? "pause" : "play", v.isPlaying ? "Pause" : "Play", () => invoke("media_action", { id, action: v.isPlaying ? "pause" : "play" }));
+      add(btns, "next", "Next", () => invoke("media_action", { id, action: "nexttrack" }), v.next);
+      if (!v.duration) add(btns, t.muted ? "muted" : "sound", t.muted ? "Unmute" : "Mute", () => invoke("toggle_mute", { id }));
+      // Floating video, without going to the tab (only when it plays something).
+      add(btns, "pip", "Floating video", () => invoke("media_action", { id, action: "pip" }), v.isPlaying && id !== Seek.state.active && !v.duration);
+    }
+    const extra = $(".np-extra", box);
+    if (extra && sp) {
+      add(extra, "heart", liked ? "Remove from Liked Songs" : "Save to Liked Songs", (b) => {
+        const on = !b.classList.contains("on");
+        b.classList.toggle("on", on);
+        if (spotifyTrack) spotifyTrack.liked = on;
+        invoke("spotify_like", { on }).catch((err) => { b.classList.toggle("on", !on); if (spotifyTrack) spotifyTrack.liked = !on; Seek.toast && Seek.toast(String(err)); });
+      }, liked !== null, "np-heart" + (liked ? " on" : ""));
+      add(extra, "queue", "Up next", () => toggleQueue(box), true, "np-qbtn");
+    }
+    box.onclick = v.tab ? () => invoke("select_tab", { id: v.tab.id }) : sp ? () => toggleQueue(box) : null;
+    box.onmouseenter = startTick;
+    wireBar(box);
+    setBar();
+    if (songChanged && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      box.classList.remove("np-swap");
+      box.getBoundingClientRect();
+      box.classList.add("np-swap");
+      clearTimeout(box._swap);
+      box._swap = setTimeout(() => box.classList.remove("np-swap"), 700);
+    }
   }
 
   // ------------------------------------------------------------ after each redraw

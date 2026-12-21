@@ -56,6 +56,8 @@ const ICON_PATHS = {
   pause: "M7 5h3v14H7zM14 5h3v14h-3z",
   next: "M5 5l10 7-10 7zM18 5v14",
   prev: "M19 5L9 12l10 7zM6 5v14",
+  heart: "M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z",
+  queue: "M4 6h16M4 12h16M4 18h9M16 15v6l5-3z",
 };
 
 function icon(name, size = 16, stroke = 1.75) {

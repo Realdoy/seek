@@ -80,6 +80,7 @@ pub struct Settings {
     pub pause_other_tabs: bool,    // a tab starting sound pauses the others
     pub pause_other_apps: bool,    // ...and Spotify / Apple Music desktop apps (Windows media sessions)
     pub resume_other_apps: bool,   // play those again when Seek goes quiet
+    pub music_soft_skip: bool,     // skipping in Now playing fades the music app out and in
 }
 
 impl Default for Settings {
@@ -143,6 +144,7 @@ impl Default for Settings {
             pause_other_tabs: true,
             pause_other_apps: true,
             resume_other_apps: true,
+            music_soft_skip: true,
         }
     }
 }

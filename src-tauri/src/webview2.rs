@@ -1323,12 +1323,21 @@ mod imp {
                             artist: s("artist"),
                             actions: v["actions"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).take(12).collect()).unwrap_or_default(),
                             state: match v["state"].as_str() { Some("playing") => "playing", Some("paused") => "paused", _ => "" }.to_string(),
+                            art: v["art"].as_str().filter(|a| a.starts_with("https://") && a.len() < 1000).unwrap_or("").to_string(),
+                            duration: v["duration"].as_f64().filter(|d| d.is_finite() && *d > 0.0).unwrap_or(0.0),
+                            position: v["position"].as_f64().filter(|d| d.is_finite() && *d >= 0.0).unwrap_or(0.0),
+                            position_at: v["positionAt"].as_f64().unwrap_or(0.0),
                         };
                         let app = app_msg.clone();
+                        let spotify = host.ends_with("spotify.com");
                         tauri::async_runtime::spawn(async move {
                             // Unchanged (a page re-reporting the same song): no redraw.
-                            if browser::with(&app, |b| b.get(id).map_or(true, |t| t.media == media)) {
+                            let before = browser::with(&app, |b| b.get(id).map(|t| t.media.clone()));
+                            if before.as_ref().map_or(true, |m| *m == media) {
                                 return;
+                            }
+                            if spotify && before.map_or(true, |m| m.title != media.title) && !media.title.is_empty() {
+                                crate::spotify::song_changed(&app, "Spotify", &media.title);
                             }
                             browser::update_tab(&app, id, |t| t.media = media)
                         });

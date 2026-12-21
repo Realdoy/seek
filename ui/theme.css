@@ -516,16 +516,67 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .address .media[hidden] { display: none; }
 
 /* ------------------------------------------------ now playing */
-.nowplaying { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; padding: 7px 6px 7px 9px; border-radius: var(--radius); background: var(--raise); box-shadow: var(--shadow), 0 0 0 1px var(--line); cursor: default; }
+.nowplaying { position: relative; display: flex; flex-direction: column; gap: 6px; margin: 6px 0 2px; padding: 7px 6px 7px 7px; border-radius: var(--radius); background: var(--raise); box-shadow: var(--shadow), 0 0 0 1px var(--line); cursor: default; isolation: isolate; }
+.nowplaying.has-bar { padding-bottom: 5px; }
 .nowplaying[hidden] { display: none; }
 .nowplaying:hover { box-shadow: var(--shadow), 0 0 0 1px color-mix(in srgb, var(--space) 40%, var(--line)); }
+/* The cover, blurred, as a soft wash of its colours behind the card. */
+.nowplaying .np-glow { position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; opacity: .22; pointer-events: none; }
+.nowplaying .np-glow i { position: absolute; inset: -20px; background-size: cover; background-position: center; filter: blur(20px) saturate(1.5); }
+:root.dark .nowplaying .np-glow { opacity: .3; }
+.nowplaying .np-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.nowplaying .np-art { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--ink) 6%, transparent); box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.nowplaying .np-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nowplaying .np-art.icon-only { width: 20px; height: 20px; background: none; box-shadow: none; margin-left: 2px; }
 .nowplaying .fav { flex: none; }
 .nowplaying .np-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .nowplaying .np-title { font-size: 12.5px; font-weight: 600; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nowplaying .np-sub { font-size: 11.5px; color: var(--quiet); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nowplaying .np-btns { display: flex; flex: none; }
 .nowplaying .np-btns .ib { width: 24px; height: 24px; }
+/* Bar row: time, bar, time left, then ♥ and Up next with Spotify connected. */
+.nowplaying .np-foot { display: flex; align-items: center; gap: 6px; height: 16px; padding: 0 2px; font-size: 10px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.nowplaying .np-at, .nowplaying .np-left { flex: none; min-width: 26px; opacity: 0; transition: opacity .18s var(--ease, ease); }
+.nowplaying .np-left { text-align: right; }
+.nowplaying:hover .np-at, .nowplaying:hover .np-left, .nowplaying.dragging .np-at, .nowplaying.dragging .np-left { opacity: 1; }
+.nowplaying .np-bar { flex: 1; display: flex; align-items: center; height: 16px; min-width: 0; }
+.nowplaying .np-bar.can-seek { cursor: pointer; }
+.nowplaying .np-track { position: relative; flex: 1; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; transition: height .15s var(--ease, ease); }
+.nowplaying .np-bar.can-seek:hover .np-track, .nowplaying.dragging .np-track { height: 5px; }
+.nowplaying .np-fill { position: absolute; inset: 0; border-radius: inherit; background: var(--ink); opacity: .7; transform-origin: left center; transform: scaleX(0); will-change: transform; }
+.nowplaying .np-spacer { flex: 1; }
+.nowplaying .np-extra { display: flex; flex: none; margin-right: -2px; }
+.nowplaying .np-extra .ib { width: 20px; height: 20px; color: var(--quiet); }
+.nowplaying .np-extra .ib:hover { color: var(--ink); }
+.nowplaying .np-heart.on { color: #1db954; }
+.nowplaying .np-heart.on svg path { fill: currentColor; }
+.nowplaying .np-heart:active svg { transform: scale(.8); }
+.nowplaying .np-heart svg { transition: transform .15s var(--ease, ease); }
+/* Song change: the new cover and title rise in, the colour wash follows. */
+@keyframes np-in { from { opacity: 0; transform: translateY(6px) scale(.94); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes np-glow-in { from { opacity: 0; } }
+.nowplaying.np-swap .np-art { animation: np-in .5s var(--ease, ease) both; }
+.nowplaying.np-swap .np-text { animation: np-in .5s .06s var(--ease, ease) both; }
+.nowplaying.np-swap .np-glow { animation: np-glow-in .7s var(--ease, ease) both; }
+/* Up next (Spotify): a little list above the card. */
+.nowplaying .np-queue { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 5; padding: 6px; border-radius: var(--radius); background: var(--raise); box-shadow: var(--pop, var(--shadow)), 0 0 0 1px var(--line); animation: np-in .22s var(--ease, ease) both; }
+.nowplaying .np-q-head { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--quiet); padding: 2px 4px 6px; }
+.nowplaying .np-q-note { font-size: 12px; color: var(--quiet); padding: 2px 4px 4px; }
+.nowplaying .np-q-row { display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 6px; }
+.nowplaying .np-q-row img, .nowplaying .np-q-ph { flex: none; width: 28px; height: 28px; border-radius: 5px; object-fit: cover; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--quiet); }
+.nowplaying .np-q-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.nowplaying .np-q-title { font-size: 12px; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nowplaying .np-q-sub { font-size: 11px; color: var(--quiet); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { .nowplaying .np-fill { transition: none !important; } }
 :root.top-layout .nowplaying { display: none; }
+/* Settings › Music › Spotify */
+.sp-body { padding: 4px 14px 14px; font-size: 12.5px; color: var(--quiet); }
+.sp-steps { margin: 0 0 10px; padding-left: 18px; line-height: 1.6; }
+.sp-steps code { font-size: 11.5px; padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.linkish { color: var(--space); text-decoration: underline; text-underline-offset: 2px; padding: 0; background: none; border: 0; font: inherit; cursor: pointer; }
+.sp-row { display: flex; gap: 8px; }
+.sp-row .text-in { flex: 1; min-width: 0; }
+.sp-note { display: block; min-height: 1em; margin-top: 6px; }
 
 /* ------------------------------------------------ welcome tour */
 .welcome { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: color-mix(in srgb, var(--frame-bg) 70%, rgba(0,0,0,.35)); backdrop-filter: blur(6px); }

@@ -18,6 +18,7 @@ mod defaultbrowser;
 mod downloads;
 mod extensions;
 mod music;
+mod spotify;
 mod permissions;
 mod preview;
 mod readlist;
@@ -230,6 +231,13 @@ fn main() {
             commands::detach_tab,
             commands::attach_tab,
             commands::app_media_action,
+            commands::app_media_seek,
+            commands::media_seek,
+            commands::spotify_status,
+            commands::spotify_connect,
+            commands::spotify_disconnect,
+            commands::spotify_like,
+            commands::spotify_queue,
             commands::new_window,
             commands::move_to_window,
             commands::tab_preview,

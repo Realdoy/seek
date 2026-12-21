@@ -70,6 +70,12 @@ pub struct Media {
     pub actions: Vec<String>,
     /// "playing", "paused" or "" (unknown)
     pub state: String,
+    /// The cover (an https address the page gave), or "".
+    pub art: String,
+    /// Length and where it was (seconds, 0 = unknown), and when (Unix ms).
+    pub duration: f64,
+    pub position: f64,
+    pub position_at: f64,
 }
 
 impl Tab {

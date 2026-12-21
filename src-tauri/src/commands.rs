@@ -260,6 +260,48 @@ pub async fn app_media_action(action: String) {
     let _ = tauri::async_runtime::spawn_blocking(move || crate::music::app_action(&action)).await;
 }
 
+/// Now playing's bar for a music app: jump to a point in the song.
+#[tauri::command]
+pub async fn app_media_seek(seconds: f64) {
+    let _ = tauri::async_runtime::spawn_blocking(move || crate::music::app_seek(seconds)).await;
+}
+
+/// Now playing's bar for a tab: jump to a point in what it plays.
+#[tauri::command]
+pub async fn media_seek(app: AppHandle, id: u64, seconds: f64) {
+    if let Some(wv) = app.get_webview(&crate::tab::label(id)) {
+        webview2::post_json(&wv, serde_json::json!({ "seekMedia": "seekto", "seekTime": seconds.max(0.0) }).to_string());
+    }
+}
+
+/// Settings › Music › Connect Spotify.
+#[tauri::command]
+pub async fn spotify_status() -> serde_json::Value {
+    crate::spotify::status()
+}
+
+#[tauri::command]
+pub async fn spotify_connect(app: AppHandle, client_id: String) -> Result<(), String> {
+    crate::spotify::connect(&app, client_id)
+}
+
+#[tauri::command]
+pub async fn spotify_disconnect(app: AppHandle) {
+    crate::spotify::disconnect(&app);
+}
+
+/// The card's ♥.
+#[tauri::command]
+pub async fn spotify_like(on: bool) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::spotify::like(on)).await.map_err(|e| e.to_string())?
+}
+
+/// The card's Up next.
+#[tauri::command]
+pub async fn spotify_queue() -> Result<Vec<serde_json::Value>, String> {
+    tauri::async_runtime::spawn_blocking(crate::spotify::queue).await.map_err(|e| e.to_string())?
+}
+
 /// Settings › Music / the music button: opens the music tab.
 #[tauri::command]
 pub async fn open_music(app: AppHandle) {

@@ -9,19 +9,60 @@
   const handlers = {};
   let state = "", timer = 0;
 
+  // Where the song is: from the page's own position state when it gives one,
+  // else from the main <audio>/<video>. Sent only with other news (play,
+  // pause, a jump, a new song), never every second: Seek's card moves its
+  // bar by itself.
+  let posState = null, posAt = 0;
+  function where() {
+    if (posState && posState.duration > 0) {
+      const ran = state === "playing" || (navigator.mediaSession && navigator.mediaSession.playbackState === "playing");
+      const p = (posState.position || 0) + (ran ? (Date.now() - posAt) / 1000 * (posState.playbackRate || 1) : 0);
+      return { duration: posState.duration, position: Math.min(p, posState.duration) };
+    }
+    const el = media().filter((x) => isFinite(x.duration) && x.duration > 0).sort((a, b) => b.duration - a.duration)[0];
+    return el ? { duration: el.duration, position: el.currentTime } : { duration: 0, position: 0 };
+  }
+  function artOf(m) {
+    const list = (m && m.artwork) || [];
+    let best = "", size = 0;
+    for (const a of list) {
+      const w = parseInt(String(a.sizes || "").split("x")[0], 10) || 1;
+      const src = a.src ? new URL(a.src, location.href).href : "";
+      // About 96-300 px is plenty for a 34 px cover; smaller files load faster.
+      const score = w >= 96 ? 10000 - w : w;
+      if (src.startsWith("https://") && score > size) { best = src; size = score; }
+    }
+    return best;
+  }
+  let lastSent = null;
   function report() {
     clearTimeout(timer);
     timer = setTimeout(() => {
       const ms = navigator.mediaSession;
       const m = ms && ms.metadata;
+      const w = where();
+      lastSent = { at: Date.now(), ...w };
       wv.postMessage(JSON.stringify({
         seek: "media",
         title: (m && m.title) || "",
         artist: (m && m.artist) || "",
+        art: artOf(m),
         actions: Object.keys(handlers).filter((k) => handlers[k]),
         state: (ms && ms.playbackState !== "none" && ms.playbackState) || state,
+        duration: w.duration,
+        position: w.position,
+        positionAt: Date.now(),
       }));
     }, 150);
+  }
+  // A page calling setPositionState every second only reports when that
+  // isn't where Seek already thinks the song is (a jump, a new length).
+  function positionNews() {
+    if (!lastSent) return report();
+    const w = where();
+    const guess = lastSent.position + (state === "playing" ? (Date.now() - lastSent.at) / 1000 : 0);
+    if (Math.abs(w.duration - lastSent.duration) > 1 || Math.abs(w.position - guess) > 2) report();
   }
 
   const ms = navigator.mediaSession;
@@ -32,6 +73,15 @@
       report();
       return set(action, fn);
     };
+    if (ms.setPositionState) {
+      const setPos = ms.setPositionState.bind(ms);
+      ms.setPositionState = function (st) {
+        posState = st && st.duration ? { ...st } : null;
+        posAt = Date.now();
+        positionNews();
+        return setPos(st);
+      };
+    }
     for (const prop of ["metadata", "playbackState"]) {
       const proto = Object.getPrototypeOf(ms);
       const d = Object.getOwnPropertyDescriptor(proto, prop);
@@ -47,13 +97,22 @@
   document.addEventListener("play", () => { state = "playing"; report(); }, true);
   document.addEventListener("playing", () => { state = "playing"; report(); }, true);
   document.addEventListener("pause", () => { state = "paused"; report(); }, true);
+  document.addEventListener("seeked", () => positionNews(), true);
+  document.addEventListener("durationchange", () => positionNews(), true);
 
   const media = () => [...document.querySelectorAll("video, audio")];
   wv.addEventListener("message", (e) => {
     const a = e.data && e.data.seekMedia;
     if (!a) return;
-    if (handlers[a]) { try { handlers[a]({ action: a }); return; } catch {} }
     const els = media();
+    if (a === "seekto") {
+      const t = +e.data.seekTime || 0;
+      if (handlers.seekto) { try { handlers.seekto({ action: a, seekTime: t }); return; } catch {} }
+      const el = els.filter((x) => isFinite(x.duration) && x.duration > 0).sort((p, q) => q.duration - p.duration)[0];
+      if (el) el.currentTime = Math.min(t, el.duration);
+      return;
+    }
+    if (handlers[a]) { try { handlers[a]({ action: a }); return; } catch {} }
     if (a === "play") (els.find((x) => x.paused && x.currentTime > 0) || els[0])?.play();
     else if (a === "pause") els.forEach((x) => x.pause());
     else if (a === "nexttrack") document.querySelector(".ytp-next-button")?.click();
