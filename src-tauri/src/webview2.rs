@@ -149,7 +149,7 @@ mod imp {
 
     thread_local! {
         /// Downloads in progress (main thread only: COM objects).
-        static OPS: std::cell::RefCell<HashMap<u64, ICoreWebView2DownloadOperation>> = Default::default();
+        static OPS: std::cell::RefCell<HashMap<u64, (ICoreWebView2DownloadOperation, Option<ICoreWebView2_9>)>> = Default::default();
         /// Permission requests waiting for Allow / Block.
         static PERMS: std::cell::RefCell<HashMap<u64, (ICoreWebView2PermissionRequestedEventArgs, ICoreWebView2Deferral)>> = Default::default();
         /// Each tab's frames (iframes), for card boxes from payment companies.
@@ -536,8 +536,18 @@ mod imp {
     /// Stops a download (call on the main thread).
     pub fn cancel_download(id: u64) {
         OPS.with(|m| {
-            if let Some(op) = m.borrow().get(&id) {
+            if let Some((op, _)) = m.borrow().get(&id) {
                 let _ = unsafe { op.Cancel() };
+            }
+        });
+    }
+
+    /// A download Windows wants a "Keep this file?" answer for: shows WebView2's
+    /// own download box, the only place that answer can be given (main thread).
+    pub fn confirm_download(id: u64) {
+        OPS.with(|m| {
+            if let Some((_, Some(wv))) = m.borrow().get(&id) {
+                let _ = unsafe { wv.OpenDefaultDownloadDialog() };
             }
         });
     }
@@ -1113,6 +1123,7 @@ mod imp {
                 // Downloads: Seek's own list instead of WebView2's bubble.
                 if let Ok(c4) = c.cast::<ICoreWebView2_4>() {
                     let app = app.clone();
+                    let c9 = c.cast::<ICoreWebView2_9>().ok();
                     let handler = DownloadStartingEventHandler::create(Box::new(move |_sender, args| {
                         let Some(args) = args else { return Ok(()) };
                         let op = args.DownloadOperation()?;
@@ -1129,22 +1140,16 @@ mod imp {
                                 }
                             }
                         }
-                        // Programs and scripts get Windows' own "Keep this file?" check,
-                        // which only WebView2's download box can show: hidden, such a
-                        // download waited for an answer forever. Everything else goes
-                        // straight into Seek's list.
-                        let ext = std::path::Path::new(&path).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-                        let risky = matches!(
-                            ext.as_str(),
-                            "exe" | "msi" | "msix" | "msixbundle" | "appx" | "appinstaller" | "bat" | "cmd" | "com" | "scr" | "ps1"
-                                | "vbs" | "vbe" | "js" | "jse" | "wsf" | "hta" | "jar" | "dll" | "reg" | "lnk" | "cpl" | "msc" | "pif"
-                        );
-                        args.SetHandled(!risky)?;
+                        // Always Seek's own list, never WebView2's box. A program Windows
+                        // wants a "Keep this file?" answer for stops near the end; Seek's
+                        // list then offers "Check", which opens WebView2's box just
+                        // for that (confirm_download).
+                        args.SetHandled(true)?;
                         let url = read(|p| op.Uri(p));
                         let mut total = 0i64;
                         let _ = op.TotalBytesToReceive(&mut total);
                         let did = crate::downloads::add(url, path, total.max(0) as u64);
-                        OPS.with(|m| m.borrow_mut().insert(did, op.clone()));
+                        OPS.with(|m| m.borrow_mut().insert(did, (op.clone(), c9.clone())));
                         let mut tok = 0i64;
                         let app_b = app.clone();
                         let mut last = std::time::Instant::now();
@@ -1466,6 +1471,7 @@ mod imp {
     pub fn run_in_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String) {}
     pub fn eval_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String, _: Option<usize>, _: std::time::Duration) -> Vec<(usize, String)> { vec![] }
     pub fn cancel_download(_: u64) {}
+    pub fn confirm_download(_: u64) {}
     pub fn close_with_page<R: Runtime>(_: &tauri::WebviewWindow<R>) {}
     pub fn popup_passwords<R: Runtime>(_: &tauri::WebviewWindow<R>, _: u64) {}
     pub fn answer_permission<R: Runtime>(_: &AppHandle<R>, _: u64, _: bool, _: &str, _: &str, _: u64) {}

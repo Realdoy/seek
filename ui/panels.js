@@ -531,7 +531,7 @@
       return invoke("open_settings_window", { panel: name || "settings", section: section || null, arg: arg || null });
     }
     document.title = name === "history" ? "History - Seek" : name === "bookmarks" ? "Bookmarks - Seek" : section === "downloads" ? "Downloads - Seek" : "Seek Settings";
-    if (name === "downloads") return Seek.openPanel("settings", "downloads");
+    if (name === "downloads") return Seek.downloadsPage(frame(null).body);
     if (name === "history") return history();
     if (name === "bookmarks") return section === "reading" ? readingList() : bookmarks();
     const { p, body } = frame(SECTIONS, pick);

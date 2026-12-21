@@ -434,9 +434,103 @@
   };
 
   // ------------------------------------------------------------ downloads
+  // Seek's own downloads: a small card from the column's button (the Seek
+  // arrow, pointing down), and the full list in its own window
+  // (Ctrl+Shift+J). WebView2's grey box only comes up when Windows needs a
+  // "Keep this file?" answer, and only when you press Check.
+  const DL_TURN = 135; // the Seek arrow, turned to point down
   let dlList = [];
   const size = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : b >= 1e3 ? Math.round(b / 1e3) + " KB" : b + " B");
-  let dlSeen = new Set(), dlDrawPage = null;
+  let dlSeen = new Set(), dlDrawPage = null, dlDrawPop = null;
+  const dlMoved = new Map(); // id -> { got, t, bps }: speed, and whether it's stuck
+  function track(d) {
+    const now = performance.now(), m = dlMoved.get(d.id);
+    if (!m) { dlMoved.set(d.id, { got: d.received, t: now, at: now, bps: 0 }); return; }
+    if (d.received !== m.got) {
+      const dt = now - m.at;
+      if (dt > 300) {
+        const bps = ((d.received - m.got) * 1000) / dt;
+        m.bps = m.bps ? m.bps * 0.6 + bps * 0.4 : bps;
+        m.got = d.received; m.at = now;
+      }
+      m.t = now;
+    }
+  }
+  // Got every byte but isn't finishing: Windows is waiting for "Keep".
+  const needsOk = (d) => d.state === "in_progress" && d.total > 0 && d.received >= d.total && performance.now() - ((dlMoved.get(d.id) || {}).t || 0) > 1500;
+  const speedOf = (d) => ((dlMoved.get(d.id) || {}).bps || 0);
+  function left(sec) {
+    if (!isFinite(sec) || sec <= 0) return "";
+    return sec < 60 ? `${Math.max(1, Math.round(sec))} s left` : sec < 3600 ? `${Math.round(sec / 60)} min left` : `${(sec / 3600).toFixed(1)} h left`;
+  }
+  const KINDS = [
+    ["#e5484d", "pdf"], ["#30a46c", "jpg jpeg png gif webp svg heic avif bmp ico"], ["#8e4ec6", "mp4 mov mkv webm avi m4v"],
+    ["#d6409f", "mp3 wav flac m4a ogg aac opus"], ["#f76b15", "zip rar 7z tar gz tgz xz bz2 iso"], ["#0091ff", "exe msi msix appx msixbundle appinstaller bat cmd"],
+    ["#5b6cff", "doc docx odt rtf txt md pages"], ["#12a594", "xls xlsx csv ods numbers"], ["#e38c00", "ppt pptx odp key"],
+  ];
+  const extOf = (n) => { const m = /\.([a-z0-9]{1,12})$/i.exec(n || ""); return m ? m[1].toLowerCase() : ""; };
+  // A small coloured tile with the file's type ("PDF", "MSI"); while it
+  // downloads, the Seek arrow instead.
+  function fileTile(d) {
+    const x = extOf(d.name);
+    const k = KINDS.find(([, list]) => list.split(" ").includes(x));
+    const going = d.state === "in_progress";
+    const t = el("span", "ftile" + (going ? " going" : ""), going ? seekArrow(15, DL_TURN) : esc((x || "file").slice(0, 4).toUpperCase()));
+    t.style.setProperty("--c", going ? "var(--space)" : k ? k[0] : "#8b8d98");
+    return t;
+  }
+  function dayName(t) {
+    const d = new Date(t * 1000), today = new Date();
+    const days = Math.round((new Date(today.toDateString()) - new Date(d.toDateString())) / 864e5);
+    if (days === 0) return "Today";
+    if (days === 1) return "Yesterday";
+    if (days < 7) return d.toLocaleDateString([], { weekday: "long" });
+    return d.toLocaleDateString([], { day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+  }
+  const act = (ic, title, run, cls = "ib") => {
+    const b = el("button", cls, ic);
+    b.title = title;
+    b.addEventListener("click", (e) => { e.stopPropagation(); Promise.resolve(run()).catch((err) => Seek.toast(String(err))); });
+    return b;
+  };
+  // One file. Same look in the card and the window; the window adds the time.
+  function dlRow(d, withTime) {
+    const going = d.state === "in_progress", bad = d.state === "cancelled" || d.state === "failed", ok = needsOk(d);
+    const r = el("div", `dlrow ${d.state}${ok ? " ask" : ""}`);
+    r.title = d.url;
+    r.append(fileTile(d));
+    const m = el("div", "m");
+    m.append(el("span", "n", esc(d.name)));
+    let sub;
+    if (ok) sub = "Needs your OK";
+    else if (going) {
+      const bps = speedOf(d);
+      const bits = [d.total ? `${size(d.received)} of ${size(d.total)}` : size(d.received)];
+      if (bps > 0) bits.push(size(bps) + "/s");
+      if (bps > 0 && d.total) bits.push(left((d.total - d.received) / bps));
+      sub = bits.filter(Boolean).join(" · ");
+      const pct = d.total ? Math.min(100, (100 * d.received) / d.total) : 0;
+      m.append(el("span", "bar" + (d.total ? "" : " any"), `<i style="width:${pct.toFixed(1)}%"></i>`));
+    } else sub = [d.state === "done" ? size(d.received || d.total) : d.state === "cancelled" ? "Cancelled" : "Didn't finish", hostOf(d.url)].filter(Boolean).join(" · ");
+    m.append(el("span", "s", esc(sub)));
+    r.append(m);
+    if (withTime && !going) r.append(el("span", "when", esc(new Date(d.started * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))));
+    const tools = el("span", "acts");
+    if (ok) tools.append(act("Check", "Windows checks programs before you keep them. This opens that check", () => invoke("download_confirm", { id: d.id }), "btn primary small"));
+    else if (going) tools.append(act(icon("close", 14), "Cancel", () => invoke("download_cancel", { id: d.id })));
+    else {
+      if (bad) tools.append(act(icon("reload", 14), "Try again", () => invoke("open_url", { input: d.url, background: true })));
+      else tools.append(act(icon("folder", 14), "Show in folder", () => invoke("download_show", { id: d.id })));
+      tools.append(act(icon("trash", 14), "Remove from the list (the file stays)", () => invoke("download_remove", { id: d.id })));
+    }
+    r.append(tools);
+    if (d.state === "done") r.addEventListener("click", () => invoke("download_open", { id: d.id }).catch((e) => Seek.toast(String(e))));
+    return r;
+  }
+  function emptyNote(text) {
+    return el("div", "dl-empty", `<span class="mark">${seekArrow(22, DL_TURN)}</span><b>${esc(text)}</b><span>Files you download in Seek land here.</span>`);
+  }
+
   function drawDlButton() {
     const b = $("#dl");
     if (!b) return;
@@ -444,64 +538,145 @@
     const recent = dlList.some((d) => d.started > Seek.startedAt);
     b.hidden = !active.length && !recent;
     const pct = active.length ? Math.round(100 * active.reduce((a, d) => a + d.received, 0) / Math.max(1, active.reduce((a, d) => a + (d.total || 0), 0))) : 100;
-    b.innerHTML = icon("download", 15) + (active.length ? `<svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="${pct} 100"/></svg>` : "");
+    b.innerHTML = seekArrow(15, DL_TURN) + (active.length ? `<svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="${pct} 100"/></svg>` : "");
     b.classList.toggle("busy", !!active.length);
+    b.classList.toggle("ask", active.some(needsOk));
     b.title = active.length ? `Downloading ${active.length} file${active.length > 1 ? "s" : ""}… (Ctrl+Shift+J)` : "Downloads (Ctrl+Shift+J)";
   }
   Seek.startedAt = Math.floor(Date.now() / 1000);
+  const asked = new Set();
+  function redrawDl() {
+    drawDlButton();
+    if (dlDrawPage && $(".panel")) dlDrawPage();
+    if (dlDrawPop && !$("#dlpop").hidden) dlDrawPop();
+    // A file waiting for Windows' "Keep?": bring the card up once.
+    const waiting = dlList.find((d) => needsOk(d) && !asked.has(d.id));
+    if (waiting && !Seek.windowed) { asked.add(waiting.id); openDlPop(); }
+  }
   function onDownloads(list) {
     for (const d of list) {
+      if (d.state === "in_progress") track(d);
       const key = d.id + d.state;
       if (dlSeen.has(key)) continue;
       const fresh = d.started >= Seek.startedAt;
-      if (fresh && d.state === "in_progress" && !Seek.windowed) Seek.toast(`Downloading ${d.name}`);
-      if (fresh && d.state === "done" && dlSeen.size && !Seek.windowed) Seek.toast(`Downloaded ${d.name}`);
+      if (fresh && d.state === "in_progress" && !Seek.windowed && $("#dlpop").hidden) Seek.toast(`Downloading ${d.name}`);
+      if (fresh && d.state === "done" && dlSeen.size && !Seek.windowed && $("#dlpop").hidden) Seek.toast(`Downloaded ${d.name}`);
       dlSeen.add(key);
     }
     dlList = list;
-    drawDlButton();
-    if (dlDrawPage && $(".panel")) dlDrawPage();
+    redrawDl();
   }
+  // While something downloads, redraw now and then: speed and "check file" need time to pass.
+  setInterval(() => { if (dlList.some((d) => d.state === "in_progress") && !document.hidden) redrawDl(); }, 1000);
   listen("downloads", (e) => onDownloads(e.payload));
   invoke("downloads_list").then((l) => { l.forEach((d) => dlSeen.add(d.id + d.state)); onDownloads(l); });
-  $("#dl") && $("#dl").addEventListener("click", () => Seek.openPanel("downloads"));
 
+  // ---- the card from the column's button
+  let popCovered = false;
+  function closeDlPop() {
+    const p = $("#dlpop");
+    if (!p || p.hidden) return;
+    p.hidden = true;
+    $("#dl") && $("#dl").classList.remove("on");
+    if (popCovered && !Seek.overlayOpen) invoke("cover", { on: false });
+    popCovered = false;
+  }
+  function openDlPop() {
+    const p = $("#dlpop"), b = $("#dl");
+    if (!p || Seek.windowed) return;
+    Seek.closeMenu && Seek.closeMenu();
+    const head = el("div", "dlpop-head", `<span class="mark">${seekArrow(14, DL_TURN)}</span><b>Downloads</b>`);
+    head.append(
+      act(icon("folder", 15), "Open the Downloads folder", () => invoke("downloads_folder")),
+      act(icon("close", 15), "Close (Esc)", closeDlPop),
+    );
+    const list = el("div", "dlpop-list");
+    const all = el("button", "dlpop-all", `<span>See all downloads</span><kbd>Ctrl Shift J</kbd>`);
+    all.addEventListener("click", () => { closeDlPop(); Seek.openPanel("downloads"); });
+    p.replaceChildren(head, list, all);
+    dlDrawPop = () => {
+      const show = [...dlList.filter((d) => d.state === "in_progress"), ...dlList.filter((d) => d.state !== "in_progress")].slice(0, 6);
+      list.replaceChildren(...show.map((d) => dlRow(d, false)));
+      if (!show.length) list.append(emptyNote("Nothing downloaded yet"));
+      all.hidden = dlList.length <= show.length && !dlList.length;
+    };
+    dlDrawPop();
+    p.hidden = false;
+    b && b.classList.add("on");
+    // In the side column the card fits the column; elsewhere it sits by the button.
+    const col = $("#column").getBoundingClientRect();
+    const br = b && !b.hidden ? b.getBoundingClientRect() : { left: col.left + 8, top: innerHeight - 8, bottom: innerHeight - 8, width: 0 };
+    const inColumn = col.height > col.width && col.width - 16 >= 236;
+    const w = inColumn ? Math.min(360, col.width - 16) : 340;
+    p.style.width = w + "px";
+    const h = p.getBoundingClientRect().height;
+    let x = inColumn ? col.left + 8 : br.left + br.width / 2 - w / 2;
+    let y = br.top - h - 8;
+    if (y < 8) y = br.bottom + 8;
+    x = Math.max(8, Math.min(x, innerWidth - w - 8));
+    y = Math.max(8, Math.min(y, innerHeight - h - 8));
+    p.style.left = x + "px";
+    p.style.top = y + "px";
+    const [ax, ay, aw, ah] = Seek.area;
+    const over = !(x + w <= ax || x >= ax + aw || y + h <= ay || y >= ay + ah);
+    if (over && !Seek.overlayOpen && Seek.activeTab && Seek.activeTab()) { popCovered = true; invoke("cover", { on: true }); }
+  }
+  Seek.openDownloads = openDlPop;
+  $("#dl") && $("#dl").addEventListener("click", () => ($("#dlpop").hidden ? openDlPop() : closeDlPop()));
+  document.addEventListener("mousedown", (e) => { if (!e.target.closest("#dlpop, #dl")) closeDlPop(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#dlpop").hidden) { e.stopPropagation(); closeDlPop(); } }, true);
+  addEventListener("blur", closeDlPop);
+
+  // ---- Settings › Downloads: only the setting, and a way to the list.
   Seek.pages.downloads = function (body) {
     const { head, group, opt, toggle } = U();
-    const list = el("div", "list-rows");
-    const clear = el("button", "btn", "Clear list");
-    clear.addEventListener("click", () => invoke("downloads_clear"));
-    const top = el("div", "opt");
-    top.append(el("small", "", "Clearing the list keeps the files."), el("div"));
-    top.lastChild.append(clear);
+    const open = el("button", "btn primary", "Open downloads");
+    open.addEventListener("click", () => Seek.openPanel("downloads"));
     body.append(
-      head("Downloads", "Files you downloaded in Seek. Ctrl+Shift+J opens this page."),
-      group("", opt("Ask where to save each file", "Off: files go to your Downloads folder.", toggle("askWhereToSave"))),
-      group("", top, list),
+      head("Downloads", "Ctrl+Shift+J, or the arrow at the bottom of the column, shows what you downloaded."),
+      group("", opt("Your downloads", "", open), opt("Ask where to save each file", "Off: files go to your Downloads folder.", toggle("askWhereToSave"))),
     );
-    function row(d) {
-      const pct = d.total ? Math.min(100, Math.round((100 * d.received) / d.total)) : 0;
-      const status = d.state === "in_progress" ? (d.total ? `${size(d.received)} of ${size(d.total)}` : size(d.received))
-        : d.state === "done" ? size(d.received || d.total) : d.state === "cancelled" ? "Cancelled" : "Failed";
-      const r = el("div", "lrow dl " + d.state, `<span class="fav">${icon(d.state === "done" ? "download" : d.state === "in_progress" ? "download" : "close", 16)}</span>
-        <span class="t"><span class="n">${esc(d.name)}</span>${d.state === "in_progress" ? `<span class="bar"><i style="width:${pct}%"></i></span>` : ""}</span>
-        <span class="u">${esc(status)}</span>`);
-      r.title = d.url;
-      const add = (ic, title, run) => { const b = el("button", "ib", icon(ic, 14)); b.title = title; b.style.visibility = "visible"; b.addEventListener("click", (e) => { e.stopPropagation(); run(); }); r.append(b); };
-      if (d.state === "in_progress") add("close", "Cancel", () => invoke("download_cancel", { id: d.id }));
-      else {
-        if (d.state === "done") add("arrowright", "Open", () => invoke("download_open", { id: d.id }).catch((e) => Seek.toast(String(e))));
-        add("folder", "Show in folder", () => invoke("download_show", { id: d.id }));
-        add("trash", "Remove from list", () => invoke("download_remove", { id: d.id }));
-      }
-      if (d.state === "done") r.addEventListener("dblclick", () => invoke("download_open", { id: d.id }));
-      return r;
-    }
+  };
+
+  // ---- the Downloads window: by day, with search
+  Seek.downloadsPage = function (body) {
+    body.classList.add("dlpage");
+    const search = el("input", "text-in");
+    search.placeholder = "Search downloads";
+    const folder = act(`${icon("folder", 14)}<span>Open folder</span>`, "Open the Downloads folder", () => invoke("downloads_folder"), "btn");
+    const clear = act("Clear list", "Forgets the list. The files stay where they are.", () => invoke("downloads_clear"), "btn ghost");
+    const top = el("div", "dl-head", `<span class="mark">${seekArrow(18, DL_TURN)}</span><h3>Downloads</h3>`);
+    top.append(search, folder, clear);
+    const list = el("div", "dl-list");
+    const ask = el("button", "switch" + (Seek.settings.askWhereToSave ? " on" : ""));
+    ask.addEventListener("click", () => {
+      const on = !ask.classList.contains("on");
+      ask.classList.toggle("on", on);
+      Seek.settings.askWhereToSave = on;
+      invoke("set_settings", { patch: { askWhereToSave: on } }).catch(() => {});
+    });
+    const foot = el("div", "dl-foot");
+    foot.append(el("span", "", "Ask where to save each file"), ask);
+    body.append(top, list, foot);
     dlDrawPage = () => {
-      list.replaceChildren(...dlList.map(row));
-      if (!dlList.length) list.append(el("p", "lead", "Nothing downloaded yet."));
+      const q = search.value.trim().toLowerCase();
+      const hit = (d) => !q || d.name.toLowerCase().includes(q) || (d.url || "").toLowerCase().includes(q);
+      const going = dlList.filter((d) => d.state === "in_progress" && hit(d));
+      const past = dlList.filter((d) => d.state !== "in_progress" && hit(d));
+      list.replaceChildren();
+      if (going.length) { list.append(el("div", "day", "Downloading")); going.forEach((d) => list.append(dlRow(d, true))); }
+      let day = "";
+      for (const d of past) {
+        const n = dayName(d.started);
+        if (n !== day) { list.append(el("div", "day", esc(n))); day = n; }
+        list.append(dlRow(d, true));
+      }
+      clear.hidden = !past.length;
+      if (!going.length && !past.length) list.append(q ? el("p", "lead", "Nothing matches.") : emptyNote("Nothing downloaded yet"));
     };
+    search.addEventListener("input", () => dlDrawPage());
     dlDrawPage();
+    setTimeout(() => search.focus(), 0);
   };
 
   // ------------------------------------------------------------ site permissions

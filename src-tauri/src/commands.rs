@@ -284,6 +284,28 @@ fn run_hidden(cmd: &str, args: &[&str]) {
     let _ = std::process::Command::new(cmd).args(args).creation_flags(0x0800_0000).spawn();
 }
 
+/// "Check file": WebView2's box, for Windows' "Keep this file?" question.
+#[tauri::command]
+pub async fn download_confirm(app: AppHandle, id: u64) {
+    let _ = app.run_on_main_thread(move || webview2::confirm_download(id));
+}
+
+/// The folder downloads go to: where the newest one went, else Downloads.
+#[tauri::command]
+pub async fn downloads_folder() -> Res<()> {
+    let newest = crate::downloads::list().into_iter().find(|d| d.state == "done" && !d.file.is_empty());
+    let dir = newest
+        .and_then(|d| std::path::Path::new(&d.file).parent().map(|p| p.to_path_buf()))
+        .filter(|p| p.exists())
+        .or_else(|| std::env::var_os("USERPROFILE").map(|h| std::path::Path::new(&h).join("Downloads")))
+        .ok_or("Couldn't find the Downloads folder.")?;
+    #[cfg(windows)]
+    run_hidden("explorer", &[&dir.to_string_lossy()]);
+    #[cfg(not(windows))]
+    let _ = dir;
+    Ok(())
+}
+
 /// Opens a downloaded file with its usual app.
 #[tauri::command]
 pub async fn download_open(id: u64) -> Res<()> {

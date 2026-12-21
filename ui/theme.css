@@ -400,17 +400,89 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 :root.settings-window .panel { inset: 0; width: auto; height: auto; border: 0; border-radius: 0; box-shadow: none; }
 :root.settings-window .panel nav { background: color-mix(in srgb, var(--space) 5%, var(--raise)); }
 
-/* ------------------------------------------------ downloads */
+/* ------------------------------------------------ downloads
+   The Seek arrow, turned to point down, is the mark everywhere downloads
+   show: the column button, the card, the window, a file on its way. */
 #dl { position: relative; }
 #dl .ring { position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); transform: rotate(-90deg); pointer-events: none; }
 #dl .ring circle { fill: none; stroke: var(--space); stroke-width: 2.5; stroke-linecap: round; }
-#dl.busy { color: var(--space); }
-.lrow.dl { height: auto; min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
-.lrow.dl .t { display: flex; flex-direction: column; gap: 5px; }
-.lrow.dl .t .n { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.lrow.dl .bar { display: block; height: 4px; border-radius: 2px; background: var(--hover); overflow: hidden; }
-.lrow.dl .bar i { display: block; height: 100%; background: var(--space); border-radius: 2px; transition: width .3s; }
-.lrow.dl.cancelled .n, .lrow.dl.failed .n { color: var(--quiet); text-decoration: line-through; }
+#dl.busy, #dl.on { color: var(--space); }
+#dl.on { background: var(--tint, var(--hover)); }
+#dl.ask::after { content: ""; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #f5a524; box-shadow: 0 0 0 2px var(--raise); }
+
+.ftile {
+  flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px;
+  background: color-mix(in srgb, var(--c) 13%, transparent); color: var(--c);
+  font: 700 9.5px/1 var(--font); letter-spacing: .04em;
+}
+.ftile.going { background: color-mix(in srgb, var(--space) 14%, transparent); }
+:root.dark .ftile { background: color-mix(in srgb, var(--c) 22%, transparent); color: color-mix(in srgb, var(--c) 70%, #fff); }
+.dlrow { position: relative; display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: var(--r-m, 10px); cursor: default; }
+.dlrow.done { cursor: pointer; }
+.dlrow:hover { background: var(--hover); }
+.dlrow .m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.dlrow .n { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; letter-spacing: -.005em; }
+.dlrow .s { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.dlrow .when { flex: none; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.dlrow .acts { flex: none; display: flex; gap: 2px; }
+.dlrow:not(.in_progress) .acts { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); opacity: 0; transition: opacity .12s var(--ease, ease); }
+.dlrow:hover .acts { opacity: 1; }
+.dlrow:hover .when { visibility: hidden; }
+.dlrow:not(.in_progress):hover .m { padding-right: 64px; }
+.dlrow.cancelled .ftile, .dlrow.failed .ftile { filter: grayscale(1); opacity: .55; }
+.dlrow.cancelled .n, .dlrow.failed .n { color: var(--quiet); font-weight: 500; }
+.dlrow.failed .s { color: #e5484d; }
+.dlrow .bar { display: block; height: 4px; margin: 2px 0 1px; border-radius: 2px; background: var(--hover); overflow: hidden; }
+.dlrow .bar i { display: block; height: 100%; border-radius: 2px; background: var(--space); transition: width .4s var(--ease, ease); }
+.dlrow .bar.any i { width: 30% !important; animation: dl-any 1.4s var(--ease, ease) infinite; }
+@keyframes dl-any { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+.dlrow.ask { background: color-mix(in srgb, #f5a524 10%, transparent); }
+.dlrow.ask .s { color: #b4740a; }
+:root.dark .dlrow.ask .s { color: #f5c26b; }
+.dlrow.ask .ftile { background: color-mix(in srgb, #f5a524 18%, transparent); color: #d98a00; }
+.btn.small { height: 26px; padding: 0 10px; font-size: 12px; border-radius: var(--r-s, 7px); }
+.btn.ghost { background: transparent; color: var(--quiet); }
+.btn.ghost:hover { background: var(--hover); color: var(--ink); }
+.btn:has(.icon) { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dl-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 26px 10px 22px; text-align: center; color: var(--quiet); font-size: 12.5px; }
+.dl-empty b { color: var(--ink); font-size: 13.5px; }
+.dl-empty .mark, .dlpop-head .mark, .dl-head .mark {
+  display: grid; place-items: center; border-radius: 12px; color: var(--space);
+  background: color-mix(in srgb, var(--space) 13%, transparent);
+}
+.dl-empty .mark { width: 48px; height: 48px; margin-bottom: 8px; border-radius: 15px; }
+
+/* the card from the column */
+.dlpop {
+  position: fixed; z-index: 31; display: flex; flex-direction: column; max-height: min(520px, calc(100vh - 16px));
+  background: var(--raise); color: var(--ink); border-radius: var(--r-l, 14px); box-shadow: var(--pop), 0 0 0 1px var(--line);
+  animation: dlpop-in .16s var(--ease, ease); transform-origin: bottom left; overflow: hidden;
+}
+.dlpop[hidden] { display: none; }
+@keyframes dlpop-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+.dlpop-head { display: flex; align-items: center; gap: 9px; padding: 11px 8px 7px 12px; }
+.dlpop-head .mark { width: 26px; height: 26px; border-radius: 8px; }
+.dlpop-head b { flex: 1; font-size: 14px; letter-spacing: -.01em; }
+.dlpop-head .ib { width: 28px; height: 28px; color: var(--quiet); }
+.dlpop-head .ib:hover { color: var(--ink); }
+.dlpop-list { overflow-y: auto; padding: 0 5px 4px; }
+.dlpop .dlrow { padding: 7px 7px; gap: 10px; }
+.dlpop .ftile { width: 30px; height: 30px; border-radius: 8px; }
+.dlpop-all { display: flex; align-items: center; justify-content: space-between; margin: 0 5px 5px; height: 34px; padding: 0 10px; border-radius: var(--r-m, 10px); color: var(--quiet); border-top: 0; }
+.dlpop-all:hover { background: var(--hover); color: var(--ink); }
+.dlpop-all kbd { font: 11px var(--font); color: var(--faint); }
+.dlpop-list + .dlpop-all { box-shadow: 0 -1px 0 var(--line); border-radius: 0 0 var(--r-m, 10px) var(--r-m, 10px); }
+
+/* the Downloads window */
+.panel .body.dlpage { max-width: 820px; margin: 0 auto; width: 100%; padding-top: 26px; }
+.dl-head { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding-right: 36px; }
+.dl-head .mark { width: 36px; height: 36px; flex: none; }
+.dl-head h3 { flex: 1; margin: 0 !important; font-size: 22px !important; }
+.dl-head .text-in { min-width: 0; width: 220px; height: 32px; }
+.dl-head .btn { height: 32px; }
+.dlpage .day { margin: 18px 10px 4px; }
+.dlpage .dlrow { padding: 9px 12px; }
+.dl-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 22px; padding: 12px 12px 0; border-top: 1px solid var(--line); color: var(--quiet); font-size: 12.5px; }
 
 /* ------------------------------------------------ permission card, camera icon */
 .prompt .check.small { display: flex; gap: 6px; align-items: center; margin: 6px 0 0 23px; font-size: 12px; color: var(--quiet); }

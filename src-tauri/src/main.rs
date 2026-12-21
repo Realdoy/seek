@@ -211,6 +211,8 @@ fn main() {
             commands::update_install,
             commands::downloads_list,
             commands::download_cancel,
+            commands::download_confirm,
+            commands::downloads_folder,
             commands::download_open,
             commands::download_show,
             commands::downloads_clear,
