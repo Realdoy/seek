@@ -136,6 +136,13 @@ Owner: "make the different spaces close with middle click". app.js + dock.js onl
 - Last space: not closed, toast "This is your only space, so it stays".
 - Not yet tried in real Seek (JS syntax checked only).
 
+## Welcome tour: real logos (main, not released; 2026-12-21)
+Owner: "add icons to the onboarding" (the letter circles). Browsers and AI apps now show their logo in white on
+the brand colour: SVGs in ui/brands from Simple Icons (CC0; loaded only when the tour shows). Not in Simple Icons:
+OpenAI (Codex, ChatGPT) uses chatgpt.com's favicon, Edge keeps an "E"; offline or unknown -> letter.
+AI step text now says you can connect as many AIs as you like; "Which AI should Seek ask?" says the others stay
+connected. Checked in Chromium with a stub (pictures: project files ai-onboarding-2026-12-21/logos-*.png).
+
 ## Welcome tour: connect AI apps (main, not released; 2026-12-21)
 Owner: "remake the onboarding so you can directly download/install the claude plugin, same for other AIs".
 welcome.js + theme.css only, no Rust change:

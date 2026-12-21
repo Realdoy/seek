@@ -39,15 +39,26 @@
     return r;
   }
 
-  // A small round badge for each browser: its colour and a letter, no logos.
-  const badge = {
-    Chrome: ["#1a73e8", "C"], Edge: ["#0c8fd6", "E"], Brave: ["#fb542b", "B"], Vivaldi: ["#ef3939", "V"],
-    Opera: ["#ff1b2d", "O"], "Opera GX": ["#fa1e4e", "GX"], "Opera Air": ["#7c5cff", "Air"], Firefox: ["#ff7139", "F"],
+  // A small round badge for each browser and AI app: its logo (ui/brands, from
+  // Simple Icons) in white on its colour. OpenAI isn't there, so it gets
+  // chatgpt.com's own icon; Edge (not there either), anything unknown, or offline, gets a letter.
+  const logo = (c, svg, letter) => ({ c, svg, letter });
+  const site = (c, url, letter) => ({ c, url, letter });
+  const brands = {
+    Chrome: logo("#4285f4", "googlechrome", "C"), Edge: { c: "#0c8fd6", letter: "E" },
+    Brave: logo("#fb542b", "brave", "B"), Vivaldi: logo("#ef3939", "vivaldi", "V"), Opera: logo("#ff1b2d", "opera", "O"),
+    "Opera GX": logo("#ee2950", "operagx", "GX"), "Opera Air": logo("#7c5cff", "opera", "Air"), Firefox: logo("#ff7139", "firefoxbrowser", "F"),
+    claude: logo("#d97757", "claude", "C"), openai: site("#10a37f", "https://chatgpt.com/favicon.ico", "G"),
+    gemini: logo("#8e75b2", "googlegemini", "G"), cursor: logo("#1f1f1f", "cursor", "Cu"), copilot: logo("#1f1f1f", "githubcopilot", "VS"),
+    windsurf: logo("#0b100f", "windsurf", "W"), lmstudio: logo("#1f1f1f", "lmstudio", "LM"), perplexity: logo("#1fb8cd", "perplexity", "P"),
   };
-  const badgeFor = (name) => {
-    const [c, t] = badge[name] || ["#6e6e73", (name || "?")[0]];
-    return `<i class="wl-badge" style="--c:${c}">${esc(t)}</i>`;
+  const badgeOf = (b, name) => {
+    if (!b || (!b.svg && !b.url)) return `<i class="wl-badge" style="--c:${b ? b.c : "#6e6e73"}">${esc(b ? b.letter : (name || "?")[0])}</i>`;
+    const img = b.svg ? `<img src="brands/${b.svg}.svg" alt="" data-letter="${esc(b.letter)}">`
+      : `<img class="site" src="${esc(b.url)}" alt="" data-letter="${esc(b.letter)}">`;
+    return `<i class="wl-badge${b.url ? " site" : ""}" style="--c:${b.c}">${img}</i>`;
   };
+  const badgeFor = (name) => badgeOf(brands[name], name);
   // "Chrome", "Chrome and Opera", "Chrome, Opera and Edge".
   const joinNames = (a) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
 
@@ -110,26 +121,24 @@
   // Connect AI apps: each agent Seek knows (agents.rs decides the list, so new
   // ones show up here by themselves) is a card. Installed ones are picked; one
   // button adds Seek's plugin to all of them. Not installed: a "Get it" link.
+  // Logo and download page for each AI (ids from agents.rs and ask.rs).
   const aiInfo = {
-    "claude-app": ["#d97757", "C", "https://claude.ai/download"],
-    "claude-code": ["#d97757", ">_", "https://claude.com/product/claude-code"],
-    codex: ["#10a37f", "Cx", "https://developers.openai.com/codex"],
-    cursor: ["#1f1f1f", "Cu", "https://cursor.com/download"],
-    gemini: ["#4285f4", "G", "https://github.com/google-gemini/gemini-cli"],
-    vscode: ["#0078d4", "VS", "https://code.visualstudio.com/download"],
-    windsurf: ["#0b8a74", "W", "https://windsurf.com/download"],
-    lmstudio: ["#4b3fd6", "LM", "https://lmstudio.ai/download"],
-    "claude-web": ["#d97757", "C"],
-    chatgpt: ["#10a37f", "G"],
-    "gemini-web": ["#4285f4", "G"],
-    perplexity: ["#20808d", "P"],
+    "claude-app": ["claude", "https://claude.ai/download"],
+    "claude-code": ["claude", "https://claude.com/product/claude-code"],
+    codex: ["openai", "https://developers.openai.com/codex"],
+    cursor: ["cursor", "https://cursor.com/download"],
+    gemini: ["gemini", "https://github.com/google-gemini/gemini-cli"],
+    vscode: ["copilot", "https://code.visualstudio.com/download"],
+    windsurf: ["windsurf", "https://windsurf.com/download"],
+    lmstudio: ["lmstudio", "https://lmstudio.ai/download"],
+    "claude-web": ["claude"],
+    chatgpt: ["openai"],
+    "gemini-web": ["gemini"],
+    perplexity: ["perplexity"],
   };
-  const aiBadge = (a) => {
-    const [c, t] = aiInfo[a.id] || ["#6e6e73", (a.name || "?")[0]];
-    return `<i class="wl-badge" style="--c:${c}">${esc(t)}</i>`;
-  };
+  const aiBadge = (a) => badgeOf(brands[(aiInfo[a.id] || [])[0]], a.name);
   async function aiStep() {
-    const f = el("div", "wl-step", `<h2>Bring your AI along</h2><p>Seek's plugin lets Claude and other AI apps open pages, read and click for you, in a space of their own. You see what they do and can stop them any time. Optional.</p>`);
+    const f = el("div", "wl-step", `<h2>Bring your AI along</h2><p>Seek's plugin lets Claude and other AI apps open pages, read and click for you. Connect as many as you like: each one works in a space of its own, and you can watch or stop any of them. Optional.</p>`);
     let list = await invoke("agents_status").catch(() => []);
     const grid = el("div", "wl-browsers wl-ais");
     const go = el("button", "btn primary");
@@ -153,7 +162,7 @@
         b.addEventListener("click", () => {
           if (a.connected) return;
           if (!ready) {
-            const url = (aiInfo[a.id] || [])[2];
+            const url = (aiInfo[a.id] || [])[1];
             if (url) { invoke("open_url", { input: url, background: true }); msg.textContent = `${a.name}'s download page opened in a new tab. Install it, then come back to this step (Ctrl+K › Welcome tour) or Settings › AI agents.`; }
             return;
           }
@@ -198,7 +207,7 @@
 
   // Your AI: which AI Ctrl+K › Ask hands tasks to, and its model.
   async function yourAiStep() {
-    const f = el("div", "wl-step", `<h2>Which AI should Seek ask?</h2><p>Type a task in the command bar (Ctrl+K) and pick <b>Ask</b>. An AI app on this PC does it in Seek for you; a chat site answers on its page. You can change this any time in Settings › AI agents.</p>`);
+    const f = el("div", "wl-step", `<h2>Which AI should Seek ask?</h2><p>Type a task in the command bar (Ctrl+K) and pick <b>Ask</b>. An AI app on this PC does it in Seek for you; a chat site answers on its page. Your other AI apps stay connected and can still use Seek. Change it any time in Settings › AI agents.</p>`);
     let data = { list: [], current: "" };
     try { data = await invoke("ai_choices"); } catch (e) {}
     const shown = data.list.filter((a) => a.installed);
