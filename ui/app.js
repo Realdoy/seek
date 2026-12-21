@@ -95,6 +95,8 @@ function applyLook() {
   root.classList.toggle("mono", s.font === "mono");
   root.classList.toggle("top-layout", s.layout === "top");
   root.classList.toggle("island-layout", s.layout === "island");
+  for (const l of ["sidetop", "pagebar", "arc"]) root.classList.toggle(l + "-layout", s.layout === l);
+  placeBar();
   root.classList.toggle("folded", !!s.folded && s.layout !== "top");
   root.classList.toggle("right", !!s.columnRight);
   root.classList.toggle("no-inset", !s.pageInset);
@@ -117,7 +119,16 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyLook)
 function placeStage([x, y, w, h]) {
   Seek.area = [x, y, w, h];
   Object.assign($("#stage").style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px", right: "auto", bottom: "auto" });
+  placeBar();
   drawSplitHandle();
+}
+// "Bar above the page" and Arc style: the bar sits exactly over the page.
+var ARC_BAR = 36; // keep in step with browser.rs ARC_BAR
+function placeBar() {
+  const tb = $("#topbar"), a = Seek.area;
+  const pagebar = root.classList.contains("pagebar-layout"), arc = root.classList.contains("arc-layout");
+  if (!a || !(pagebar || arc)) { Object.assign(tb.style, { left: "", width: "", right: "", top: "", height: "" }); return; }
+  Object.assign(tb.style, { left: a[0] + "px", width: a[2] + "px", right: "auto", top: (arc ? a[1] - ARC_BAR : 0) + "px", height: (arc ? ARC_BAR : 46) + "px" });
 }
 
 // ------------------------------------------------------------ drawing
@@ -330,10 +341,10 @@ function tabClick(e) {
     if (g) invoke("group_edit", { id: g.id, collapsed: !g.collapsed });
     return;
   }
-  const row = e.target.closest("[data-id]");
-  if (!row) return;
-  const id = Number(row.dataset.id);
-  const act = e.target.closest("[data-act]")?.dataset.act;
+  // Close and mute act on press + release (tabRelease), not on click: a
+  // redraw between the two swallowed the click, so closing took two clicks.
+}
+function tabAct(id, act) {
   if (act === "close") invoke("close_tab", { id });
   else if (act === "mute") invoke("toggle_mute", { id });
 }
@@ -341,16 +352,23 @@ function tabClick(e) {
 // on that same tab without moving switches to it. Moving starts a drag instead.
 let press = null;
 function tabPress(e) {
-  if (e.button !== 0 || e.target.closest("[data-act]")) { press = null; return; }
+  if (e.button !== 0) { press = null; return; }
   const row = e.target.closest("[data-id]");
-  press = row ? { id: Number(row.dataset.id), x: e.clientX, y: e.clientY } : null;
+  const act = e.target.closest("[data-act]")?.dataset.act || "";
+  press = row ? { id: Number(row.dataset.id), x: e.clientX, y: e.clientY, act } : null;
 }
 function tabRelease(e) {
   const p = press;
   press = null;
-  if (!p || e.button !== 0 || Seek.settings.doubleClickTabs) return;
+  if (!p || e.button !== 0) return;
   const row = e.target.closest("[data-id]");
   if (!row || Number(row.dataset.id) !== p.id) return;
+  if (p.act) {
+    // Same button under the mouse when let go (found again by id after a redraw).
+    if ((e.target.closest("[data-act]")?.dataset.act || "") === p.act) tabAct(p.id, p.act);
+    return;
+  }
+  if (Seek.settings.doubleClickTabs) return;
   if (Math.abs(e.clientX - p.x) > 4 || Math.abs(e.clientY - p.y) > 4) return;
   if (p.id !== Seek.state.active) invoke("select_tab", { id: p.id });
 }
@@ -448,7 +466,16 @@ $("#address").addEventListener("click", (e) => {
   Seek.openPalette(activeTab() ? "edit" : "new");
 });
 $("#address").addEventListener("contextmenu", (e) => { e.preventDefault(); pageMenu(e.clientX, e.clientY); });
-$("#t-address").addEventListener("click", (e) => { if (!fieldButton(e)) Seek.openPalette(activeTab() ? "edit" : "new"); });
+$("#t-address").addEventListener("click", (e) => {
+  if (fieldButton(e)) return;
+  if (e.target.closest(".star")) {
+    const t = activeTab();
+    if (t) invoke("toggle_bookmark", { url: t.url, title: t.title }).then((on) => toast(on ? "Bookmarked" : "Bookmark removed"));
+    return;
+  }
+  Seek.openPalette(activeTab() ? "edit" : "new");
+});
+$("#t-address").addEventListener("contextmenu", (e) => { e.preventDefault(); pageMenu(e.clientX, e.clientY); });
 for (const b of ["#claude", "#t-claude"]) $(b).addEventListener("click", () => invoke("open_claude"));
 $("#music").addEventListener("click", () => invoke("open_music"));
 for (const [a, b, to] of [["#back", "#t-back", "back"], ["#forward", "#t-forward", "forward"], ["#reload", "#t-reload", "reload"]]) {

@@ -8,8 +8,9 @@ the right, and very little else. Built with [Tauri 2](https://tauri.app) and
 the WebView2 engine that already ships with Windows, so nothing big is
 installed and tabs you aren't using give their memory back.
 
-Inspired by [Search](https://github.com/driceroland/Search) for the Mac (MIT).
-No code is shared; Search's design is the blueprint.
+Inspired by [Search](https://github.com/driceroland/Search) for the Mac (MIT) and by
+[Arc](https://arc.net/) from The Browser Company (the Arc style layout, spaces and pinned tiles).
+No code is shared with either; they're design inspiration only.
 
 **Status:** in daily use, new versions often, updates itself. See the [releases](https://github.com/Realdoy/seek/releases).
 

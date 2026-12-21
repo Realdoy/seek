@@ -18,6 +18,8 @@ use tauri::{
 
 /// Height of the bar when tabs are across the top.
 pub const TOP_BAR: f64 = 46.0;
+/// Arc style: the slim back/forward/reload strip on top of the page card.
+pub const ARC_BAR: f64 = 36.0;
 /// The strip left showing when the column is folded away; hover it to peek.
 pub const FOLD_STRIP: f64 = 6.0;
 
@@ -380,10 +382,17 @@ pub fn page_area_of<R: Runtime>(app: &AppHandle<R>, win: &str) -> (f64, f64, f64
         return (x, y, (size.width - 2.0 * inset).max(1.0), (size.height - y - inset).max(1.0));
     }
     let column = if s.folded && !peek { FOLD_STRIP.max(inset) } else { s.column() };
+    // Tabs down the side, with a bar: across the whole top (sidetop), above the
+    // page only (pagebar), or a slim strip on the page card (arc).
+    let y = match s.layout.as_str() {
+        "sidetop" | "pagebar" => TOP_BAR,
+        "arc" => inset + ARC_BAR,
+        _ => inset,
+    };
     let w = (size.width - column - inset).max(1.0);
-    let h = (size.height - 2.0 * inset).max(1.0);
+    let h = (size.height - y - inset).max(1.0);
     let x = if s.column_right { inset } else { column };
-    (x, inset, w, h)
+    (x, y, w, h)
 }
 
 fn place<R: Runtime>(wv: &Webview<R>, area: (f64, f64, f64, f64)) {

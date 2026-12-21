@@ -53,6 +53,23 @@
     return box;
   }
 
+  // The layouts, as little pictures (Settings › Layout and the welcome tour).
+  Seek.LAYOUTS = [
+    ["side", "Down the side"], ["sidetop", "Side + top bar"], ["pagebar", "Side + page bar"],
+    ["arc", "Arc style"], ["top", "Across the top"], ["island", "Island"],
+  ];
+  Seek.layoutCards = function () {
+    const row = el("div", "wl-cards wrap");
+    for (const [value, title] of Seek.LAYOUTS) {
+      const b = el("button", "wl-card" + (Seek.settings.layout === value ? " on" : ""), `<span class="wl-art"><i class="mini lay ${value}"><b></b><s></s></i></span><span>${esc(title)}</span>`);
+      b.addEventListener("click", async () => {
+        await Seek.ui.set({ layout: value });
+        row.querySelectorAll(".wl-card").forEach((x) => x.classList.toggle("on", x === b));
+      });
+      row.append(b);
+    }
+    return row;
+  };
   function seg(key, choices) {
     const s = el("div", "seg");
     for (const [value, text] of choices) {
@@ -212,7 +229,8 @@
       body.append(
         head("Layout", "Where the tabs go and how much room the page gets."),
         group("",
-          opt("Tabs", "Ctrl+Shift+S switches.", seg("layout", [["side", "Down the side"], ["top", "Across the top"], ["island", "Island"]])),
+          opt("Tabs and bar", "Ctrl+Shift+S switches between the side and the top.", el("span")),
+          Seek.layoutCards(),
           opt("Island: hide the dock when not used", "In the Island layout the page fills the window and the tabs sit in a floating dock at the bottom. Point at the bottom edge to bring it back.", toggle("islandAutohide")),
           opt("Column side", "", seg("columnRight", [[false, "Left"], [true, "Right"]])),
           opt("Column width", "", width),
@@ -552,7 +570,7 @@
   // Dark pages), across every section.
   const KEYWORDS = {
     look: "appearance theme dark light colour color accent glass mica acrylic font corners rounded square density compact new tab background wallpaper picture",
-    layout: "column sidebar side top tabs island dock fold width right",
+    layout: "column sidebar side top tabs island dock fold width right toolbar bar address arc page",
     tabs: "sleep memory ram freeze suspend battery close old tabs new tab position preview hover double click switch links background restore session",
     browsing: "default browser search engine region country language luxembourg google duckduckgo bing https zoom dark pages history clear",
     newtab: "new tab shortcuts tiles speed dial",

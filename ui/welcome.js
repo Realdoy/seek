@@ -272,8 +272,8 @@
       return f;
     },
     () => {
-      const f = el("div", "wl-step", `<h2>Where do your tabs go?</h2><p>Down the side gives pages the most room. Island floats a small dock over the page. Ctrl+Shift+S switches any time.</p>`);
-      f.append(card([["side", "Down the side", art.side], ["top", "Across the top", art.top], ["island", "Island", art.island]], "layout"));
+      const f = el("div", "wl-step", `<h2>Where do your tabs go?</h2><p>Down the side gives pages the most room. Add a bar on top for back, forward, reload and the address, or go Arc style. You can change it any time in Settings › Layout.</p>`);
+      f.append(Seek.layoutCards());
       return f;
     },
     () => {

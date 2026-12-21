@@ -20,7 +20,7 @@ pub struct Settings {
     pub show_controls: bool, // back / forward / reload above the field
 
     // Layout
-    pub layout: String, // side | top
+    pub layout: String, // side | sidetop | pagebar | arc | top | island
     pub column_width: f64,
     pub column_right: bool,
     pub folded: bool,

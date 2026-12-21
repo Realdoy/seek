@@ -3,6 +3,21 @@
 _Last updated: 2026-12-21 (Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
 
+## Layouts with a bar, Arc style; tab close on first click (main, 2026-12-21, not released)
+Owner wanted tabs on the side with back/forward/reload and the address on top, then "an option for all of
+them" plus an Arc-like one, picked in the welcome tour and changeable in Settings. Layout values now:
+side | sidetop (bar across the whole top, column below) | pagebar (bar only above the page, column full
+height) | arc (slim 36 px strip with nav + centred address on top of the page card, window controls in the
+column, space name as a pill) | top | island. Rust: page_area_of y = TOP_BAR for sidetop/pagebar,
+inset + ARC_BAR for arc. UI: #topbar is reused (its tab strip, +, spaces, Claude, settings hidden);
+app.js placeBar() puts it exactly over the page for pagebar/arc. Picker: Seek.layoutCards() (panels.js),
+little pictures, used in Settings › Layout and the welcome tour. Owner first found the bar "weird"; that test
+copy had an empty profile + dark theme. Checked on the PC in a test copy with the owner's own settings:
+arc and pagebar draw right. Not yet: folded column / column on the right with these layouts.
+Tab close/mute: acted on `click`, which a redraw between press and release swallowed ("still double click
+to close a tab"). Now on press + release by tab id (tabRelease), like switching. Not yet clicked by hand.
+README + website credit Arc as inspiration.
+
 ## Easter eggs (main, 2026-12-21, not released)
 Owner: "add easter eggs!". All in `ui/eggs.js` (UI only, nothing runs until triggered; the hidden list is at the
 top of that file). Ctrl+K phrases (palette.js asks `Seek.eggFor(q)`, shown above or under the search so real
