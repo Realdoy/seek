@@ -59,6 +59,10 @@
       (requestMediaKeySystemAccess says yes), the Spotify web player loads; playing needs an account,
       not verified. Windows media-session pause of desktop apps compiles and runs, not seen with Spotify.
 - [x] Website is live at https://realdoy.github.io/seek/ (Pages source = GitHub Actions) and shows bench/results.json.
+- [ ] Google: owner adds https://realdoy.github.io/seek/ in Search Console and sends the meta tag; add it,
+      push, then submit sitemap.xml and request indexing. Optional: Bing Webmaster Tools "import from GSC".
+- [ ] GitHub repo About: description, website https://realdoy.github.io/seek/, topics (see status.md Website).
+- [ ] Website: welcome picture (shots/light-welcome.webp) still says "Welcome to Seek 1.0"; retake on the PC.
 - [ ] Installer isn't Authenticode-signed, so SmartScreen warns on first run (the site explains "More info › Run anyway").
 - [ ] Add repo secrets TAURI_SIGNING_PRIVATE_KEY (contents of %USERPROFILE%\.seek-keys\seek-updater.key
       on the owner's PC) and TAURI_SIGNING_PRIVATE_KEY_PASSWORD (password.txt there) so the

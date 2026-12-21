@@ -403,8 +403,18 @@ Results go here when the owner reports back.
   real screenshots (site/shots/*.webp, made from assets/shots/*.png). Fold, reading, extensions, hide and ads cards
   and the feature picker are still small HTML drawings. Retake assets/shots/ when the UI changes and re-run the webp step., published by `.github/workflows/pages.yml` to
   https://realdoy.github.io/seek/ on every push to main that touches site/ or bench/.
+- Search engines (2026-12-21): title/description say "Seek Browser"; canonical, Open Graph + Twitter card
+  (site/og.jpg, 1200x630, made from light-side.webp over dawn.svg); JSON-LD SoftwareApplication + WebSite +
+  FAQPage (the FAQPage block must match the visible "Questions" section word for word: edit both together);
+  site/sitemap.xml (bump lastmod on big changes). No robots.txt: Google only reads it at realdoy.github.io/,
+  which isn't this repo. The FAQ also says Seek isn't the Android "Seek Browser" or Seekr, because Google's AI
+  overview mixed them up. README now opens with "Seek Browser" and the website link.
+- Google Search Console: not set up yet (needs the owner's Google account). Plan: URL-prefix property
+  https://realdoy.github.io/seek/, verify with the HTML meta tag (Claude adds it to index.html <head>),
+  submit sitemap.xml, request indexing. Repo description/homepage/topics can't be set from a Claude cloud
+  session (proxy refuses repo settings): owner sets them on GitHub (About ⚙) or a PC session does it with gh.
 - Download button asks GitHub's API for the latest release's `-setup.exe` (falls back to the releases page).
-- "Vergleich" section draws bars from `bench/results.json` (copied in at deploy, raw main as fallback).
+- "Compare" section (was "Vergleich", id #compare) draws bars from `bench/results.json` (copied in at deploy, raw main as fallback).
   Shows a "measurements are running" note until that file exists. Since 2026-12-01 it shows the real run
   (Seek, Chrome, Brave, Firefox; Edge not installed): headline cards computed vs Chrome (memory, idle CPU; not disk,
   since Seek's disk excludes WebView2), charts only for metrics with 2+ browsers, and the caveats from RESULTS.md. Never put numbers in the HTML by hand.
