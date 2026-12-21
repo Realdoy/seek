@@ -154,3 +154,7 @@
   and the same tools and card as any agent. Chat sites only get the question (they can't act in Seek).
 - **Routines replay recorded steps without an AI** (fast, free, works offline from the AI); when a step no longer
   fits the page, the AI takes over from there rather than Seek guessing.
+
+- **Spotify key (2026-12-21)**: Seek ships no Spotify key (Spotify caps hobby apps at 5 Premium users; public
+  keys only for companies with 250k MAU). Everyone gets Windows media sessions; Connect Spotify is optional with
+  each person's own Client ID. Real crossfade = Spotify's own setting; Seek only fades on skip.

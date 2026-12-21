@@ -3,6 +3,27 @@
 _Last updated: 2026-12-21 (1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
 
+## Now playing redo (main, 2026-12-21, not released)
+Owner asked: better music player, "make an app on spotify.com to get a key?", other providers, transitions.
+- Spotify Web API (Feb 2026): hobby (dev-mode) apps need Premium, max 5 users, one per developer; a key for
+  everyone needs a company with 250k MAU. So Seek ships NO key. Owner chose both: Windows media for everyone +
+  optional Connect Spotify with the person's own Client ID.
+- music.rs: GSMTC now gives cover (data: URL, read once per song, <=400 KB), album, duration/position with the
+  time it was taken (card interpolates; a CSS transition moves the bar, no timer), can_seek; app_seek;
+  more apps named (Tidal, Deezer, Amazon Music, Qobuz...); a button press re-reads at once (POKE).
+  Soft skip (setting musicSoftSkip, default on): Next/Previous fade the app's own mixer volume
+  (Core Audio ISimpleAudioVolume, session matched by exe name in the AUMID) out 220 ms, skip, in 450 ms.
+- media.js (tabs): artwork (https only), duration/position from setPositionState or the main <audio>/<video>,
+  sent only with other news or a >2 s jump; seekto from the card (media_seek).
+- spotify.rs (replaces the Codex 1.8.0 spotify_action version; token file is now spotify.bin): PKCE on
+  http://127.0.0.1:43821/callback, DPAPI-sealed tokens; on a new Spotify song one currently-playing +
+  /me/library/contains call → ♥ state; ♥ = PUT/DELETE /me/library; Up next = /me/player/queue (6 items).
+- Card (extras.js drawNowPlaying): cover + blurred cover wash, bar with times on hover, drag to seek, song-change
+  glide (setting smoothTracks), ♥ and Up next with Spotify connected. Rebuilds only when something visible changed.
+  Settings › Music: Now playing group (Smooth song changes, Soft skip) and Spotify steps + Client ID box.
+- Checked: cargo check for Windows; UI in Chromium with a stubbed Tauri. NOT yet run on Windows (soft skip,
+  covers from real Spotify, sign-in).
+
 ## Release 1.8.1 (2026-12-21)
 https://github.com/Realdoy/seek/releases/tag/v1.8.1 (update feed checked: 1.8.1). Contents:
 - Phone preview reworked (owner: "does not work"): 1.8.0 squeezed the page with a device-metrics override.
