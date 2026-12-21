@@ -702,13 +702,18 @@ function closeMenu() {
   const m = $("#menu");
   if (m.hidden) return;
   m.hidden = true;
+  Seek.menuClosed = { of: m.dataset.of, at: Date.now() };
+  delete m.dataset.of;
+  document.querySelectorAll('[aria-expanded="true"]').forEach((b) => b.setAttribute("aria-expanded", "false"));
   Seek.menuOpen = false;
   if (Seek.menuCovered && !Seek.overlayOpen) invoke("cover", { on: false });
   Seek.menuCovered = false;
 }
 Seek.closeMenu = closeMenu;
 
-function openMenu(items, x, y) {
+// anchor (optional): the rectangle of the button the menu belongs to. It then
+// opens under it, right edges lined up, or above it when there's no room.
+function openMenu(items, x, y, anchor) {
   const m = $("#menu");
   if (!m.hidden) closeMenu();
   m.replaceChildren();
@@ -728,18 +733,24 @@ function openMenu(items, x, y) {
   const fit = rail && rail[1]-rail[0] >= 175 && !Seek.overlayOpen && !items.some(it => it.custom && !it.custom.classList?.contains("menu-title"));
   m.classList.toggle("in-rail", !!fit);
   m.style.width = fit ? (rail[1]-rail[0]-12)+"px" : "";
-  const r = m.getBoundingClientRect();
-  const left = fit ? rail[0]+6 : Math.min(x, innerWidth - r.width - 8);
-  const top = Math.max(8,Math.min(y, innerHeight - r.height - 8));
-  m.style.left = Math.max(8, left) + "px";
-  m.style.top = Math.max(8, top) + "px";
+  if (anchor) m.style.left = m.style.top = "0px"; // measure it unsqueezed
+  // Anchored: the layout size (the pop-in animation shrinks what the rect says).
+  const r = anchor ? { width: m.offsetWidth, height: m.offsetHeight } : m.getBoundingClientRect();
+  const up = !!anchor && anchor.bottom + 4 + r.height > innerHeight - 8 && anchor.top - 4 - r.height >= 8;
+  if (anchor) { x = anchor.right - r.width; y = up ? anchor.top - 4 - r.height : anchor.bottom + 4; }
+  const left = Math.max(8, fit ? rail[0]+6 : Math.min(x, innerWidth - r.width - 8));
+  const top = Math.max(8, Math.min(y, innerHeight - r.height - 8));
+  m.style.left = left + "px";
+  m.style.top = top + "px";
+  m.style.transformOrigin = anchor ? (up ? "bottom right" : "top right") : "";
   // A menu reaching over the page needs the page out of the way.
   const [ax, ay, aw, ah] = Seek.area;
   const overlaps = !fit && !(left + r.width < ax || left > ax + aw || top + r.height < ay || top > ay + ah);
   if (overlaps && !Seek.overlayOpen && activeTab()) { Seek.menuCovered = true; invoke("cover", { on: true }); }
 }
 Seek.openMenu = openMenu;
-document.addEventListener("mousedown", (e) => { if (!e.target.closest("#menu")) closeMenu(); });
+// A button with a menu of its own opens and closes it on click.
+document.addEventListener("mousedown", (e) => { if (!e.target.closest("#menu, [aria-haspopup]")) closeMenu(); });
 addEventListener("blur", closeMenu);
 
 // "Add to group" in a tab's menu: a new group, or one of this space's groups.

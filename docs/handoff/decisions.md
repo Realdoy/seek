@@ -178,3 +178,5 @@
   (so next to no memory), drawn by the interface. Opening something turns that tab into the page. New tab again goes
   back to the empty one in that space and window. Not saved in the session, not offered to agents or suggestions.
   The search box opens only once you type (owner's choice). Private tabs still open the search box straight away.
+- **Style named elements, not bare `span`, in rows that hold controls** (2026-12-21): the avatar is made of spans, and a
+  `.space-title span` rule meant for the name broke it. Menus belonging to a button pass its rectangle to `openMenu`.

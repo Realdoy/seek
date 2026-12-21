@@ -1072,14 +1072,23 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .face.small { --size: 20px; }
 .face.big { --size: 34px; }
 .face.huge { --size: 76px; }
-.face-btn { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; }
+.face-btn { --btn: 26px; --face: 20px; flex: none; width: var(--btn); height: var(--btn); border-radius: 50%; display: grid; place-items: center; }
+.face-btn .face { --size: var(--face); }
+:root.compact #column .face-btn { --btn: 22px; --face: 18px; }
+/* The space's name gives way to the face button, not the other way round. */
+#space-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#space-name:empty { display: none; }
 .space-title .face-btn { margin-left: auto; margin-right: -6px; }
 .face-btn:hover { background: var(--hover); }
+.face-btn:active, .face-btn[aria-expanded="true"] { background: var(--press); }
+.face-btn:active .face { scale: .92; }
+.face-btn:focus-visible { outline: 2px solid var(--space); outline-offset: -1px; }
 .face-btn:hover .face { animation: face-wiggle .4s var(--ease); }
 @keyframes face-wiggle { 30% { transform: rotate(-12deg) scale(1.08); } 70% { transform: rotate(10deg) scale(1.08); } }
-.dock .face-btn { width: 32px; height: 32px; }
-.dock .face-btn .face { --size: 24px; }
+@media (prefers-reduced-motion: reduce) { .face-btn:hover .face { animation: none; } }
+.dock .face-btn { --btn: 32px; --face: 24px; }
 .menu button.on { font-weight: 650; background: var(--hover); }
+.menu button.on:hover { background: var(--tint); }
 .pf-list > * + * { border-top: 1px solid var(--line); }
 .pf-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .pf-acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
@@ -1119,7 +1128,7 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 :root.arc-layout #t-address:hover { background: var(--hover); }
 :root.arc-layout #t-address .host { flex: none; color: var(--quiet); font-size: 12px; }
 :root.arc-layout :is(#frame, #cover-pic, #empty) { border-top-left-radius: 0; border-top-right-radius: 0; }
-:root.arc-layout .space-title span { display: inline-block; padding: 3px 10px; border-radius: 8px; background: color-mix(in srgb, var(--space) 22%, transparent); color: var(--ink); }
+:root.arc-layout #space-name { padding: 3px 10px; border-radius: 8px; background: color-mix(in srgb, var(--space) 22%, transparent); color: var(--ink); }
 :root.arc-layout .pins { gap: 8px; }
 /* the little pictures */
 .wl-cards.wrap { flex-wrap: wrap; }

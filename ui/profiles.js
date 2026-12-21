@@ -29,7 +29,26 @@
 
   const switchTo = (id) => invoke("profile_open", { id }).catch((e) => toast(String(e)));
 
-  async function menu(x, y) {
+  // Where the menu hangs from: the face in the column or the top bar; in the
+  // Island the dock's (a webview of its own, so worked out: keep in step with
+  // island.rs). None when no face is showing (a folded column).
+  function anchor() {
+    if (document.documentElement.classList.contains("island-layout")) {
+      const w = Math.max(320, Math.min(860, innerWidth - 48));
+      const right = Math.round((innerWidth - w) / 2) + w - 10, top = innerHeight - 58 - 14; // clear of the whole dock
+      return { left: right - 32, right, top, bottom: top + 58 };
+    }
+    const b = [$("#profile"), $("#t-profile")].find((b) => b.offsetParent);
+    return b ? b.getBoundingClientRect() : null;
+  }
+
+  // The face, Ctrl+Shift+U and the dock all come here: open, or close again.
+  async function menu() {
+    if (!$("#menu").hidden && $("#menu").dataset.of === "profiles") return Seek.closeMenu();
+    // Island: pressing the dock's face takes focus from here, which has just
+    // closed the menu; don't open it straight back.
+    const closed = Seek.menuClosed;
+    if (document.documentElement.classList.contains("island-layout") && closed && closed.of === "profiles" && Date.now() - closed.at < 400) return (Seek.menuClosed = null);
     await load().catch(() => {});
     const items = Seek.profiles.list.map((p) => ({
       label: p.name, face: face(p, "small"), on: p.id === Seek.profiles.current,
@@ -39,19 +58,19 @@
       { custom: el("div", "menu-title", "Profiles") }, ...items, "-",
       { label: "New profile", icon: "plus", run: () => Seek.openPanel("settings", "profiles", "new") },
       { label: "Manage profiles", icon: "settings", run: () => Seek.openPanel("settings", "profiles") },
-    ], x, y);
+    ], innerWidth / 2 - 110, innerHeight / 3, anchor());
+    $("#menu").dataset.of = "profiles";
+    for (const b of [$("#profile"), $("#t-profile")]) b.setAttribute("aria-expanded", String(!!b.offsetParent));
   }
   Seek.profileMenu = menu;
 
   for (const id of ["#profile", "#t-profile"]) {
-    $(id).addEventListener("click", (e) => { const r = e.currentTarget.getBoundingClientRect(); menu(r.left, r.bottom + 4); });
+    $(id).setAttribute("aria-haspopup", "menu");
+    $(id).setAttribute("aria-expanded", "false");
+    $(id).addEventListener("click", menu);
   }
-  // From the keyboard, or the Island's dock: under the face, or mid-window when it isn't showing.
-  listen("profile-menu", () => {
-    const b = [$("#profile"), $("#t-profile")].find((b) => b.offsetParent);
-    const r = b && b.getBoundingClientRect();
-    menu(r ? r.left : innerWidth / 2 - 110, r ? r.bottom + 4 : innerHeight / 3);
-  });
+  // From the keyboard, or the Island's dock.
+  listen("profile-menu", menu);
   listen("profiles", (e) => { Seek.profiles = e.payload; drawFace(); });
   listen("keys", () => drawFace());
 

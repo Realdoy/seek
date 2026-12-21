@@ -2,6 +2,14 @@
 
 _Last updated: 2026-12-21 (1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Profile button fixed in Slim bar (main, 2026-12-21, not released)
+The avatar was squashed with its letter pushed out: Slim bar's space-name chip style matched every `span` in that row,
+the avatar's too. Now it styles only `#space-name`. Also: button fits the compact row, long space names cut off with "…",
+hover / pressed / open / keyboard-focus looks, a second click closes the menu, and the menu hangs right-aligned under the
+button (above the dock in Island).
+- Checked in Chromium with a stubbed Tauri: 120 cases (6 layouts, light/dark, compact, 100-200 % scale, window and column
+  sizes, column left/right). NOT built or run on Windows.
+
 ## New tab goes to the Start page (main, 2026-12-21, not released)
 Owner: "If the User opens a new Tab they should get send to the Start page". Ctrl+T and every + button now add (or
 return to) a "New Tab" row showing the Start page; typing a letter or pasting opens the search box with it. At start with

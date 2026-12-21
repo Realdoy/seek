@@ -1,6 +1,9 @@
 # To do
 
 ## Now
+- [ ] Profile button fix (status.md top): on the PC look at it in Slim bar and compact, open/close its menu in every
+      layout. In Island: menu sits above the dock over a real page, and clicking the dock's face again closes it
+      (depends on WebView2 focus, only reasoned about, not tried). Then release.
 - [ ] New tab -> Start page (status.md, main, not released): on the PC build, then Ctrl+T on a page
       and type at once (does the first letter arrive? keyboard focus is the untested part); Ctrl+T twice; open a site
       from it (same row); Ctrl+W; switch spaces; split; a second window; restart. Then release.
