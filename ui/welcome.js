@@ -5,8 +5,10 @@
 (function () {
   const { invoke } = window.__TAURI__.core;
   const { el, esc } = Seek;
-  const VERSION = "1.0.0";
-  const older = (v) => !v || v.split(".").map(Number)[0] < 1;
+  // Bump to show the tour once more to everyone who saw an older one (1.7: new
+  // AI steps, so it shows again after updating).
+  const VERSION = "1.7.0";
+  const older = (v) => { if (!v) return true; const [a, b] = v.split(".").map(Number); return a < 1 || (a === 1 && (b || 0) < 7); };
 
   function card(choices, key, after) {
     const row = el("div", "wl-cards");

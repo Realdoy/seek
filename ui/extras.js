@@ -1288,7 +1288,8 @@
       if (st.ready) addPrompt({ kind: "update", tabId: null, version: st.ready });
     }
     // The welcome tour asks about the default browser itself.
-    const tourDue = !Seek.settings.onboardingDone || Number(Seek.settings.onboardingDone.split(".")[0]) < 1;
+    const done = (Seek.settings.onboardingDone || "0").split(".").map(Number);
+    const tourDue = done[0] < 1 || (done[0] === 1 && (done[1] || 0) < 7);
     if (!Seek.windowed && !Seek.settings.askedDefault && !tourDue) {
       const on = await invoke("default_browser_status");
       if (!on) addPrompt({ kind: "default", tabId: null });

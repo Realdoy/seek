@@ -2,7 +2,12 @@
 
 _Last updated: 2026-12-21 (Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## Background tabs load at once (1.7.0, 2026-12-21)
+## Welcome tour shows again once after updating to 1.7 (1.7.1, 2026-12-21)
+Owner: "make the onboarding appear to everyone when they update to 1.7". welcome.js VERSION is now "1.7.0" and
+`older()` compares major.minor, so anyone whose onboardingDone is below 1.7 sees it once more (finishing or
+skipping writes 1.7.0). extras.js holds back the default-browser card while the tour is due, same rule.
+
+## Background tabs load at once (1.7.1, 2026-12-21)
 Owner: "when you open something in a new tab, it doesn't directly load". Tabs opened in the background (links:
 middle-click, Ctrl+click, target=_blank; open_url background) were only entries until you clicked them. Now
 browser::load_behind makes their webview off screen right away (run_behind, as for agent tabs), waits for the load
