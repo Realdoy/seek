@@ -121,8 +121,11 @@ function placeStage([x, y, w, h]) {
   Object.assign($("#stage").style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px", right: "auto", bottom: "auto" });
   placeBar();
   drawSplitHandle();
+  // Settings open over the page: keep them on the page when the layout changes.
+  const panel = Seek.overlayOpen === "panel" && !Seek.windowed && $("#overlay .panel");
+  if (panel) Object.assign(panel.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
 }
-// "Bar above the page" and Arc style: the bar sits exactly over the page.
+// "Bar above the page" and Slim bar (layout "arc"): the bar sits exactly over the page.
 var ARC_BAR = 36; // keep in step with browser.rs ARC_BAR
 function placeBar() {
   const tb = $("#topbar"), a = Seek.area;
@@ -289,6 +292,8 @@ function draw() {
   // The tab in front crashed: a card with Reload instead of a white page.
   $("#crashed").hidden = !(tab && tab.crashed);
   if (tab && tab.crashed) $("#crashed .crash-sub").textContent = `${nameOf(tab)} stopped working. Your other tabs are fine.`;
+  // Phone preview: the page sits phone-sized in the middle; dim the card around it.
+  $("#stage").classList.toggle("phone", !!(tab && phoneSizes.has(tab.id)));
   const wasHidden = $("#empty").style.display === "none";
   $("#empty").style.display = tab ? "none" : "";
   if (!tab && wasHidden && Seek.reloadTiles) Seek.reloadTiles();
@@ -370,6 +375,7 @@ function tabRelease(e) {
   }
   if (Seek.settings.doubleClickTabs) return;
   if (Math.abs(e.clientX - p.x) > 4 || Math.abs(e.clientY - p.y) > 4) return;
+  if (Seek.overlayOpen === "panel") Seek.closeOverlay(); // clicking a tab leaves Settings
   if (p.id !== Seek.state.active) invoke("select_tab", { id: p.id });
 }
 document.addEventListener("dragstart", () => { press = null; }, true);
@@ -850,6 +856,7 @@ Seek.phoneMenu = function(id, x = 14, y = 90) {
     try {
       await invoke("phone_preview", { id, width, height });
       if (width) phoneSizes.set(id, [width, height]); else phoneSizes.delete(id);
+      draw();
       toast(width ? "Phone preview · " + width + " × " + height : "Desktop view");
     } catch (e) { toast(String(e)); }
   }

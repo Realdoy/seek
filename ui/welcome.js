@@ -272,7 +272,7 @@
       return f;
     },
     () => {
-      const f = el("div", "wl-step", `<h2>Where do your tabs go?</h2><p>Down the side gives pages the most room. Add a bar on top for back, forward, reload and the address, or go Arc style. You can change it any time in Settings › Layout.</p>`);
+      const f = el("div", "wl-step", `<h2>Where do your tabs go?</h2><p>Down the side gives pages the most room. Add a bar on top for back, forward, reload and the address, or a slim bar right above the page. You can change it any time in Settings › Layout.</p>`);
       f.append(Seek.layoutCards());
       return f;
     },

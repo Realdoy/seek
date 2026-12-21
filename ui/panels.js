@@ -55,16 +55,18 @@
 
   // The layouts, as little pictures (Settings › Layout and the welcome tour).
   Seek.LAYOUTS = [
-    ["side", "Down the side"], ["sidetop", "Side + top bar"], ["pagebar", "Side + page bar"],
-    ["arc", "Arc style"], ["top", "Across the top"], ["island", "Island"],
+    // "pagebar" still works for anyone who picked it in 1.8.0, but isn't offered.
+    ["side", "Side"], ["sidetop", "Side + top bar"], ["arc", "Slim bar"],
+    ["top", "Top"], ["island", "Island"],
   ];
-  Seek.layoutCards = function () {
-    const row = el("div", "wl-cards wrap");
+  Seek.layoutCards = function (after) {
+    const row = el("div", "wl-cards wrap lay-cards");
     for (const [value, title] of Seek.LAYOUTS) {
       const b = el("button", "wl-card" + (Seek.settings.layout === value ? " on" : ""), `<span class="wl-art"><i class="mini lay l-${value}"><b></b><s></s></i></span><span>${esc(title)}</span>`);
       b.addEventListener("click", async () => {
         await Seek.ui.set({ layout: value });
         row.querySelectorAll(".wl-card").forEach((x) => x.classList.toggle("on", x === b));
+        after && after();
       });
       row.append(b);
     }
@@ -226,15 +228,18 @@
       width.type = "range"; width.min = 180; width.max = 420; width.step = 10;
       width.value = Seek.settings.columnWidth;
       width.addEventListener("change", () => set({ columnWidth: Number(width.value) }));
+      // Only the options that do something in the chosen layout.
+      const l = Seek.settings.layout, column = !["top", "island"].includes(l);
       body.append(
-        head("Layout", "Where the tabs go and how much room the page gets."),
+        head("Layout", "Where the tabs go. Ctrl+Shift+S switches between the side and the top."),
+        Seek.layoutCards(() => draw.layout((body.replaceChildren(), body))),
         group("",
-          opt("Tabs and bar", "Ctrl+Shift+S switches between the side and the top.", el("span")),
-          Seek.layoutCards(),
-          opt("Island: hide the dock when not used", "In the Island layout the page fills the window and the tabs sit in a floating dock at the bottom. Point at the bottom edge to bring it back.", toggle("islandAutohide")),
-          opt("Column side", "", seg("columnRight", [[false, "Left"], [true, "Right"]])),
-          opt("Column width", "", width),
-          opt("Fold the column away", "Ctrl+S. Point at the window's edge to bring it back for a moment.", toggle("folded")),
+          ...(l === "island" ? [opt("Hide the dock when not used", "Point at the bottom edge to bring it back.", toggle("islandAutohide"))] : []),
+          ...(column ? [
+            opt("Column side", "", seg("columnRight", [[false, "Left"], [true, "Right"]])),
+            opt("Column width", "", width),
+            opt("Fold the column away", "Ctrl+S. Point at the window's edge to bring it back for a moment.", toggle("folded")),
+          ] : []),
           opt("Page as a card", "A small margin and rounded frame around the page.", toggle("pageInset")),
         ),
       );
@@ -544,11 +549,9 @@
   }
 
   Seek.openPanel = function (name, section, arg) {
-    // In the main window, Settings, History and Bookmarks open in their own window.
-    if (!Seek.windowed) {
-      return invoke("open_settings_window", { panel: name || "settings", section: section || null, arg: arg || null });
-    }
-    document.title = name === "history" ? "History - Seek" : name === "bookmarks" ? "Bookmarks - Seek" : section === "downloads" ? "Downloads - Seek" : "Seek Settings";
+    // Settings, History and Bookmarks open over the page, in the same window
+    // (owner, 1.8.1: "it sucks that I always have to open Settings in a new window").
+    if (Seek.windowed) document.title = name === "history" ? "History - Seek" : name === "bookmarks" ? "Bookmarks - Seek" : section === "downloads" ? "Downloads - Seek" : "Seek Settings";
     if (name === "downloads") return Seek.downloadsPage(frame(null).body);
     if (name === "history") return history();
     if (name === "bookmarks") return section === "reading" ? readingList() : bookmarks();

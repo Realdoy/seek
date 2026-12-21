@@ -401,6 +401,33 @@ fn place<R: Runtime>(wv: &Webview<R>, area: (f64, f64, f64, f64)) {
 }
 
 /// Where each visible page goes: one, or two side by side.
+// ---- phone preview: a tab shown at a phone's or tablet's size, centred in the
+// page area. The page really gets that size (so its phone layout kicks in);
+// commands::phone_preview also tells it it's a phone (user agent, touch).
+struct Phone { size: (f64, f64), user_agent: Option<String> }
+fn phones() -> &'static Mutex<std::collections::HashMap<u64, Phone>> {
+    static P: std::sync::OnceLock<Mutex<std::collections::HashMap<u64, Phone>>> = std::sync::OnceLock::new();
+    P.get_or_init(Default::default)
+}
+pub fn phone_on(id: u64, width: f64, height: f64, user_agent: Option<String>) {
+    let mut p = phones().lock().unwrap();
+    // Rotating keeps the user agent saved when the preview first started.
+    let keep = p.remove(&id).and_then(|x| x.user_agent);
+    p.insert(id, Phone { size: (width, height), user_agent: keep.or(user_agent) });
+}
+pub fn is_phone(id: u64) -> bool {
+    phones().lock().unwrap().contains_key(&id)
+}
+/// Ends the preview; gives back the page's own user agent.
+pub fn phone_off(id: u64) -> Option<String> {
+    phones().lock().unwrap().remove(&id).and_then(|x| x.user_agent)
+}
+fn phone_slot(id: u64, area: (f64, f64, f64, f64)) -> (f64, f64, f64, f64) {
+    let Some((pw, ph)) = phones().lock().unwrap().get(&id).map(|p| p.size) else { return area };
+    let (w, h) = (pw.min(area.2), ph.min(area.3 - 24.0).max(200.0).min(area.3));
+    (area.0 + ((area.2 - w) / 2.0).round(), area.1 + ((area.3 - h) / 2.0).round(), w, h)
+}
+
 fn page_slots<R: Runtime>(app: &AppHandle<R>, active: u64) -> Vec<(u64, (f64, f64, f64, f64))> {
     let win = with(app, |b| b.get(active).map_or(MAIN.to_string(), |t| t.win().to_string()));
     let area = page_area_of(app, &win);
@@ -416,7 +443,7 @@ fn page_slots<R: Runtime>(app: &AppHandle<R>, active: u64) -> Vec<(u64, (f64, f6
                 (b, (area.0 + left + gap, area.1, area.2 - left - gap, area.3)),
             ]
         }
-        None => vec![(active, area)],
+        None => vec![(active, phone_slot(active, area))],
     }
 }
 

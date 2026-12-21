@@ -1023,27 +1023,51 @@ pub async fn agent_manual() -> Res<serde_json::Value> {
     tauri::async_runtime::spawn_blocking(crate::agents::manual).await.map_err(|e| e.to_string())?
 }
 
-/// Emulate a mobile viewport on just the selected tab. No navigation or reload.
+/// Phone preview for one tab: the page gets a phone's (or tablet's) real size,
+/// centred in the page area (browser::phone_slot), a phone's user agent and
+/// touch, then reloads so sites that look at the user agent send their phone
+/// version too. width = height = 0 goes back to the normal desktop page.
 #[tauri::command]
 pub async fn phone_preview(app: AppHandle, id: u64, width: u32, height: u32) -> Res<()> {
     let wv = app.get_webview(&crate::tab::label(id)).ok_or("Select a loaded tab first.")?;
     tauri::async_runtime::spawn_blocking(move || {
         let send = |name: &str, value: Value| webview2::cdp(&wv, name, value.to_string(), std::time::Duration::from_secs(3));
+        // 1.8.0 squeezed the page with a device-metrics override; never again.
+        let _ = send("Emulation.clearDeviceMetricsOverride", serde_json::json!({}));
         if width == 0 && height == 0 {
-            send("Emulation.clearDeviceMetricsOverride", serde_json::json!({}))?;
-            send("Emulation.setTouchEmulationEnabled", serde_json::json!({"enabled":false}))?;
-        } else {
-            if !(280..=1600).contains(&width) || !(280..=1600).contains(&height) { return Err("Invalid size".to_string()); }
-            let size = wv.size().map_err(|e| e.to_string())?;
-            let scale = (size.width as f64 / width as f64).min(size.height as f64 / height as f64).min(1.0).max(0.1);
-            send("Emulation.setDeviceMetricsOverride",serde_json::json!({"width":width,"height":height,
-                "screenWidth":width,"screenHeight":height,"deviceScaleFactor":2,"scale":scale,"mobile":true,
-                "screenOrientation":{"type":if width>height {"landscapePrimary"} else {"portraitPrimary"},"angle":if width>height {90} else {0}}}))?;
-            if let Err(e) = send("Emulation.setTouchEmulationEnabled",serde_json::json!({"enabled":true,"maxTouchPoints":5})) {
-                let _ = send("Emulation.clearDeviceMetricsOverride",serde_json::json!({}));
-                return Err(e);
+            if let Some(ua) = browser::phone_off(id) {
+                let _ = send("Emulation.setUserAgentOverride", serde_json::json!({ "userAgent": ua }));
             }
+            let _ = send("Emulation.setEmitTouchEventsForMouse", serde_json::json!({ "enabled": false }));
+            let _ = send("Emulation.setTouchEmulationEnabled", serde_json::json!({ "enabled": false }));
+        } else {
+            if !(280..=1600).contains(&width) || !(280..=1600).contains(&height) {
+                return Err("Invalid size".to_string());
+            }
+            // The page's own user agent, to give back when the preview ends.
+            let own = if browser::is_phone(id) {
+                None
+            } else {
+                send("Runtime.evaluate", serde_json::json!({ "expression": "navigator.userAgent", "returnByValue": true }))
+                    .ok()
+                    .and_then(|j| serde_json::from_str::<Value>(&j).ok())
+                    .and_then(|v| v["result"]["value"].as_str().map(String::from))
+            };
+            let short = width.min(height);
+            let (ua, platform) = if short >= 600 {
+                ("Mozilla/5.0 (iPad; CPU OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", "iPad")
+            } else if short < 380 {
+                ("Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36", "Android")
+            } else {
+                ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", "iPhone")
+            };
+            send("Emulation.setUserAgentOverride", serde_json::json!({ "userAgent": ua, "platform": platform }))?;
+            let _ = send("Emulation.setTouchEmulationEnabled", serde_json::json!({ "enabled": true, "maxTouchPoints": 5 }));
+            let _ = send("Emulation.setEmitTouchEventsForMouse", serde_json::json!({ "enabled": true, "configuration": "mobile" }));
+            browser::phone_on(id, width as f64, height as f64, own);
         }
+        browser::layout(&app);
+        let _ = send("Page.reload", serde_json::json!({}));
         Ok(())
     }).await.map_err(|e| e.to_string())?
 }

@@ -3,6 +3,19 @@
 _Last updated: 2026-12-21 (1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
 
+## After 1.8.0 (2026-12-21, not released yet)
+- Phone preview reworked (owner: "does not work"): 1.8.0 squeezed the page with a device-metrics override.
+  Now the tab's webview really gets the phone/tablet size, centred in the page area
+  (browser::phone_slot, registry `phones()`), plus a phone user agent (iPhone/Android/iPad by width),
+  touch, and a reload; Desktop view gives back the page's own user agent. Checked by hand in a test copy:
+  realdoy.github.io switches to its phone layout (even shows "Add to Home Screen"), and back.
+- Layouts: "Arc style" renamed "Slim bar" (key stays `arc`); "Side + page bar" (`pagebar`) no longer offered
+  (still works if set). Layout page shows five small cards in a row and only the options that apply
+  (Island's autohide only in Island; column options not in Top/Island).
+- Settings, History, Bookmarks open over the page in the main window again (owner disliked the separate
+  window). The `?window=settings` window code is still there but nothing opens it. Clicking a tab closes Settings.
+  The panel follows layout changes (placeStage).
+
 ## Release 1.8.0 (2026-12-21)
 https://github.com/Realdoy/seek/releases/tag/v1.8.0 from aec8912 (installer 3.3 MB, .sig, latest.json, Seek.mcpb).
 Update feed checked: latest.json says 1.8.0. Contents: everything in the sections below marked "not released"
