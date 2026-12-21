@@ -287,9 +287,53 @@ pub fn snapshot_for<R: Runtime>(app: &AppHandle<R>, win: &str) -> Snapshot {
 }
 
 /// Tells the interfaces what changed and saves the session soon.
+/// Something about the tabs changed: tell the interfaces. A page that loads
+/// sends a burst of these (started, title, icon, address, finished), so they
+/// are gathered for a moment and sent once, and an interface that already
+/// has the same state is sent nothing (no work for its JavaScript).
 pub fn changed<R: Runtime>(app: &AppHandle<R>) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static PENDING: AtomicBool = AtomicBool::new(false);
+    if PENDING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(12));
+        PENDING.store(false, Ordering::Release);
+        send_state(&app);
+    });
+}
+
+/// Emits `payload` to the webview `label` unless it already has exactly that
+/// (or there is no such webview).
+fn emit_changed<R: Runtime>(app: &AppHandle<R>, label: &str, payload: &impl Serialize) {
+    static SENT: Mutex<Vec<(String, u64)>> = Mutex::new(Vec::new());
+    let mut sent = SENT.lock().unwrap();
+    if app.get_webview(label).is_none() {
+        sent.retain(|(l, _)| l != label);
+        return;
+    }
+    let Ok(json) = serde_json::value::to_raw_value(payload) else { return };
+    let hash = {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        json.get().hash(&mut h);
+        h.finish()
+    };
+    if sent.iter().any(|(l, x)| l == label && *x == hash) {
+        return;
+    }
+    sent.retain(|(l, _)| l != label);
+    sent.push((label.to_string(), hash));
+    drop(sent);
+    let _ = app.emit_to(label, "tabs", json);
+}
+
+/// Sends the interfaces their state right now (use changed() instead).
+fn send_state<R: Runtime>(app: &AppHandle<R>) {
     let (cur, all): (Snapshot, Vec<Snapshot>) = with(app, |b| (b.snapshot(), b.windows().iter().map(|w| b.snapshot_for(w)).collect()));
-    let _ = app.emit_to("settings", "tabs", cur);
+    emit_changed(app, "settings", &cur);
     // Each window's title (taskbar, Alt+Tab) is its tab in front.
     static TITLES: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
     for snap in &all {
@@ -307,8 +351,8 @@ pub fn changed<R: Runtime>(app: &AppHandle<R>) {
         }
     }
     for snap in all {
-        let _ = app.emit_to(crate::island::dock_label(&snap.window).as_str(), "tabs", snap.clone());
-        let _ = app.emit_to(ui_of(&snap.window).as_str(), "tabs", snap);
+        emit_changed(app, crate::island::dock_label(&snap.window).as_str(), &snap);
+        emit_changed(app, ui_of(&snap.window).as_str(), &snap);
     }
     let app = app.clone();
     session::save_soon(move || with(&app, |b| b.session()));
