@@ -1,11 +1,13 @@
 // Easter eggs. Hidden on purpose and free when nobody finds them: nothing
-// runs or draws until one is triggered (the snow only on the new tab screen
-// in December, and only while that screen is showing).
+// runs or draws until one is triggered (little surprises on the new tab screen
+// keep one timer, only while that screen is showing). The snow is in snow.js.
 //
 //   Ctrl+K, then type:  do a barrel roll · hide and seek · moien · party
-//                       credits · let it snow (on/off)
+//                       credits · let it snow (on/off) · blizzard
 //   Anywhere in Seek's own interface: ↑ ↑ ↓ ↓ ← → ← → B A
 //   Settings › About Seek: click the logo 7 times
+//   New tab screen: boop whoever peeks over the search field · double-click the
+//                   logo · say hi to the snowman
 (function () {
   const { invoke } = window.__TAURI__.core;
   const $ = (s) => document.querySelector(s);
@@ -16,14 +18,16 @@
   const spaceColor = () => getComputedStyle(root).getPropertyValue("--space").trim() || "#5b6cff";
 
   // ------------------------------------------------------------ found counter
-  const ALL = ["barrel", "hide", "moien", "party", "credits", "konami", "logo"];
+  const ALL = ["barrel", "hide", "moien", "party", "credits", "konami", "logo", "boop", "googly", "snowman"];
   function found(id) {
     let got = [];
     try { got = JSON.parse(localStorage.getItem("seek-eggs") || "[]"); } catch (e) {}
     const isNew = !got.includes(id);
     if (isNew) { got.push(id); try { localStorage.setItem("seek-eggs", JSON.stringify(got)); } catch (e) {} }
-    return isNew ? ` (easter egg ${got.length} of ${ALL.length})` : "";
+    if (!isNew) return "";
+    return got.length >= ALL.length ? ` (that's all ${ALL.length} easter eggs. You legend 🏆)` : ` (easter egg ${got.length} of ${ALL.length})`;
   }
+  Seek.eggFound = found;
 
   // ------------------------------------------------------------ the page underneath
   // Pages are their own windows on top of Seek's interface, so an effect over
@@ -137,10 +141,13 @@
   }
 
   function snowSwitch() {
-    const off = localStorage.getItem("seek-snow") === "off";
-    localStorage.setItem("seek-snow", off ? "on" : "off");
-    snow.check(true);
-    return tell(off ? "Let it snow ❄️ (on the new tab screen in December)" : "Snow off");
+    const on = !Seek.snow.enabled();
+    Seek.snow.set(on);
+    return tell(on ? "Let it snow ❄️ (on the new tab screen)" : "Snow off");
+  }
+
+  function blizzard() {
+    return tell(Seek.snow.blizzard() ? "Hold on to your hat! 🌨️" : "Open the new tab screen first, then try again ❄️");
   }
 
   // Hidden Ctrl+K phrases (palette.js asks here). first: shown above the
@@ -152,6 +159,7 @@
     [/^(party|party time|confetti|🎉)$/, { t: "Throw a party", run: party }],
     [/^(credits|who made seek\??|about seek's makers)$/, { t: "Who made Seek?", run: credits }],
     [/^(let it snow|snow)$/, { t: "Let it snow (on or off)", run: snowSwitch }],
+    [/^(blizzard|snowstorm|snow storm)$/, { t: "Start a blizzard", first: true, run: blizzard }],
   ];
   Seek.eggFor = function (q) {
     q = q.trim().toLowerCase();
@@ -188,52 +196,95 @@
     confetti([spaceColor(), "#ffc83d", "#ffffff"], 70, 2200);
   });
 
-  // ------------------------------------------------------------ December snow
-  // Gentle snow on the new tab screen from 1 to 26 December. Runs at 30 fps
-  // and only while that screen shows; "let it snow" in Ctrl+K turns it off.
-  const snow = (function () {
-    let canvas = null, flakes = [], raf = 0, last = 0;
-    const season = () => { const d = new Date(); return d.getMonth() === 11 && d.getDate() <= 26; };
-    const wanted = () => !Seek.windowed && season() && localStorage.getItem("seek-snow") !== "off" && !calm() && !document.hidden && $("#empty") && $("#empty").style.display !== "none";
-    function stop() { cancelAnimationFrame(raf); raf = 0; if (canvas) { canvas.remove(); canvas = null; flakes = []; } }
-    function start() {
-      const box = $("#empty");
-      canvas = document.createElement("canvas");
-      canvas.className = "egg-snow";
-      box.prepend(canvas);
-      const g = canvas.getContext("2d");
-      const size = () => { const r = box.getBoundingClientRect(); canvas.width = r.width; canvas.height = r.height; };
-      size();
-      flakes = Array.from({ length: 50 }, () => ({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: 1 + Math.random() * 2.4, v: 0.4 + Math.random() * 0.9, w: Math.random() * 6.3 }));
-      const frame = (now) => {
-        raf = requestAnimationFrame(frame);
-        if (now - last < 33) return;
-        last = now;
-        const r = box.getBoundingClientRect();
-        if (Math.abs(r.width - canvas.width) > 2 || Math.abs(r.height - canvas.height) > 2) size();
-        g.clearRect(0, 0, canvas.width, canvas.height);
-        g.fillStyle = root.classList.contains("dark") ? "rgba(255,255,255,.75)" : spaceColor();
-        g.globalAlpha = root.classList.contains("dark") ? 1 : 0.35;
-        for (const f of flakes) {
-          f.y += f.v; f.w += 0.02; f.x += Math.sin(f.w) * 0.4;
-          if (f.y > canvas.height + 4) { f.y = -4; f.x = Math.random() * canvas.width; }
-          g.beginPath(); g.arc(f.x, f.y, f.r, 0, 6.29); g.fill();
-        }
-      };
-      raf = requestAnimationFrame(frame);
-    }
-    function check(restart) {
-      if (restart) stop();
-      const want = wanted();
-      if (want && !canvas) start(); else if (!want && canvas) stop();
-    }
-    const empty = $("#empty");
-    if (empty) new MutationObserver(() => check()).observe(empty, { attributes: true, attributeFilter: ["style"] });
-    new MutationObserver(() => check()).observe(root, { attributes: true, attributeFilter: ["class"] });
-    document.addEventListener("visibilitychange", () => check());
-    setTimeout(() => check(), 300);
-    return { check };
-  })();
+  // ------------------------------------------------------------ little surprises
+  // Small things on the new tab screen: someone peeking over the search field,
+  // and googly eyes for the logo. One timer while that screen shows, nothing
+  // otherwise. Settings › New tab › Little surprises turns them off.
+  const cute = () => localStorage.getItem("seek-cute") !== "off";
+  Seek.cute = { enabled: cute, set(on) { localStorage.setItem("seek-cute", on ? "on" : "off"); if (!on) bye(); arm(); } };
+
+  const EARS = {
+    cat: '<path d="M9 20 11 5l11 8zM39 20 37 5 26 13z" fill="C"/><path d="M12 15l1-6 5 4zM36 15l-1-6-5 4z" fill="#ffb3c1"/>',
+    fox: '<path d="M7 22 8 3l14 11zM41 22 40 3 26 14z" fill="C"/><path d="M10 13 10.500 7l5 4zM38 13l-.5-6-5 4z" fill="#3a2a26"/>',
+    bunny: '<path d="M14 20C9 8 11 0 15 0s7 9 6 17zM34 20C39 8 37 0 33 0s-7 9-6 17z" fill="C"/><path d="M15.500 14c-2-6-1-10 0-10s3 5 2.500 9zM32.500 14c2-6 1-10 0-10s-3 5-2.500 9z" fill="#ffb3c1"/>',
+  };
+  const WHO = [["cat", "#8d8f9c", "#f4f4f7"], ["fox", "#f0803c", "#fff4ea"], ["bunny", "#cfc4bb", "#ffffff"]];
+  let peeker = null, peekTimer = 0;
+  const onScreen = () => !Seek.windowed && cute() && !document.hidden && $("#empty") && $("#empty").style.display !== "none";
+
+  function bye() {
+    if (!peeker) return;
+    const p = peeker;
+    peeker = null;
+    clearTimeout(p.timer);
+    p.classList.remove("up");
+    setTimeout(() => p.remove(), 450);
+  }
+  function peek() {
+    const field = $("#big-field"), box = $("#empty");
+    if (peeker || !field || Seek.overlayOpen) return;
+    const [kind, coat, face] = WHO[Math.floor(Math.random() * WHO.length)];
+    const f = field.getBoundingClientRect(), r = box.getBoundingClientRect();
+    const b = document.createElement("button");
+    b.className = "peeker";
+    b.setAttribute("aria-label", `A ${kind}`);
+    b.innerHTML = `<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">${EARS[kind].replace(/C(?=")/g, coat)}<ellipse cx="24" cy="29" rx="18" ry="16" fill="${coat}"/><ellipse cx="24" cy="35" rx="11" ry="8" fill="${face}"/>
+      <g class="pk-eyes" fill="#26262b"><circle cx="17" cy="26" r="2.400"/><circle cx="31" cy="26" r="2.400"/></g>
+      <g class="pk-happy" fill="none" stroke="#26262b" stroke-width="2" stroke-linecap="round"><path d="M14 27q3-4 6 0M28 27q3-4 6 0"/></g>
+      <path d="M22 31h4l-2 2.400z" fill="#e0697f"/><g fill="#ff8fa3" opacity=".45"><circle cx="12.500" cy="31" r="2.600"/><circle cx="35.500" cy="31" r="2.600"/></g></svg>`;
+    b.style.left = Math.round(f.left - r.left + 40 + Math.random() * (f.width - 130)) + "px";
+    b.style.top = Math.round(f.top - r.top - 43) + "px";
+    b.addEventListener("click", () => {
+      if (peeker !== b) return;
+      const h = document.createElement("i");
+      h.className = "pk-heart";
+      h.textContent = "♥";
+      b.append(h);
+      b.classList.add("happy");
+      say(`You booped the ${kind}!` + found("boop"), 2400);
+      clearTimeout(b.timer);
+      b.timer = setTimeout(bye, 1500);
+    });
+    box.append(b);
+    peeker = b;
+    void b.offsetWidth; // so it slides up instead of just being there
+    b.classList.add("up");
+    b.timer = setTimeout(bye, 7000);
+  }
+  function arm() {
+    if (!onScreen()) { clearTimeout(peekTimer); peekTimer = 0; bye(); return; }
+    if (peekTimer) return; // the screen redraws often; that mustn't keep putting it off
+    peekTimer = setTimeout(() => {
+      peekTimer = 0;
+      if (onScreen() && Math.random() < 0.5) peek();
+      arm();
+    }, 15000 + Math.random() * 15000);
+  }
+  if (!Seek.windowed && $("#empty")) {
+    new MutationObserver(arm).observe($("#empty"), { attributes: true, attributeFilter: ["style"] });
+    document.addEventListener("visibilitychange", arm);
+    arm();
+  }
+
+  // Double-click the new tab logo: it looks back at you for a while.
+  const mark = $(".np-mark");
+  if (mark) mark.addEventListener("dblclick", () => {
+    if (!cute() || $(".googly")) return;
+    const r = mark.getBoundingClientRect(), box = $("#empty").getBoundingClientRect();
+    const g = document.createElement("div");
+    g.className = "googly";
+    g.innerHTML = "<i><b></b></i><i><b></b></i>";
+    Object.assign(g.style, { left: r.left - box.left + "px", top: r.top - box.top + "px", width: r.width + "px", height: r.height + "px" });
+    $("#empty").append(g);
+    const follow = (e) => g.querySelectorAll("i").forEach((eye) => {
+      const q = eye.getBoundingClientRect();
+      const a = Math.atan2(e.clientY - q.top - q.height / 2, e.clientX - q.left - q.width / 2);
+      eye.firstChild.style.transform = `translate(${Math.cos(a) * 4}px, ${Math.sin(a) * 4}px)`;
+    });
+    document.addEventListener("pointermove", follow, { passive: true });
+    say("👀" + found("googly"));
+    setTimeout(() => { document.removeEventListener("pointermove", follow); g.remove(); }, 12000);
+  });
 
   // New Year: a one-off cheer the first time Seek's interface opens on 1 January.
   (function () {

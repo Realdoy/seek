@@ -23,7 +23,7 @@
       <span class="lock"></span><span class="host">Search or enter address</span><span class="media" hidden title="This site can use your camera or microphone"></span><span class="key" hidden title="Saved passwords for this site"></span><span class="card" hidden title="Fill a saved card"></span><span class="star"></span>
     </button>
     <div id="pins" class="pins"></div>
-    <div class="space-title" data-tauri-drag-region><span id="space-name"></span></div>
+    <div class="space-title" data-tauri-drag-region><span id="space-name"></span><button class="face-btn" id="profile" title="Profile"></button></div>
     <button id="new-tab" class="row new"><span class="fav"></span><span class="title">New Tab</span><kbd>Ctrl T</kbd></button>
     <div id="tabs" class="tabs"></div>
     <div id="nowplaying" class="nowplaying" hidden></div>
@@ -52,6 +52,7 @@
     <div id="t-prompts" class="prompts top"></div>
     <button class="ib" id="t-claude" title="Claude beside this page (Ctrl+J)"></button>
     <button class="ib" id="t-settings" title="Settings"></button>
+    <button class="face-btn" id="t-profile" title="Profile"></button>
     <div class="win">
       <button class="ib" data-win="minimize" title="Minimise"></button>
       <button class="ib" data-win="maximize" title="Maximise"></button>
@@ -92,6 +93,8 @@
   <script src="panels.js"></script>
   <script src="extras.js"></script>
   <script src="welcome.js"></script>
+  <script src="profiles.js"></script>
+  <script src="snow.js"></script>
   <script src="eggs.js"></script>
 </body>
 </html>

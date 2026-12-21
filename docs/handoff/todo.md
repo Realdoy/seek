@@ -1,6 +1,9 @@
 # To do
 
 ## Now
+- [ ] Profiles (status.md top, main, not released, never built on Windows): test BEFORE any release; build on the PC, then: existing tabs/logins still there; make a profile, sign in
+      to a site in both; close and reopen both; click a link in another app (opens in the last used); try deleting an open one,
+      then a closed one; measure RAM with two open (bench/measure.ps1). Then snow, blizzard, the peeking animals. Then release.
 - [ ] Rebrand (released in 1.9.0): once Seek updated itself, check the taskbar/Start/desktop icon, then retake
       site/shots with the new column logo. Shortcuts and Now playing tests below are now in 1.9.0 too.
 - [ ] Now playing redo (status.md top, main, not released): on the PC play Spotify, check cover, bar, drag to

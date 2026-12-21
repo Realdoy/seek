@@ -125,7 +125,14 @@ fn annotate(mut list: Value) -> Value {
 }
 
 fn control() -> Option<(u16, String)> {
-    let dir = std::path::PathBuf::from(std::env::var_os("APPDATA")?).join("app.seek.browser");
+    // The copy in a profile's own folder (…\profiles\<id>\seek-mcp.exe) only ever
+    // talks to that profile: while it's closed, not to another one instead.
+    let own = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.to_path_buf()));
+    let own = own.filter(|d| d.parent().and_then(|p| p.file_name()).map_or(false, |n| n == "profiles"));
+    let dir = match own {
+        Some(d) => d,
+        None => std::path::PathBuf::from(std::env::var_os("APPDATA")?).join("app.seek.browser"),
+    };
     let v: Value = serde_json::from_slice(&std::fs::read(dir.join("control.json")).ok()?).ok()?;
     Some((v["port"].as_u64()? as u16, v["token"].as_str()?.to_string()))
 }

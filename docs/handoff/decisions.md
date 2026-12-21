@@ -167,3 +167,7 @@
 - **Shortcuts live in keys.rs, one table for pages and the interface** (2026-12-21): the keys are kept as text
   in keys.json (only what you changed), turned once into a HashMap of numbers. Pages look keys up in Rust;
   the interface gets the same table, so a change works everywhere at once with no restart.
+- **A profile is a separate process** (2026-12-21), not a WebView2 profile inside one Seek: every store in Rust is one global per
+  process, so this isolates passwords, history and settings completely with little code, and a closed profile costs nothing.
+  Cost: two open profiles = two WebView2 browser processes. For only a second login, a space with "Separate logins" is lighter.
+  Single-instance is per profile because main.rs changes the identifier in the Tauri context before it starts.

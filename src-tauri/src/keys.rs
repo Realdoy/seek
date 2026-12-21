@@ -41,6 +41,7 @@ const ACTIONS: &[(&str, &str, &str, &[&str])] = &[
     ("claude", "AI chat", "Seek", &["Ctrl+J"]),
     ("ask-selection", "Ask AI about selected text", "Seek", &["Ctrl+Shift+A"]),
     ("downloads", "Downloads", "Seek", &["Ctrl+Shift+J"]),
+    ("profiles", "Switch profile", "Seek", &["Ctrl+Shift+U"]),
     ("history", "History", "Seek", &["Ctrl+H", "Ctrl+Y"]),
     ("settings", "Settings", "Seek", &["Ctrl+,"]),
 ];
@@ -183,6 +184,7 @@ fn shortcut_of_index(i: usize) -> Shortcut {
         "float" => Float,
         "claude" => Claude,
         "ask-selection" => AskSelection,
+        "profiles" => Profiles,
         "downloads" => Downloads,
         "history" => History,
         _ => Settings,

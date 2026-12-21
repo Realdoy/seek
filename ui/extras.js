@@ -1269,6 +1269,13 @@
         list.append(r);
       });
     }
+    // Fun switches live in the interface (snow.js, eggs.js), not in settings.json.
+    const flip = (what) => {
+      const b = el("button", "switch" + (what.enabled() ? " on" : ""));
+      b.setAttribute("role", "switch");
+      b.addEventListener("click", () => { what.set(!what.enabled()); b.classList.toggle("on", what.enabled()); });
+      return b;
+    };
     const add = el("button", "btn primary", "Add shortcut");
     add.addEventListener("click", (e) => editTile(null, e.clientX, e.clientY));
     const chrome = el("button", "btn", "Bring in Chrome's shortcuts");
@@ -1285,6 +1292,9 @@
       head("New tab and shortcuts", "Tiles on the new tab screen and in the new tab bar (Ctrl+T). Right-click a tile to edit or remove it."),
       group("", opt("Show shortcuts", "", toggle("showShortcuts", () => drawEmptyTiles()))),
       group("Shortcuts", actions, list),
+      group("Just for fun",
+        opt("Snow", "Falls on the new tab screen from 1 to 26 December. Turned on in another month, it snows all year.", flip(Seek.snow)),
+        opt("Little surprises", "Someone may peek over the search field. Be nice to them.", flip(Seek.cute))),
     );
     // Redraw this list when a tile is edited from the menu.
     saveTilesHook = () => draw();

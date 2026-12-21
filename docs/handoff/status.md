@@ -2,6 +2,24 @@
 
 _Last updated: 2026-12-21 (1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Profiles, better snow, little surprises (main, 2026-12-21, not released, not yet built on Windows)
+Asked for by a collaborator on the owner's behalf: "different profiles like in chrome, make the snow better, hidden cute UI elements".
+- **Profiles** (profiles.rs, ui/profiles.js): each is its own seek.exe (`--profile <id>`) with its own data and WebView2
+  folder under `...\app.seek.browser\profiles\<id>` (roaming + local). The first one ("main") keeps the old folders:
+  nothing moves. List in profiles.json, last used in profile-last.txt (a plain start or a clicked link opens that one).
+  Face button beside the space name / in the top bar / in the dock (with 2+ profiles), Ctrl+Shift+U, Ctrl+K,
+  Settings > Profiles (create, name, face, colour, delete). An open profile can't be deleted (profile.lock).
+  New profiles copy settings + shortcuts, minus sync folder, agent access and upload folders.
+  seek-mcp.exe inside a profile's folder only talks to that profile.
+- **Snow** (ui/snow.js, moved out of eggs.js): three depths, gusts, crystals, settles on the field/tiles/ground, shaken off on
+  hover, pushed by the pointer, snowman after 20 s, "blizzard" in Ctrl+K. "let it snow" now works in any month.
+  ~30 fps, ~15 when Seek isn't focused, nothing when the new tab screen isn't showing.
+- **Little surprises** (eggs.js, theme.css): cat/fox/bunny peeks over the search field (click to boop), double-click the logo for
+  googly eyes, clock at 11:11 etc., dozing z on sleeping tabs. Switches: Settings > New tab > Just for fun. 10 eggs in all.
+- Checked: cargo check for Windows; profiles.rs + keys.rs tests in a small Linux crate; UI in Chromium with a stubbed Tauri.
+  NOT built or run on Windows.
+- Known: installing an update closes other open profiles (they keep their tabs) and reopens only the one that updated.
+
 ## Release 1.9.0 (2026-12-21): rebrand + shortcuts + Now playing + seek-mcp CLI
 - Built, signed and published on the PC from 0225d78: https://github.com/Realdoy/seek/releases/tag/v1.9.0
   (installer 3.39 MB). Not installed by hand: the owner's Seek updates itself. Not yet checked on the PC.
