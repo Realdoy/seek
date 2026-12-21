@@ -542,6 +542,53 @@ mod imp {
         });
     }
 
+    /// Reads a download's state and bytes into Seek's list (main thread).
+    /// false once it has finished, failed or gone.
+    fn poll_download<R: Runtime>(app: &AppHandle<R>, did: u64) -> bool {
+        let Some(op) = OPS.with(|m| m.borrow().get(&did).map(|(op, _)| op.clone())) else { return false };
+        unsafe {
+            let mut s = COREWEBVIEW2_DOWNLOAD_STATE::default();
+            if op.State(&mut s).is_err() {
+                return true;
+            }
+            let mut reason = COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON::default();
+            let _ = op.InterruptReason(&mut reason);
+            let state = match s {
+                COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED => "done",
+                COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED if reason == COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_CANCELED => "cancelled",
+                COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED => "failed",
+                _ => "in_progress",
+            };
+            let file = read(|p| op.ResultFilePath(p));
+            let (mut r, mut t) = (0i64, 0i64);
+            let _ = op.BytesReceived(&mut r);
+            let _ = op.TotalBytesToReceive(&mut t);
+            let before = crate::downloads::get(did);
+            crate::downloads::update(did, |d| {
+                d.state = state.to_string();
+                d.received = r.max(0) as u64;
+                if t > 0 {
+                    d.total = t as u64;
+                }
+                if !file.is_empty() {
+                    d.file = file.clone();
+                }
+            });
+            let after = crate::downloads::get(did);
+            if state != "in_progress" {
+                OPS.with(|m| m.borrow_mut().remove(&did));
+            }
+            let moved = match (&before, &after) {
+                (Some(b), Some(a)) => b.state != a.state || b.received != a.received || b.total != a.total,
+                _ => true,
+            };
+            if moved {
+                crate::downloads::changed(app);
+            }
+            state == "in_progress"
+        }
+    }
+
     /// A download Windows wants a "Keep this file?" answer for: shows WebView2's
     /// own download box, the only place that answer can be given (main thread).
     pub fn confirm_download(id: u64) {
@@ -1172,35 +1219,26 @@ mod imp {
                         }));
                         let _ = op.add_BytesReceivedChanged(&bytes, &mut tok);
                         let app_s = app.clone();
-                        let state = StateChangedEventHandler::create(Box::new(move |op, _| {
-                            let Some(op) = op else { return Ok(()) };
-                            let mut s = COREWEBVIEW2_DOWNLOAD_STATE::default();
-                            op.State(&mut s)?;
-                            let mut reason = COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON::default();
-                            let _ = op.InterruptReason(&mut reason);
-                            let state = match s {
-                                COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED => "done",
-                                COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED if reason == COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_CANCELED => "cancelled",
-                                COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED => "failed",
-                                _ => "in_progress",
-                            };
-                            let file = read(|p| op.ResultFilePath(p));
-                            let mut r = 0i64;
-                            let _ = op.BytesReceived(&mut r);
-                            crate::downloads::update(did, |d| {
-                                d.state = state.to_string();
-                                d.received = r.max(0) as u64;
-                                if !file.is_empty() {
-                                    d.file = file.clone();
-                                }
-                            });
-                            if state != "in_progress" {
-                                OPS.with(|m| m.borrow_mut().remove(&did));
-                            }
-                            crate::downloads::changed(&app_s);
+                        let state = StateChangedEventHandler::create(Box::new(move |_, _| {
+                            poll_download(&app_s, did);
                             Ok(())
                         }));
                         let _ = op.add_StateChanged(&state, &mut tok);
+                        // A program waiting for Windows' "Keep" answer sends no events at
+                        // all (seen on the owner's PC, 1.7.2 test): look at it now and then
+                        // instead, so the list stays right and finishes after "Keep".
+                        let app_p = app.clone();
+                        std::thread::spawn(move || loop {
+                            std::thread::sleep(Duration::from_millis(800));
+                            let (tx, rx) = std::sync::mpsc::channel();
+                            let a = app_p.clone();
+                            if app_p.run_on_main_thread(move || { let _ = tx.send(poll_download(&a, did)); }).is_err() {
+                                break;
+                            }
+                            if !matches!(rx.recv_timeout(Duration::from_secs(10)), Ok(true)) {
+                                break;
+                            }
+                        });
                         crate::downloads::changed(&app);
                         Ok(())
                     }));

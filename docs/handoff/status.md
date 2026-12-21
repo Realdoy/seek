@@ -8,7 +8,11 @@ Owner: "i hate the download page" + a screenshot of WebView2's grey downloads bo
 - Handled=true for every download: WebView2's box never opens by itself. A file that has every byte but isn't
   finishing (Windows waiting for "Keep") shows "Needs your OK" + Check in Seek's list; Check calls
   download_confirm -> ICoreWebView2_9.OpenDefaultDownloadDialog (the box, only then). The column button gets an
-  amber dot and the card opens once by itself. NOT YET SEEN on the PC: whether such files really stall at 100%.
+  amber dot and the card opens once by itself. PC test of a1067e1 (1.7.2 prep): with Handled=true an .exe
+  sends NO BytesReceived/StateChanged events at all (file complete on disk, list stuck at "0 B of 709 KB").
+  Fix: poll_download() reads State/BytesReceived every 0.8 s on the main thread while a download runs, and
+  the UI shows "Needs your OK" for a program (.exe/.msi/...) that hasn't moved for 2.5 s (or any file stuck
+  at full size). NOT YET SEEN on the PC: that Check opens WebView2's box with Keep and the list then finishes.
 - The column's downloads button opens a card (#dlpop) inside the side column (no page cover); top/island
   layouts place it by the button and cover the page if it overlaps. Max 6 files, "See all downloads".
 - Ctrl+Shift+J / See all: its own window (openPanel("downloads") -> Seek.downloadsPage), by day, search,

@@ -470,7 +470,14 @@
     }
   }
   // Got every byte but isn't finishing: Windows is waiting for "Keep".
-  const needsOk = (d) => d.state === "in_progress" && d.total > 0 && d.received >= d.total && performance.now() - ((dlMoved.get(d.id) || {}).t || 0) > 1500;
+  // Programs (.exe, .msi...) can also stop dead, at any size: WebView2 holds them
+  // back until that answer, and says nothing meanwhile.
+  const RISKY = new Set("exe msi msix msixbundle appx appinstaller bat cmd com scr ps1 vbs vbe js jse wsf hta jar dll reg lnk cpl msc pif".split(" "));
+  function needsOk(d) {
+    if (d.state !== "in_progress") return false;
+    const still = performance.now() - ((dlMoved.get(d.id) || {}).t || performance.now());
+    return (d.total > 0 && d.received >= d.total && still > 1500) || (RISKY.has(extOf(d.name)) && still > 2500);
+  }
   const speedOf = (d) => ((dlMoved.get(d.id) || {}).bps || 0);
   function left(sec) {
     if (!isFinite(sec) || sec <= 0) return "";
