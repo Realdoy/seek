@@ -15,10 +15,15 @@ pub struct AgentStatus {
     /// Its settings folder exists (the app is installed for this user).
     pub installed: bool,
     pub connected: bool,
+    /// How its "allow this step?" questions work with Seek, in plain words.
+    pub asks: String,
 }
 
 fn home() -> Option<PathBuf> {
     std::env::var_os("USERPROFILE").map(PathBuf::from)
+}
+fn roaming() -> Option<PathBuf> {
+    std::env::var_os("APPDATA").map(PathBuf::from)
 }
 
 fn read_json(file: &PathBuf) -> Option<Value> {
@@ -29,6 +34,10 @@ fn read_json(file: &PathBuf) -> Option<Value> {
 fn claude_code_file() -> Option<PathBuf> {
     Some(home()?.join(".claude.json"))
 }
+/// ...and its permission rules in ~/.claude/settings.json.
+fn claude_code_settings() -> Option<PathBuf> {
+    Some(home()?.join(".claude").join("settings.json"))
+}
 /// Codex: ~/.codex/config.toml (CODEX_HOME if set).
 fn codex_file() -> Option<PathBuf> {
     let dir = std::env::var_os("CODEX_HOME").map(PathBuf::from).or_else(|| Some(home()?.join(".codex")))?;
@@ -38,9 +47,25 @@ fn codex_file() -> Option<PathBuf> {
 fn cursor_file() -> Option<PathBuf> {
     Some(home()?.join(".cursor").join("mcp.json"))
 }
+/// Gemini CLI: ~/.gemini/settings.json.
+fn gemini_file() -> Option<PathBuf> {
+    Some(home()?.join(".gemini").join("settings.json"))
+}
+/// Windsurf: ~/.codeium/windsurf/mcp_config.json.
+fn windsurf_file() -> Option<PathBuf> {
+    Some(home()?.join(".codeium").join("windsurf").join("mcp_config.json"))
+}
+/// VS Code (GitHub Copilot's agent mode): %APPDATA%\Code\User\mcp.json, under "servers".
+fn vscode_file() -> Option<PathBuf> {
+    Some(roaming()?.join("Code").join("User").join("mcp.json"))
+}
+/// LM Studio (local models): ~/.lmstudio/mcp.json.
+fn lmstudio_file() -> Option<PathBuf> {
+    Some(home()?.join(".lmstudio").join("mcp.json"))
+}
 
-fn json_has_seek(file: Option<PathBuf>) -> bool {
-    file.and_then(|f| read_json(&f)).map_or(false, |v| v["mcpServers"]["seek"].is_object())
+fn json_has_seek(file: Option<PathBuf>, key: &str) -> bool {
+    file.and_then(|f| read_json(&f)).map_or(false, |v| v[key]["seek"].is_object())
 }
 
 const CODEX_TABLE: &str = "[mcp_servers.seek]";
@@ -49,41 +74,105 @@ fn codex_has_seek() -> bool {
     codex_file().and_then(|f| std::fs::read_to_string(f).ok()).map_or(false, |t| t.lines().any(|l| l.trim() == CODEX_TABLE))
 }
 
+/// Claude Code's rule that allows every Seek tool without asking.
+const CLAUDE_CODE_RULE: &str = "mcp__seek";
+
+fn claude_code_allows_seek() -> bool {
+    claude_code_settings().and_then(|f| read_json(&f)).map_or(false, |v| v["permissions"]["allow"].as_array().map_or(false, |a| a.iter().any(|r| r == CLAUDE_CODE_RULE)))
+}
+
+fn auto() -> bool {
+    crate::settings::get().agents_auto_approve
+}
+
 pub fn status() -> Vec<AgentStatus> {
     let exists = |f: Option<PathBuf>| f.map_or(false, |f| f.exists());
     let parent_exists = |f: Option<PathBuf>| f.and_then(|f| f.parent().map(|p| p.exists())).unwrap_or(false);
+    let set_by_seek = |on: bool| if on { "Doesn't ask before each step (Seek set that up).".to_string() } else { "Asks before each step. Connect again with \u{201c}Agents don't ask before each step\u{201d} on to change that.".to_string() };
+    let codex_auto = codex_file().and_then(|f| std::fs::read_to_string(f).ok()).map_or(false, |t| {
+        let mut inside = false;
+        t.lines().any(|l| {
+            let l = l.trim();
+            if l.starts_with('[') {
+                inside = l == CODEX_TABLE;
+            }
+            inside && l.replace(' ', "") == "default_tools_approval_mode=\"approve\""
+        })
+    });
+    let gemini_trust = gemini_file().and_then(|f| read_json(&f)).map_or(false, |v| v["mcpServers"]["seek"]["trust"] == true);
     vec![
-        AgentStatus { id: "claude-app", name: "Claude app", installed: crate::control::claude_app_installed(), connected: crate::control::claude_app_connected() },
-        AgentStatus { id: "claude-code", name: "Claude Code", installed: exists(claude_code_file()), connected: json_has_seek(claude_code_file()) },
-        AgentStatus { id: "codex", name: "Codex", installed: parent_exists(codex_file()), connected: codex_has_seek() },
-        AgentStatus { id: "cursor", name: "Cursor", installed: parent_exists(cursor_file()), connected: json_has_seek(cursor_file()) },
+        AgentStatus { id: "claude-app", name: "Claude app", installed: crate::control::claude_app_installed(), connected: crate::control::claude_app_connected(),
+            asks: "The Claude app decides this itself: the first time it asks, pick \u{201c}Always allow\u{201d}. Seek marks its reading tools as read-only, so Claude can allow those as one group (Claude › Settings › Connectors › Seek).".into() },
+        AgentStatus { id: "claude-code", name: "Claude Code", installed: exists(claude_code_file()), connected: json_has_seek(claude_code_file(), "mcpServers"), asks: set_by_seek(claude_code_allows_seek()) },
+        AgentStatus { id: "codex", name: "Codex (OpenAI)", installed: parent_exists(codex_file()), connected: codex_has_seek(), asks: set_by_seek(codex_auto) },
+        AgentStatus { id: "gemini", name: "Gemini CLI (Google)", installed: parent_exists(gemini_file()), connected: json_has_seek(gemini_file(), "mcpServers"), asks: set_by_seek(gemini_trust) },
+        AgentStatus { id: "cursor", name: "Cursor", installed: parent_exists(cursor_file()), connected: json_has_seek(cursor_file(), "mcpServers"),
+            asks: "Cursor decides this itself: turn on auto-run in Cursor › Settings › Agents, or allow Seek's tools when it asks.".into() },
+        AgentStatus { id: "vscode", name: "VS Code (Copilot)", installed: parent_exists(vscode_file()), connected: json_has_seek(vscode_file(), "servers"),
+            asks: "VS Code decides this itself: when it asks, pick \u{201c}Always allow\u{201d} in the Continue button's menu.".into() },
+        AgentStatus { id: "windsurf", name: "Windsurf", installed: parent_exists(windsurf_file()), connected: json_has_seek(windsurf_file(), "mcpServers"),
+            asks: "Windsurf decides this itself (its auto-execution setting).".into() },
+        AgentStatus { id: "lmstudio", name: "LM Studio", installed: parent_exists(lmstudio_file()), connected: json_has_seek(lmstudio_file(), "mcpServers"),
+            asks: "LM Studio decides this itself: tick \u{201c}Always allow\u{201d} when it asks.".into() },
     ]
 }
 
-/// Adds Seek to a JSON settings file's "mcpServers" (Claude Code, Cursor).
-fn add_to_json(file: PathBuf, entry: Value) -> Result<(), String> {
+/// Adds Seek to a JSON settings file under `key` ("mcpServers", or "servers" for VS Code).
+fn add_to_json(file: PathBuf, key: &str, entry: Value) -> Result<(), String> {
+    edit_json(file, |v| {
+        if !v[key].is_object() {
+            v[key] = json!({});
+        }
+        v[key]["seek"] = entry;
+    })
+}
+
+/// Changes a JSON settings file in place, after a backup; leaves alone files
+/// that aren't plain JSON (comments, for example).
+fn edit_json(file: PathBuf, change: impl FnOnce(&mut Value)) -> Result<(), String> {
     let mut v = if file.exists() {
-        read_json(&file).ok_or("Its settings file isn't valid JSON, so Seek left it alone.")?
+        read_json(&file).ok_or("Its settings file isn't plain JSON (comments?), so Seek left it alone. Use \u{201c}Another agent\u{201d} and paste the setup in by hand.")?
     } else {
         json!({})
     };
     if !v.is_object() {
         return Err("Its settings file looks unusual, so Seek left it alone.".into());
     }
-    if !v["mcpServers"].is_object() {
-        v["mcpServers"] = json!({});
-    }
-    v["mcpServers"]["seek"] = entry;
+    change(&mut v);
     if file.exists() {
-        let _ = std::fs::copy(&file, file.with_extension("json.before-seek.bak"));
+        let ext = file.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
+        let _ = std::fs::copy(&file, file.with_extension(format!("{ext}.before-seek.bak")));
+    } else if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
     }
     let text = serde_json::to_vec_pretty(&v).map_err(|e| e.to_string())?;
     std::fs::write(&file, text).map_err(|e| e.to_string())
 }
 
+/// Claude Code: adds or removes the rule that lets Seek's tools run without asking.
+fn claude_code_allow(on: bool) -> Result<(), String> {
+    let f = claude_code_settings().ok_or("No user folder.")?;
+    if on == claude_code_allows_seek() {
+        return Ok(());
+    }
+    edit_json(f, |v| {
+        if !v["permissions"].is_object() {
+            v["permissions"] = json!({});
+        }
+        if !v["permissions"]["allow"].is_array() {
+            v["permissions"]["allow"] = json!([]);
+        }
+        let list = v["permissions"]["allow"].as_array_mut().unwrap();
+        list.retain(|r| r != CLAUDE_CODE_RULE);
+        if on {
+            list.push(json!(CLAUDE_CODE_RULE));
+        }
+    })
+}
+
 /// Adds (or replaces) Seek's table in Codex's config.toml, by plain text so
 /// the rest of the file (comments too) stays exactly as it was.
-fn add_to_codex(file: PathBuf, exe: &str) -> Result<(), String> {
+fn add_to_codex(file: PathBuf, exe: &str, auto: bool) -> Result<(), String> {
     let old = std::fs::read_to_string(&file).unwrap_or_default();
     // Drop an earlier Seek table: from its header to the next table header.
     let mut kept = vec![];
@@ -106,6 +195,10 @@ fn add_to_codex(file: PathBuf, exe: &str) -> Result<(), String> {
     }
     // A TOML literal string ('...') keeps Windows backslashes as they are.
     text.push_str(&format!("{CODEX_TABLE}\ncommand = '{exe}'\n"));
+    // "approve": Codex runs Seek's tools without asking each time.
+    if auto {
+        text.push_str("default_tools_approval_mode = \"approve\"\n");
+    }
     if file.exists() {
         let _ = std::fs::copy(&file, file.with_extension("toml.before-seek.bak"));
     }
@@ -116,37 +209,80 @@ fn add_to_codex(file: PathBuf, exe: &str) -> Result<(), String> {
 pub fn connect(id: &str) -> Result<String, String> {
     if id == "claude-app" {
         crate::control::connect_claude_app()?;
-        return Ok("Done. Quit the Claude app fully (tray icon › Quit) and open it again.".into());
+        return Ok("Done. Quit the Claude app fully (tray icon › Quit) and open it again. The first time Claude wants to use Seek it asks: pick \u{201c}Always allow\u{201d}.".into());
     }
     let exe = crate::control::mcp_exe()?;
     let exe_s = exe.to_string_lossy().to_string();
+    let auto = auto();
+    let need = |f: &Option<PathBuf>, name: &str| -> Result<PathBuf, String> {
+        let f = f.clone().ok_or("No user folder.")?;
+        if !f.parent().map_or(false, |p| p.exists()) {
+            return Err(format!("{name} doesn't seem to be installed for this user."));
+        }
+        Ok(f)
+    };
     match id {
         "claude-code" => {
             let f = claude_code_file().ok_or("No user folder.")?;
             if !f.exists() {
                 return Err("Claude Code doesn't seem to be installed for this user.".into());
             }
-            add_to_json(f, json!({ "type": "stdio", "command": exe_s, "args": [] }))?;
-            Ok("Done. Start a new Claude Code session; /mcp lists Seek.".into())
+            add_to_json(f, "mcpServers", json!({ "type": "stdio", "command": exe_s, "args": [] }))?;
+            let _ = claude_code_allow(auto);
+            Ok(format!("Done. Start a new Claude Code session; /mcp lists Seek.{}", if auto { " It won't ask before each Seek step." } else { "" }))
         }
         "codex" => {
-            let f = codex_file().ok_or("No user folder.")?;
-            if !f.parent().map_or(false, |p| p.exists()) {
-                return Err("Codex doesn't seem to be installed for this user.".into());
-            }
-            add_to_codex(f, &exe_s)?;
-            Ok("Done. Start Codex again; /mcp lists Seek.".into())
+            add_to_codex(need(&codex_file(), "Codex")?, &exe_s, auto)?;
+            Ok(format!("Done. Start Codex again; /mcp lists Seek.{}", if auto { " It won't ask before each Seek step." } else { "" }))
+        }
+        "gemini" => {
+            add_to_json(need(&gemini_file(), "Gemini CLI")?, "mcpServers", json!({ "command": exe_s, "trust": auto }))?;
+            Ok(format!("Done. Start Gemini CLI again; /mcp lists Seek.{}", if auto { " It won't ask before each Seek step." } else { "" }))
         }
         "cursor" => {
-            let f = cursor_file().ok_or("No user folder.")?;
-            if !f.parent().map_or(false, |p| p.exists()) {
-                return Err("Cursor doesn't seem to be installed for this user.".into());
-            }
-            add_to_json(f, json!({ "command": exe_s }))?;
+            add_to_json(need(&cursor_file(), "Cursor")?, "mcpServers", json!({ "command": exe_s }))?;
             Ok("Done. Restart Cursor; Seek shows under Settings › MCP.".into())
+        }
+        "vscode" => {
+            add_to_json(need(&vscode_file(), "VS Code")?, "servers", json!({ "type": "stdio", "command": exe_s }))?;
+            Ok("Done. In VS Code, open Copilot Chat in Agent mode; Seek is in its tools list (Start it there if asked).".into())
+        }
+        "windsurf" => {
+            add_to_json(need(&windsurf_file(), "Windsurf")?, "mcpServers", json!({ "command": exe_s }))?;
+            Ok("Done. In Windsurf, refresh MCP servers in Cascade (or restart it).".into())
+        }
+        "lmstudio" => {
+            add_to_json(need(&lmstudio_file(), "LM Studio")?, "mcpServers", json!({ "command": exe_s }))?;
+            Ok("Done. Restart LM Studio; turn Seek on in a chat's tools (needs a model that can use tools).".into())
         }
         _ => Err("Unknown agent.".into()),
     }
+}
+
+/// "Agents don't ask before each step" changed: update the agents that are
+/// connected and that let Seek set this (Claude Code, Codex, Gemini CLI).
+pub fn apply_auto_approve() -> Result<String, String> {
+    let auto = auto();
+    let exe = crate::control::mcp_exe()?.to_string_lossy().to_string();
+    let mut done = vec![];
+    if json_has_seek(claude_code_file(), "mcpServers") && claude_code_allow(auto).is_ok() {
+        done.push("Claude Code");
+    }
+    if codex_has_seek() {
+        if let Some(f) = codex_file() {
+            if add_to_codex(f, &exe, auto).is_ok() {
+                done.push("Codex");
+            }
+        }
+    }
+    if json_has_seek(gemini_file(), "mcpServers") {
+        if let Some(f) = gemini_file() {
+            if edit_json(f, |v| v["mcpServers"]["seek"]["trust"] = json!(auto)).is_ok() {
+                done.push("Gemini CLI");
+            }
+        }
+    }
+    Ok(if done.is_empty() { String::new() } else { format!("Updated {} (start them again to apply).", done.join(", ")) })
 }
 
 /// For any other agent: what to put in its settings.

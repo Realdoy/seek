@@ -113,6 +113,10 @@
     "claude-code": ["#d97757", ">_", "https://claude.com/product/claude-code"],
     codex: ["#10a37f", "Cx", "https://developers.openai.com/codex"],
     cursor: ["#1f1f1f", "Cu", "https://cursor.com/download"],
+    gemini: ["#4285f4", "G", "https://github.com/google-gemini/gemini-cli"],
+    vscode: ["#0078d4", "VS", "https://code.visualstudio.com/download"],
+    windsurf: ["#0b8a74", "W", "https://windsurf.com/download"],
+    lmstudio: ["#4b3fd6", "LM", "https://lmstudio.ai/download"],
   };
   const aiBadge = (a) => {
     const [c, t] = aiInfo[a.id] || ["#6e6e73", (a.name || "?")[0]];

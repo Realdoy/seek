@@ -372,6 +372,10 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .prompt.agent .pulse { flex: none; width: 9px; height: 9px; margin: 4px 3px 0; border-radius: 50%; background: var(--agent, #d97757); animation: agent-pulse 1.4s ease-in-out infinite; }
 @keyframes agent-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--agent, #d97757) 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
 .prompt.agent.stopped .ps { white-space: normal; }
+.prompt.agent.ask .ask-q { white-space: normal; color: var(--ink); font-size: 12.5px; line-height: 1.4; }
+.prompt.agent.ask .ask-in { display: block; min-width: 0; width: calc(100% - 23px); margin: 6px 0 0 23px; box-sizing: border-box; }
+.prompt.agent.ask .btn.primary { background: var(--agent, #d97757); border-color: transparent; color: #fff; }
+.prompt.agent.ask { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--agent, #d97757) 55%, transparent); }
 @media (prefers-reduced-motion: reduce) { .prompt.agent .pulse { animation: none; } }
 .battery .prompt.agent .pulse { animation: none; }
 .prompts.top { flex-direction: row; margin: 0; max-width: 46%; }

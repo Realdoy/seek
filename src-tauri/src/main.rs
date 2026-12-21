@@ -188,6 +188,8 @@ fn main() {
             commands::claude_app_connected,
             commands::agent_watch,
             commands::agent_stop,
+            commands::agent_answer,
+            commands::agents_apply,
             commands::agent_continue,
             commands::agents_status,
             commands::agent_connect,

@@ -902,6 +902,19 @@ pub async fn agent_continue(app: AppHandle) {
     crate::control::resume_claude(&app);
 }
 
+/// The card an agent's ask_user put in the column: a button, the text box, or X (None).
+#[tauri::command]
+pub async fn agent_answer(app: AppHandle, id: u64, answer: Option<String>) {
+    crate::control::answer_ask(&app, id, answer);
+}
+
+/// Settings › AI agents › "Agents don't ask before each step" changed: update
+/// the agents already connected.
+#[tauri::command]
+pub async fn agents_apply() -> Res<String> {
+    tauri::async_runtime::spawn_blocking(crate::agents::apply_auto_approve).await.map_err(|e| e.to_string())?
+}
+
 /// Settings › AI agents: which agent apps are here and connected.
 #[tauri::command]
 pub async fn agents_status() -> Vec<crate::agents::AgentStatus> {

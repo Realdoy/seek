@@ -29,17 +29,31 @@ fn tools() -> Value {
     up_props.as_object_mut().unwrap().remove("frame");
     up_props["path"] = json!({ "type": "string", "description": "Full path of one file on this PC, e.g. C:\\Users\\me\\Videos\\clip.mp4" });
     up_props["paths"] = json!({ "type": "array", "items": { "type": "string" }, "description": "Several files at once (the file box must take several)" });
-    json!([
+    let mut key_props = target.clone();
+    key_props["key"] = json!({ "type": "string", "description": "Enter, Escape, Tab, Backspace, Delete, Space, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, PageUp, PageDown, Home, End, or one letter/digit" });
+    key_props["modifiers"] = json!({ "type": "array", "items": { "type": "string", "enum": ["ctrl", "shift", "alt"] }, "description": "Keys held down with it, e.g. [\"ctrl\"] with \"a\"" });
+    key_props["text"] = json!({ "type": "string", "description": "Visible text of the element to focus first (optional)" });
+    let list = json!([
+        { "name": "user_view", "description": "What the user is looking at in Seek right now: the tab in front (id, title, address) and any text they have selected on it. Use this when the user says \"this page\", \"this article\", \"what I selected\" and so on. Private tabs are never shown.",
+          "inputSchema": { "type": "object", "properties": {} } },
+        { "name": "ask_user", "description": "Ask the user something on a card inside Seek, with buttons (and optionally a text box), and wait for the answer. Use it before anything that buys, sends, posts, publishes or deletes; when you need them to sign in, solve a CAPTCHA or check something on a page (give tabId so the card can show that tab, and a choice like \"Done\"); or when you're unsure which option they want. Waits up to `seconds` (default 45). If they haven't answered yet, you get answered:false and an askId: call ask_user again with only that askId to keep waiting.",
+          "inputSchema": { "type": "object", "properties": {
+            "question": { "type": "string", "description": "Short question, e.g. \"Publish the video now?\"" },
+            "choices": { "type": "array", "items": { "type": "string" }, "description": "Up to 4 button labels, first is the main one (default [\"Yes\", \"No\"])" },
+            "allowText": { "type": "boolean", "description": "Also show a text box so they can type an answer" },
+            "tabId": tab,
+            "seconds": { "type": "number", "description": "How long to wait this time (5-50, default 45)" },
+            "askId": { "type": "integer", "description": "Keep waiting for an earlier question" } } } },
         { "name": "list_tabs", "description": "List the tabs open in Seek (the user's browser): id, title, address, which one is in front, and their space. Private tabs are never shown.",
           "inputSchema": { "type": "object", "properties": {} } },
         { "name": "open_url", "description": "Open an address or a search in a new Seek tab. By default it opens in Claude's own space in Seek and loads in the background, so the user keeps their own page; they can choose to watch. Use the returned tabId for the next steps.",
-          "inputSchema": { "type": "object", "properties": { "url": { "type": "string", "description": "Address or words to search" }, "show": { "type": "boolean", "description": "Open it in front of the user instead (only when they asked to see it)" }, "background": { "type": "boolean", "description": "With show off in settings: open without switching to it" } }, "required": ["url"] } },
+          "inputSchema": { "type": "object", "properties": { "url": { "type": "string", "description": "Address or words to search" }, "show": { "type": "boolean", "description": "Open it in front of the user instead (only when they asked to see it)" }, "background": { "type": "boolean", "description": "With show off in settings: open without switching to it" }, "read": { "type": "boolean", "description": "Also return the page as read_page would (saves a call)" } }, "required": ["url"] } },
         { "name": "select_tab", "description": "Bring a tab to the front.",
           "inputSchema": { "type": "object", "properties": { "tabId": tab }, "required": ["tabId"] } },
         { "name": "close_tab", "description": "Close a tab.",
           "inputSchema": { "type": "object", "properties": { "tabId": tab }, "required": ["tabId"] } },
         { "name": "navigate", "description": "Go to an address in a tab (the front one if no tabId).",
-          "inputSchema": { "type": "object", "properties": { "url": { "type": "string" }, "tabId": tab }, "required": ["url"] } },
+          "inputSchema": { "type": "object", "properties": { "url": { "type": "string" }, "tabId": tab, "read": { "type": "boolean", "description": "Also return the page as read_page would (saves a call)" } }, "required": ["url"] } },
         { "name": "go", "description": "Back, forward or reload in a tab.",
           "inputSchema": { "type": "object", "properties": { "to": { "type": "string", "enum": ["back", "forward", "reload"] }, "tabId": tab }, "required": ["to"] } },
         { "name": "read_page", "description": "Read a tab's page: title, address, visible text, and a list of links, buttons and fields with refs to use in click and type. Also reads shadow DOM and frames (iframes such as payment boxes, listed under `frames` with refs like \"f2-5\").",
@@ -50,15 +64,58 @@ fn tools() -> Value {
           "inputSchema": { "type": "object", "properties": type_props, "required": ["text"] } },
         { "name": "upload_file", "description": "Put files from this PC into a page's file upload box (<input type=file>) without the Open dialog, like choosing them by hand: the page gets its usual change event. Works on hidden file boxes and ones inside web components (YouTube Studio, TikTok Studio). If the page has no file box yet, click its Upload / Select files button first. Only files in folders the user allowed in Seek (Settings › AI agents) can be used. This only chooses the files: it doesn't press Publish or Send.",
           "inputSchema": { "type": "object", "properties": up_props } },
+        { "name": "press_key", "description": "Press a key on the page like a real keyboard: Escape to close a dialog or menu, Enter, Tab, arrow keys to move in a list, or a shortcut such as ctrl+a. Optionally focus an element first (ref, selector or text). Never types into password fields.",
+          "inputSchema": { "type": "object", "properties": key_props, "required": ["key"] } },
         { "name": "scroll", "description": "Scroll a page.",
           "inputSchema": { "type": "object", "properties": { "direction": { "type": "string", "enum": ["down", "up", "top", "bottom"] }, "tabId": tab } } },
         { "name": "wait", "description": "Wait for some text to show up on the page (up to `seconds`, default 10), or just pause.",
           "inputSchema": { "type": "object", "properties": { "text": { "type": "string" }, "seconds": { "type": "number" }, "tabId": tab } } },
-        { "name": "run_steps", "description": "Do several steps in one call (faster than one call each): navigate, go, read_page, click, type, upload_file, scroll, wait. Each step is an object with \"do\" and that tool's arguments, e.g. [{\"do\":\"type\",\"ref\":3,\"text\":\"socks\",\"submit\":true},{\"do\":\"wait\",\"text\":\"results\"},{\"do\":\"read_page\"}]. Stops at the first step that fails and says which.",
+        { "name": "run_steps", "description": "Do several steps in one call (faster, and only one approval): navigate, go, read_page, click, type, press_key, upload_file, scroll, wait. Each step is an object with \"do\" and that tool's arguments, e.g. [{\"do\":\"type\",\"ref\":3,\"text\":\"socks\",\"submit\":true},{\"do\":\"wait\",\"text\":\"results\"},{\"do\":\"read_page\"}]. Stops at the first step that fails and says which.",
           "inputSchema": { "type": "object", "properties": { "steps": { "type": "array", "items": { "type": "object" } }, "tabId": tab }, "required": ["steps"] } },
         { "name": "screenshot", "description": "See what a tab looks like. Works for tabs in the background too, without showing them to the user.",
           "inputSchema": { "type": "object", "properties": { "tabId": tab } } }
-    ])
+    ]);
+    annotate(list)
+}
+
+/// MCP tool annotations: a title, and whether a tool only looks (readOnlyHint)
+/// or can change things on a site (destructiveHint). Agent apps use them to
+/// sort tools into "read-only" and "can change things", so the reading ones can
+/// be allowed once for good (Claude's "Always allow", Codex's "writes" mode).
+fn annotate(mut list: Value) -> Value {
+    for t in list.as_array_mut().unwrap() {
+        let name = t["name"].as_str().unwrap_or("").to_string();
+        // (title, read only, destructive, idempotent)
+        let (title, ro, destructive, idem) = match name.as_str() {
+            "user_view" => ("See the user's page", true, false, true),
+            "ask_user" => ("Ask the user in Seek", true, false, false),
+            "list_tabs" => ("List Seek tabs", true, false, true),
+            "read_page" => ("Read a page", true, false, true),
+            "screenshot" => ("Screenshot a tab", true, false, true),
+            "wait" => ("Wait for a page", true, false, true),
+            "scroll" => ("Scroll a page", true, false, false),
+            "open_url" => ("Open a page", false, false, false),
+            "select_tab" => ("Show a tab", false, false, true),
+            "navigate" => ("Go to an address", false, false, false),
+            "go" => ("Back, forward or reload", false, false, false),
+            "close_tab" => ("Close a tab", false, true, true),
+            "click" => ("Click", false, true, false),
+            "type" => ("Type into a field", false, true, false),
+            "press_key" => ("Press a key", false, true, false),
+            "upload_file" => ("Choose files to upload", false, true, true),
+            "run_steps" => ("Do several steps", false, true, false),
+            _ => ("", false, true, false),
+        };
+        t["annotations"] = json!({
+            "title": title,
+            "readOnlyHint": ro,
+            "destructiveHint": destructive,
+            "idempotentHint": idem,
+            "openWorldHint": !matches!(name.as_str(), "user_view" | "ask_user" | "list_tabs" | "select_tab" | "close_tab"),
+        });
+        t["title"] = json!(title);
+    }
+    list
 }
 
 fn control() -> Option<(u16, String)> {
@@ -118,9 +175,9 @@ fn main() {
                 agent = msg["params"]["clientInfo"]["name"].as_str().unwrap_or("").chars().take(60).collect();
                 Ok(json!({
                 "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2025-06-18"),
-                "capabilities": { "tools": {} },
+                "capabilities": { "tools": { "listChanged": false } },
                 "serverInfo": { "name": "seek", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": "Seek is the user's web browser on this PC, signed in where the user is. Pages you open go to your own space in Seek and run in the background, so the user keeps working; they see a card saying what you're doing and can watch, take over or stop you. Use list_tabs to see what's open, read_page to read a tab, click/type to act, and run_steps to do several steps at once. Ask before submitting forms that buy, send or delete things. If Seek says the user pressed Stop, stop and ask them."
+                "instructions": "Seek is the user's web browser on this PC, signed in where the user is. You work beside them: pages you open go to your own space in Seek and run in the background, so they keep their own page; a card in Seek says what you're doing, and they can watch, take over or stop you.\n- \"This page\" / \"what I selected\" means user_view: it gives the tab in front and the selected text.\n- list_tabs shows what's open; read_page reads a tab (open_url and navigate take read:true to save a call); click, type and press_key act; run_steps does several steps in one call. Prefer run_steps and read:true: fewer calls is faster and means fewer approval prompts for the user.\n- Before anything that buys, sends, posts, publishes or deletes, use ask_user (a card inside Seek) unless the user already told you to go ahead. Also use ask_user when you need them to sign in, solve a CAPTCHA or pick between options, with tabId so they can see the page.\n- If Seek says the user pressed Stop, stop and ask them in the chat."
             }))
             }
             "ping" => Ok(json!({})),

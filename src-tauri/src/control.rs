@@ -13,7 +13,7 @@ use crate::tab;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, Runtime};
@@ -465,12 +465,184 @@ fn point_xy<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64, doing: &str) {
     let _ = eval(app, id, &js);
 }
 
+/// open_url / navigate with read:true: the page comes back too (one call fewer,
+/// so one approval prompt fewer in the agent's app).
+fn with_read<R: Runtime>(app: &AppHandle<R>, id: u64, args: &Value, out: &mut Value) {
+    if args["read"].as_bool() == Some(true) {
+        let max = args["maxChars"].as_u64().unwrap_or(20000).clamp(500, 100_000);
+        out["page"] = read_page(app, id, max).unwrap_or_else(|e| json!({ "error": e }));
+    }
+}
+
+/// Selected text on the page, also inside a text box (never a password field).
+const SELECTION_JS: &str = "(()=>{let a=document.activeElement;while(a&&a.shadowRoot&&a.shadowRoot.activeElement)a=a.shadowRoot.activeElement;if(a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&a.type!=='password'))&&a.selectionEnd>a.selectionStart)return a.value.slice(a.selectionStart,a.selectionEnd).slice(0,8000);return String(getSelection()).slice(0,8000)})()";
+
+// ---------------------------------------------------------------- asking the user
+
+/// Questions an agent asked on a card in Seek (ask_user): id -> answer
+/// (null while nobody has answered).
+static ASKS: Mutex<Vec<(u64, Value)>> = Mutex::new(Vec::new());
+static NEXT_ASK: AtomicU64 = AtomicU64::new(1);
+
+fn ask_user<R: Runtime>(app: &AppHandle<R>, agent: &str, args: &Value) -> Res {
+    let secs = args["seconds"].as_f64().unwrap_or(45.0).clamp(5.0, 50.0);
+    let id = if let Some(id) = args["askId"].as_u64() {
+        if !ASKS.lock().unwrap().iter().any(|(i, _)| *i == id) {
+            return Err("There's no open question with that askId (it was answered, or Seek restarted). Ask again.".into());
+        }
+        id
+    } else {
+        let question: String = args["question"].as_str().map(str::trim).filter(|q| !q.is_empty()).ok_or("Give a question.")?.chars().take(300).collect();
+        let allow_text = args["allowText"].as_bool().unwrap_or(false);
+        let mut choices: Vec<String> = args["choices"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|c| c.as_str()).map(|c| c.trim().chars().take(40).collect::<String>()).filter(|c| !c.is_empty()).take(4).collect())
+            .unwrap_or_default();
+        if choices.is_empty() && !allow_text {
+            choices = vec!["Yes".into(), "No".into()];
+        }
+        let tab = args["tabId"].as_u64().filter(|t| tab_info(app, *t).map_or(false, |i| !i.1));
+        let id = NEXT_ASK.fetch_add(1, Ordering::SeqCst);
+        ASKS.lock().unwrap().push((id, Value::Null));
+        browser::emit_all(app, "agent-ask", json!({ "id": id, "agent": agent, "color": browser::agent_color(agent), "question": question, "choices": choices, "allowText": allow_text, "tab": tab }));
+        // Flash Seek in the taskbar, in case the user is in another app.
+        for w in app.windows().values() {
+            let _ = w.request_user_attention(Some(tauri::UserAttentionType::Informational));
+        }
+        id
+    };
+    let until = Instant::now() + Duration::from_secs_f64(secs);
+    loop {
+        if STOPPED.load(Ordering::SeqCst) {
+            ASKS.lock().unwrap().retain(|(i, _)| *i != id);
+            browser::emit_all(app, "agent-ask-done", json!({ "id": id }));
+            return Err("The person using Seek pressed Stop. Don't do anything more in Seek until they say so.".into());
+        }
+        {
+            let mut asks = ASKS.lock().unwrap();
+            if let Some(pos) = asks.iter().position(|(i, a)| *i == id && !a.is_null()) {
+                let (_, answer) = asks.remove(pos);
+                return Ok(answer);
+            }
+        }
+        if Instant::now() > until {
+            return Ok(json!({ "answered": false, "askId": id, "note": "The user hasn't answered yet; the card is still in Seek. Call ask_user with only this askId to keep waiting, or carry on with something that doesn't need the answer." }));
+        }
+        // Keeps the "working" card from saying "finished" while waiting.
+        *LAST_CALL.lock().unwrap() = Some(Instant::now());
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
+/// The ask card's buttons (commands.rs). `answer` None: closed without answering.
+pub fn answer_ask<R: Runtime>(app: &AppHandle<R>, id: u64, answer: Option<String>) {
+    let value = match answer {
+        Some(a) => json!({ "answered": true, "answer": a.chars().take(2000).collect::<String>() }),
+        None => json!({ "answered": true, "answer": null, "dismissed": true, "note": "The user closed the card without answering. Don't go ahead with it; ask in the chat instead." }),
+    };
+    if let Some(a) = ASKS.lock().unwrap().iter_mut().find(|(i, _)| *i == id) {
+        a.1 = value;
+    }
+    browser::emit_all(app, "agent-ask-done", json!({ "id": id }));
+}
+
+// ---------------------------------------------------------------- keys
+
+/// (key, code, Windows key code, text it types)
+fn key_info(key: &str) -> Option<(String, String, u32, String)> {
+    let k = key.trim();
+    let named = |key: &str, code: &str, vk: u32, text: &str| Some((key.to_string(), code.to_string(), vk, text.to_string()));
+    match k.to_ascii_lowercase().as_str() {
+        "enter" | "return" => named("Enter", "Enter", 13, "\r"),
+        "escape" | "esc" => named("Escape", "Escape", 27, ""),
+        "tab" => named("Tab", "Tab", 9, ""),
+        "backspace" => named("Backspace", "Backspace", 8, ""),
+        "delete" | "del" => named("Delete", "Delete", 46, ""),
+        "space" | " " => named(" ", "Space", 32, " "),
+        "arrowup" | "up" => named("ArrowUp", "ArrowUp", 38, ""),
+        "arrowdown" | "down" => named("ArrowDown", "ArrowDown", 40, ""),
+        "arrowleft" | "left" => named("ArrowLeft", "ArrowLeft", 37, ""),
+        "arrowright" | "right" => named("ArrowRight", "ArrowRight", 39, ""),
+        "pageup" => named("PageUp", "PageUp", 33, ""),
+        "pagedown" => named("PageDown", "PageDown", 34, ""),
+        "home" => named("Home", "Home", 36, ""),
+        "end" => named("End", "End", 35, ""),
+        _ => {
+            let mut chars = k.chars();
+            let c = chars.next()?;
+            if chars.next().is_some() || !c.is_ascii_alphanumeric() {
+                return None;
+            }
+            let up = c.to_ascii_uppercase();
+            let code = if c.is_ascii_digit() { format!("Digit{c}") } else { format!("Key{up}") };
+            Some((c.to_string(), code, up as u32, c.to_string()))
+        }
+    }
+}
+
+/// The focused element, also inside web components, is a password field.
+const IN_PASSWORD_JS: &str = "(()=>{let a=document.activeElement;while(a&&a.shadowRoot&&a.shadowRoot.activeElement)a=a.shadowRoot.activeElement;return !!(a&&a.type==='password')})()";
+
+fn press_key<R: Runtime>(app: &AppHandle<R>, agent: &str, args: &Value) -> Res {
+    let id = target(app, args)?;
+    let name = args["key"].as_str().ok_or("Give a key, e.g. \"Escape\" or \"Enter\".")?;
+    let (key, code, vk, text) = key_info(name).ok_or("key must be Enter, Escape, Tab, Backspace, Delete, Space, an arrow (ArrowUp...), PageUp, PageDown, Home, End, or one letter or digit.")?;
+    let mods: Vec<String> = args["modifiers"].as_array().map(|a| a.iter().filter_map(|m| m.as_str().map(|m| m.to_ascii_lowercase())).collect()).unwrap_or_default();
+    let has = |m: &str| mods.iter().any(|x| x == m || (m == "ctrl" && x == "control"));
+    let bits = if has("alt") { 1 } else { 0 } | if has("ctrl") { 2 } else { 0 } | if has("shift") { 8 } else { 0 };
+    let given = !args["ref"].is_null() || args["selector"].is_string() || args["text"].is_string();
+    let mut frame = None;
+    if given {
+        let (f, find) = finder(args)?;
+        frame = f;
+        point_at(app, agent, id, f, &find, "pressing a key");
+        let js = format!("(()=>{{const e={find};if(!e)throw new Error('No such element. Call read_page again for fresh refs.');e.scrollIntoView({{block:'center'}});e.focus&&e.focus();return true}})()");
+        eval_in(app, id, f, &js)?;
+    }
+    // A letter or digit (no Ctrl/Alt) types: never into a password field.
+    let types = !text.is_empty() && bits & 3 == 0 && key != "Enter";
+    if types && eval_in(app, id, frame, IN_PASSWORD_JS).ok().and_then(|v| v.as_bool()) != Some(false) {
+        return Err("Seek does not let agents type into password fields.".into());
+    }
+    let shown = match (bits, key.as_str()) {
+        (0, _) => key.trim().to_string(),
+        _ => format!("{}{}{}{}", if bits & 2 != 0 { "Ctrl+" } else { "" }, if bits & 1 != 0 { "Alt+" } else { "" }, if bits & 8 != 0 { "Shift+" } else { "" }, key),
+    };
+    let shown = if shown.is_empty() { "Space".to_string() } else { shown };
+    note(app, agent, id, format!("Pressing {shown}"));
+    let wv = webview(app, id, false)?;
+    wait_ready(&wv);
+    // With Ctrl/Alt held the key types nothing (a shortcut).
+    let typed = if bits & 3 == 0 { text.clone() } else { String::new() };
+    let down = json!({ "type": if typed.is_empty() { "rawKeyDown" } else { "keyDown" }, "key": key, "code": code, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk, "modifiers": bits, "text": typed, "unmodifiedText": typed });
+    crate::webview2::cdp(&wv, "Input.dispatchKeyEvent", down.to_string(), Duration::from_secs(5))?;
+    let up = json!({ "type": "keyUp", "key": key, "code": code, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk, "modifiers": bits });
+    crate::webview2::cdp(&wv, "Input.dispatchKeyEvent", up.to_string(), Duration::from_secs(5))?;
+    std::thread::sleep(Duration::from_millis(if key == "Enter" { 700 } else { 250 }));
+    Ok(json!({ "tabId": id, "pressed": shown }))
+}
+
 /// One tool call from Claude.
 fn call<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Value) -> Res {
     if STOPPED.load(Ordering::SeqCst) && tool != "list_tabs" {
         return Err("The person using Seek pressed Stop on what you were doing. Don't do anything more in Seek until they say so (they can press \"Let it continue\" in Seek).".into());
     }
     match tool {
+        "user_view" => {
+            // The tab the user has in front, and what they selected on it.
+            let id = browser::with(app, |b| b.active).ok_or("No tab is open.")?;
+            let (url, private, _) = tab_info(app, id).ok_or("No tab is open.")?;
+            if private {
+                return Ok(json!({ "private": true, "note": "The user is in a private tab; Seek doesn't share it." }));
+            }
+            let title = browser::with(app, |b| b.get(id).map(|t| t.title.clone())).unwrap_or_default();
+            let selection = if browser::with(app, |b| b.on_screen(id)) { eval(app, id, SELECTION_JS).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default() } else { String::new() };
+            // "This page" from now on: calls with no tabId go here.
+            *LAST_TAB.lock().unwrap() = Some(id);
+            Ok(json!({ "tabId": id, "title": title, "url": url, "selection": selection, "agentSpace": browser::in_agent_space(app, id) }))
+        }
+        "ask_user" => ask_user(app, agent, args),
+        "press_key" => press_key(app, agent, args),
         "list_tabs" => {
             let snap = browser::snapshot(app);
             let space_name = |id: u64| snap.spaces.iter().find(|s| s.id == id).map(|s| s.name.clone()).unwrap_or_default();
@@ -492,13 +664,17 @@ fn call<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Value) -
                 let id = browser::open_in_space(app, url.clone(), space);
                 note(app, agent, id, format!("Opening {}", host_of(&url)));
                 let _ = webview(app, id, false);
-                return Ok(json!({ "tabId": id, "where": format!("your own space in Seek (\"{agent}\"), in the background: the user isn't shown it unless they choose to watch") }));
+                let mut out = json!({ "tabId": id, "where": format!("your own space in Seek (\"{agent}\"), in the background: the user isn't shown it unless they choose to watch") });
+                with_read(app, id, args, &mut out);
+                return Ok(out);
             }
             let bg = args["background"].as_bool().unwrap_or(false);
             let id = browser::open(app, url.clone(), bg, false).ok_or("Nothing to open.")?;
             note(app, agent, id, format!("Opening {}", host_of(&url)));
             let _ = webview(app, id, !bg);
-            Ok(json!({ "tabId": id }))
+            let mut out = json!({ "tabId": id });
+            with_read(app, id, args, &mut out);
+            Ok(out)
         }
         "select_tab" => {
             let id = target(app, args)?;
@@ -524,7 +700,9 @@ fn call<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Value) -
             wv.navigate(parsed).map_err(|e| e.to_string())?;
             std::thread::sleep(Duration::from_millis(400));
             let _ = webview(app, id, false);
-            Ok(json!({ "tabId": id, "url": tab_info(app, id).map(|t| t.0) }))
+            let mut out = json!({ "tabId": id, "url": tab_info(app, id).map(|t| t.0) });
+            with_read(app, id, args, &mut out);
+            Ok(out)
         }
         "go" => {
             let id = target(app, args)?;
@@ -620,8 +798,8 @@ fn call<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Value) -
             let mut results = vec![];
             for (i, step) in steps.iter().enumerate() {
                 let what = step["do"].as_str().unwrap_or("");
-                if !matches!(what, "navigate" | "go" | "read_page" | "click" | "type" | "upload_file" | "scroll" | "wait") {
-                    return Ok(json!({ "done": i, "results": results, "error": format!("Step {}: \"do\" must be navigate, go, read_page, click, type, upload_file, scroll or wait.", i + 1) }));
+                if !matches!(what, "navigate" | "go" | "read_page" | "click" | "type" | "press_key" | "upload_file" | "scroll" | "wait") {
+                    return Ok(json!({ "done": i, "results": results, "error": format!("Step {}: \"do\" must be navigate, go, read_page, click, type, press_key, upload_file, scroll or wait.", i + 1) }));
                 }
                 let mut a = step.clone();
                 if a["tabId"].is_null() {

@@ -142,3 +142,8 @@
 - **Region (2026-12-19)**: searches carry the country/language (Google hl/gl etc.) and WebView2 gets --accept-lang,
   from Settings > Browsing > Region, default "Same as Windows" (home location wins for the country, so an English
   Windows in Luxembourg still gets LU). Nothing is sent anywhere new; it only changes what the search URL says.
+- **Allow prompts belong to the agent's app** (2026-12-21): Seek can't switch them off from its side. It marks tools
+  read-only/destructive (MCP annotations) and, where the app has a file setting, writes it on Connect
+  (Claude Code allow rule, Codex approval mode, Gemini trust), behind "Agents don't ask before each step" (on by
+  default, the owner asked for it). The safety net moves into Seek: ask_user cards before buy/send/post/delete,
+  plus Stop. Not done: anything that edits the Claude desktop app's own permission store (undocumented).

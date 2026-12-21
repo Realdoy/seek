@@ -1,6 +1,42 @@
 # Status
 
-_Last updated: 2026-12-21 (middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-21 (AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+
+## AI agents: fewer "Allow?" prompts, coworking, more apps (main, not released; 2026-12-21)
+Owner: "make the plugin so you don't have to click Erlauben (Allow), make coworking with Claude / any AI better,
+same plugin for different AIs". seek-mcp.rs, control.rs, agents.rs, commands.rs, settings.rs, extras.js, welcome.js:
+- Allow prompts: the agent's app decides these, not Seek. What Seek does:
+  - Every tool has MCP annotations (title, readOnlyHint, destructiveHint, idempotentHint, openWorldHint).
+    Read-only: user_view, ask_user, list_tabs, read_page, screenshot, wait, scroll. So Claude can sort them into a
+    read-only group to "Always allow" at once, and Codex's "writes" mode skips them.
+  - New setting Settings › AI agents › "Agents don't ask before each step" (`agentsAutoApprove`, ON by default).
+    On Connect (and when toggled, via `agents_apply`) Seek writes: Claude Code `"mcp__seek"` into
+    ~/.claude/settings.json permissions.allow; Codex `default_tools_approval_mode = "approve"` in its
+    [mcp_servers.seek] table; Gemini CLI `"trust": true`. Claude app, Cursor, VS Code, Windsurf, LM Studio have no
+    file setting for this: each row says what to click there ("Always allow" etc.).
+  - Fewer calls = fewer prompts: open_url / navigate take `read: true` (page comes back in the same call),
+    run_steps takes press_key; the server instructions tell agents to prefer both.
+- Coworking (new tools):
+  - `user_view`: the tab the user has in front + selected text (also inside text boxes, never password fields).
+    "This page" now works. Calls with no tabId then go to that tab.
+  - `ask_user(question, choices[≤4], allowText, tabId, seconds)`: a card in the column in the agent's colour
+    ("Claude asks", buttons, optional text box, "Show me" for tabId, X = dismissed), Seek flashes in the taskbar.
+    Waits up to 50 s (seek-mcp's 60 s timeout); then answered:false + askId, call again with askId to keep waiting.
+    Stop on the agent card ends the wait. Instructions say: ask_user before buying, sending, posting, deleting, and
+    for sign-in / CAPTCHA hand-offs.
+  - `press_key(key, modifiers, ref|selector|text)`: CDP Input.dispatchKeyEvent (Escape, Enter, Tab, arrows,
+    PageUp/Down, Home/End, Backspace/Delete, Space, one letter/digit, ctrl/shift/alt). Letters/digits refused when
+    the focused field is a password field. Meant for YouTube-type dialogs that ignore a JS click (Escape).
+- More apps in Settings › AI agents and the welcome tour: Gemini CLI (~/.gemini/settings.json), VS Code Copilot
+  (%APPDATA%\Code\User\mcp.json, "servers"), Windsurf (~/.codeium/windsurf/mcp_config.json), LM Studio
+  (~/.lmstudio/mcp.json), besides Claude app, Claude Code, Codex, Cursor. Files that aren't plain JSON (VS Code
+  allows comments) are left alone with a message. ChatGPT's app only takes online (remote) connectors, so it can't
+  run seek-mcp.exe; the page says so and points to Codex.
+- Seek.mcpb manifest (pack-mcpb.ps1) lists the new tools.
+- Checked: cargo check for Windows; seek-mcp built on Linux and driven over stdio (initialize, tools/list with
+  annotations, a call with Seek closed gives the plain "Seek isn't open" message); the ask card's look in Chromium
+  (theme.css). NOT yet run in real Seek: ask card answers, press_key in a background tab (CDP key events to a tab
+  that isn't on screen are untested), the Claude Code/Codex/Gemini auto-approve writes.
 
 ## Middle-click closes a space (main, not released; 2026-12-21)
 Owner: "make the different spaces close with middle click". app.js + dock.js only:

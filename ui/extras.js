@@ -162,7 +162,7 @@
   // ------------------------------------------------------------ cards in the column
   const prompts = []; // { kind, tabId?, ... }
   function addPrompt(p) {
-    const i = prompts.findIndex((x) => x.kind === p.kind && x.tabId === p.tabId);
+    const i = prompts.findIndex((x) => x.kind === p.kind && x.tabId === p.tabId && (p.kind !== "ask" || x.id === p.id));
     if (i >= 0) prompts.splice(i, 1);
     prompts.push(p);
     drawPrompts();
@@ -229,6 +229,25 @@
       });
       btn("Don't ask again", "", () => { Seek.ui.set({ askedClaudePlugin: true }); dropPrompt(p); });
       x.addEventListener("click", () => dropPrompt(p)); // not now: asks again next time Seek starts
+    } else if (p.kind === "ask") {
+      // An agent's question (ask_user in control.rs): it waits for the answer.
+      c.classList.add("agent", "ask");
+      if (p.color) c.style.setProperty("--agent", p.color);
+      const ic = /^Claude/.test(p.agent || "") ? "claude" : "agent";
+      c.append(el("div", "pt", `${icon(ic, 15)}<span>${esc(p.agent || "Your agent")} asks</span>`));
+      c.append(el("div", "ps ask-q", esc(p.question)));
+      const answer = (a) => { invoke("agent_answer", { id: p.id, answer: a }); dropPrompt(p); };
+      if (p.allowText) {
+        const input = el("input", "text-in ask-in");
+        input.placeholder = "Type an answer…";
+        input.addEventListener("keydown", (e) => { if (e.key === "Enter" && input.value.trim()) answer(input.value.trim()); e.stopPropagation(); });
+        c.append(input);
+        if (!(p.choices || []).length) btn("Send", "primary", () => input.value.trim() && answer(input.value.trim()));
+      }
+      (p.choices || []).forEach((ch, i) => btn(ch, i === 0 ? "primary" : "", () => answer(p.allowText && c.querySelector(".ask-in").value.trim() ? `${ch}: ${c.querySelector(".ask-in").value.trim()}` : ch)));
+      if (p.tab != null && Seek.state.active !== p.tab) btn("Show me", "", () => invoke("agent_watch", { tabId: p.tab }));
+      x.title = "Close without answering";
+      x.addEventListener("click", () => answer(null));
     } else if (p.kind === "agent") {
       // What Claude is doing in Seek (control.rs): Watch / Take over / Stop.
       c.classList.add("agent", p.state);
@@ -263,7 +282,9 @@
   let promptsKey = "";
   function drawPrompts() {
     const active = Seek.state.active;
-    const shown = prompts.filter((p) => p.tabId == null || p.tabId === active).slice(-2);
+    const here = prompts.filter((p) => p.tabId == null || p.tabId === active);
+    // An agent's question waits for an answer, so it always stays in view.
+    const shown = [...here.filter((p) => p.kind !== "ask"), ...here.filter((p) => p.kind === "ask")].slice(-2);
     const key = JSON.stringify(shown) + "|" + active;
     if (key === promptsKey && $("#prompts").childElementCount === shown.length) return;
     promptsKey = key;
@@ -291,6 +312,14 @@
       drawPrompts();
     } else addPrompt(p);
     if (state === "done") agentTimer = setTimeout(() => { const q = prompts.find((x) => x.kind === "agent" && x.state === "done"); if (q) dropPrompt(q); }, 20000);
+  });
+  listen("agent-ask", (e) => {
+    if (Seek.windowed) return;
+    addPrompt({ kind: "ask", tabId: null, ...e.payload });
+  });
+  listen("agent-ask-done", (e) => {
+    const q = prompts.find((p) => p.kind === "ask" && p.id === e.payload.id);
+    if (q) dropPrompt(q);
   });
   listen("update-ready", (e) => addPrompt({ kind: "update", tabId: null, version: e.payload.version }));
 
@@ -843,7 +872,7 @@
           catch (e) { note.textContent = `${a.name}: ${e}`; }
           load();
         });
-        return opt(a.name, a.connected ? "Connected." : a.installed ? "Not connected yet." : "Not installed on this PC.", b);
+        return opt(a.name, a.connected ? `Connected. ${a.asks}` : a.installed ? "Not connected yet." : "Not installed on this PC.", b);
       }));
     }
     const folders = el("textarea", "text-in");
@@ -868,14 +897,15 @@
       } catch (e) { Seek.toast(String(e)); }
     });
     body.append(
-      head("AI agents", "Let AI agents such as Claude, Codex or Cursor use Seek for you, signed in where you are. Each agent works in a space of its own, in the background, so you keep your page. A card in the column says what it's doing, with Watch, Take over and Stop."),
+      head("AI agents", "Let AI agents such as Claude, Codex, Gemini or Cursor use Seek for you, signed in where you are. Each agent works in a space of its own, in the background, so you keep your page. A card in the column says what it's doing, with Watch, Take over and Stop, and when it needs you (to confirm, sign in or pick something) it asks on a card too. Say \u201cthis page\u201d to an agent and it sees the tab you're on and what you selected."),
       group("",
         opt("Let AI agents use Seek", "Agents can list, open and close tabs, read pages (frames and web components too), click, type and take screenshots. Only programs on this PC with Seek's secret key can connect; web pages can't. Private tabs, passwords and cards stay out of reach, and agents can't type into password fields.", control),
         opt("Agents work in their own space", "Off: pages an agent opens come to the front, in the space you're in.", toggle("agentsOwnSpace")),
+        opt("Agents don't ask before each step", "Agents that let Seek set this (Claude Code, Codex, Gemini CLI) run Seek's steps without an \u201cAllow?\u201d question each time. They still ask you on a card in Seek before they buy, send, post or delete something, and Stop on their card always works. Other apps decide this themselves: see each one below.", toggle("agentsAutoApprove", async () => { try { const m = await invoke("agents_apply"); if (m) Seek.toast(m); } catch (e) { Seek.toast(String(e)); } load(); })),
         opt("Show the agent's cursor", "A small cursor in the agent's colour moves over the page to what it clicks or types in, so you can follow along when you watch.", toggle("agentCursor")),
       ),
       group("Uploads", opt("Folders agents can upload from", "Agents can put files from these folders (and folders inside them) into a page's upload box, for example a video on YouTube Studio. Nothing else on your PC. One folder per line.", folders)),
-      group("Connect an agent", rows, opt("Another agent", "Any app that takes MCP servers: copies the settings to paste in.", other), otherBox, note),
+      group("Connect an agent", rows, opt("Another agent", "Any app that takes MCP servers (Cline, Zed, Goose, Jan...): copies the settings to paste in. The ChatGPT app can only use online connectors, not programs on your PC, so it can't use Seek; Codex (also from OpenAI) can.", other), otherBox, note),
     );
     load();
   };

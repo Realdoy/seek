@@ -1,6 +1,10 @@
 # To do
 
 ## Now
+- [ ] AI agents round (status.md top, main, not released): on the PC, build, then with Claude Code / the Claude app:
+      ask_user card (buttons, text box, X, Show me, Stop during a wait), user_view with a selection, press_key
+      Escape on YouTube Studio's upload dialog (also with the tab in the background), Connect Claude Code/Codex
+      and check the allow rule / approval line got written. Then release.
 - [ ] Middle-click closes a space (status.md, main, not released): try it in real Seek, then release.
 - [ ] upload_file (status.md): release with the next version. Try TikTok Studio too. YouTube's dialog X didn't
       close on an agent click (tooltip only): look at why. Owner: delete the private draft "test sync" in YouTube Studio if unwanted.

@@ -23,7 +23,7 @@ $manifest = [ordered]@{
   display_name     = "Seek browser"
   version          = $version
   description      = "Lets Claude see and use the tabs in Seek, your browser on this PC."
-  long_description = "Claude can list your Seek tabs, open pages, read them, click, type and take screenshots. Turn it on in Seek: Settings > Claude > Let Claude control Seek. Private tabs are never shown, and password fields are never typed into."
+  long_description = "Claude can list your Seek tabs, open pages, read them, click, type and take screenshots. It sees the page you're on when you say 'this page', and asks you on a card in Seek before it buys, sends or posts anything. Turn it on in Seek: Settings > AI agents > Let AI agents use Seek. Reading tools are marked read-only, so you can always-allow them in one go. Private tabs are never shown, and password fields are never typed into."
   author           = [ordered]@{ name = "Realdoy"; url = "https://github.com/Realdoy/seek" }
   homepage         = "https://github.com/Realdoy/seek"
   icon             = "icon.png"
@@ -33,6 +33,8 @@ $manifest = [ordered]@{
     mcp_config  = [ordered]@{ command = '${__dirname}/server/seek-mcp.exe'; args = @(); env = [ordered]@{} }
   }
   tools            = @(
+    (& $tool "user_view" "See the page you're on in Seek and the text you selected"),
+    (& $tool "ask_user" "Ask you something on a card in Seek (before buying, sending or posting)"),
     (& $tool "list_tabs" "List the tabs open in Seek"),
     (& $tool "open_url" "Open an address or a search in a new tab (in Claude's own space, in the background)"),
     (& $tool "select_tab" "Bring a tab to the front"),
@@ -42,6 +44,8 @@ $manifest = [ordered]@{
     (& $tool "read_page" "Read a page's text, links, buttons and fields, also in frames and shadow DOM"),
     (& $tool "click" "Click a link or button"),
     (& $tool "type" "Type into a field"),
+    (& $tool "press_key" "Press a key (Escape, Enter, arrows, shortcuts)"),
+    (& $tool "upload_file" "Put files from allowed folders into a page's upload box"),
     (& $tool "scroll" "Scroll a page"),
     (& $tool "wait" "Wait for text to show up on a page"),
     (& $tool "run_steps" "Do several steps in one go"),
