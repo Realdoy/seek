@@ -437,8 +437,11 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .dlrow .bar.any i { width: 30% !important; animation: dl-any 1.4s var(--ease, ease) infinite; }
 @keyframes dl-any { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 .dlrow.ask { background: color-mix(in srgb, #f5a524 10%, transparent); }
-.dlrow.ask .s { color: #b4740a; }
+.dlrow.ask .s { color: #b4740a; white-space: normal; line-height: 1.35; }
 :root.dark .dlrow.ask .s { color: #f5c26b; }
+.dlrow.ask { flex-wrap: wrap; row-gap: 8px; }
+.dlrow.ask .acts { width: 100%; padding-left: 45px; gap: 6px; }
+.dlrow.ask .acts .btn { flex: none; }
 .dlrow.ask .ftile { background: color-mix(in srgb, #f5a524 18%, transparent); color: #d98a00; }
 .btn.small { height: 26px; padding: 0 10px; font-size: 12px; border-radius: var(--r-s, 7px); }
 .btn.ghost { background: transparent; color: var(--quiet); }

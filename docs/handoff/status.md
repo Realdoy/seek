@@ -25,7 +25,13 @@ Owner: "i hate the download page" + a screenshot of WebView2's grey downloads bo
   sends NO BytesReceived/StateChanged events at all (file complete on disk, list stuck at "0 B of 709 KB").
   Fix: poll_download() reads State/BytesReceived every 0.8 s on the main thread while a download runs, and
   the UI shows "Needs your OK" for a program (.exe/.msi/...) that hasn't moved for 2.5 s (or any file stuck
-  at full size). NOT YET SEEN on the PC: that Check opens WebView2's box with Keep and the list then finishes.
+  at full size). PC test of 8fd80d4: polling works, but Check (OpenDefaultDownloadDialog) shows NOTHING for a
+  download that was SetHandled(true). So now: SaveFileSecurityCheckStarting (ICoreWebView2_26) is held with a
+  deferral and the row says "A program from <site>. Only keep it if you trust that site." with Keep (sets
+  SuppressDefaultPolicy) and Delete (CancelSave). Checks that arrive before DownloadStarting wait in EARLY (3 s,
+  then Windows' usual rules, e.g. Save as). WebView2 without _26: programs keep SetHandled(false) (grey box).
+  The stall "Check" stays only as a last resort. NOT YET SEEN on the PC: that the event fires for these
+  downloads and Keep finishes them.
 - The column's downloads button opens a card (#dlpop) inside the side column (no page cover); top/island
   layouts place it by the button and cover the page if it overlaps. Max 6 files, "See all downloads".
 - Ctrl+Shift+J / See all: its own window (openPanel("downloads") -> Seek.downloadsPage), by day, search,

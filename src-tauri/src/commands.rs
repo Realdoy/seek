@@ -284,10 +284,11 @@ fn run_hidden(cmd: &str, args: &[&str]) {
     let _ = std::process::Command::new(cmd).args(args).creation_flags(0x0800_0000).spawn();
 }
 
-/// "Check file": WebView2's box, for Windows' "Keep this file?" question.
+/// Keep or Delete for a program waiting for Windows' "Keep this file?" question.
 #[tauri::command]
-pub async fn download_confirm(app: AppHandle, id: u64) {
-    let _ = app.run_on_main_thread(move || webview2::confirm_download(id));
+pub async fn download_confirm(app: AppHandle, id: u64, keep: Option<bool>) {
+    let a = app.clone();
+    let _ = app.run_on_main_thread(move || webview2::confirm_download(&a, id, keep.unwrap_or(true)));
 }
 
 /// The folder downloads go to: where the newest one went, else Downloads.
