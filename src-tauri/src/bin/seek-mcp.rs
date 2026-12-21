@@ -57,7 +57,7 @@ fn tools() -> Value {
         { "name": "go", "description": "Back, forward or reload in a tab.",
           "inputSchema": { "type": "object", "properties": { "to": { "type": "string", "enum": ["back", "forward", "reload"] }, "tabId": tab }, "required": ["to"] } },
         { "name": "read_page", "description": "Read a tab's page: title, address, visible text, and a list of links, buttons and fields with refs to use in click and type. Also reads shadow DOM and frames (iframes such as payment boxes, listed under `frames` with refs like \"f2-5\").",
-          "inputSchema": { "type": "object", "properties": { "tabId": tab, "maxChars": { "type": "integer", "description": "Most text to return (default 20000)" } } } },
+          "inputSchema": { "type": "object", "properties": { "tabId": tab, "currentPage": { "type": "boolean", "description": "Read the user’s current page and selection together. Only when the user asks about this page. Omit tabId." }, "maxChars": { "type": "integer", "description": "Most text to return (default 20000)" } } } },
         { "name": "click", "description": "Click a link or button, by ref from read_page, CSS selector, or its text.",
           "inputSchema": { "type": "object", "properties": target } },
         { "name": "type", "description": "Type into a field (never password fields), or pick an option in a dropdown list, by ref, selector or label text.",
@@ -152,8 +152,46 @@ fn call_seek(agent: &str, tool: &str, args: &Value) -> Result<Value, String> {
     }
 }
 
+// Resolve the foreground tab once. Never fall back to another tab on error.
+fn read_current(args: &Value, mut call: impl FnMut(&str, &Value) -> Result<Value, String>) -> Result<Value, String> {
+    if !args["tabId"].is_null() {
+        return Err("Choose currentPage or tabId, not both.".into());
+    }
+    let view = call("user_view", &json!({}))?;
+    if view["private"] == true { return Ok(view); }
+    let id = view["tabId"].as_u64().ok_or("No visible tab.")?;
+    let mut params = json!({ "tabId": id });
+    if let Some(size) = args["maxChars"].as_u64() { params["maxChars"] = json!(size); }
+    let mut page = call("read_page", &params)?;
+    if page.is_object() { page["selection"] = view["selection"].clone(); }
+    Ok(page)
+}
+
+#[test]
+fn current_page_respects_privacy_and_target() {
+    let args = json!({"currentPage": true, "maxChars": 600});
+    let private = read_current(&args, |name, _| {
+        assert_eq!(name, "user_view");
+        Ok(json!({"private": true}))
+    }).unwrap();
+    assert_eq!(private["private"], true);
+    assert!(read_current(&json!({"tabId": 2}), |_, _| unreachable!()).is_err());
+    let result = read_current(&args, |name, params| {
+        if name == "user_view" { return Ok(json!({"tabId": 7, "selection": "abc"})); }
+        assert_eq!(name, "read_page");
+        assert_eq!(params, &json!({"tabId": 7, "maxChars": 600}));
+        Ok(json!({"text": "page"}))
+    }).unwrap();
+    assert_eq!(result, json!({"text":"page","selection":"abc"}));
+}
+
 fn tool_result(agent: &str, tool: &str, args: &Value) -> Value {
-    match call_seek(agent, tool, args) {
+    let result = if tool == "read_page" && args["currentPage"] == true {
+        read_current(args, |name, params| call_seek(agent, name, params))
+    } else {
+        call_seek(agent, tool, args)
+    };
+    match result {
         Ok(r) if tool == "screenshot" => json!({ "content": [
             { "type": "image", "data": r["data"], "mimeType": r["mimeType"] },
             { "type": "text", "text": format!("Screenshot of tab {}", r["tabId"]) }
@@ -183,7 +221,7 @@ fn main() {
                 "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2025-06-18"),
                 "capabilities": { "tools": { "listChanged": false } },
                 "serverInfo": { "name": "seek", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": "Seek is the user's web browser on this PC, signed in where the user is. You work beside them: pages you open go to your own space in Seek and run in the background, so they keep their own page; a card in Seek says what you're doing, and they can watch, take over or stop you.\n- \"This page\" / \"what I selected\" means user_view: it gives the tab in front and the selected text.\n- list_tabs shows what's open; read_page reads a tab (open_url and navigate take read:true to save a call); click, type and press_key act; run_steps does several steps in one call. Prefer run_steps and read:true: fewer calls is faster and means fewer approval prompts for the user.\n- Before anything that buys, sends, posts, publishes or deletes, use ask_user (a card inside Seek) unless the user already told you to go ahead. Also use ask_user when you need them to sign in, solve a CAPTCHA or pick between options, with tabId so they can see the page.\n- If the user wants to repeat what you did later, save_routine saves your steps as a one-click routine.\n- If Seek says the user pressed Stop, stop and ask them in the chat."
+                "instructions": "Seek is the user's web browser on this PC, signed in where the user is. You work beside them: pages you open go to your own space in Seek and run in the background, so they keep their own page; a card in Seek says what you're doing, and they can watch, take over or stop you.\n- \"This page\" / \"what I selected\" means user_view for selection alone, or read_page with currentPage:true for the page and selection in one call. Reuse a task tab with navigate instead of opening a new tab for each step.\n- list_tabs shows what's open; read_page reads a tab (open_url and navigate take read:true to save a call); click, type and press_key act; run_steps does several steps in one call. Prefer run_steps and read:true: fewer calls is faster and means fewer approval prompts for the user.\n- Before anything that buys, sends, posts, publishes or deletes, use ask_user (a card inside Seek) unless the user already told you to go ahead. Also use ask_user when you need them to sign in, solve a CAPTCHA or pick between options, with tabId so they can see the page.\n- If the user wants to repeat what you did later, save_routine saves your steps as a one-click routine.\n- If Seek says the user pressed Stop, stop and ask them in the chat."
             }))
             }
             "ping" => Ok(json!({})),
