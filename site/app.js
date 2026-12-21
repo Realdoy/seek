@@ -65,6 +65,11 @@ const paintIcons = (root = document) => $$("i[data-i]", root).forEach(el => el.o
 
 // ---- everything else ----
 const ALL = [
+  ["spark", "Ask your AI from Ctrl+K", "Claude Code, Codex or Gemini does the task in Seek and answers on a card"],
+  ["zap", "One-click routines", "Save what the AI did and run it again, without the AI"],
+  ["mouse", "Fewer Allow clicks", "Agents ask you in Seek only before buying, sending or posting"],
+  ["layers", "Pick any AI", "Claude, ChatGPT, Gemini, Perplexity, Codex: change it any time"],
+  ["window", "Close a space with a middle click", "Like closing a tab"],
   ["mouse", "See where Claude clicks", "An orange cursor shows what the agent clicks and types, as it does it"],
   ["import", "Import from Opera", "Opera, Opera GX and Air, every profile, passwords too"],
   ["eyeoff", "Hide things for good", "Ctrl Shift H, pick several, undo, and see the list for each site"],

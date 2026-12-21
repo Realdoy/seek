@@ -2,6 +2,19 @@
 
 _Last updated: 2026-12-21 (Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+
+## Releases 2026-12-21
+- 1.7.0 https://github.com/Realdoy/seek/releases/tag/v1.7.0 (from 853c2cb: AI agents round, Your AI, Ctrl+K Ask,
+  routines, middle-click spaces, welcome tour AI steps). Went out just before the owner's "wait".
+- 1.7.1 https://github.com/Realdoy/seek/releases/tag/v1.7.1 (from c508a65: + background tabs load at once,
+  welcome tour once more for everyone below 1.7). Tested in a throwaway profile on the PC first: background tabs
+  load (state hidden, title shown, switch instant), tour opens with onboardingDone 1.0.0 and not after Skip,
+  Ctrl+K "Ask Claude Code: test", AI agents page has Your AI + Routines with no script errors. Not yet installed
+  on the PC by hand (auto-update will). On the PC: claude and codex on PATH, gemini not.
+- 1.7.2 (main 4108727 = downloads redesign a1067e1 + bump) NOT released: an .exe download stays at "0 B of 709 KB"
+  (file saved complete; with SetHandled(true) BytesReceived/StateChanged never fire, so needsOk() never turns
+  true). .zip works, the arrow card and Ctrl+Shift+J window work. Downloads thread is fixing it.
+
 ## Downloads redone: Seek's own card, own window, the arrow flies (main, 2026-12-21)
 Owner: "i hate the download page" + a screenshot of WebView2's grey downloads box (it popped up for every
 .exe/.msi because DownloadStarting set Handled=false for "risky" files). Now:
