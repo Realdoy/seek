@@ -171,12 +171,17 @@
       .map((a) => ({ ...a, kind: "action", title: a.t, section: "Actions" }));
 
     if (mode === "tabs") {
-      // Install an AI action synchronously so quick Enter cannot fall through to web search.
-      const ask = q ? [{kind:"action", i:"claude", title:"Ask "+aiName+" · "+(askText(q)||q), k:"Enter",run:()=>Seek.askAi(askText(q)||q)}] : [];
+      // Rows go in at once (this window's tabs, Ask AI), so a quick Enter picks a tab
+      // rather than falling through; all windows, bookmarks and history follow.
+      const ask = q ? [{kind:"action", i:"claude", title:"Ask "+aiName+" · "+(askText(q)||q), k:"AI",run:()=>Seek.askAi(askText(q)||q)}] : [];
       // A hidden phrase (eggs.js) goes first, even before asking the AI.
       const eggNow = Seek.eggFor && q && Seek.eggFor(q);
       const eggs = eggNow ? [{ ...eggNow, kind: "action", title: eggNow.t, section: "" }] : [];
-      items=[...eggs,...ask,...actions];sel=0;render();
+      const direct = !!askText(q);
+      const quickMin = Math.min(500, q.replace(/\s/g, "").length * 11);
+      const quick = q && !direct ? Seek.state.tabs.filter((t) => !t.private).map((t) => [fuzzy(q, (t.title || "") + " " + t.url), t]).filter(([s]) => s >= quickMin).sort((a, b) => b[0] - a[0])
+        .map(([, t]) => ({ kind: "tab", title: t.title || t.url, url: t.url, tabId: t.id, favicon: t.favicon, section: "Open tabs" })) : [];
+      items = [...eggs, ...(direct ? ask : []), ...quick, ...(direct ? [] : ask), ...actions]; sel = 0; render();
       // Every open tab (all windows and spaces), then bookmarks and history,
       // matched loosely ("gthb" finds GitHub), best matches first.
       const [tabs, marks, hist] = await Promise.all([
@@ -190,8 +195,9 @@
       const rank = (list, f) => list.map((x) => [fuzzy(q, f(x)), x]).filter(([s]) => s >= Math.min(500, min)).sort((a, b) => b[0] - a[0]).map(([, x]) => x);
       const openUrls = new Set(tabs.map((t) => t.url));
       items = [
-        ...ask, ...actions,
+        ...(direct ? ask : []),
         ...rank(tabs, (t) => t.title + " " + t.url).map((t) => ({ kind: "tab", title: t.title || t.url, url: t.url, tabId: t.id, favicon: t.favicon, section: "Open tabs", k: where(t) })),
+        ...(direct ? [] : ask), ...actions,
         ...rank(marks.filter((m) => !openUrls.has(m.url)), (m) => m.title + " " + m.url).slice(0, 6).map((m) => ({ kind: "bookmark", title: m.title || m.url, url: m.url, section: "Bookmarks" })),
         ...rank(hist.filter((h) => !openUrls.has(h.url)), (h) => h.title + " " + h.url).slice(0, 8).map((h) => ({ kind: "history", title: h.title || h.url, url: h.url, section: "History" })),
       ];
@@ -261,10 +267,10 @@
     ov.hidden = false;
     Seek.overlayOpen = "palette";
     if (tab) invoke("cover", { on: true });
-    const titles = { new: "New tab", private: "Private tab", edit: "", tabs: "Ask AI" };
+    const titles = { new: "New tab", private: "Private tab", edit: "", tabs: "Switch tab" };
     const box = el("div", "palette");
     box.innerHTML = `<div class="field">${icon(mode === "tabs" ? "tab" : mode === "private" ? "incognito" : "search", 18)}
-      <input spellcheck="false" autocomplete="off" placeholder="${mode === "tabs" ? "Ask your AI or find a tab" : "Search or enter address"}">
+      <input spellcheck="false" autocomplete="off" placeholder="${mode === "tabs" ? "Find a tab (or ? to ask your AI)" : "Search or enter address"}">
       <span class="mode">${esc(titles[mode] || "")}</span></div><div class="list"></div>`;
     // Centre it over the page area.
     const [x, , w] = Seek.area;
@@ -283,7 +289,9 @@
         e.preventDefault();
         const q = input.value.trim();
         if (e.isComposing) return;
-        if (mode==="tabs" && q && sel<=0 && !(items[0] && items[0].egg)) {
+        // Ctrl+K finds tabs: Enter takes the selected row. Asking the AI is a row
+        // too (first with "?"); only with nothing to pick does Enter ask it.
+        if (mode==="tabs" && q && !items.length) {
           Seek.closeOverlay(true);
           Seek.askAi(askText(q)||q);
           return;
