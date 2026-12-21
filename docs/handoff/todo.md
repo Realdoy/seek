@@ -1,6 +1,8 @@
 # To do
 
 ## Now
+- Try the Ctrl+K old-page fix on the PC (PR from claude/project-thread-0lp50v): Ctrl+K, pick a tab, switch tabs a few
+  times, Ctrl+K again; the old page must not come back. Merge, then release with the next version when Numa says.
 - [ ] New tab -> Start page (status.md, main, not released): on the PC build, then Ctrl+T on a page
       and type at once (does the first letter arrive? keyboard focus is the untested part); Ctrl+T twice; open a site
       from it (same row); Ctrl+W; switch spaces; split; a second window; restart. Then release.

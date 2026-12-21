@@ -2,6 +2,14 @@
 
 _Last updated: 2026-12-21 (1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Fix: old page stuck after picking a tab in Ctrl+K (branch claude/project-thread-0lp50v, PR, not released)
+Seen while filming 1.9.1: after jumping to a tab from Ctrl+K, the next switch (and the dim backdrop of the next Ctrl+K)
+still showed the previous page until that tab was closed. Cause: choosing a tab sent `select_tab` and "cover off" at the
+same time; the two async commands could interleave so `uncover` re-showed the old page's webview after `select` hid it.
+That webview then stayed visible though its tab was "hidden". Fix: the palette sends only `select_tab` for tabs;
+`select` now ends the cover itself (clears the picture, cancels pending cover steps); `uncover` re-hides what it showed if
+another tab came to the front meanwhile. Checked: cargo check for Windows. NOT yet tried on Windows.
+
 ## New tab goes to the Start page (main, 2026-12-21, not released)
 Owner: "If the User opens a new Tab they should get send to the Start page". Ctrl+T and every + button now add (or
 return to) a "New Tab" row showing the Start page; typing a letter or pasting opens the search box with it. At start with

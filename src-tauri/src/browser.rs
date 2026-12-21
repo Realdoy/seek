@@ -1015,6 +1015,13 @@ pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
     if !already && !same_pair {
         hide_front(app);
     }
+    // Picking a tab also ends a cover (Ctrl+K, a menu): its picture goes, and
+    // a late `uncover` must not bring the old page back over this one.
+    let (was_covered, win_now) = with(app, |b| (b.covered, b.cur().to_string()));
+    if was_covered {
+        COVER_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let _ = app.emit_to(ui_of(&win_now).as_str(), "cover-picture", serde_json::Value::Null);
+    }
     let showing: Vec<(u64, Option<String>, bool)> = with(app, |b| {
         if b.active_space != space {
             let cur = b.active_space;
@@ -1953,11 +1960,25 @@ pub fn uncover<R: Runtime>(app: &AppHandle<R>) {
         (b.active.filter(|_| was), b.cur().to_string())
     });
     let Some(id) = active else { return };
-    for (tid, area) in page_slots(app, id) {
-        if let Some(wv) = app.get_webview(&tab::label(tid)) {
-            place(&wv, area);
+    let slots = page_slots(app, id);
+    for (tid, area) in &slots {
+        if let Some(wv) = app.get_webview(&tab::label(*tid)) {
+            place(&wv, *area);
             let _ = wv.show();
         }
+    }
+    // Another tab was picked while this ran (Ctrl+K picks a tab and closes the
+    // bar at the same moment): the page just shown is no longer in front, so it
+    // hides again instead of staying over the new tab.
+    let still = with(app, |b| b.active == Some(id) && !b.covered);
+    if !still {
+        let fronts: Vec<u64> = with(app, |b| b.active.map_or(vec![], |a| match b.partner(a) {
+            Some((x, y, _)) => vec![x, y],
+            None => vec![a],
+        }));
+        let stale: Vec<u64> = slots.iter().map(|(t, _)| *t).filter(|t| !fronts.contains(t)).collect();
+        hide_pages(app, &stale);
+        return;
     }
     // The page is back on top: its picture can go.
     let _ = app.emit_to(ui_of(&win).as_str(), "cover-picture", serde_json::Value::Null);
