@@ -30,8 +30,11 @@ Owner: "i hate the download page" + a screenshot of WebView2's grey downloads bo
   deferral and the row says "A program from <site>. Only keep it if you trust that site." with Keep (sets
   SuppressDefaultPolicy) and Delete (CancelSave). Checks that arrive before DownloadStarting wait in EARLY (3 s,
   then Windows' usual rules, e.g. Save as). WebView2 without _26: programs keep SetHandled(false) (grey box).
-  The stall "Check" stays only as a last resort. NOT YET SEEN on the PC: that the event fires for these
-  downloads and Keep finishes them.
+  PC test of bf3122a: Keep works for an .exe (finishes, file on disk). But the event fires for EVERY download
+  (a .zip waited for Keep too): now only program types (is_program) are held; others pass at once. A renamed
+  download ("x (1).exe") missed its check: EARLY now also matches in poll_download by the current path, and
+  after 3 s attaches to the newest running program without a check. The stall "Check" heuristic is gone
+  (that button could do nothing). Delete (CancelSave) not yet tried on the PC.
 - The column's downloads button opens a card (#dlpop) inside the side column (no page cover); top/island
   layouts place it by the button and cover the page if it overlaps. Max 6 files, "See all downloads".
 - Ctrl+Shift+J / See all: its own window (openPanel("downloads") -> Seek.downloadsPage), by day, search,

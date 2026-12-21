@@ -579,6 +579,9 @@ mod imp {
                     d.file = file.clone();
                 }
             });
+            if !file.is_empty() && state == "in_progress" {
+                take_early(app, did, &file);
+            }
             let after = crate::downloads::get(did);
             if state != "in_progress" {
                 OPS.with(|m| m.borrow_mut().remove(&did));
@@ -618,6 +621,19 @@ mod imp {
                 }
             }
         });
+    }
+
+    fn ext_of(path: &str) -> String {
+        std::path::Path::new(path).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default()
+    }
+
+    /// File types Windows asks "Keep this file?" about.
+    fn is_program(ext: &str) -> bool {
+        matches!(
+            ext,
+            "exe" | "msi" | "msix" | "msixbundle" | "appx" | "appinstaller" | "bat" | "cmd" | "com" | "scr" | "ps1"
+                | "vbs" | "vbe" | "js" | "jse" | "wsf" | "hta" | "jar" | "dll" | "reg" | "lnk" | "cpl" | "msc" | "pif"
+        )
     }
 
     /// A held check for this download that came before it was listed.
@@ -1212,10 +1228,16 @@ mod imp {
                             let app = app.clone();
                             let check = SaveFileSecurityCheckStartingEventHandler::create(Box::new(move |_, args| {
                                 let Some(args) = args else { return Ok(()) };
+                                // Raised for every download: only programs wait for Keep.
+                                let ext = read(|p| args.FileExtension(p)).trim_start_matches('.').to_ascii_lowercase();
+                                if !is_program(&ext) {
+                                    return Ok(());
+                                }
                                 let path = read(|p| args.FilePath(p));
                                 let deferral = args.GetDeferral()?;
                                 let key = path.to_lowercase();
-                                let listed = crate::downloads::list().into_iter().find(|d| d.state == "in_progress" && d.file.to_lowercase() == key);
+                                let running: Vec<_> = crate::downloads::list().into_iter().filter(|d| d.state == "in_progress" && !d.check).collect();
+                                let listed = running.iter().find(|d| d.file.to_lowercase() == key).cloned();
                                 match listed {
                                     Some(d) => {
                                         CHECKS.with(|m| m.borrow_mut().insert(d.id, (args, deferral)));
@@ -1229,13 +1251,28 @@ mod imp {
                                         let app = app.clone();
                                         std::thread::spawn(move || {
                                             std::thread::sleep(Duration::from_secs(3));
-                                            let _ = app.run_on_main_thread(move || {
+                                            let main = app.clone();
+                                            let _ = main.run_on_main_thread(move || {
                                                 let left = EARLY.with(|v| {
                                                     let mut v = v.borrow_mut();
                                                     v.iter().position(|(p, ..)| *p == key).map(|i| v.remove(i))
                                                 });
-                                                if let Some((_, _, d)) = left {
-                                                    let _ = d.Complete();
+                                                if let Some((_, args, deferral)) = left {
+                                                    // Its download may have been renamed ("x (1).exe"):
+                                                    // the newest program still running without a check.
+                                                    let d = crate::downloads::list().into_iter().find(|d| {
+                                                        d.state == "in_progress" && !d.check && is_program(&ext_of(&d.file))
+                                                    });
+                                                    match d {
+                                                        Some(d) => {
+                                                            CHECKS.with(|m| m.borrow_mut().insert(d.id, (args, deferral)));
+                                                            crate::downloads::update(d.id, |x| x.check = true);
+                                                            crate::downloads::changed(&app);
+                                                        }
+                                                        None => {
+                                                            let _ = deferral.Complete();
+                                                        }
+                                                    }
                                                 }
                                             });
                                         });
@@ -1268,12 +1305,7 @@ mod imp {
                         // "Keep this file?" check: Seek asks it itself, through
                         // SaveFileSecurityCheckStarting (below). A WebView2 too old for
                         // that keeps its own box for programs, or they'd hang (seen).
-                        let ext = std::path::Path::new(&path).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-                        let program = matches!(
-                            ext.as_str(),
-                            "exe" | "msi" | "msix" | "msixbundle" | "appx" | "appinstaller" | "bat" | "cmd" | "com" | "scr" | "ps1"
-                                | "vbs" | "vbe" | "js" | "jse" | "wsf" | "hta" | "jar" | "dll" | "reg" | "lnk" | "cpl" | "msc" | "pif"
-                        );
+                        let program = is_program(&ext_of(&path));
                         args.SetHandled(!program || has_check)?;
                         let url = read(|p| op.Uri(p));
                         let mut total = 0i64;

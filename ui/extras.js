@@ -435,9 +435,9 @@
 
   // ------------------------------------------------------------ downloads
   // Seek's own downloads: a small card from the column's button (the Seek
-  // arrow, pointing down), and the full list in its own window
+  // arrow), and the full list in its own window
   // (Ctrl+Shift+J). WebView2's grey box only comes up when Windows needs a
-  // "Keep this file?" answer, and only when you press Check.
+  // "Keep this file?" answer, and only when that WebView2 is too old for Seek to ask itself.
   // The Seek arrow, as in the logo. While a file loads it strains forward;
   // anything not loading (a file that just finished, the marks) flies away
   // up and to the right and comes back.
@@ -469,16 +469,8 @@
       m.t = now;
     }
   }
-  // Got every byte but isn't finishing: Windows is waiting for "Keep".
-  // Programs (.exe, .msi...) can also stop dead, at any size: WebView2 holds them
-  // back until that answer, and says nothing meanwhile.
-  const RISKY = new Set("exe msi msix msixbundle appx appinstaller bat cmd com scr ps1 vbs vbe js jse wsf hta jar dll reg lnk cpl msc pif".split(" "));
-  function needsOk(d) {
-    if (d.state !== "in_progress") return false;
-    if (d.check) return true;
-    const still = performance.now() - ((dlMoved.get(d.id) || {}).t || performance.now());
-    return (d.total > 0 && d.received >= d.total && still > 1500) || (RISKY.has(extOf(d.name)) && still > 2500);
-  }
+  // A program waiting for Seek's "Keep this file?" (Windows' check, held by Seek).
+  const needsOk = (d) => d.state === "in_progress" && !!d.check;
   const speedOf = (d) => ((dlMoved.get(d.id) || {}).bps || 0);
   function left(sec) {
     if (!isFinite(sec) || sec <= 0) return "";
@@ -531,7 +523,6 @@
     m.append(el("span", "n", esc(d.name)));
     let sub;
     if (d.check) sub = `A program from ${hostOf(d.url) || "a site"}. Only keep it if you trust that site.`;
-    else if (ok) sub = "Needs your OK";
     else if (going) {
       const bps = speedOf(d);
       const bits = [d.total ? `${size(d.received)} of ${size(d.total)}` : size(d.received)];
@@ -549,7 +540,6 @@
       act("Keep", "Keep this program", () => invoke("download_confirm", { id: d.id, keep: true }), "btn primary small"),
       act(icon("trash", 14), "Delete it", () => invoke("download_confirm", { id: d.id, keep: false })),
     );
-    else if (ok) tools.append(act("Check", "Windows checks programs before you keep them. This opens that check", () => invoke("download_confirm", { id: d.id, keep: true }), "btn primary small"));
     else if (going) tools.append(act(icon("close", 14), "Cancel", () => invoke("download_cancel", { id: d.id })));
     else {
       if (bad) tools.append(act(icon("reload", 14), "Try again", () => invoke("open_url", { input: d.url, background: true })));
