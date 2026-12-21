@@ -2,9 +2,18 @@
 
 _Last updated: 2026-12-21 (1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## 1.9.2 (after 1.9.1): Now playing, the current tab first (main, 2026-12-21, not released)
+Version on main is now 1.9.2. The owner's friend was releasing 1.9.1 at the time: build 1.9.1 from 43c7457
+(`git checkout 43c7457`), which has 1.9.1 and not this change. Then release 1.9.2 from main.
+Owner: "show any sound from the tab the user is currently on", then "prioritize any kind of streaming site".
+- extras.js drawNowPlaying order: current tab, streaming site in another tab, music app, other tab; when nothing
+  plays, paused ones in the same order. See decisions.md.
+- Sound with nothing to pause (embedded player, game) shows only Mute. Private tabs show only while you're on them.
+- Checked in Chromium with a stubbed Tauri. NOT yet tried on Windows.
+
 ## 1.9.1: profiles, better snow, little surprises (released 2026-12-21)
 
-Built on the PC (clean, one dead-code warning), released with release.ps1 (https://github.com/Realdoy/seek/releases/tag/v1.9.1: setup .exe, .sig, latest.json, Seek.mcpb) and installed with install.ps1; installed seek.exe reports 1.9.1 and runs. Released on the owner's word without the hands-on profiles test from todo.md: that test is still open. install.ps1 kept the old seek-mcp.exe because Claude had it open.
+Built on the PC from 43c7457 (clean, one dead-code warning), released with release.ps1 (https://github.com/Realdoy/seek/releases/tag/v1.9.1: setup .exe, .sig, latest.json, Seek.mcpb) and installed with install.ps1; installed seek.exe reports 1.9.1 and runs. Released on the owner's word without the hands-on profiles test from todo.md: that test is still open. install.ps1 kept the old seek-mcp.exe because Claude had it open. 1.9.2 (above) is not released yet.
 
 The merge and its handoff commit call this "Seek 9.1"; that was a typo. Numa says it is 1.9.1. Version bumped to 1.9.1 on main (Cargo, tauri.conf, website news pill); Numa asked to release it. Release notes to use:
 `Seek 1.9.1: profiles, snow that piles up, new easter eggs. Profiles like Chrome's (Ctrl+Shift+U). Snow with wind that settles and falls off; type "blizzard" in Ctrl+K. New eggs: boop the animal peeking over the search field, double-click the logo for googly eyes, say hi to the snowman. 10 easter eggs in all.`
