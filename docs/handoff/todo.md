@@ -1,6 +1,8 @@
 # To do
 
 ## Now
+- [ ] Now playing order (status.md top, branch claude/dazzling-mccarthy-ctw0hy, not on main): on the PC play YouTube
+      in one tab and Spotify in another, switch tabs, check the card follows. Also a video embedded in an article.
 - [ ] Profiles (status.md top, main, not released, never built on Windows): test BEFORE any release; build on the PC, then: existing tabs/logins still there; make a profile, sign in
       to a site in both; close and reopen both; click a link in another app (opens in the last used); try deleting an open one,
       then a closed one; measure RAM with two open (bench/measure.ps1). Then snow, blizzard, the peeking animals. Then release.

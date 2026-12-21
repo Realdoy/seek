@@ -171,3 +171,6 @@
   process, so this isolates passwords, history and settings completely with little code, and a closed profile costs nothing.
   Cost: two open profiles = two WebView2 browser processes. For only a second login, a space with "Separate logins" is lighter.
   Single-instance is per profile because main.rs changes the identifier in the Tauri context before it starts.
+- **Now playing order** (2026-12-21): the tab you're on, then streaming sites (a host list in extras.js, or any page
+  that names its song/video), then music apps, then other tabs. A tab counts only once it was really heard, so a
+  silent looping video never takes over the card. The Island dock's small button is unchanged.
