@@ -174,3 +174,7 @@
 - **Now playing order** (2026-12-21): the tab you're on, then streaming sites (a host list in extras.js, or any page
   that names its song/video), then music apps, then other tabs. A tab counts only once it was really heard, so a
   silent looping video never takes over the card. The Island dock's small button is unchanged.
+- **A new tab is a real tab showing the Start page** (2026-12-21, owner's choice): address `seek://start`, no webview
+  (so next to no memory), drawn by the interface. Opening something turns that tab into the page. New tab again goes
+  back to the empty one in that space and window. Not saved in the session, not offered to agents or suggestions.
+  The search box opens only once you type (owner's choice). Private tabs still open the search box straight away.

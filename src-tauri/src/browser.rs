@@ -779,7 +779,20 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, url: String, background: bool, priva
     if url.is_empty() {
         return None;
     }
-    let id = with(app, |b| b.add(url.clone(), url, private));
+    // On a new tab, the page opens in that tab instead of beside it.
+    let id = with(app, |b| {
+        if !background {
+            let start = b.active.filter(|a| b.get(*a).map_or(false, |t| t.is_start() && b.here(t)));
+            if let Some(id) = start {
+                let t = b.get_mut(id)?;
+                t.url = url.clone();
+                t.title = url.clone();
+                t.private = private;
+                return Some(id);
+            }
+        }
+        Some(b.add(url.clone(), url, private))
+    })?;
     if background {
         changed(app);
         load_behind(app, id);
@@ -787,6 +800,18 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, url: String, background: bool, priva
         select(app, id);
     }
     Some(id)
+}
+
+/// New tab (Ctrl+T and the + buttons): a tab showing the Start page. If this
+/// space already has an empty one, go back to it rather than piling them up.
+pub fn open_start<R: Runtime>(app: &AppHandle<R>) {
+    // The interface closes anything open over the page first.
+    emit_here(app, "start", ());
+    let id = with(app, |b| {
+        let empty = b.tabs.iter().find(|t| t.is_start() && t.space == b.active_space && b.here(t)).map(|t| t.id);
+        empty.unwrap_or_else(|| b.add(tab::START_URL.into(), "New Tab".into(), false))
+    });
+    select(app, id);
 }
 
 /// A link opened in a new tab (middle-click, Ctrl+click, "Open in new tab",
@@ -918,6 +943,9 @@ pub fn run_behind<R: Runtime>(app: &AppHandle<R>, id: u64) -> Result<Webview<R>,
         Some((on, t.state.has_webview(), t.url.clone(), t.private, t.win().to_string()))
     })
     .ok_or("There's no such tab.")?;
+    if url == tab::START_URL {
+        return Err("That's an empty new tab: open an address first.".into());
+    }
     if on_screen {
         return app.get_webview(&tab::label(id)).ok_or_else(|| "The tab isn't ready.".into());
     }
@@ -1008,6 +1036,10 @@ pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
         ids.into_iter()
             .filter_map(|tid| {
                 let t = b.get_mut(tid)?;
+                if t.is_start() {
+                    t.last_seen = crate::history::now();
+                    return None; // no page to make: the interface draws it
+                }
                 let wake = if t.state.has_webview() { None } else { Some(t.url.clone()) };
                 t.crashed = false;
                 t.state = State::Awake;
@@ -1037,6 +1069,11 @@ pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
     }
     if let Some(wv) = app.get_webview(&tab::label(id)) {
         let _ = wv.set_focus();
+    } else if with(app, |b| b.get(id).map_or(false, |t| t.is_start())) {
+        // Typing on the Start page goes to the interface.
+        if let Some(ui) = app.get_webview(&ui_of(&with(app, |b| b.cur().to_string()))) {
+            let _ = ui.set_focus();
+        }
     }
     changed(app);
     // The floating dock stays above the page just shown.
@@ -1362,7 +1399,7 @@ pub fn close_window<R: Runtime>(app: &AppHandle<R>, win: &str) {
         for id in &ids {
             if let Some(i) = b.tabs.iter().position(|t| t.id == *id) {
                 let t = b.tabs.remove(i);
-                if !t.private {
+                if !t.private && !t.is_start() {
                     b.closed.push((t.url, t.title, t.space));
                 }
             }
@@ -1507,7 +1544,7 @@ pub fn close<R: Runtime>(app: &AppHandle<R>, id: u64) {
         let Some(i) = b.tabs.iter().position(|t| t.id == id) else { return None };
         let t = b.tabs.remove(i);
         b.prune_groups();
-        if !t.private {
+        if !t.private && !t.is_start() {
             b.closed.push((t.url, t.title, t.space));
             if b.closed.len() > 50 {
                 b.closed.remove(0);
@@ -1636,14 +1673,14 @@ pub fn reopen_closed<R: Runtime>(app: &AppHandle<R>) {
 }
 
 pub fn duplicate<R: Runtime>(app: &AppHandle<R>, id: u64) {
-    if let Some((url, private)) = with(app, |b| b.get(id).map(|t| (t.url.clone(), t.private))) {
+    if let Some((url, private)) = with(app, |b| b.get(id).filter(|t| !t.is_start()).map(|t| (t.url.clone(), t.private))) {
         open(app, url, false, private);
     }
 }
 
 pub fn toggle_pin<R: Runtime>(app: &AppHandle<R>, id: u64) {
     with(app, |b| {
-        let Some(i) = b.tabs.iter().position(|t| t.id == id) else { return };
+        let Some(i) = b.tabs.iter().position(|t| t.id == id && !t.is_start()) else { return };
         let mut t = b.tabs.remove(i);
         t.pinned = !t.pinned;
         let at = b.tabs.iter().take_while(|t| t.pinned).count();
@@ -1657,6 +1694,7 @@ pub fn toggle_pin<R: Runtime>(app: &AppHandle<R>, id: u64) {
 /// a group), or None to leave it as it is.
 pub fn move_tab<R: Runtime>(app: &AppHandle<R>, id: u64, before: Option<u64>, pinned: bool, group: Option<Option<u64>>) {
     with(app, |b| {
+        let pinned = pinned && b.get(id).map_or(false, |t| !t.is_start());
         let Some(i) = b.tabs.iter().position(|t| t.id == id) else { return };
         let mut t = b.tabs.remove(i);
         t.pinned = pinned;
@@ -1776,8 +1814,12 @@ pub fn split<R: Runtime>(app: &AppHandle<R>, with_id: Option<u64>) {
     let front = with(app, |b| {
         let a = b.active?;
         let space = b.active_space;
-        let other = with_id.filter(|o| *o != a).or_else(|| {
-            let ids = b.space_tabs(space);
+        let page = |b: &Browser, id: u64| b.get(id).map_or(false, |t| !t.is_start());
+        if !page(b, a) {
+            return None;
+        }
+        let other = with_id.filter(|o| *o != a && page(b, *o)).or_else(|| {
+            let ids: Vec<u64> = b.space_tabs(space).into_iter().filter(|i| page(b, *i)).collect();
             let i = ids.iter().position(|t| *t == a)?;
             ids.get(i + 1).or_else(|| i.checked_sub(1).and_then(|j| ids.get(j))).copied()
         })?;
@@ -2019,7 +2061,7 @@ pub enum Shortcut {
 
 /// The tab in front's address and title, for "Save for later".
 pub fn save_for_later_info<R: Runtime>(app: &AppHandle<R>) -> Option<(String, String)> {
-    with(app, |b| b.active.and_then(|id| b.get(id)).filter(|t| !t.private).map(|t| (t.url.clone(), t.title.clone())))
+    with(app, |b| b.active.and_then(|id| b.get(id)).filter(|t| !t.private && !t.is_start()).map(|t| (t.url.clone(), t.title.clone())))
 }
 
 /// Claude beside the page you're on (Ctrl+J, or the Claude button). Pressed
@@ -2071,7 +2113,8 @@ pub fn claude<R: Runtime>(app: &AppHandle<R>) {
         !ai_host.is_empty() && (h == ai_host || h.ends_with(&format!(".{ai_host}")))
     };
     let (active, existing, split_with_claude) = with(app, |b| {
-        let active = b.active;
+        // A new tab counts as nothing open: the chat gets the whole window.
+        let active = b.active.filter(|a| b.get(*a).map_or(false, |t| !t.is_start()));
         let existing = b.tabs.iter().find(|t| t.space == b.active_space && b.here(t) && is_claude(&t.url)).map(|t| t.id);
         let split = active.and_then(|a| b.partner(a)).map_or(false, |(x, y, _)| {
             [x, y].iter().any(|id| b.get(*id).map_or(false, |t| is_claude(&t.url)))
@@ -2120,7 +2163,7 @@ pub fn shortcut<R: Runtime>(app: &AppHandle<R>, key: Shortcut) {
             });
         }
         Downloads => ui_open(app, "panel", serde_json::json!({ "panel": "downloads" })),
-        NewTab => ui_open(app, "palette", serde_json::json!({ "mode": "new" })),
+        NewTab => open_start(app),
         NewPrivateTab => ui_open(app, "palette", serde_json::json!({ "mode": "private" })),
         Field => ui_open(app, "palette", serde_json::json!({ "mode": "edit" })),
         AskSelection => emit_here(app, "ask-selection", ()),
@@ -2149,7 +2192,7 @@ pub fn shortcut<R: Runtime>(app: &AppHandle<R>, key: Shortcut) {
             crate::commands::apply_settings(app, serde_json::json!({ "layout": if top { "side" } else { "top" } }));
         }
         Bookmark => {
-            if let Some((url, title)) = active.and_then(|id| with(app, |b| b.get(id).map(|t| (t.url.clone(), t.title.clone())))) {
+            if let Some((url, title)) = active.and_then(|id| with(app, |b| b.get(id).filter(|t| !t.is_start()).map(|t| (t.url.clone(), t.title.clone())))) {
                 crate::bookmarks::toggle(&url, &title);
                 changed(app);
             }
@@ -2167,7 +2210,7 @@ pub fn shortcut<R: Runtime>(app: &AppHandle<R>, key: Shortcut) {
             }
         }
         CopyAddress => {
-            if let Some(url) = active.and_then(|id| with(app, |b| b.get(id).map(|t| t.url.clone()))) {
+            if let Some(url) = active.and_then(|id| with(app, |b| b.get(id).filter(|t| !t.is_start()).map(|t| t.url.clone()))) {
                 emit_here(app, "copy", url);
             }
         }

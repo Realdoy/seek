@@ -178,7 +178,7 @@
       const eggs = eggNow ? [{ ...eggNow, kind: "action", title: eggNow.t, section: "" }] : [];
       const direct = !!askText(q);
       const quickMin = Math.min(500, q.replace(/\s/g, "").length * 11);
-      const quick = q && !direct ? Seek.state.tabs.filter((t) => !t.private).map((t) => [fuzzy(q, (t.title || "") + " " + t.url), t]).filter(([s]) => s >= quickMin).sort((a, b) => b[0] - a[0])
+      const quick = q && !direct ? Seek.state.tabs.filter((t) => !t.private && !t.start).map((t) => [fuzzy(q, (t.title || "") + " " + t.url), t]).filter(([s]) => s >= quickMin).sort((a, b) => b[0] - a[0])
         .map(([, t]) => ({ kind: "tab", title: t.title || t.url, url: t.url, tabId: t.id, favicon: t.favicon, section: "Open tabs" })) : [];
       items = [...eggs, ...(direct ? ask : []), ...quick, ...(direct ? [] : ask), ...actions]; sel = 0; render();
       // Every open tab (all windows and spaces), then bookmarks and history,
@@ -256,7 +256,8 @@
     else invoke("open_url", { input, private: mode === "private", background: !!background });
   }
 
-  Seek.openPalette = function (m) {
+  // `text`: what was already typed (on the Start page).
+  Seek.openPalette = function (m, text) {
     Seek.closeOverlay(false);
     mode = m || "new";
     const tab = Seek.activeTab();
@@ -277,7 +278,7 @@
     ov.replaceChildren(box);
     ov.onmousedown = (e) => { if (e.target === ov) Seek.closeOverlay(true); };
     const input = $("input", box);
-    query = mode === "edit" ? tab.url : "";
+    query = mode === "edit" ? tab.url : text || "";
     input.value = query;
     input.addEventListener("input", () => { query = input.value; update(); });
     input.addEventListener("keydown", (e) => {
@@ -299,7 +300,9 @@
         else choose(items[sel], e.altKey);
       } else if (e.key === "Escape") { e.preventDefault(); Seek.closeOverlay(true); }
     });
-    setTimeout(() => { input.focus(); input.select(); }, 0);
+    // Focus at once so nothing typed quickly is lost; typed text stays unselected.
+    input.focus();
+    if (!text) input.select();
     if (mode === "edit") { items = []; render(); } else { update(); loadAiBits().then(() => { if (query.trim()) update(); }); }
     if ((mode === "new" || mode === "private") && Seek.reloadTiles) Seek.reloadTiles();
   };

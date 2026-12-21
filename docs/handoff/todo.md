@@ -1,6 +1,9 @@
 # To do
 
 ## Now
+- [ ] New tab -> Start page (branch claude/dazzling-mccarthy-ctw0hy): merge to main, then on the PC: Ctrl+T on a page
+      and type at once (does the first letter arrive? keyboard focus is the untested part); Ctrl+T twice; open a site
+      from it (same row); Ctrl+W; switch spaces; split; a second window; restart. Then release.
 - [ ] Now playing order (status.md top, main, not released): on the PC play YouTube
       in one tab and Spotify in another, switch tabs, check the card follows. Also a video embedded in an article.
 - [ ] Profiles (status.md, RELEASED in 1.9.1 on the owner's word, not yet hands-on tested): test now; build on the PC, then: existing tabs/logins still there; make a profile, sign in

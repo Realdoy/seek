@@ -25,7 +25,7 @@ No code is shared with either; they're design inspiration only.
 ## Features
 
 - **Column of tabs** (or a top tab strip, left or right side, adjustable width),
-  pinned sites as tiles, a clock and big search field on new tabs.
+  pinned sites as tiles. A new tab shows the Start page (clock, search field, shortcuts); just start typing.
 - **Command bar** (`Ctrl+T` / `Ctrl+L`, `Ctrl+K` for open tabs): search, open tabs, bookmarks, history
   and every action in one place, with suggestions as you type.
 - **Spaces**: separate sets of tabs with their own name, emoji and colour.

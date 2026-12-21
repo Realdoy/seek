@@ -113,7 +113,7 @@ pub async fn all_tabs(app: AppHandle) -> Vec<serde_json::Value> {
         let wins = b.windows();
         b.tabs
             .iter()
-            .filter(|t| !t.private)
+            .filter(|t| !t.private && !t.is_start())
             .map(|t| {
                 let n = wins.iter().position(|w| w == t.win()).unwrap_or(0) + 1;
                 serde_json::json!({ "id": t.id, "title": t.title, "url": t.url, "favicon": t.favicon, "space": t.space, "window": n, "state": t.state })
@@ -692,7 +692,7 @@ pub async fn peek(app: AppHandle, webview: tauri::Webview, on: bool) {
 #[tauri::command]
 pub async fn suggest(app: AppHandle, input: String) -> Vec<crate::suggest::Suggestion> {
     let tabs: Vec<(u64, String, String)> =
-        browser::with(&app, |b| b.tabs.iter().map(|t| (t.id, t.title.clone(), t.url.clone())).collect());
+        browser::with(&app, |b| b.tabs.iter().filter(|t| !t.is_start()).map(|t| (t.id, t.title.clone(), t.url.clone())).collect());
     crate::suggest::suggest(&input, &tabs)
 }
 

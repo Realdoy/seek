@@ -25,6 +25,7 @@
     return b;
   };
   function fav(t) {
+    if (t.start) return `<img src="logo.png" alt="">`;
     const letter = esc((hostOf(t.url) || "?")[0].toUpperCase());
     if (t.favicon && /^(https?:|data:)/.test(t.favicon)) return `<img src="${esc(t.favicon)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'letter',textContent:'${letter}'}))">`;
     return `<span class="letter">${letter}</span>`;
@@ -50,14 +51,14 @@
   function drawDock() {
     applyLook();
     const tabs = state.tabs.filter((t) => t.space === state.activeSpace);
-    const active = state.tabs.find((t) => t.id === state.active);
+    const active = state.tabs.find((t) => t.id === state.active && !t.start);
     const items = [];
     const logo = btn("logo", `<img src="logo.png" alt="">`, "Search or switch (Ctrl+K)", () => invoke("shortcut", { name: "switcher" }));
     items.push(logo);
     items.push(btn("ib", icon("back", 16), "Back", () => invoke("go", { to: "back" })));
     items.push(btn("ib", icon("forward", 16), "Forward", () => invoke("go", { to: "forward" })));
     const pill = btn("pill", `${icon(active ? (active.url.startsWith("https:") ? "lock" : "globe") : "search", 13)}<span>${esc(active ? hostOf(active.url) || active.url : "Search or enter address")}</span>`,
-      "Ctrl+L", () => invoke("shortcut", { name: active ? "field" : "new-tab" }));
+      "Ctrl+L", () => invoke("shortcut", { name: "field" }));
     items.push(pill);
     const strip = document.createElement("div");
     strip.className = "favs";

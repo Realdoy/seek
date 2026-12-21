@@ -229,7 +229,7 @@ fn target<R: Runtime>(app: &AppHandle<R>, args: &Value) -> Result<u64, String> {
     let last = (*LAST_TAB.lock().unwrap()).filter(|id| tab_info(app, *id).is_some());
     let id = match args["tabId"].as_u64() {
         Some(id) => id,
-        None => last.or_else(|| browser::with(app, |b| b.active)).ok_or("No tab is open.")?,
+        None => last.or_else(|| browser::with(app, |b| b.active.filter(|a| b.get(*a).map_or(false, |t| !t.is_start())))).ok_or("No tab is open.")?,
     };
     match tab_info(app, id) {
         None => Err(format!("There's no tab {id}.")),
@@ -761,7 +761,7 @@ fn call_inner<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Va
             let tabs: Vec<Value> = snap
                 .tabs
                 .iter()
-                .filter(|t| !t.private)
+                .filter(|t| !t.private && !t.start)
                 .map(|t| json!({ "tabId": t.id, "title": t.title, "url": t.url, "active": Some(t.id) == snap.active, "pinned": t.pinned, "space": space_name(t.space), "agentSpace": agent(t.space), "state": t.state }))
                 .collect();
             Ok(json!({ "tabs": tabs }))

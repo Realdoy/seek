@@ -201,7 +201,7 @@ pub fn ask<R: Runtime>(app: &AppHandle<R>, task: &str, routine: Option<u64>) -> 
         }
         _ => return Err("Unknown AI.".into()),
     }
-    let view = crate::browser::with(app, |b| b.active.and_then(|id| b.get(id)).filter(|t| !t.private).map(|t| (t.title.clone(), t.url.clone())));
+    let view = crate::browser::with(app, |b| b.active.and_then(|id| b.get(id)).filter(|t| !t.private && !t.is_start()).map(|t| (t.title.clone(), t.url.clone())));
     let prompt = format!(
         "You're {name}, working for the user inside Seek, their web browser on this Windows PC, through the `seek` tools. Do the task below in Seek: open pages with open_url (they go to your own space in the background), read them with read_page, act with click, type, press_key and run_steps. If the task says \"this page\", \"this\", \"here\" or \"what I selected\", call user_view first. Before buying, sending, posting, publishing or deleting anything, ask with ask_user (a card in Seek) unless the task already says to do it. If the user asks to keep this as a routine, call save_routine at the end. When you're done, answer the user in a few short sentences of plain text (no headings, no tables).\n\n{view}Task: {task}\n",
         name = ai.name,

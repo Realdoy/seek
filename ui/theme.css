@@ -834,6 +834,7 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 /* stage and the new-tab screen */
 #frame { border-radius: var(--r-m); box-shadow: var(--shadow); }
 #empty { border-radius: var(--r-m); gap: 20px; }
+.row.start .fav img { border-radius: 4px; }
 .np-mark { width: 46px; height: 46px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.14); }
 .clock { font-size: 64px; font-weight: 200; letter-spacing: -.045em; line-height: 1; margin: -4px 0 4px; font-variant-numeric: tabular-nums; }
 .big-field { display: flex; align-items: center; gap: 12px; height: 50px; border-radius: 25px; padding: 0 22px 0 20px; font-size: 15px; box-shadow: var(--pop); transition: box-shadow .16s var(--ease), transform .16s var(--ease), color .16s var(--ease); }
