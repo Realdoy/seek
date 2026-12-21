@@ -143,6 +143,7 @@ fn main() {
             commands::unsplit,
             commands::split_share,
             commands::cover,
+            commands::cover_ready,
             commands::focus_page,
             commands::peek,
             commands::suggest,

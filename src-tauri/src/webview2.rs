@@ -850,6 +850,21 @@ mod imp {
         });
     }
 
+    /// A full-size picture of the page as it is on screen now (JPEG, base64),
+    /// for the interface to show in its place while a menu covers it.
+    pub fn capture<R: Runtime>(wv: &Webview<R>, done: impl FnOnce(Option<String>) + Send + 'static) {
+        let params = serde_json::json!({ "format": "jpeg", "quality": 82, "optimizeForSpeed": true, "captureBeyondViewport": false }).to_string();
+        let _ = wv.with_webview(move |pw| {
+            let Some(c) = core(&pw) else { return done(None) };
+            let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |res, json| {
+                let data = res.ok().and_then(|_| serde_json::from_str::<serde_json::Value>(&json).ok()).and_then(|v| v["data"].as_str().map(String::from));
+                done(data);
+                Ok(())
+            }));
+            let _ = unsafe { c.CallDevToolsProtocolMethod(&HSTRING::from("Page.captureScreenshot"), &HSTRING::from(params), &handler) };
+        });
+    }
+
     /// Takes a small picture of a tab's page for the hover preview, without
     /// waiting (crate::preview keeps it). `w`, `h`: the page's size in CSS pixels.
     pub fn thumbnail<R: Runtime>(wv: &Webview<R>, id: u64, w: f64, h: f64) {
@@ -1586,6 +1601,7 @@ mod imp {
     pub fn lower<R: Runtime>(_: &Webview<R>) {}
     pub fn post_json<R: Runtime>(_: &Webview<R>, _: String) {}
     pub fn thumbnail<R: Runtime>(_: &Webview<R>, _: u64, _: f64, _: f64) {}
+    pub fn capture<R: Runtime>(_: &Webview<R>, done: impl FnOnce(Option<String>) + Send + 'static) { done(None) }
     pub fn page_processes<R: Runtime>(_: &AppHandle<R>) -> HashMap<u64, u32> { HashMap::new() }
     pub fn process_memory(_: u32) -> u64 { 0 }
     pub fn apply_zoom<R: Runtime>(_: &Webview<R>, _: &str) {}

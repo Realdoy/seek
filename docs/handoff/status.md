@@ -3,6 +3,17 @@
 _Last updated: 2026-12-21 (Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
 
+## Menus over the page no longer turn it gray (main, 2026-12-21)
+Owner: clicking the Translate globe made "the whole page turn gray". Cause: any menu/card that reaches over
+the page calls `cover`, which hid the native page (it can't draw under the UI), leaving the empty stage.
+Google translate itself works (checked: github.com -> github-com.translate.goog loads in German).
+Now `browser::cover` (single page, not split) first takes a full-size JPEG (webview2::capture,
+Page.captureScreenshot), sends it as `cover-picture` {gen, tab, src}; the UI draws it in #cover-pic over the
+stage, waits for decode + 2 frames, then calls `cover_ready(gen)` and only then is the page hidden. 700 ms
+fallback hides anyway. `uncover` bumps the gen and sends `cover-picture` null; a tab switch also clears it.
+Covers every menu, the downloads card and the settings overlay. Checked: cargo check (Windows), node --check.
+NOT yet run on the PC: watch that the menu shows with the page still there and no flicker on close.
+
 ## Releases 2026-12-21
 - 1.7.0 https://github.com/Realdoy/seek/releases/tag/v1.7.0 (from 853c2cb: AI agents round, Your AI, Ctrl+K Ask,
   routines, middle-click spaces, welcome tour AI steps). Went out just before the owner's "wait".
