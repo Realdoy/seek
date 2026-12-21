@@ -50,7 +50,8 @@
   %USERPROFILE%\.seek-keys on the owner's PC (never in the repo). latest.json is a release
   asset at releases/latest/download/latest.json. Installer is NSIS per-user
   (%LOCALAPPDATA%\Seek); install.ps1 uses the same installer so dev installs = real installs.
-- **Downloads** go through WebView2's DownloadStarting with Handled=true (no WebView2 bubble);
+- **Downloads** go through WebView2's DownloadStarting with Handled=true for every file (no WebView2 bubble;
+  it opens only via "Check" for a file waiting for Windows' Keep answer); Seek's card + own window show them;
   the list lives in Rust (downloads.rs), COM download objects stay on the main thread.
 - **Permissions** are asked by Seek (card in the column), not WebView2's dialog; per-site
   choices in sites.json. Deferral + args are held on the main thread until answered.

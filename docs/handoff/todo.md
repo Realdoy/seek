@@ -1,6 +1,9 @@
 # To do
 
 ## Now
+- [ ] Downloads redo (status.md top): in real Seek download an .exe (e.g. a Seek installer) and an unsigned one:
+      does it stall at 100% and does Check open WebView2's box with Keep? Card in side/top/island layouts, the
+      window (Ctrl+Shift+J), Open folder, Try again, the fly animation.
 - [ ] Your AI / Ctrl+K Ask / routines (status.md top, main, not released): on the PC with Claude Code installed and
       signed in: Ctrl+K "ask open wikipedia and tell me today's featured article" (card, answer, Stop); Save as
       routine, run it from Ctrl+K; an upload routine (file picker card); welcome step; chat-site choice + Ctrl+J.

@@ -2,6 +2,26 @@
 
 _Last updated: 2026-12-21 (Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Downloads redone: Seek's own card, own window, the arrow flies (main, 2026-12-21)
+Owner: "i hate the download page" + a screenshot of WebView2's grey downloads box (it popped up for every
+.exe/.msi because DownloadStarting set Handled=false for "risky" files). Now:
+- Handled=true for every download: WebView2's box never opens by itself. A file that has every byte but isn't
+  finishing (Windows waiting for "Keep") shows "Needs your OK" + Check in Seek's list; Check calls
+  download_confirm -> ICoreWebView2_9.OpenDefaultDownloadDialog (the box, only then). The column button gets an
+  amber dot and the card opens once by itself. NOT YET SEEN on the PC: whether such files really stall at 100%.
+- The column's downloads button opens a card (#dlpop) inside the side column (no page cover); top/island
+  layouts place it by the button and cover the page if it overlaps. Max 6 files, "See all downloads".
+- Ctrl+Shift+J / See all: its own window (openPanel("downloads") -> Seek.downloadsPage), by day, search,
+  Open folder (downloads_folder command), Clear list, "Ask where to save" switch. Settings › Downloads now only
+  has that switch and an Open button (owner: don't put the downloads page in Settings).
+- File-type tiles (PDF red, images green, ZIP orange, EXE/MSI blue...), speed and time left computed in JS.
+- Branding: seekArrow() in icons.js is the logo arrow; marks are the logo tile (white arrow, dark tile).
+  Owner asked: "the arrow flies away! add that for anything that isn't loading": loading = arrow leans
+  forward; marks fly off up-right and come back when shown and on hover; a file that just finished flies its
+  arrow off and its type fades in; the column button too. Off on battery saver / reduced motion.
+- Checked: cargo check for Windows; UI in Chromium with a stubbed Tauri (screenshots in the project files,
+  downloads-2026-12-21/). Not yet in real Seek.
+
 ## Welcome tour shows again once after updating to 1.7 (1.7.1, 2026-12-21)
 Owner: "make the onboarding appear to everyone when they update to 1.7". welcome.js VERSION is now "1.7.0" and
 `older()` compares major.minor, so anyone whose onboardingDone is below 1.7 sees it once more (finishing or
