@@ -373,3 +373,6 @@ footer .brand { color: var(--ink); font-size: 13.5px; } footer a:hover { color: 
 
 .fine a { text-decoration: underline; text-underline-offset: 3px; } .fine a:hover { color: var(--ink); }
 .fine.sys { margin-top: 4px; }
+
+[hidden] { display: none !important; }
+.soon { background: none; color: var(--grey); box-shadow: inset 0 0 0 1px var(--line); cursor: default; } .soon:active { transform: none; }

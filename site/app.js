@@ -17,6 +17,7 @@ const P = {
   down: "m6 9 6 6 6-6",
   windows: "M3 5.5 10.5 4.4v7.1H3zm8.5-1.2L21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zm8.5 0H21V21l-9.5-1.3z",
   linux: "M12 3c-2.2 0-3.5 1.7-3.5 4v2.5C8.5 11.5 6 13.5 6 17c0 2.5 2.5 4 6 4s6-1.5 6-4c0-3.5-2.5-5.5-2.5-7.5V7c0-2.3-1.3-4-3.5-4zM10.6 7.4h.01M13.4 7.4h.01M10.7 9.6l1.3 1.1 1.3-1.1",
+  mac: "M5 5h14v10H5zM2.5 19h19",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 2-4-4",
   pause: "M9 6v12M15 6v12", play: "M8 5.5v13l10-6.5z",
   fold: "M4 5h16v14H4zM9 5v14M6 8.5h1M6 11h1",
@@ -213,6 +214,12 @@ fetch(`https://api.github.com/repos/${REPO}/releases?per_page=5`)
     const rel = list[0], exe = file(/-setup\.exe$/i), deb = file(/_amd64\.deb$/i), rpm = file(/x86_64\.rpm$/i);
     if (deb) $$("a.dl-linux").forEach(a => a.href = deb.browser_download_url);
     if (rpm) $$("a.dl-rpm").forEach(a => a.href = rpm.browser_download_url);
+    // Mac: "coming soon" turns into a download once a .dmg is out
+    const dmg = file(/\.dmg$/i);
+    if (dmg) {
+      $$("a.dl-mac").forEach(a => a.href = dmg.browser_download_url);
+      $$(".mac-on").forEach(e => e.hidden = false); $$(".mac-off").forEach(e => e.hidden = true);
+    }
     if (exe) {
       $$("a.dl").forEach(a => a.href = exe.browser_download_url);
       $$(".js-size").forEach(e => e.textContent = dec((exe.size / 1048576).toFixed(1)) + " MB");

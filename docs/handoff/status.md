@@ -746,8 +746,9 @@ Results go here when the owner reports back.
   Linux PC the Linux button comes first. app.js asks GitHub's API and takes each file from the newest of the last 5
   releases that has it ; tools/bake_downloads.py also writes direct links at
   every deploy (and daily), so a click downloads even when that API fails. Phones and Macs: the top button scrolls to the choice. The mini home page (home/) has the same two buttons.
-  No Mac button until a Mac file is on the release page: then add it, and change the Linux/Mac question (page +
-  JSON-LD + tools/de.json) and home/. The compare table is about Windows (Linux: WebKitGTK, no extensions).
+  Mac says "beta: coming soon" and turns
+  into a download by itself (at the next page load) once one of the last 5 releases, not marked draft or pre-release,
+  has a .dmg. Then also change by hand: the Linux/Mac question (page + JSON-LD + tools/de.json). The compare table is about Windows (Linux: WebKitGTK, no extensions).
 - "Compare" section (was "Vergleich", id #compare) draws bars from `bench/results.json` (copied in at deploy, raw main as fallback).
   Shows a "measurements are running" note until that file exists. Since 2026-12-01 it shows the real run
   (Seek, Chrome, Brave, Firefox; Edge not installed): headline cards computed vs Chrome (memory, idle CPU; not disk,

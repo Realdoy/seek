@@ -44,7 +44,7 @@ if n != 1 or not faq:
     print("::warning::German page: the FAQ structured data wasn't replaced")
 
 js = json.dumps(data["js"], ensure_ascii=False).replace("</", "<\\/")
-page = page.replace('<script src="../app.js"', f"<script>window.SEEK_T = {js};</script>\n<script src=\"../app.js\"")
+page = page.replace('<script src="../app.js', f"<script>window.SEEK_T = {js};</script>\n<script src=\"../app.js")
 
 (site / "de").mkdir(exist_ok=True)
 (site / "de" / "index.html").write_text(page, encoding="utf-8", newline="\n")
