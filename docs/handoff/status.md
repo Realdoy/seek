@@ -2,6 +2,30 @@
 
 _Last updated: 2026-12-22 (2.0.1 and main joined with the memory and security work on branch claude/exciting-meitner-bqqynb, not released; music stays awake, on main, not released; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Branch joined with main, checked again (2026-12-22, branch claude/exciting-meitner-bqqynb, NOT released)
+Owner: "fix everything, make tabs with sounds not go asleep, update it so it fits for newer stuff", "check for security issues and other bugs".
+- main (2.0.1, Linux, Mac, music stays awake) is merged in. The security fixes now hold in the Linux and Mac engines too.
+  `locker.rs` is the synced list of passwords and cards; `vault.rs` is the encrypting per system.
+- Sound: the early sleep counts from the last sound, skips a tab that plays (or a music site that says so) and one set to
+  stay awake; those don't take one of the kept places either (lifecycle.rs `quiet`, `behind`).
+- Bugs fixed: "Close old tabs" counted from when you opened a tab, not when you left it; a muted tab came back loud after
+  sleeping; a tab that crashed while playing never slept again; a crashed split half came back blank; a slow frame's typed text
+  was missed; the Mac kept history on Cmd+Q with "clear on exit"; Safari import hid what had worked if one part failed.
+- **Security, Linux and Mac (also in the released 2.0.x there): a page could get another site's saved password.** It sent the tab on
+  to that site and asked while it was still loading: Seek believed the address of the view, which is the next site's by then.
+  Shown with the real Linux app, and gone now: every message says itself where it came from, in Seek's own script world
+  (webview2.rs `Message`), and permissions ask the page too. Windows never had it (WebView2 names the sender; now also checked
+  when you fill a login or card by hand, `post_secret`). Test: tools/smoke/steal.py.
+- Smaller ones: a popup's card fields and icon no longer count as its tab's; Seek's folder is only readable by you (Linux, Mac);
+  another browser's data is copied into that folder and not the shared temp one; a Mac page without an address can't look like
+  Seek asking; web pages can't open your files in a tab; a zip can't fill the memory; "Save as" on the Mac keeps the old file
+  until the new one is there; two Seeks starting together keep one password key; a private download on the Mac stays out of the
+  list; the job with the signing key runs only GitHub's own steps.
+- Windows at GitHub (real app, this branch): everything passed. Six pages of 60 MB+ on "Sooner": 678 MB, after three minutes 487 MB;
+  the playing tab was never frozen, the one with typed text stayed. No real sites or the owner's PC measured yet.
+- New: tools/smoke/sleep.py opens six real pages, plays a tone in one, types in another, waits three minutes and looks who sleeps.
+  It runs in the `windows` workflow and prints the memory before and after.
+
 ## Less memory with many tabs (2026-12-22, same branch, NOT on main, NOT released, NOT measured)
 Owner: "make it so the browser uses less ram". Loaded background pages are most of it (10 frozen tabs ~1.65 GB, 9 of 10
 asleep 1.05 GB), so tabs used longest ago sleep sooner when many are loaded (lifecycle.rs `too_many`, settings.rs `keep_loaded`):

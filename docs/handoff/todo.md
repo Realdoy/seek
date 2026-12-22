@@ -1,7 +1,8 @@
 # To do
 
 ## Before this branch can be released (looked at 2026-12-22: not released, owner said "only if you are sure")
-- [ ] Run the `windows` workflow (builds and starts Seek on Windows) on the merged branch, then the PC lists below.
+- [ ] The PC lists below (saved passwords first): only the owner's PC can show them.
+- [ ] Release Linux and Mac again soon after: 2.0.x there can give a saved password to the wrong site (status.md top).
 - [ ] New version number, then release.ps1 on the owner's PC (the signing key is only there).
 
 ## Less memory: measure and try on the PC (status.md top)
@@ -30,6 +31,7 @@
 - [ ] Ask Windows Hello or the PIN before showing a password or card.
 - [ ] An agent you Connect may use every site without asking (owner's choice); an agent's name is what it calls itself.
 - [ ] A saved login is handed to its page on request, so a script running on that very site could read it (as in Chrome).
+- [ ] A silent call in a tab behind: Windows won't freeze it, but it still sleeps after the full wait (15 min, 5 on battery).
 - [ ] A form that posts into a new tab loses what was typed (new tabs are opened again as plain visits).
 - [ ] Extensions: Google's signature isn't checked (only the secure connection), and they never update.
 - [ ] The public repo shows the PC's Windows user name (CLAUDE.md, bench/*.json, docs, tools/promo).

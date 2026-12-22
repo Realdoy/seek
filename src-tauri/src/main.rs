@@ -402,6 +402,10 @@ fn main() {
                 Some(d) => d,
                 None => app.path().app_data_dir()?,
             });
+            // Cookies and logins are in this one, on Linux and the Mac.
+            if let Some(d) = bench::webview_dir().or_else(|| app.path().app_local_data_dir().ok()) {
+                store::only_yours(&d);
+            }
             profiles::started();
             shield::start(app.handle());
             let s = settings::get();

@@ -234,3 +234,4 @@
 - **Welcome tour: Next does what's ticked** (owner, 2026-12-22): import, AI apps and default browser have no button of their
   own. A step sets `f.next` (async; returns a note for the next step, or false to stay). A failure stays once, then Next
   goes on. Every ticked thing says so ("Press Next to bring over Chrome."). tools/ui-tests/welcome.js guards it.
+- **WebKit: never use the view's address to decide who is asking** (`view.uri()` / `WKWebView.URL`): it is the next site's while the old page still runs. Ask Seek's script in the page.

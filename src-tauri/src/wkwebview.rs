@@ -27,7 +27,9 @@ thread_local! {
     /// Downloads in progress, and each one's number.
     static OPS: RefCell<HashMap<u64, Retained<WKDownload>>> = Default::default();
     /// Follows all downloads.
-    static KEEPER: RefCell<Option<Retained<Keeper>>> = Default::default();
+    static KEEPER: RefCell<[Option<Retained<Keeper>>; 2]> = Default::default(); // [1]: private tabs'
+    /// Downloads that replace a file you picked, under another name until they're done.
+    static OVER: RefCell<HashMap<u64, std::path::PathBuf>> = Default::default();
     /// The compiled ad-block list.
     static FILTER: RefCell<Option<Retained<WKContentRuleList>>> = Default::default();
     /// The pages, to know which one a key press is for.
@@ -166,15 +168,19 @@ const ICON_JS: &str = r##"(() => {
 
 /// Seek's scripts for passwords, cards, "hide anything" and find.
 fn seek_scripts<R: Runtime>(view: &WKWebView, app: AppHandle<R>, id: u64) {
+    let tab = Weak::from(view);
     on_message(view, true, BRIDGE, move |view, outer, reply| {
-        let top = address(view);
-        let Some(m) = Message::read(&outer, &top) else { return reply(None) };
+        let Some(m) = Message::read(&outer) else { return reply(None) };
+        // A popup has its tab's scripts too. It counts as the tab for passwords
+        // and links only: its icon and card fields aren't the tab's.
+        let popup = !same(&tab, view);
         match m.v["seek"].as_str() {
             Some("pw" | "pwuser" | "pwsave") => {}
             Some("newtab") => {
-                link_tab(&app, id, &m.v);
+                link_tab(&app, id, &m);
                 return reply(None);
             }
+            _ if popup => return reply(None),
             Some("icon") => {
                 if let Some(icon) = m.v["url"].as_str().filter(|u| u.starts_with("http") || u.starts_with("data:image/")).map(String::from) {
                     let app = app.clone();
@@ -184,7 +190,7 @@ fn seek_scripts<R: Runtime>(view: &WKWebView, app: AppHandle<R>, id: u64) {
             }
             _ => {
                 if m.top {
-                    page_message(&app, id, &m.v, &top);
+                    page_message(&app, id, &m.v, &m.page);
                 }
                 return reply(None);
             }
@@ -194,7 +200,7 @@ fn seek_scripts<R: Runtime>(view: &WKWebView, app: AppHandle<R>, id: u64) {
         let slot = std::sync::Arc::new(OnMain(Cell::new(Some(reply))));
         let app = app.clone();
         std::thread::spawn(move || {
-            let answer = password_message(&app, id, &m.v, &m.page, &top).flatten();
+            let answer = password_message(&app, id, &m.v, &m.page, &m.site).flatten();
             let _ = app.run_on_main_thread(move || {
                 if let Some(reply) = slot.take() {
                     reply(answer);
@@ -204,6 +210,10 @@ fn seek_scripts<R: Runtime>(view: &WKWebView, app: AppHandle<R>, id: u64) {
     });
     let c = controller(view);
     unsafe { c.addUserScript(&script(&(bridged(FILL_JS) + &bridged(LINKS_JS) + &bridged(ICON_JS)), false, true)) }
+}
+
+fn same(tab: &Weak<WKWebView>, view: &WKWebView) -> bool {
+    tab.load().is_some_and(|t| std::ptr::eq(&*t, view))
 }
 
 /// Something of the main thread's that another thread only carries back to it.
@@ -219,11 +229,14 @@ impl<T> OnMain<T> {
 
 /// "Now playing" has to change the page's own mediaSession, so it runs beside the page's scripts.
 fn media_scripts<R: Runtime>(view: &WKWebView, app: AppHandle<R>, id: u64) {
+    let tab = Weak::from(view);
     on_message(view, false, PAGE_BRIDGE, move |view, outer, reply| {
-        let top = address(view);
+        if !same(&tab, view) {
+            return reply(None); // a popup's
+        }
         // A page could send these itself: nothing but what it plays is believed.
-        if let Some(m) = Message::read(&outer, &top).filter(|m| m.v["seek"] == "media") {
-            page_message(&app, id, &m.v, &top);
+        if let Some(m) = Message::read(&outer).filter(|m| m.v["seek"] == "media") {
+            page_message(&app, id, &m.v, &m.page);
             // Whether there is sound WebKit knows, a moment later.
             for wait in [400, 2500] {
                 let app = app.clone();
@@ -254,6 +267,11 @@ pub fn post_json<R: Runtime>(wv: &Webview<R>, json: String) {
         let own = !json.contains("\"seekMedia\"");
         in_world(&page(&pw), &format!("window.__seekGet&&__seekGet({json})"), own);
     });
+}
+
+/// A password or a card you picked: only if the page there now is `host`'s.
+pub fn post_secret<R: Runtime>(wv: &Webview<R>, json: String, host: String) {
+    let _ = wv.with_webview(move |pw| in_world(&page(&pw), &secret_script(&json, &host), true));
 }
 
 pub fn set_doc_script<R: Runtime>(wv: &Webview<R>, label: String, js: String) {
@@ -541,6 +559,8 @@ pub fn refresh_guards<R: Runtime>(app: &AppHandle<R>) {
 
 struct Follows {
     changed: Box<dyn Fn()>,
+    /// Known when it starts: its tab can be gone before it has a name.
+    private: bool,
 }
 
 define_class!(
@@ -561,20 +581,24 @@ define_class!(
             let name = crate::downloads::safe_name(&suggested.to_string());
             let path = if crate::settings::get().ask_where_to_save {
                 let Some(p) = save_dialog(&dir, &name) else { return answer.call((null_mut(),)) };
-                // The dialog asked; WebKit doesn't write over a file.
-                let _ = std::fs::remove_file(&p);
                 p
             } else {
                 crate::downloads::free_name(&dir, &name)
             };
             let url = unsafe { d.originalRequest() }.and_then(|r| r.URL()).and_then(|u| u.absoluteString()).map(|s| s.to_string()).unwrap_or_default();
             let total = response.expectedContentLength().max(0) as u64;
-            // A private tab's cookies and storage are never written down.
-            let private = unsafe { d.webView() }.is_some_and(|v| unsafe { !v.configuration().websiteDataStore().isPersistent() });
-            let id = crate::downloads::add(url, path.to_string_lossy().into_owned(), total, private);
+            let id = crate::downloads::add(url, path.to_string_lossy().into_owned(), total, self.ivars().private);
+            // WebKit doesn't write over a file, and the old one stays until the new one is whole.
+            let to = if path.exists() {
+                let part = crate::downloads::free_name(path.parent().unwrap_or(&dir), &format!("{}.part", path.file_name().unwrap_or_default().to_string_lossy()));
+                OVER.with(|m| m.borrow_mut().insert(id, part.clone()));
+                part
+            } else {
+                path
+            };
             OPS.with(|m| m.borrow_mut().insert(id, d.retain()));
             (self.ivars().changed)();
-            let to = NSURL::fileURLWithPath(&ns(&path.to_string_lossy()));
+            let to = NSURL::fileURLWithPath(&ns(&to.to_string_lossy()));
             answer.call((Retained::as_ptr(&to) as *mut NSURL,));
         }
 
@@ -596,7 +620,15 @@ impl Keeper {
         // One that was cancelled is gone from the list of running ones already.
         let Some(id) = id else { return };
         OPS.with(|m| m.borrow_mut().remove(&id));
+        let part = OVER.with(|m| m.borrow_mut().remove(&id));
         crate::downloads::update(id, |x| {
+            let mut how = how;
+            if let Some(part) = &part {
+                if how != "done" || std::fs::rename(part, &x.file).is_err() {
+                    how = "failed";
+                    let _ = std::fs::remove_file(part);
+                }
+            }
             if let Some(size) = std::fs::metadata(&x.file).ok().filter(|_| how == "done").map(|m| m.len()) {
                 (x.received, x.total) = (size, size);
             }
@@ -621,12 +653,14 @@ fn save_dialog(dir: &std::path::Path, name: &str) -> Option<std::path::PathBuf> 
     p.URL().and_then(|u| u.path()).map(|s| s.to_string().into())
 }
 
-fn follow<R: Runtime>(d: &WKDownload, app: &AppHandle<R>) {
+fn follow<R: Runtime>(view: &WKWebView, d: &WKDownload, app: &AppHandle<R>) {
+    // A private tab's cookies and storage are never written down.
+    let private = unsafe { !view.configuration().websiteDataStore().isPersistent() };
     let keeper = KEEPER.with(|k| {
-        k.borrow_mut()
+        k.borrow_mut()[private as usize]
             .get_or_insert_with(|| {
                 let app = app.clone();
-                let k = main_thread().alloc::<Keeper>().set_ivars(Follows { changed: Box::new(move || crate::downloads::changed(&app)) });
+                let k = main_thread().alloc::<Keeper>().set_ivars(Follows { changed: Box::new(move || crate::downloads::changed(&app)), private });
                 unsafe { msg_send![super(k), init] }
             })
             .clone()
@@ -665,8 +699,11 @@ fn follow<R: Runtime>(d: &WKDownload, app: &AppHandle<R>) {
 pub fn cancel_download(id: u64) {
     if let Some(d) = OPS.with(|m| m.borrow_mut().remove(&id)) {
         unsafe { d.cancel(None) };
+        if let Some(part) = OVER.with(|m| m.borrow_mut().remove(&id)) {
+            let _ = std::fs::remove_file(part);
+        }
         crate::downloads::update(id, |x| x.state = "cancelled".into());
-        KEEPER.with(|k| k.borrow().iter().for_each(|k| (k.ivars().changed)()));
+        KEEPER.with(|k| k.borrow().iter().flatten().for_each(|k| (k.ivars().changed)()));
     }
 }
 
@@ -765,10 +802,13 @@ define_class!(
     }
 );
 
+/// The page, what it wants, the main page's host (None: a frame asks) and the answer.
+type Ask = Box<dyn Fn(&WKWebView, Vec<&'static str>, Option<String>, Box<dyn FnOnce(bool)>)>;
+
 struct Asks {
     tauris: Weak<AnyObject>,
     /// What for, and what to do with the answer.
-    ask: Box<dyn Fn(&WKWebView, Vec<&'static str>, Box<dyn FnOnce(bool)>)>,
+    ask: Ask,
     closed: Box<dyn Fn()>,
 }
 
@@ -795,20 +835,20 @@ define_class!(
 
         // Without this (Apple keeps it to itself) every site is refused.
         #[unsafe(method(_webView:requestGeolocationPermissionForOrigin:initiatedByFrame:decisionHandler:))]
-        fn location(&self, view: &WKWebView, _o: &WKSecurityOrigin, _f: &WKFrameInfo, decide: &DynBlock<dyn Fn(WKPermissionDecision)>) {
-            self.ask(view, vec!["location"], decide);
+        fn location(&self, view: &WKWebView, _o: &WKSecurityOrigin, f: &WKFrameInfo, decide: &DynBlock<dyn Fn(WKPermissionDecision)>) {
+            self.ask(view, f, vec!["location"], decide);
         }
     }
 
     unsafe impl WKUIDelegate for Questions {
         #[unsafe(method(webView:requestMediaCapturePermissionForOrigin:initiatedByFrame:type:decisionHandler:))]
-        fn capture(&self, view: &WKWebView, _o: &WKSecurityOrigin, _f: &WKFrameInfo, kind: WKMediaCaptureType, decide: &DynBlock<dyn Fn(WKPermissionDecision)>) {
+        fn capture(&self, view: &WKWebView, _o: &WKSecurityOrigin, f: &WKFrameInfo, kind: WKMediaCaptureType, decide: &DynBlock<dyn Fn(WKPermissionDecision)>) {
             let what = match kind {
                 WKMediaCaptureType::Camera => vec!["camera"],
                 WKMediaCaptureType::Microphone => vec!["microphone"],
                 _ => vec!["microphone", "camera"],
             };
-            self.ask(view, what, decide);
+            self.ask(view, f, what, decide);
         }
 
         #[unsafe(method(webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:))]
@@ -840,9 +880,10 @@ define_class!(
 );
 
 impl Questions {
-    fn ask(&self, view: &WKWebView, what: Vec<&'static str>, decide: &DynBlock<dyn Fn(WKPermissionDecision)>) {
+    fn ask(&self, view: &WKWebView, frame: &WKFrameInfo, what: Vec<&'static str>, decide: &DynBlock<dyn Fn(WKPermissionDecision)>) {
         let decide = decide.copy();
-        (self.ivars().ask)(view, what, Box::new(move |yes| decide.call((if yes { WKPermissionDecision::Grant } else { WKPermissionDecision::Deny },))));
+        let host = unsafe { frame.isMainFrame().then(|| frame.securityOrigin().host().to_string()) };
+        (self.ivars().ask)(view, what, host, Box::new(move |yes| decide.call((if yes { WKPermissionDecision::Grant } else { WKPermissionDecision::Deny },))));
     }
 }
 
@@ -850,10 +891,11 @@ impl Questions {
 fn say(text: &NSString, frame: &WKFrameInfo, choice: bool, field: Option<&NSTextField>) -> bool {
     let a = NSAlert::new(main_thread());
     let host = unsafe { frame.securityOrigin().host() }.to_string();
-    if host.is_empty() || host == "localhost" && unsafe { frame.securityOrigin().protocol() }.to_string() == "tauri" {
+    if host == "localhost" && unsafe { frame.securityOrigin().protocol() }.to_string() == "tauri" {
         a.setMessageText(text); // Seek's own question
     } else {
-        a.setMessageText(&ns(&format!("{host} says")));
+        // A page without an address of its own mustn't look like Seek asking.
+        a.setMessageText(&ns(&if host.is_empty() { "This page says".to_string() } else { format!("{host} says") }));
         a.setInformativeText(text);
     }
     a.addButtonWithTitle(&ns("OK"));
@@ -867,7 +909,7 @@ fn say(text: &NSString, frame: &WKFrameInfo, choice: bool, field: Option<&NSText
     a.runModal() == NSAlertFirstButtonReturn
 }
 
-fn questions(view: &WKWebView, ask: Box<dyn Fn(&WKWebView, Vec<&'static str>, Box<dyn FnOnce(bool)>)>, closed: Box<dyn Fn()>) {
+fn questions(view: &WKWebView, ask: Ask, closed: Box<dyn Fn()>) {
     let tauris: Option<Retained<AnyObject>> = unsafe { msg_send![view, UIDelegate] };
     let q = main_thread().alloc::<Questions>().set_ivars(Asks { tauris: tauris.as_ref().map(Weak::from_retained).unwrap_or_default(), ask, closed });
     let q: Retained<Questions> = unsafe { msg_send![super(q), init] };
@@ -875,13 +917,29 @@ fn questions(view: &WKWebView, ask: Box<dyn Fn(&WKWebView, Vec<&'static str>, Bo
     tie(view, &UI_KEY, &q);
 }
 
-fn asker<R: Runtime>(app: AppHandle<R>, tab: u64) -> Box<dyn Fn(&WKWebView, Vec<&'static str>, Box<dyn FnOnce(bool)>)> {
-    Box::new(move |view, left, answer| settle(&app, Asking { answer, left, url: address(view), tab }))
+/// The view's address can be the next site's already while the page before it
+/// still runs, so the page itself is asked where it is.
+fn asker<R: Runtime>(app: AppHandle<R>, tab: u64) -> Ask {
+    Box::new(move |view, left, host, answer| {
+        let (app, rest) = (app.clone(), Cell::new(Some((left, host, answer))));
+        let block = RcBlock::new(move |v: *mut AnyObject, _e: *mut NSError| {
+            let Some((left, host, answer)) = rest.take() else { return };
+            // SAFETY: null or alive during this call.
+            let url = unsafe { v.as_ref() }.and_then(|v| v.downcast_ref::<NSString>()).map(|s| s.to_string()).unwrap_or_default();
+            // Another page by now than the one that asked: no.
+            let plain = |h: &str| h.trim_matches(['[', ']']).trim_start_matches("www.").to_ascii_lowercase();
+            if url.is_empty() || host.is_some_and(|h| plain(&h) != plain(&crate::sites::host_of(&url))) {
+                return answer(false);
+            }
+            settle(&app, Asking { answer, left, url, tab });
+        });
+        unsafe { view.evaluateJavaScript_inFrame_inContentWorld_completionHandler(&ns("location.href"), None, &world(true), Some(&block)) }
+    })
 }
 
 /// Seek's own interface: its questions ("Remove every password?") need this too.
 pub fn prepare_interface<R: Runtime>(wv: &Webview<R>) {
-    let _ = wv.with_webview(|pw| questions(&page(&pw), Box::new(|_, _, answer| answer(false)), Box::new(|| ())));
+    let _ = wv.with_webview(|pw| questions(&page(&pw), Box::new(|_, _, _, answer| answer(false)), Box::new(|| ())));
 }
 
 /// Only WebView2 keeps a list of its own.
@@ -1092,7 +1150,7 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
                 Did::Move if url.is_empty() || url.starts_with("about:") => {}
                 Did::Move => drop(tauri::async_runtime::spawn(async move { browser::page_moved(&a, id, url, true) })),
                 Did::Crash => drop(tauri::async_runtime::spawn(async move { browser::page_crashed(&a, id) })),
-                Did::Download(d) => follow(d, &a),
+                Did::Download(d) => follow(view, d, &a),
             }
         };
         unsafe {

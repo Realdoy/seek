@@ -12,8 +12,9 @@ use crate::history::Visit;
 use crate::import::Report;
 use std::io::Read;
 
-/// The most one file in the zip may unpack to.
-const MOST: u64 = 256 << 20;
+/// The most the files in the zip may unpack to together, and how many there may be.
+const MOST: u64 = 512 << 20;
+const FILES: usize = 200;
 
 /// Is Safari here? (Only a Mac has it.)
 pub fn here() -> bool {
@@ -189,6 +190,11 @@ fn unzip(zip: &[u8]) -> Result<Vec<Vec<u8>>, String> {
     let end = zip.windows(4).rposition(|w| w == b"PK\x05\x06").ok_or_else(broken)?;
     let count = n16(end + 10).ok_or_else(broken)?;
     let mut at = n32(end + 16).ok_or_else(broken)?;
+    let too_big = || "This zip file is too big to be an export from Safari.".to_string();
+    if count > FILES {
+        return Err(too_big());
+    }
+    let mut left = MOST;
     let mut out = Vec::new();
     for _ in 0..count {
         let entry = (|| {
@@ -203,14 +209,19 @@ fn unzip(zip: &[u8]) -> Result<Vec<Vec<u8>>, String> {
         })();
         let (how, data) = entry.ok_or_else(broken)?;
         match how {
+            0 if data.len() as u64 > left => return Err(too_big()),
             0 => out.push(data.to_vec()),
             8 => {
                 let mut file = Vec::new();
-                flate2::read::DeflateDecoder::new(data).take(MOST).read_to_end(&mut file).map_err(|_| broken())?;
+                flate2::read::DeflateDecoder::new(data).take(left + 1).read_to_end(&mut file).map_err(|_| broken())?;
+                if file.len() as u64 > left {
+                    return Err(too_big());
+                }
                 out.push(file);
             }
             _ => return Err("This zip file is packed in a way Seek can't open.".into()),
         }
+        left -= out.last().map_or(0, |f| f.len() as u64);
     }
     Ok(out)
 }

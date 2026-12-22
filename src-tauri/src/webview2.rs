@@ -1421,6 +1421,16 @@ mod imp {
         });
     }
 
+    /// A password or a card you picked: only if the page there now is `host`'s.
+    pub fn post_secret<R: Runtime>(wv: &Webview<R>, json: String, host: String) {
+        let _ = wv.with_webview(move |pw| {
+            let Some(c) = core(&pw) else { return };
+            if crate::sites::host_of(&read(|p| unsafe { c.Source(p) })) == host {
+                let _ = unsafe { c.PostWebMessageAsJson(&HSTRING::from(json)) };
+            }
+        });
+    }
+
     /// Sets a tab's zoom for the site it's on (after it moved to another site).
     pub fn apply_zoom<R: Runtime>(wv: &Webview<R>, url: &str) {
         let z = zoom_for(url);
@@ -1907,7 +1917,7 @@ mod webkit {
   const bridge = { webview: {
     postMessage(m) {
       const to = window.webkit.messageHandlers;
-      (to.seek || to.seekPage).postMessage(JSON.stringify({ m, page: location.href, top: window.top === window }))
+      (to.seek || to.seekPage).postMessage(JSON.stringify({ m, page: location.href, top: window.top === window, site: window.top === window ? location.href : (location.ancestorOrigins || {})[(location.ancestorOrigins || []).length - 1] || "" }))
         .then((r) => { if (r) get(JSON.parse(r)); }, () => {});
     },
     addEventListener(_, f) { heard.push(f); },
@@ -1922,19 +1932,31 @@ mod webkit {
         format!("(function(chrome){{{}\n}})({CHROME});", script.replace("window.chrome", "chrome"))
     }
 
+    /// A message from one of Seek's scripts, and where it came from by that
+    /// script's own word. In Seek's script world a page can't change that word.
+    /// The view's address is no help: while a site is still loading it is
+    /// already that site's, and the page before it still runs.
     pub struct Message {
         pub v: serde_json::Value,
-        /// The address of the document that sent it (the tab's own for its main page).
+        /// The address of the document that sent it.
         pub page: String,
         pub top: bool,
+        /// The site of the tab's main page around it (just the origin, for a frame).
+        pub site: String,
     }
 
     impl Message {
-        pub fn read(outer: &serde_json::Value, top_url: &str) -> Option<Message> {
+        pub fn read(outer: &serde_json::Value) -> Option<Message> {
+            let page = outer["page"].as_str()?.to_string();
             let top = outer["top"] == true;
-            let page = if top { top_url } else { outer["page"].as_str()? };
-            Some(Message { v: serde_json::from_str(outer["m"].as_str()?).ok()?, page: page.to_string(), top })
+            let site = if top { page.clone() } else { outer["site"].as_str().unwrap_or("").to_string() };
+            Some(Message { v: serde_json::from_str(outer["m"].as_str()?).ok()?, page, top, site })
         }
+    }
+
+    /// Hands passwords or a card to Seek's script, only if the page there now is `host`'s.
+    pub fn secret_script(json: &str, host: &str) -> String {
+        format!("location.hostname.toLowerCase().replace(/^www\\./,\"\")==={}&&window.__seekGet&&__seekGet({json})", js_string(host))
     }
 
     pub fn id_of(label: &str) -> Option<u64> {
@@ -2107,8 +2129,9 @@ mod webkit {
     pub const LINKS_JS: &str = include_str!("../scripts/links.js");
 
     /// A link clicked with Ctrl or the middle button (links.js).
-    pub fn link_tab<R: Runtime>(app: &AppHandle<R>, from: u64, v: &serde_json::Value) {
-        let Some(url) = v["url"].as_str().filter(|u| u.starts_with("http") || u.starts_with("file:")).map(String::from) else { return };
+    /// Only your own files link to files.
+    pub fn link_tab<R: Runtime>(app: &AppHandle<R>, from: u64, m: &Message) {
+        let Some(url) = m.v["url"].as_str().filter(|u| u.starts_with("http") || u.starts_with("file:") && m.page.starts_with("file:")).map(String::from) else { return };
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             let (_, private) = browser::logins_of(&app, from);
@@ -2160,11 +2183,13 @@ mod webkit {
 
         #[test]
         fn messages_know_their_frame() {
-            let m = |s: &str| Message::read(&serde_json::from_str(s).unwrap(), "https://top.example/");
-            // The main page can't claim to be somewhere else.
-            let a = m(r#"{"m":"{\"seek\":\"pw\"}","page":"https://bank.example/","top":true}"#).unwrap();
-            assert_eq!((a.page.as_str(), a.v["seek"].as_str()), ("https://top.example/", Some("pw")));
-            assert_eq!(m(r#"{"m":"{}","page":"https://frame.example/","top":false}"#).unwrap().page, "https://frame.example/");
+            let m = |s: &str| Message::read(&serde_json::from_str(s).unwrap());
+            let a = m(r#"{"m":"{\"seek\":\"pw\"}","page":"https://evil.example/a","top":true,"site":"https://bank.example"}"#).unwrap();
+            assert_eq!((a.page.as_str(), a.site.as_str(), a.v["seek"].as_str()), ("https://evil.example/a", "https://evil.example/a", Some("pw")));
+            let f = m(r#"{"m":"{}","page":"https://frame.example/","top":false,"site":"https://top.example"}"#).unwrap();
+            assert_eq!((f.page.as_str(), f.site.as_str()), ("https://frame.example/", "https://top.example"));
+            // A frame that can't tell where it is belongs to no site.
+            assert_eq!(m(r#"{"m":"{}","page":"https://frame.example/","top":false}"#).unwrap().site, "");
             assert!(m(r#"{"page":"x"}"#).is_none());
         }
 

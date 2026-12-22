@@ -1056,7 +1056,7 @@ pub async fn fill_login(app: AppHandle, host: String, user: String) -> Res<()> {
     let (wv, page_host) = front_page(&app).ok_or("Open the sign-in page first.")?;
     let login = crate::passwords::selected(&page_host, &host, &user)
         .ok_or("That login isn't for this site.")?;
-    webview2::post_json(&wv, serde_json::json!({ "seekFill": { "user": login.user, "pass": login.pass } }).to_string());
+    webview2::post_secret(&wv, serde_json::json!({ "seekFill": { "user": login.user, "pass": login.pass } }).to_string(), page_host);
     Ok(())
 }
 
@@ -1088,10 +1088,10 @@ pub async fn card_delete(id: u64) -> Res<()> {
 /// Seek's own interface. The security code is never stored, so you type it.
 #[tauri::command]
 pub async fn fill_card(app: AppHandle, id: u64) -> Res<()> {
-    let (wv, _) = front_page(&app).ok_or("Cards only go into secure (https) pages.")?;
+    let (wv, host) = front_page(&app).ok_or("Cards only go into secure (https) pages.")?;
     let c = crate::cards::get(id).ok_or("That card is gone.")?;
     let card = serde_json::json!({ "number": c.number, "name": c.name, "month": c.exp_month, "year": c.exp_year });
-    webview2::post_json(&wv, serde_json::json!({ "seekCard": card }).to_string());
+    webview2::post_secret(&wv, serde_json::json!({ "seekCard": card }).to_string(), host);
     // Shops that show a payment company's card box (Stripe ...) in a frame:
     // the card goes into those frames too, and only into known companies'
     // (Seek looks at each frame's real address: webview2::card_frames).

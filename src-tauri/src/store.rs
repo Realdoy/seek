@@ -9,7 +9,19 @@ static DIR: OnceLock<PathBuf> = OnceLock::new();
 
 pub fn init(dir: PathBuf) {
     let _ = std::fs::create_dir_all(&dir);
+    only_yours(&dir);
     let _ = DIR.set(dir);
+}
+
+/// No one else on this computer may look into Seek's folder: your history is
+/// there, and the key an AI app uses to drive Seek. (On Windows AppData is.)
+pub fn only_yours(dir: &std::path::Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+    }
+    let _ = dir;
 }
 
 pub fn path(name: &str) -> PathBuf {
