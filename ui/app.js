@@ -410,17 +410,19 @@ function tabAct(id, act) {
 // on that same tab without moving switches to it. Moving starts a drag instead.
 let press = null;
 function tabPress(e) {
-  if (e.button !== 0) { press = null; return; }
+  if (e.button > 1) { press = null; return; }
   const row = e.target.closest("[data-id]");
   const act = e.target.closest("[data-act]")?.dataset.act || "";
-  press = row ? { id: Number(row.dataset.id), x: e.clientX, y: e.clientY, act } : null;
+  press = row ? { button: e.button, id: Number(row.dataset.id), x: e.clientX, y: e.clientY, act } : null;
 }
 function tabRelease(e) {
   const p = press;
   press = null;
-  if (!p || e.button !== 0) return;
+  if (!p || e.button !== p.button) return;
   const row = e.target.closest("[data-id]");
   if (!row || Number(row.dataset.id) !== p.id) return;
+  // Middle button: closes a tab, never a pinned one.
+  if (p.button === 1) { if (!row.classList.contains("pin")) invoke("close_tab", { id: p.id }); return; }
   if (p.act) {
     // Same button under the mouse when let go (found again by id after a redraw).
     if ((e.target.closest("[data-act]")?.dataset.act || "") === p.act) tabAct(p.id, p.act);
@@ -440,12 +442,7 @@ for (const list of ["#tabs", "#pins", "#strip-tabs"]) {
     const row = e.target.closest("[data-id]");
     if (row && Seek.settings.doubleClickTabs && !e.target.closest("[data-act]")) invoke("select_tab", { id: Number(row.dataset.id) });
   });
-  // Middle button: closes a tab row (never a pinned tab), and no autoscroll.
-  l.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
-  l.addEventListener("auxclick", (e) => {
-    const row = e.target.closest("[data-id]");
-    if (row && e.button === 1 && !row.classList.contains("pin")) { e.preventDefault(); invoke("close_tab", { id: Number(row.dataset.id) }); }
-  });
+  l.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); }); // no autoscroll
   l.addEventListener("contextmenu", (e) => {
     const head = e.target.closest("[data-group-head]");
     if (head) { e.preventDefault(); groupMenu(Number(head.dataset.groupHead), e.clientX, e.clientY); return; }
@@ -468,12 +465,16 @@ for (const s of ["#spaces", "#t-spaces"]) {
   });
   // Middle click closes a space, like a tab. An empty space goes at once;
   // one with tabs asks first (one more click), since its tabs go with it.
-  $(s).addEventListener("mousedown", (e) => { if (e.button === 1 && e.target.closest("[data-space]")) e.preventDefault(); });
-  $(s).addEventListener("auxclick", (e) => {
-    const d = e.target.closest("[data-space]");
-    if (!d || e.button !== 1) return;
-    e.preventDefault();
-    closeSpace(Number(d.dataset.space), e.clientX, e.clientY);
+  // Press and release, as for tabs: a redraw in between loses a click.
+  let pressed = "";
+  $(s).addEventListener("mousedown", (e) => {
+    pressed = (e.button === 1 && e.target.closest("[data-space]")?.dataset.space) || "";
+    if (pressed) e.preventDefault();
+  });
+  $(s).addEventListener("mouseup", (e) => {
+    const id = e.button === 1 && pressed;
+    pressed = "";
+    if (id && e.target.closest("[data-space]")?.dataset.space === id) closeSpace(Number(id), e.clientX, e.clientY);
   });
 }
 function closeSpace(id, x, y) {

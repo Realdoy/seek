@@ -65,7 +65,9 @@
       if (!uncover) return;
       // After whatever replaces it has had its say.
       queueMicrotask(() => {
-        if (layer.covered && !covering()) invoke("cover", { on: false, focus: !from });
+        // The keyboard goes to the page only if nothing opened meanwhile: a
+        // menu item's own question would see it leave, and close at once.
+        if (layer.covered && !covering()) invoke("cover", { on: false, focus: !from && !stack.length });
         else if (back && !from && !layer.covered && !stack.length) invoke("focus_page");
       });
     };

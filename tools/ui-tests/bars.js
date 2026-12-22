@@ -73,6 +73,29 @@ const { chromium, start, calls, clear, settle, check, done } = require("./lib.js
     await page.close();
   }
   {
+    // The app redraws the column when it gets the keyboard: between press and release.
+    const { page } = await start(b, {});
+    await page.evaluate(() => { __state.spaces.push({ id: 2, name: "Work", color: "#30a46c", icon: "" }); __state.tabs.push({ ...__state.tabs[1], id: 3, space: 2, title: "Third" }); __emit("tabs", JSON.parse(JSON.stringify(__state))); });
+    const middle = async (sel) => {
+      const r = await page.locator(sel).boundingBox();
+      await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down({ button: "middle" });
+      await page.evaluate(() => { __state.tabs[0].title += "."; __emit("tabs", JSON.parse(JSON.stringify(__state))); });
+      await page.mouse.up({ button: "middle" }); await settle(page);
+    };
+    await middle('#tabs [data-id="2"]');
+    check((await calls(page, "close_tab")).map((c) => c.id).join() === "2", "a middle click closes a tab, also when the column redraws");
+    await middle('#spaces [data-space="2"]');
+    check(/Close .Work. and its 1 tab/.test(await page.locator("#menu").innerText()), "and asks before closing a space with a tab");
+    await page.keyboard.press("Escape"); await settle(page); await clear(page);
+    await page.click('#spaces [data-space="2"]', { button: "right" }); await settle(page);
+    await page.getByText("Delete space and its tabs").click(); await settle(page);
+    check(/Close .Work./.test(await page.locator("#menu").innerText()), "deleting it from its menu asks too");
+    check(!(await calls(page, "cover")).some((c) => !c.on && c.focus), "and the page doesn't take the keyboard from that question");
+    await page.locator("#menu button").click(); await settle(page);
+    check((await calls(page, "delete_space")).length === 1, "a yes deletes it");
+    await page.close();
+  }
+  {
     // The page moves down when the bar comes out, as browser.rs lays it out.
     const { page } = await start(b, { layout: "arc", area: [260, 8, 1012, 784], settings: { barAutohide: true } });
     await page.evaluate(() => new MutationObserver(() => setTimeout(() => window.__emit && window.__emit("layout", document.documentElement.classList.contains("peek") ? [260, 44, 1012, 748] : [260, 8, 1012, 784]), 30)).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] }));

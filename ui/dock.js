@@ -61,8 +61,7 @@
     for (const t of tabs) {
       const b = btn("tabfav" + (t.id === state.active ? " on" : "") + (t.state === "asleep" || t.state === "unloaded" ? " sleepy" : ""),
         fav(t) + (t.audible ? `<i class="snd">${icon(t.muted ? "muted" : "sound", 9)}</i>` : ""), nameOf(t), () => invoke("select_tab", { id: t.id }));
-      b.addEventListener("auxclick", (e) => { if (e.button === 1) { e.preventDefault(); invoke("close_tab", { id: t.id }); } });
-      b.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
+      b.dataset.id = t.id;
       strip.append(b);
     }
     items.push(strip);
@@ -112,6 +111,12 @@
   if (part === "dock") invoke("profiles").then((v) => { setProfile(v); draw(); }).catch(() => {});
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyLook(); });
   Promise.all([invoke("snapshot"), invoke("get_settings")]).then(([s, st]) => { state = s; settings = st; applyLook(); draw(); });
+  // Middle button on a tab closes it. Press and release by id: a redraw in
+  // between (Seek getting the keyboard) loses a click.
+  let pressed = null;
+  const tabAt = (e) => (e.button === 1 && e.target.closest("[data-id]")?.dataset.id) || null;
+  dock.addEventListener("mousedown", (e) => { pressed = tabAt(e); if (pressed) e.preventDefault(); });
+  dock.addEventListener("mouseup", (e) => { const id = tabAt(e); if (id && id === pressed) invoke("close_tab", { id: Number(id) }); pressed = null; });
   // Wheel over the tab icons scrolls them sideways.
   dock.addEventListener("wheel", (e) => {
     const f = dock.querySelector(".favs");
