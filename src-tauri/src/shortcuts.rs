@@ -73,8 +73,7 @@ fn most_visited(n: usize) -> Vec<Shortcut> {
 /// Chrome's own shortcuts ("custom_links" in its Preferences file), added
 /// after yours. Returns how many were new.
 pub fn import_chrome() -> Result<usize, String> {
-    let local = std::env::var_os("LOCALAPPDATA").ok_or("No local app data folder.")?;
-    let root = std::path::PathBuf::from(local).join("Google/Chrome/User Data");
+    let root = crate::import::chrome_folder().ok_or("No local app data folder.")?;
     let mut found = vec![];
     let mut profiles = vec![root.join("Default")];
     if let Ok(dir) = std::fs::read_dir(&root) {

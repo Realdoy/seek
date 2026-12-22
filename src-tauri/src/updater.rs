@@ -60,7 +60,10 @@ pub async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<Option<String>, Str
         *busy = true;
     }
     let result = async {
-        let update = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+        let update = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| match e {
+            tauri_plugin_updater::Error::TargetNotFound(_) | tauri_plugin_updater::Error::TargetsNotFound(_) => format!("There is no newer Seek for {} yet.", crate::os::name()),
+            e => e.to_string(),
+        })?;
         let Some(update) = update else { return Ok(None) };
         let version = update.version.clone();
         let bytes = update.download(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;

@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-22 (security and bug check on a branch, untested on Windows; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-22 (2.0.1 and main joined with the memory and security work on branch claude/exciting-meitner-bqqynb, not released; music stays awake, on main, not released; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
 ## Less memory with many tabs (2026-12-22, same branch, NOT on main, NOT released, NOT measured)
 Owner: "make it so the browser uses less ram". Loaded background pages are most of it (10 frozen tabs ~1.65 GB, 9 of 10
@@ -33,6 +33,21 @@ Checked on Linux only: builds for Windows (cargo check, without import-history),
   long address loses its beginning, not its end. Private tabs no longer leave zoom, hidden elements or downloads on disk.
 - Small ones: the tour closes even if saving fails; one failed list no longer hides the start-up cards; Esc while dragging a
   tab outside the window doesn't tear it off; settings search with &; icons that don't load in the dock.
+
+## Music stays awake (2026-12-22, main, not released)
+Owner: "my spotify should never go to sleep when musi is running". Cause (from the code, not seen on the PC): the wait before
+freezing and sleeping counted from when you left the tab, and only sound at that very moment protected it. So a tab left long
+ago could be frozen or closed in the silence between two songs. Now (lifecycle.rs `next_step`, Tab::plays_music):
+- the wait counts from the last sound, for every tab (also for "Close old tabs");
+- a music site (music.rs `is_music_site`: Spotify, Apple Music, YouTube Music, SoundCloud, Deezer, Tidal, Amazon, Qobuz)
+  that says it's playing never freezes, sleeps or closes, and "Sleep all other tabs" skips it. Paused: the usual waits.
+- Other sites' "playing" doesn't count: silent looping videos say it too, and would cost memory.
+Tested: Rust tests on Linux, cargo check for Windows. Not tried with real Spotify.
+
+## 2.0.1 (2026-12-22): released for Windows, Linux and the Mac (beta). Safari import, welcome tour without extra buttons
+Owner: "add import from safari!!", "once you click next it works!", "after that publish!". Tested: UI tests, the real app on
+Linux (Firefox through the tour; a made-up Safari zip through Settings), smoke tests at GitHub on all three systems. Not
+tested: a zip that Safari itself made. Windows is released from the owner's PC (signing key), with the text in docs/release-notes-2.0.1.md.
 
 ## 2.0.0 (2026-12-22): released, with permissions, Claude's own window and the final audit in it
 The sections below that say "not on main" or "not released" for those parts are from before this release.
@@ -774,7 +789,14 @@ Results go here when the owner reports back.
   Change English text in index.html or app.js -> change the same key in de.json, or that piece stays English
   (the deploy lists it as a warning). hreflang links both; footer has Deutsch/English and the YouTube channel.
 - Repo description/homepage/topics can't be set from a cloud session: owner does it on GitHub (About, gear).
-- Download button asks GitHub's API for the latest release's `-setup.exe` (falls back to the releases page).
+- Download buttons (2026-12-22): Windows (.exe) and Linux (.deb, .rpm as a small link) in the hero and at the end; on a
+  Linux PC the Linux button comes first. app.js asks GitHub's API and takes each file from the newest of the last 30
+  releases that has it ; tools/bake_downloads.py also writes direct links at
+  every deploy (and daily), so a click downloads even when that API fails. Phones: the top button scrolls to the choice. After a release the backup links
+  follow at the next deploy; home/index.html has its own by hand (now 2.0.1). The mini home page (home/) has the same two buttons.
+  Since 2026-12-22 the Mac beta (.dmg,
+  macOS 14+, blocked until "Open Anyway") is a real button too, first and black on a Mac. When it leaves beta or gets
+  signed, change the buttons, the small line, the Linux/Mac question (page + JSON-LD + tools/de.json) and home/. The compare table is about Windows (Linux, Mac: WebKit, no extensions).
 - "Compare" section (was "Vergleich", id #compare) draws bars from `bench/results.json` (copied in at deploy, raw main as fallback).
   Shows a "measurements are running" note until that file exists. Since 2026-12-01 it shows the real run
   (Seek, Chrome, Brave, Firefox; Edge not installed): headline cards computed vs Chrome (memory, idle CPU; not disk,

@@ -153,7 +153,7 @@
       if (!f) return;
       try {
         const n = await invoke("passwords_import", { csv: await f.text() });
-        result.textContent = `Imported ${n} password${n === 1 ? "" : "s"}. Seek fills them in when you sign in. Now delete the file "${f.name}" (and empty the Recycle Bin): anyone who opens it can read your passwords.`;
+        result.textContent = `Imported ${n} password${n === 1 ? "" : "s"}. Seek fills them in when you sign in. Now delete the file "${f.name}" (and empty the ${SeekOS.win ? "Recycle Bin" : "Trash"}): anyone who opens it can read your passwords.`;
       } catch (e) {
         result.textContent = String(e);
       }
@@ -171,7 +171,7 @@
     });
     const steps = el("ol", "steps", `
       <li>In Chrome, open <b>chrome://password-manager/settings</b> (Edge: <b>edge://wallet/passwords</b>, Firefox: <b>about:logins</b> › ⋯ menu).</li>
-      <li>Click <b>Export passwords</b> (Chrome asks for your Windows PIN or password). It saves a .csv file, usually in Downloads.</li>
+      <li>Click <b>Export passwords</b> (Chrome asks for your computer's PIN or password). It saves a .csv file, usually in Downloads.</li>
       <li>Click the button below and choose that file.</li>`);
     const row = el("div", "opt");
     row.style.display = "block";
@@ -181,6 +181,7 @@
     actions.lastChild.append(clear, pick, file);
     body.append(group("Passwords", row, actions), result);
     show();
+    return show;
   }
 
   // The building blocks, for the pages in extras.js.
@@ -211,6 +212,7 @@
     keys: { t: "Shortcuts", i: "keyboard" },
     about: { t: "About Seek", i: "info" },
   };
+  if (!SeekOS.win) delete SECTIONS.extensions; // Chrome extensions need WebView2
 
   const draw = {
     look: (body) => Seek.pages.look(body),
@@ -243,12 +245,12 @@
       makeDefault.addEventListener("click", async () => {
         try {
           await invoke("make_default_browser");
-          defaultHelp.textContent = "Windows' Default apps opened on Seek. Click \"Set default\" at the top there.";
+          defaultHelp.textContent = Seek.defaultSaid();
         } catch (e) { defaultHelp.textContent = String(e); }
       });
       invoke("default_browser_status").then((on) => {
         defaultHelp.textContent = on ? "Seek is your default browser." : "Links from other apps open in another browser now.";
-        if (on) makeDefault.textContent = "Open Windows settings";
+        if (on) { if (SeekOS.win) makeDefault.textContent = "Open Windows settings"; else makeDefault.hidden = true; }
       });
       const defaultRow = opt("Default browser", "", makeDefault);
       defaultRow.querySelector(".l").append(defaultHelp);
@@ -267,7 +269,7 @@
           opt("Search engine", "", select("searchEngine", [["google", "Google"], ["duckduckgo", "DuckDuckGo"], ["bing", "Bing"], ["brave", "Brave Search"], ["startpage", "Startpage"], ["ecosia", "Ecosia"], ["kagi", "Kagi"], ["custom", "Custom"]])),
           opt("Custom search address", "%s is where your words go.", custom),
           opt("Region", "Which country searches and sites answer for. Sites see it after Seek restarts.", select("region", [
-            ["auto", "Same as Windows"], ["de-LU", "Luxembourg (Deutsch)"], ["fr-LU", "Luxembourg (Français)"], ["lb-LU", "Lëtzebuergesch"], ["en-LU", "Luxembourg (English)"],
+            ["auto", SeekOS.win ? "Same as Windows" : "Same as the system"], ["de-LU", "Luxembourg (Deutsch)"], ["fr-LU", "Luxembourg (Français)"], ["lb-LU", "Lëtzebuergesch"], ["en-LU", "Luxembourg (English)"],
             ["de-DE", "Deutschland"], ["fr-FR", "France"], ["fr-BE", "Belgique (Français)"], ["nl-BE", "België (Nederlands)"], ["nl-NL", "Nederland"],
             ["de-AT", "Österreich"], ["de-CH", "Schweiz (Deutsch)"], ["fr-CH", "Suisse (Français)"], ["it-IT", "Italia"], ["es-ES", "España"], ["pt-PT", "Portugal"],
             ["en-GB", "United Kingdom"], ["en-IE", "Ireland"], ["en-US", "United States"]])),
@@ -367,10 +369,10 @@
       }
     },
     async sync(body) {
-      body.append(head("Sync", "Keep bookmarks, reading list, shortcuts and settings the same on your PCs, through a folder both can see (OneDrive is easiest). Nothing goes to Seek or anyone else."));
+      body.append(head("Sync", `Keep bookmarks, reading list, shortcuts and settings the same on your PCs, through a folder both can see (OneDrive${SeekOS.win ? "" : " or Dropbox"} is easiest). Nothing goes to Seek or anyone else.`));
       const st = await invoke("sync_status");
       const folder = el("input", "text-in");
-      folder.placeholder = "C:\\Users\\you\\OneDrive\\Seek";
+      folder.placeholder = SeekOS.win ? "C:\\Users\\you\\OneDrive\\Seek" : "~/Dropbox/Seek";
       folder.value = st.folder || "";
       folder.style.minWidth = "320px";
       folder.addEventListener("change", () => invoke("set_settings", { patch: { syncFolder: folder.value.trim() } }));
@@ -412,9 +414,16 @@
       );
     },
     async import(body) {
-      body.append(head("Import", "Bring bookmarks, history and saved passwords from another browser on this PC: Chrome, Edge, Opera, Opera GX, Brave, Vivaldi or Firefox. It works while that browser is open, and nothing leaves your PC."));
-      const sources = await invoke("import_sources");
-      if (!sources.length) { body.append(el("p", "lead", "No other browser found on this PC.")); await passwords(body); return; }
+      body.append(head("Import", "Bring bookmarks, history and saved passwords from another browser on this PC: Chrome, Edge, Opera, Opera GX, Brave, Vivaldi, Firefox or Safari. It works while that browser is open, and nothing leaves your PC."));
+      const sources = (await invoke("import_sources")).filter((s) => !s.file);
+      let count = null; // refreshes the number of saved passwords below
+      const safari = () => {
+        const g = group("Safari");
+        const said = el("p", "lead");
+        g.append(Seek.safariImport((r) => { said.textContent = importSummary(r); if (count) count(); }));
+        body.append(g, said);
+      };
+      if (!sources.length) { if (!SeekOS.mac) body.append(el("p", "lead", "No other browser found on this PC.")); safari(); count = await passwords(body); return; }
       const g = group("Found on this PC");
       const boxes = [];
       for (const s of sources) {
@@ -439,7 +448,8 @@
         result.textContent = importSummary(r);
       });
       body.append(g, go, result);
-      await passwords(body);
+      safari();
+      count = await passwords(body);
     },
     async keys(body) {
       let data = await invoke("keys_get");
@@ -534,12 +544,59 @@
 
   // What an import brought in, in one sentence.
   function importSummary(r) {
-    let t = `Brought in ${r.bookmarks} bookmarks, ${r.history} history entries and ${r.passwords} passwords.`;
+const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+    const what = [some(r.bookmarks, "bookmark"), some(r.history, "history entry", "history entries"), some(r.passwords, "password")];
+    if (r.cards) what.push(some(r.cards, "card"));
+    let t = `Brought in ${what.slice(0, -1).join(", ")} and ${what[what.length - 1]}.`;
     if (r.locked) t += ` ${r.locked} passwords are locked by that browser (new Chrome and Edge do this): export them there as a file and add it under Passwords below.`;
+    if (r.file) t += ` Now delete "${r.file}": anyone who opens it can read your passwords.`;
     if (r.errors.length) t += " Problems: " + r.errors.join("; ");
     return t;
   }
   Seek.importSummary = importSummary;
+
+  // Safari's things come in the file it exports (safari.rs): on this Mac, or
+  // sent over from an iPhone. Calls after(report) when it's in.
+  Seek.safariImport = function (after) {
+    const box = el("div", "safari-in", SeekOS.mac
+      ? `<ol class="steps"><li>In Safari's menu: <b>File › Export Browsing Data to File…</b> Tick what you want and save it.</li><li>Choose that file here. That's all.</li></ol>`
+      : `<ol class="steps"><li>On the Mac, in Safari: <b>File › Export Browsing Data to File…</b> On an iPhone: <b>Settings › Apps › Safari › Export</b>.</li><li>Bring the file to this PC and choose it here.</li></ol>`);
+    const file = el("input");
+    file.type = "file";
+    file.accept = ".zip,.html,.csv,.json";
+    file.hidden = true;
+    const row = el("div", "wl-actions");
+    const msg = el("p", "wl-msg");
+    if (SeekOS.mac) {
+      const open = el("button", "btn", "Open Safari");
+      open.addEventListener("click", () => invoke("safari_export"));
+      row.append(open);
+    }
+    const pick = el("button", "btn primary", "Choose the file…");
+    pick.addEventListener("click", () => file.click());
+    file.addEventListener("change", async () => {
+      const f = file.files[0];
+      if (!f) return;
+      file.value = "";
+      pick.disabled = true; pick.textContent = "Importing…";
+      try {
+        const data = await new Promise((ok, no) => {
+          const reader = new FileReader();
+          reader.onload = () => ok(reader.result.slice(reader.result.indexOf(",") + 1));
+          reader.onerror = () => no("This file can't be read.");
+          reader.readAsDataURL(f);
+        });
+        const r = await invoke("import_safari", { file: data });
+        msg.textContent = "";
+        if (Seek.refreshPw) Seek.refreshPw();
+        after({ ...r, file: f.name });
+      } catch (e) { msg.textContent = String(e); }
+      pick.disabled = false; pick.textContent = "Choose the file…";
+    });
+    row.append(pick, file);
+    box.append(row, msg);
+    return box;
+  };
 
   // ------------------------------------------------------------ the panel frame
   function frame(name, navItems, onPick) {

@@ -7,7 +7,7 @@
   const $ = (s) => document.querySelector(s);
   const COLORS = ["#5b6cff", "#e5484d", "#30a46c", "#f76b15", "#8e4ec6", "#0091ff", "#d6409f", "#12a594", "#978365", "#6e6e73"];
   const EMOJI = ["🦊", "🐼", "🐸", "🐧", "🐙", "🦉", "🐢", "🦄", "🐝", "🐱", "🐶", "🐻", "💼", "🎮", "📚", "🎵", "🎨", "⚽", "✈️", "🏠", "🌿", "🚀", "☕", "⭐"];
-  const THEMES = [["system", "Windows"], ["light", "Light"], ["dark", "Dark"], ["time", "By time"]];
+  const THEMES = [["system", SeekOS.win ? "Windows" : "System"], ["light", "Light"], ["dark", "Dark"], ["time", "By time"]];
   const LOOKS = [["plain", "Plain"], ["gradient", "Gradient"], ["dots", "Dots"], ["aurora", "Aurora"], ["sunset", "Sunset"], ["paper", "Paper"], ["image", "Your picture"]];
   const MAX_ABOUT = 80;
 
@@ -208,7 +208,7 @@
           (v) => { d.avatar = "art:" + v; }));
       } else if (tab === "emoji") {
         const any = el("input", "text-in");
-        any.placeholder = "Or type any emoji (Windows key + .)";
+        any.placeholder = SeekOS.win ? "Or type any emoji (Windows key + .)" : "Or type any emoji";
         any.value = d.icon && !EMOJI.includes(d.icon) ? d.icon : "";
         any.addEventListener("input", () => {
           const first = [...new Intl.Segmenter().segment(any.value.trim())][0];
@@ -498,7 +498,7 @@
         head("Profiles", "Each profile is like a separate Seek: its own tabs, history, bookmarks, passwords, extensions and logins. One that isn't open uses no memory."),
         list,
         group("", opt("New profile", "Its own name, picture, colour and wallpaper.", button("New profile", () => edit(null), "btn primary"))),
-        el("p", "lead", "Links from other apps open in the profile you used last. Anyone who uses this Windows account can open every profile, so it keeps things apart, not secret."),
+        el("p", "lead", `Links from other apps open in the profile you used last. Anyone who uses this ${SeekOS.win ? "Windows " : "user "}account can open every profile, so it keeps things apart, not secret.`),
       );
     }
 

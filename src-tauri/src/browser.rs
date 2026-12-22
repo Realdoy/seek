@@ -1256,16 +1256,27 @@ fn popup_title(url: &str, title: &str) -> String {
     if title.trim().is_empty() { host.to_string() } else { format!("{host} - {}", page_title(title)) }
 }
 
+/// The size a page gave the window it opens: then it's a popup, not a tab.
+pub fn popup_size(_opener: u64, features: &tauri::webview::NewWindowFeatures) -> Option<(f64, f64)> {
+    #[cfg(target_os = "linux")]
+    if let Some(size) = webview2::popup_size(_opener) {
+        return Some(size);
+    }
+    features.size().map(|s| (s.width, s.height))
+}
+
 /// A popup window for window.open() that keeps its link to the page that
 /// opened it, closes when the page calls window.close(), and fills passwords.
-pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url, features: tauri::webview::NewWindowFeatures, private: bool, profile: Option<[u8; 16]>) -> Result<tauri::WebviewWindow<R>, String> {
+pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url, features: tauri::webview::NewWindowFeatures, size: Option<(f64, f64)>, private: bool, profile: Option<[u8; 16]>) -> Result<tauri::WebviewWindow<R>, String> {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
     if app.webview_windows().keys().filter(|l| l.starts_with("popup-")).count() >= MOST_POPUPS {
         return Err("too many popups open".into());
     }
     let label = format!("popup-{}", N.fetch_add(1, Ordering::Relaxed));
-    let sized = features.size().map(|s| {
+    let sized = size.map(|(w, h)| {
+        // A side the page left out (Linux says 0 for it).
+        let size = (if w < 100.0 { 520.0 } else { w }, if h < 100.0 { 680.0 } else { h });
         let screens: Vec<_> = app
             .available_monitors()
             .unwrap_or_default()
@@ -1275,7 +1286,7 @@ pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url
                 (m.position().x as f64 / k, m.position().y as f64 / k, m.size().width as f64 / k, m.size().height as f64 / k)
             })
             .collect();
-        popup_place((s.width, s.height), features.position().map(|p| (p.x, p.y)), &screens)
+        popup_place(size, features.position().map(|p| (p.x, p.y)), &screens)
     });
     // Where it really is, for its title.
     let page = std::sync::Arc::new(Mutex::new(url.to_string()));
@@ -1402,11 +1413,12 @@ fn make_webview<R: Runtime>(
         // Google" ends on a blank white page.
         .on_new_window(move |url, features| {
             let app = on_new.clone();
+            let size = popup_size(id, &features);
             if !may_open(id) {
                 return NewWindowResponse::Deny;
             }
-            if features.size().is_some() || is_sign_in(&url) {
-                match popup_window(&app, id, url.clone(), features, private, profile) {
+            if size.is_some() || is_sign_in(&url) {
+                match popup_window(&app, id, url.clone(), features, size, private, profile) {
                     Ok(window) => return NewWindowResponse::Create { window },
                     Err(e) => eprintln!("popup: {e}"),
                 }
@@ -1417,22 +1429,81 @@ fn make_webview<R: Runtime>(
             NewWindowResponse::Deny
         });
 
-    let builder = match crate::bench::webview_dir() {
-        Some(dir) => builder.data_directory(dir),
-        None => builder,
-    };
+    let builder = own_storage(builder);
     // A space with separate logins: its own WebView2 profile (same browser
     // process, its own cookies and storage). Private tabs stay incognito.
     let builder = match profile.filter(|_| !private) {
-        Some(p) => builder.profile_identifier(p),
+        Some(p) => separate_logins(app, builder, p),
         None => builder,
     };
-    let (x, y, w, h) = area;
-    let wv = window
-        .add_child(builder, LogicalPosition::new(x, y), LogicalSize::new(w, h))
-        .map_err(|e| e.to_string())?;
-    webview2::prepare(&wv, app.clone(), id);
-    Ok(wv)
+    add_page(app, &window, builder, area, id)
+}
+
+/// A page's cookies and storage: a profile (or a test copy) has its own folder.
+/// The Mac keeps them by a name instead, so the folder's address becomes one.
+pub fn own_storage<R: Runtime>(builder: WebviewBuilder<R>) -> WebviewBuilder<R> {
+    let Some(dir) = crate::bench::webview_dir() else { return builder };
+    #[cfg(target_os = "macos")]
+    let builder = {
+        use sha2::Digest;
+        let hash = sha2::Sha256::digest(dir.to_string_lossy().as_bytes());
+        builder.profile_identifier(hash[..16].try_into().unwrap_or_default())
+    };
+    builder.data_directory(dir)
+}
+
+/// How Seek's own windows look: no title bar of the system's; the interface
+/// draws its buttons. On the Mac the system's three buttons stay, over the
+/// interface (os.js makes room), so its window is round and goes full screen
+/// like any other.
+pub fn frame<'a, R: Runtime, M: Manager<R>>(wb: tauri::window::WindowBuilder<'a, R, M>) -> tauri::window::WindowBuilder<'a, R, M> {
+    #[cfg(target_os = "macos")]
+    let wb = wb.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
+    #[cfg(not(target_os = "macos"))]
+    let wb = wb.decorations(false);
+    wb.transparent(true).shadow(true)
+}
+
+/// What Seek's interface needs from the engine, once per webview.
+pub fn interface_made<R: Runtime>(_wv: &Webview<R>) {
+    #[cfg(target_os = "macos")]
+    webview2::prepare_interface(_wv);
+}
+
+/// Puts a page's webview on its own cookies and storage.
+pub fn separate_logins<R: Runtime>(app: &AppHandle<R>, builder: WebviewBuilder<R>, id: [u8; 16]) -> WebviewBuilder<R> {
+    // WebKitGTK has no profiles inside one folder: another folder is the same thing.
+    if cfg!(target_os = "linux") {
+        let base = crate::bench::webview_dir().or_else(|| app.path().app_local_data_dir().ok());
+        if let Some(base) = base {
+            let name: String = id.iter().map(|b| format!("{b:02x}")).collect();
+            return builder.data_directory(base.join("logins").join(name));
+        }
+    }
+    builder.profile_identifier(id)
+}
+
+/// Adds a page's webview to a window and gives it all of Seek's own parts.
+pub fn add_page<R: Runtime>(app: &AppHandle<R>, window: &tauri::Window<R>, builder: WebviewBuilder<R>, area: (f64, f64, f64, f64), id: u64) -> Result<Webview<R>, String> {
+    let (at, size) = (LogicalPosition::new(area.0, area.1), LogicalSize::new(area.2, area.3));
+    if cfg!(windows) {
+        let wv = window.add_child(builder, at, size).map_err(|e| e.to_string())?;
+        webview2::prepare(&wv, app.clone(), id);
+        return Ok(wv);
+    }
+    // In one go on the main thread: WebKit starts loading right away, and the
+    // ad blocker and Seek's scripts must be there before the first answer is.
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (handle, window) = (app.clone(), window.clone());
+    app.run_on_main_thread(move || {
+        let made = window.add_child(builder, at, size).map_err(|e| e.to_string());
+        if let Ok(wv) = &made {
+            webview2::prepare(wv, handle, id);
+        }
+        let _ = tx.send(made);
+    })
+    .map_err(|e| e.to_string())?;
+    rx.recv().map_err(|e| e.to_string())?
 }
 
 pub fn navigate<R: Runtime>(app: &AppHandle<R>, input: &str) {
@@ -1482,13 +1553,10 @@ pub fn new_window<R: Runtime>(app: &AppHandle<R>, at: Option<(f64, f64)>, space:
         .and_then(|w| w.inner_size().ok())
         .map(|s| s.to_logical::<f64>(scale))
         .unwrap_or(LogicalSize::new(1180.0, 780.0));
-    let mut wb = tauri::window::WindowBuilder::new(app, &label)
+    let mut wb = frame(tauri::window::WindowBuilder::new(app, &label))
         .title("Seek")
         .inner_size(size.width.max(800.0), size.height.max(560.0))
-        .min_inner_size(640.0, 420.0)
-        .decorations(false)
-        .transparent(true)
-        .shadow(true);
+        .min_inner_size(640.0, 420.0);
     wb = match (at, main.as_ref().and_then(|w| w.outer_position().ok())) {
         // Under the pointer, the way the tab was held.
         (Some((x, y)), _) => {
@@ -1527,9 +1595,10 @@ pub fn new_window<R: Runtime>(app: &AppHandle<R>, at: Option<(f64, f64)>, space:
     if let Some(dir) = crate::bench::webview_dir() {
         ui = ui.data_directory(dir);
     }
-    window
+    let ui = window
         .add_child(ui, LogicalPosition::new(0.0, 0.0), LogicalSize::new(inner.width, inner.height))
         .map_err(|e| e.to_string())?;
+    interface_made(&ui);
     let app2 = app.clone();
     let l2 = label.clone();
     window.on_window_event(move |e| match e {
@@ -1852,7 +1921,7 @@ pub fn page_crashed<R: Runtime>(app: &AppHandle<R>, id: u64) {
 
 /// Puts every tab that isn't on screen (in any window) to sleep. Returns how many.
 pub fn sleep_others<R: Runtime>(app: &AppHandle<R>) -> usize {
-    let ids: Vec<u64> = with(app, |b| b.tabs.iter().filter(|t| t.state.has_webview() && !b.on_screen(t.id) && !t.audible && !t.keep_awake).map(|t| t.id).collect());
+    let ids: Vec<u64> = with(app, |b| b.tabs.iter().filter(|t| t.state.has_webview() && !b.on_screen(t.id) && !t.plays_music() && !t.keep_awake).map(|t| t.id).collect());
     for id in &ids {
         crate::lifecycle::sleep_now(app, *id);
     }

@@ -27,6 +27,8 @@ pub struct Source {
     pub root: PathBuf,
     #[serde(skip)]
     pub firefox: bool,
+    /// Safari: only the file it exports itself can be read (safari.rs).
+    pub file: bool,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -34,13 +36,38 @@ pub struct Report {
     pub bookmarks: usize,
     pub history: usize,
     pub passwords: usize,
+    pub cards: usize,
     /// Passwords the other browser locks to itself (new Chrome / Edge).
     pub locked: usize,
     pub errors: Vec<String>,
 }
 
-fn env_dir(var: &str) -> Option<PathBuf> {
-    std::env::var_os(var).map(PathBuf::from)
+/// The folder a Chromium browser keeps its profiles in, on this system.
+/// The names are its folder on Windows, on the Mac and on Linux.
+fn chromium_folder(win: &str, mac: &str, linux: &str) -> Option<PathBuf> {
+    if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join(win).join("User Data"))
+    } else if cfg!(target_os = "macos") {
+        crate::os::config().map(|d| d.join(mac))
+    } else {
+        crate::os::config().map(|d| d.join(linux))
+    }
+}
+
+pub fn chrome_folder() -> Option<PathBuf> {
+    chromium_folder("Google/Chrome", "Google/Chrome", "google-chrome")
+}
+
+/// Where Firefox keeps its profiles (on Linux also the Snap and Flatpak ones).
+fn firefox_folders() -> Vec<PathBuf> {
+    if cfg!(windows) {
+        crate::os::config().map(|d| d.join("Mozilla/Firefox/Profiles")).into_iter().collect()
+    } else if cfg!(target_os = "macos") {
+        crate::os::config().map(|d| d.join("Firefox/Profiles")).into_iter().collect()
+    } else {
+        let places = [".mozilla/firefox", "snap/firefox/common/.mozilla/firefox", ".var/app/org.mozilla.firefox/.mozilla/firefox"];
+        crate::os::home().map(|h| places.iter().map(|p| h.join(p)).collect()).unwrap_or_default()
+    }
 }
 
 fn is_profile(dir: &Path) -> bool {
@@ -50,13 +77,12 @@ fn is_profile(dir: &Path) -> bool {
 /// Every browser profile found on this PC.
 pub fn sources() -> Vec<Source> {
     let mut out = Vec::new();
-    let local = env_dir("LOCALAPPDATA");
-    let roaming = env_dir("APPDATA");
-    let chromium: [(&str, Option<PathBuf>); 4] = [
-        ("Chrome", local.as_ref().map(|d| d.join("Google/Chrome/User Data"))),
-        ("Edge", local.as_ref().map(|d| d.join("Microsoft/Edge/User Data"))),
-        ("Brave", local.as_ref().map(|d| d.join("BraveSoftware/Brave-Browser/User Data"))),
-        ("Vivaldi", local.as_ref().map(|d| d.join("Vivaldi/User Data"))),
+    let chromium: [(&str, Option<PathBuf>); 5] = [
+        ("Chrome", chrome_folder()),
+        ("Edge", chromium_folder("Microsoft/Edge", "Microsoft Edge", "microsoft-edge")),
+        ("Brave", chromium_folder("BraveSoftware/Brave-Browser", "BraveSoftware/Brave-Browser", "BraveSoftware/Brave-Browser")),
+        ("Vivaldi", chromium_folder("Vivaldi", "Vivaldi", "vivaldi")),
+        ("Chromium", chromium_folder("Chromium", "Chromium", "chromium")),
     ];
     for (browser, root) in chromium {
         if let Some(root) = root {
@@ -66,7 +92,14 @@ pub fn sources() -> Vec<Source> {
     // Opera keeps one folder per edition: "Opera Stable", "Opera GX Stable",
     // "Opera Air Stable"... The main profile is that folder itself; extra
     // profiles sit inside it (in "_side_profiles", or "Default"/"Profile 1").
-    for base in [roaming.as_ref(), local.as_ref()].into_iter().flatten() {
+    // (Elsewhere it is one ordinary folder of profiles.)
+    if !cfg!(windows) {
+        if let Some(root) = chromium_folder("", "com.operasoftware.Opera", "opera") {
+            profiles_in("Opera", &root, &mut out);
+        }
+    }
+    let bases = if cfg!(windows) { [crate::os::data(), crate::os::local()] } else { [None, None] };
+    for base in bases.into_iter().flatten() {
         let Ok(entries) = std::fs::read_dir(base.join("Opera Software")) else { continue };
         let mut editions: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
         editions.sort();
@@ -84,6 +117,7 @@ pub fn sources() -> Vec<Source> {
                     dir: root.clone(),
                     root: root.clone(),
                     firefox: false,
+                    file: false,
                 });
             }
             profiles_in(&browser, &root, &mut out);
@@ -98,17 +132,20 @@ pub fn sources() -> Vec<Source> {
             }
         }
     }
-    if let Some(root) = roaming.map(|d| d.join("Mozilla/Firefox/Profiles")) {
+    for root in firefox_folders() {
         if let Ok(entries) = std::fs::read_dir(&root) {
             for e in entries.flatten() {
                 let dir = e.path();
                 if dir.join("places.sqlite").exists() {
                     let folder = e.file_name().to_string_lossy().to_string();
                     let profile = folder.split_once('.').map(|(_, n)| n.to_string()).unwrap_or(folder.clone());
-                    out.push(Source { id: format!("Firefox:{folder}"), browser: "Firefox".into(), profile, dir, root: root.clone(), firefox: true });
+                    out.push(Source { id: format!("Firefox:{folder}"), browser: "Firefox".into(), profile, dir, root: root.clone(), firefox: true, file: false });
                 }
             }
         }
+    }
+    if crate::safari::here() {
+        out.push(Source { id: "Safari".into(), browser: "Safari".into(), profile: String::new(), dir: PathBuf::new(), root: PathBuf::new(), firefox: false, file: true });
     }
     out
 }
@@ -134,6 +171,7 @@ fn profiles_in(browser: &str, root: &Path, out: &mut Vec<Source>) {
             dir,
             root: root.to_path_buf(),
             firefox: false,
+            file: false,
         });
     }
 }
@@ -147,7 +185,7 @@ fn profile_name(root: &Path, folder: &str) -> Option<String> {
 
 pub fn import(ids: &[String]) -> Report {
     let mut report = Report::default();
-    for src in sources().into_iter().filter(|s| ids.contains(&s.id)) {
+    for src in sources().into_iter().filter(|s| !s.file && ids.contains(&s.id)) {
         let label = format!("{} ({})", src.browser, src.profile);
         let result = if src.firefox { firefox(&src, &label) } else { chromium(&src, &label) };
         match result {
@@ -235,27 +273,19 @@ fn chromium(src: &Source, label: &str) -> Result<Found, String> {
     Ok((marks, visits, passwords))
 }
 
-#[cfg(not(all(windows, feature = "import-history")))]
+#[cfg(not(feature = "import-history"))]
 fn chromium_passwords(_src: &Source) -> Option<Passwords> {
     None
 }
 
-/// Saved logins from a Chromium profile's "Login Data", opened with the key in
-/// "Local State" (itself sealed by Windows for this user).
-#[cfg(all(windows, feature = "import-history"))]
+/// Saved logins from a Chromium profile's "Login Data".
+#[cfg(feature = "import-history")]
 fn chromium_passwords(src: &Source) -> Option<Passwords> {
-    use aes_gcm::aead::{Aead, KeyInit};
     let db = src.dir.join("Login Data");
     if !db.exists() {
         return None;
     }
-    let key = (|| {
-        let text = std::fs::read_to_string(src.root.join("Local State")).ok()?;
-        let v: serde_json::Value = serde_json::from_str(&text).ok()?;
-        let sealed = base64(v["os_crypt"]["encrypted_key"].as_str()?)?;
-        let key = crate::passwords::unprotect(sealed.strip_prefix(b"DPAPI")?)?;
-        aes_gcm::Aes256Gcm::new_from_slice(&key).ok()
-    })();
+    let keys = locks::Keys::of(src);
     let copy = copy_db(&db).ok()?;
     let mut out = Passwords::default();
     if let Ok(conn) = rusqlite::Connection::open(&copy) {
@@ -265,18 +295,8 @@ fn chromium_passwords(src: &Source) -> Option<Passwords> {
                 if blob.is_empty() || !url.starts_with("http") {
                     continue;
                 }
-                let plain = match blob.get(..3) {
-                    // v10/v11: AES-256-GCM, 12-byte nonce, then text and tag.
-                    Some(b"v10") | Some(b"v11") if blob.len() > 15 => {
-                        key.as_ref().and_then(|k| k.decrypt(aes_gcm::Nonce::from_slice(&blob[3..15]), &blob[15..]).ok())
-                    }
-                    // v20: app-bound, only that browser can open it.
-                    Some(b"v20") => None,
-                    // Very old Chromium: sealed with DPAPI directly.
-                    _ => crate::passwords::unprotect(&blob),
-                };
-                match plain.and_then(|p| String::from_utf8(p).ok()) {
-                    Some(pass) => out.logins.push(Login { host: crate::sites::host_of(&url), user, pass }),
+                match keys.open(&blob) {
+                    Some(pass) => out.logins.push(Login { host: crate::sites::host_of(&url), user, pass, modified: 0 }),
                     None => out.locked += 1,
                 }
             }
@@ -286,9 +306,138 @@ fn chromium_passwords(src: &Source) -> Option<Passwords> {
     Some(out)
 }
 
+/// How a Chromium browser on Windows locks its passwords: a key in "Local
+/// State", itself sealed by Windows for this user.
+#[cfg(all(windows, feature = "import-history"))]
+mod locks {
+    use aes_gcm::aead::{Aead, KeyInit};
+
+    pub struct Keys(Option<aes_gcm::Aes256Gcm>);
+
+    impl Keys {
+        pub fn of(src: &super::Source) -> Keys {
+            Keys((|| {
+                let text = std::fs::read_to_string(src.root.join("Local State")).ok()?;
+                let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+                let sealed = super::base64(v["os_crypt"]["encrypted_key"].as_str()?)?;
+                let key = crate::vault::unprotect(sealed.strip_prefix(b"DPAPI")?)?;
+                aes_gcm::Aes256Gcm::new_from_slice(&key).ok()
+            })())
+        }
+
+        pub fn open(&self, blob: &[u8]) -> Option<String> {
+            let plain = match blob.get(..3) {
+                // v10/v11: AES-256-GCM, 12-byte nonce, then text and tag.
+                Some(b"v10") | Some(b"v11") if blob.len() > 15 => {
+                    self.0.as_ref().and_then(|k| k.decrypt(aes_gcm::Nonce::from_slice(&blob[3..15]), &blob[15..]).ok())
+                }
+                // v20: app-bound, only that browser can open it.
+                Some(b"v20") => None,
+                // Very old Chromium: sealed with DPAPI directly.
+                _ => crate::vault::unprotect(blob),
+            };
+            String::from_utf8(plain?).ok()
+        }
+    }
+}
+
+/// On Linux and the Mac: AES-128-CBC, with a key made from a password that the
+/// browser keeps in the system's keyring ("Chrome Safe Storage"). Your system
+/// may ask whether Seek may read it.
+#[cfg(all(not(windows), feature = "import-history"))]
+mod locks {
+    use cbc::cipher::{block_padding::Pkcs7, BlockModeDecrypt, KeyIvInit};
+
+    const ROUNDS: u32 = if cfg!(target_os = "macos") { 1003 } else { 1 };
+
+    pub struct Keys {
+        /// Without a keyring, on Linux: a password that is the same everywhere.
+        fixed: [u8; 16],
+        own: Vec<[u8; 16]>,
+    }
+
+    pub(super) fn key(password: &[u8]) -> [u8; 16] {
+        pbkdf2::pbkdf2_hmac_array::<sha1::Sha1, 16>(password, b"saltysalt", ROUNDS)
+    }
+
+    pub(super) fn decrypt(key: &[u8; 16], text: &[u8]) -> Option<String> {
+        let c = cbc::Decryptor::<aes::Aes128>::new_from_slices(key, &[b' '; 16]).ok()?;
+        String::from_utf8(c.decrypt_padded_vec::<Pkcs7>(text).ok()?).ok()
+    }
+
+    impl Keys {
+        pub fn of(src: &super::Source) -> Keys {
+            Keys { fixed: key(b"peanuts"), own: passwords(&src.browser).iter().map(|p| key(p)).collect() }
+        }
+
+        pub fn open(&self, blob: &[u8]) -> Option<String> {
+            let own = || self.own.iter().find_map(|k| decrypt(k, &blob[3..]));
+            match blob.get(..3)? {
+                b"v10" if cfg!(target_os = "macos") => own(),
+                b"v10" => decrypt(&self.fixed, &blob[3..]),
+                b"v11" => own(),
+                // Before there was any lock.
+                _ => String::from_utf8(blob.to_vec()).ok(),
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn passwords(browser: &str) -> Vec<Vec<u8>> {
+        let name = match browser {
+            "Edge" => "Microsoft Edge",
+            b if b.starts_with("Opera") => "Opera",
+            b => b,
+        };
+        security_framework::passwords::get_generic_password(&format!("{name} Safe Storage"), name).into_iter().collect()
+    }
+
+    /// Each browser's own first; some use another's name.
+    #[cfg(not(target_os = "macos"))]
+    fn passwords(browser: &str) -> Vec<Vec<u8>> {
+        let me = match browser {
+            "Edge" => "msedge".to_string(),
+            b => b.to_lowercase(),
+        };
+        std::thread::spawn(move || -> Result<Vec<Vec<u8>>, secret_service::Error> {
+            use secret_service::{blocking::SecretService, EncryptionType};
+            let ss = SecretService::connect(EncryptionType::Dh)?;
+            let mut all = vec![];
+            for schema in ["chrome_libsecret_os_crypt_password_v2", "chrome_libsecret_os_crypt_password_v1"] {
+                let found = ss.search_items(std::collections::HashMap::from([("xdg:schema", schema)]))?;
+                for item in found.unlocked.iter().chain(&found.locked) {
+                    if item.unlock().is_ok() {
+                        let theirs = item.get_attributes()?.get("application").is_some_and(|a| *a == me);
+                        all.push((!theirs, item.get_secret()?));
+                    }
+                }
+            }
+            all.sort_by_key(|(other, _)| *other);
+            Ok(all.into_iter().map(|(_, p)| p).collect())
+        })
+        .join()
+        .ok()
+        .and_then(Result::ok)
+        .unwrap_or_default()
+    }
+
+    #[cfg(all(test, target_os = "linux"))]
+    mod tests {
+        #[test]
+        fn opens_chromiums_passwords() {
+            // Made with: printf hunter22 | openssl enc -aes-128-cbc -K fd621fe5a2b402539dfa147ca9272778 -iv 2020...
+            assert_eq!(super::key(b"peanuts"), [0xfd, 0x62, 0x1f, 0xe5, 0xa2, 0xb4, 0x02, 0x53, 0x9d, 0xfa, 0x14, 0x7c, 0xa9, 0x27, 0x27, 0x78]);
+            let k = super::Keys { fixed: super::key(b"peanuts"), own: vec![super::key(b"other"), super::key(b"mine")] };
+            let made = |v: &[u8], hex: &str| [v, &(0..hex.len() / 2).map(|i| u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).unwrap()).collect::<Vec<_>>()].concat();
+            assert_eq!(k.open(&made(b"v10", "af687a240965f821eb4c8eec4bd1017f")).as_deref(), Some("hunter22"));
+            assert_eq!(k.open(&made(b"v11", "f4048b2231e43f4572d6a843ce2cb9fa")).as_deref(), Some("hunter22"));
+            assert_eq!(k.open(&made(b"v10", "00")), None);
+        }
+    }
+}
+
 /// Standard base64 (what Local State uses for the key).
-#[cfg_attr(not(all(windows, feature = "import-history")), allow(dead_code))]
-fn base64(text: &str) -> Option<Vec<u8>> {
+pub fn base64(text: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(text.len() * 3 / 4);
     let (mut acc, mut bits) = (0u32, 0u32);
     for c in text.bytes().filter(|c| !c.is_ascii_whitespace() && *c != b'=') {
@@ -420,7 +569,7 @@ mod tests {
                 "unsorted":{"type":"folder","name":"Unsorted","children":[{"type":"url","name":"U","url":"https://u.example/"}]},
                 "trash":{"type":"folder","name":"Trash","children":[{"type":"url","name":"T","url":"https://trash.example/"}]}
             }}}"#).unwrap();
-        let src = Source { id: "x".into(), browser: "Opera".into(), profile: "Main profile".into(), dir: dir.clone(), root: dir.clone(), firefox: false };
+        let src = Source { id: "x".into(), browser: "Opera".into(), profile: "Main profile".into(), dir: dir.clone(), root: dir.clone(), firefox: false, file: false };
         let (marks, _, _) = chromium(&src, "Opera").unwrap();
         let urls: Vec<&str> = marks.iter().map(|b| b.url.as_str()).collect();
         for u in ["https://a.example/", "https://youtube.com/", "https://u.example/"] {

@@ -25,7 +25,7 @@
     { t: "Downloads", i: "download", k: "Ctrl+Shift+J", key: "downloads", run: () => Seek.openPanel("downloads") },
     { t: "Music", i: "music", run: () => invoke("open_music") },
     { t: "Welcome tour", i: "info", run: () => Seek.welcome && Seek.welcome() },
-    { t: "Extensions", i: "puzzle", run: () => Seek.openPanel("settings", "extensions") },
+    ...(SeekOS.win ? [{ t: "Extensions", i: "puzzle", run: () => Seek.openPanel("settings", "extensions") }] : []),
     { t: "Check for updates", i: "download", run: () => Seek.openPanel("settings", "about") },
     { t: "History", i: "clock", k: "Ctrl+H", key: "history", run: () => Seek.openPanel("history") },
     { t: "Bookmarks", i: "star", run: () => Seek.openPanel("bookmarks") },
@@ -51,7 +51,7 @@
     { t: "New space", i: "plus", run: () => invoke("add_space", { name: "", color: "" }) },
     { t: "Dark theme", i: "moon", run: () => invoke("set_settings", { patch: { theme: "dark" } }) },
     { t: "Light theme", i: "sun", run: () => invoke("set_settings", { patch: { theme: "light" } }) },
-    { t: "Theme follows Windows", i: "palette", run: () => invoke("set_settings", { patch: { theme: "system" } }) },
+    { t: SeekOS.win ? "Theme follows Windows" : "Theme follows the system", i: "palette", run: () => invoke("set_settings", { patch: { theme: "system" } }) },
     { t: "Ad blocker on or off", i: "shield", run: async () => { const s = await invoke("set_settings", { patch: { adblock: !Seek.settings.adblock } }); Seek.toast(s.adblock ? "Ad blocker on" : "Ad blocker off"); } },
     { t: "Make Seek the default browser", i: "globe", run: () => invoke("open_default_apps") },
   ];
@@ -59,10 +59,10 @@
   // Every setting can be reached from here: switches flip at once, the rest
   // open their page in Settings. (Keep in step with panels.js.)
   const SETTING_PAGES = [["look", "Look"], ["profiles", "Profiles"], ["layout", "Layout"], ["tabs", "Tabs and memory"], ["browsing", "Browsing"], ["newtab", "New tab and shortcuts"],
-    ["passwords", "Passwords"], ["cards", "Payment cards"], ["claude", "Claude"], ["agents", "AI agents"], ["music", "Music"], ["extensions", "Extensions"], ["downloads", "Downloads"],
+    ["passwords", "Passwords"], ["cards", "Payment cards"], ["claude", "Claude"], ["agents", "AI agents"], ["music", "Music"], ...(SeekOS.win ? [["extensions", "Extensions"]] : []), ["downloads", "Downloads"],
     ["privacy", "Privacy and blocking"], ["permissions", "Permissions"], ["sites", "Sites"], ["import", "Import"], ["sync", "Sync between PCs"], ["keys", "Shortcuts"], ["about", "About Seek"]];
   const SETTINGS = [
-    ["look", "Theme"], ["look", "Colour of this space"], ["look", "Glass", "glass"], ["look", "Glass style"], ["look", "Corners"], ["look", "Density (compact)"],
+    ["look", "Theme"], ["look", "Colour of this space"], ...(SeekOS.win ? [["look", "Glass", "glass"], ["look", "Glass style"]] : []), ["look", "Corners"], ["look", "Density (compact)"],
     ["look", "Font"], ["look", "New tab screen"], ["look", "Close buttons on tabs", "showCloseButtons"], ["look", "Back, forward and reload buttons", "showControls"],
     ["layout", "Tabs on the side or on top"], ["layout", "Column side"], ["layout", "Column width"], ["layout", "Fold the column away", "folded"], ["layout", "Page as a card", "pageInset"],
     ["tabs", "Sleep (when tabs sleep)"], ["tabs", "Close old tabs"], ["tabs", "New tabs open"], ["tabs", "Switch to new tabs opened from links", "switchToLinkTabs"], ["tabs", "Double-click to switch tabs", "doubleClickTabs"],

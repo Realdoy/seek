@@ -12,7 +12,7 @@
     activeSpace: 1, active: 1, blocked: 0, window: "main", windows: ["main"], groups: [],
   });
   window.__emit = (ev, payload) => (handlers[ev] || []).forEach((f) => f({ payload }));
-  const answers = {
+  const answers = window.__answers = { // a test may put its own in
     get_settings: () => ({ ...settings }),
     set_settings: ({ patch }) => ({ ...Object.assign(settings, patch) }),
     snapshot: () => JSON.parse(JSON.stringify(state)),
@@ -29,7 +29,7 @@
     default_browser_status: () => ({}), passwords_count: () => 0, claude_app_connected: () => false, all_tabs: () => state.tabs.map((x) => ({ ...x, window: "main" })),
   };
   window.__TAURI__ = {
-    core: { invoke: (cmd, args = {}) => { log.push({ cmd, args, at: performance.now() }); const r = answers[cmd] ? answers[cmd](args) : null; return new Promise((ok) => setTimeout(() => ok(r), 1)); } },
+    core: { invoke: (cmd, args = {}) => { log.push({ cmd, args, at: performance.now() }); return new Promise((ok) => setTimeout(ok, 1)).then(() => (answers[cmd] ? answers[cmd](args) : null)); } },
     webview: { getCurrentWebview: () => ({ listen: (ev, fn) => { (handlers[ev] ||= []).push(fn); return Promise.resolve(() => {}); } }) },
   };
 })();

@@ -41,7 +41,7 @@ fn tokens() -> Option<Tokens> {
     LOADED.call_once(|| {
         let t = std::fs::read(crate::store::path(FILE))
             .ok()
-            .and_then(|b| crate::passwords::unprotect(&b))
+            .and_then(|b| crate::vault::unprotect(&b))
             .and_then(|b| serde_json::from_slice::<Tokens>(&b).ok());
         *TOKENS.lock().unwrap() = t;
     });
@@ -52,7 +52,7 @@ fn store(t: Option<Tokens>) {
     let path = crate::store::path(FILE);
     match &t {
         Some(t) => {
-            if let Some(sealed) = serde_json::to_vec(t).ok().and_then(|j| crate::passwords::protect(&j)) {
+            if let Some(sealed) = serde_json::to_vec(t).ok().and_then(|j| crate::vault::protect(&j)) {
                 crate::store::write(&path, &sealed);
             }
         }

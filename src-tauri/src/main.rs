@@ -25,6 +25,7 @@ mod preview;
 mod profiles;
 mod readlist;
 mod routines;
+mod safari;
 mod region;
 mod island;
 mod keys;
@@ -34,7 +35,9 @@ mod history;
 mod import;
 mod passwords;
 mod lifecycle;
+mod locker;
 mod omnibox;
+mod os;
 mod session;
 mod settings;
 mod shield;
@@ -82,6 +85,43 @@ fn own_webview(label: &str) -> bool {
     label == "ui" || label.starts_with("ui-") || label == "settings"
 }
 
+/// Links the Mac gives Seek to open. They can come before last session's tabs
+/// are back: those wait until this is called with None.
+#[cfg(target_os = "macos")]
+fn handed_over(app: &tauri::AppHandle, urls: Option<Vec<tauri::Url>>) {
+    static WAITING: std::sync::Mutex<Option<Vec<tauri::Url>>> = std::sync::Mutex::new(Some(vec![]));
+    let now = {
+        let mut w = WAITING.lock().unwrap();
+        match (urls, w.as_mut()) {
+            (Some(urls), Some(waiting)) => {
+                waiting.extend(urls);
+                return;
+            }
+            (Some(urls), None) => urls,
+            (None, _) => w.take().unwrap_or_default(),
+        }
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        for u in now.into_iter().filter(|u| matches!(u.scheme(), "http" | "https" | "file")) {
+            browser::open(&app, u.into(), false, false);
+        }
+    });
+}
+
+/// The bar at the top of the Mac's screen. Copy, paste and the like only work
+/// in an app that has them there; everything else is in Seek's window. No
+/// "Close window": Command+W closes the tab.
+#[cfg(target_os = "macos")]
+fn menu(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{MenuBuilder, SubmenuBuilder};
+    let seek = SubmenuBuilder::new(app, "Seek").hide_others().show_all().separator().quit().build()?;
+    let edit = SubmenuBuilder::new(app, "Edit").undo().redo().separator().cut().copy().paste().select_all().build()?;
+    let window = SubmenuBuilder::new(app, "Window").minimize().fullscreen().build()?;
+    app.set_menu(MenuBuilder::new(app).items(&[&seek, &edit, &window]).build()?)?;
+    Ok(())
+}
+
 /// An address handed to Seek by Windows (a link clicked in another app).
 fn link_in(args: &[String]) -> Option<String> {
     args.iter().skip(1).find_map(|a| {
@@ -105,6 +145,28 @@ fn switch(args: &[String], name: &str) -> bool {
     args.get(1).is_some_and(|a| a == name)
 }
 
+/// Web pages run in processes that can't touch your files. Chromium always does
+/// this; WebKitGTK only when it's told to, and it needs bubblewrap. Systems
+/// that don't allow it (some containers, some hardened kernels) and the
+/// AppImage, whose own files the sandbox can't see, go without.
+#[cfg(target_os = "linux")]
+fn sandbox_pages() {
+    const ON: &str = "WEBKIT_FORCE_SANDBOX";
+    if std::env::var_os(ON).is_some() || std::env::var_os("APPIMAGE").is_some() {
+        return;
+    }
+    let runs = |cmd: &str, args: &[&str]| {
+        use std::process::{Command, Stdio};
+        Command::new(cmd).args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+    };
+    if runs("bwrap", &["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--unshare-user", "--unshare-pid", "true"]) && runs("xdg-dbus-proxy", &["--version"]) {
+        // No other thread runs yet, so nothing else reads the environment now.
+        std::env::set_var(ON, "1");
+    } else {
+        eprintln!("seek: this system can't sandbox web pages (bubblewrap)");
+    }
+}
+
 fn main() {
     bench::mark("process start");
     // `seek.exe --register-browser`: tell Windows about Seek (for Default apps) and stop.
@@ -117,6 +179,8 @@ fn main() {
         defaultbrowser::unregister();
         std::process::exit(0);
     }
+    #[cfg(target_os = "linux")]
+    sandbox_pages();
     // Which profile this Seek is decides every folder it uses.
     profiles::init(&args);
     let mut context = tauri::generate_context!();
@@ -200,6 +264,8 @@ fn main() {
             commands::edit_site,
             commands::import_sources,
             commands::import_run,
+            commands::import_safari,
+            commands::safari_export,
             commands::passwords_import,
             commands::passwords_count,
             commands::passwords_clear,
@@ -337,19 +403,18 @@ fn main() {
                 None => app.path().app_data_dir()?,
             });
             profiles::started();
-            shield::start();
+            shield::start(app.handle());
             let s = settings::get();
             bench::mark("settings read");
-            // Warm the same DPAPI vault used by the key menu off the UI thread.
+            // Warm the vault used by the key menu off the UI thread.
             if s.fill_passwords { std::thread::spawn(crate::passwords::count); }
 
-            let window = WindowBuilder::new(app, "main")
+            #[cfg(target_os = "macos")]
+            menu(app)?;
+            let window = browser::frame(WindowBuilder::new(app, "main"))
                 .title("Seek")
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(640.0, 420.0)
-                .decorations(false)
-                .transparent(true)
-                .shadow(true)
                 .build()?;
             bench::mark("window built");
             // Always: also sets the window's light/dark theme to Seek's.
@@ -372,11 +437,12 @@ fn main() {
             if let Some(dir) = bench::webview_dir() {
                 ui = ui.data_directory(dir);
             }
-            window.add_child(
+            let ui = window.add_child(
                 ui,
                 LogicalPosition::new(0.0, 0.0),
                 LogicalSize::new(size.width, size.height),
             )?;
+            browser::interface_made(&ui);
             bench::mark("interface webview added");
 
             let handle = app.handle().clone();
@@ -416,6 +482,8 @@ fn main() {
             let link = link_in(&args);
             tauri::async_runtime::spawn(async move {
                 browser::restore(&handle, restored);
+                #[cfg(target_os = "macos")]
+                handed_over(&handle, None);
                 commands::profile_catch_up(&handle);
                 if let Some(url) = link {
                     browser::open(&handle, url, false, false);
@@ -433,8 +501,20 @@ fn main() {
             bench::start(app.handle().clone());
             Ok(())
         })
-        .run(context)
-        .expect("Seek could not start");
+        .build(context)
+        .expect("Seek could not start")
+        .run(|_app, _event| {
+            // The Mac hands links over as an event, and quits without closing windows.
+            #[cfg(target_os = "macos")]
+            match _event {
+                tauri::RunEvent::Opened { urls } => handed_over(_app, Some(urls)),
+                tauri::RunEvent::Exit => {
+                    browser::save_now(_app);
+                    control::shutdown();
+                }
+                _ => {}
+            }
+        });
 }
 
 #[cfg(test)]

@@ -4,7 +4,7 @@
 // a page can never ask for one by itself.
 
 use serde::{Deserialize, Serialize};
-use crate::vault::{Gone, Item, Vault};
+use crate::locker::{Gone, Item, Vault};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -142,6 +142,21 @@ pub fn upsert(mut card: Card) -> Result<u64, String> {
 
 fn next_id(v: &[Card]) -> u64 {
     v.iter().map(|c| c.id).max().unwrap_or(0) + 1
+}
+
+/// Cards from another browser: the ones Seek doesn't have yet. Returns how many.
+pub fn add(list: Vec<Card>) -> Result<usize, String> {
+    VAULT.change(|v| {
+        let before = v.items().len();
+        for mut card in list {
+            let key = card.key();
+            if !v.items().iter().any(|c| c.key() == key) {
+                card.id = next_id(v.items());
+                v.put(card);
+            }
+        }
+        v.items().len() - before
+    })
 }
 
 /// Every saved card and what was deleted (for sync, encrypted there with your passphrase).

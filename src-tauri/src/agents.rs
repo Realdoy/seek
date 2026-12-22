@@ -19,12 +19,7 @@ pub struct AgentStatus {
     pub asks: String,
 }
 
-fn home() -> Option<PathBuf> {
-    std::env::var_os("USERPROFILE").map(PathBuf::from)
-}
-fn roaming() -> Option<PathBuf> {
-    std::env::var_os("APPDATA").map(PathBuf::from)
-}
+use crate::os::{config as roaming, home};
 
 fn read_json(file: &PathBuf) -> Option<Value> {
     std::fs::read(file).ok().and_then(|b| serde_json::from_slice(b.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&b)).ok())

@@ -120,17 +120,142 @@ mod imp {
     }
 }
 
-#[cfg(not(windows))]
+// Linux: a small file in ~/.local/share/applications says Seek is a browser,
+// and xdg-settings makes it the default. No admin rights either.
+#[cfg(target_os = "linux")]
 mod imp {
+    use std::path::PathBuf;
+    use std::process::Command;
+
+    /// The same name as the one in the .deb and .rpm, so there is one Seek in the
+    /// list of apps, and this one wins.
+    const NAME: &str = "Seek.desktop";
+    const TYPES: &str = "text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;";
+
+    fn file() -> Option<PathBuf> {
+        crate::os::data().map(|d| d.join("applications").join(NAME))
+    }
+
+    fn icon() -> Option<PathBuf> {
+        crate::os::data().map(|d| d.join("app.seek.browser").join("seek.png"))
+    }
+
+    /// The program to start: the AppImage itself, not where it is unpacked now.
+    fn program() -> Option<PathBuf> {
+        std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok())
+    }
+
+    /// A path as the desktop file rules want it in Exec=.
+    pub(super) fn quoted(path: &str) -> String {
+        let mut out = String::from("\"");
+        for c in path.chars() {
+            match c {
+                // Escaped once for the quotes and once more for the file.
+                '\\' => out.push_str("\\\\\\\\"),
+                '"' | '`' | '$' => {
+                    out.push_str("\\\\");
+                    out.push(c);
+                }
+                '%' => out.push_str("%%"),
+                c => out.push(c),
+            }
+        }
+        out.push('"');
+        out
+    }
+
+    fn text() -> Option<String> {
+        let exe = quoted(program()?.to_str()?);
+        let icon = icon()?;
+        Some(format!(
+            "[Desktop Entry]\nType=Application\nName=Seek\nGenericName=Web Browser\nComment=A small, quiet browser\nExec={exe} %U\nIcon={}\nTerminal=false\nStartupNotify=true\nCategories=Network;WebBrowser;\nMimeType={TYPES}\nStartupWMClass=seek\n",
+            icon.display()
+        ))
+    }
+
     pub fn register() -> Result<(), String> {
-        Err("Only on Windows.".into())
+        let file = file().ok_or("No home folder.")?;
+        let text = text().ok_or("Seek couldn't find its own program.")?;
+        std::fs::create_dir_all(file.parent().unwrap_or(&file)).map_err(|e| e.to_string())?;
+        let icon = icon().ok_or("No home folder.")?;
+        let _ = std::fs::create_dir_all(icon.parent().unwrap_or(&icon));
+        crate::store::write(&icon, include_bytes!("../icons/icon.png"));
+        std::fs::write(&file, text).map_err(|e| e.to_string())?;
+        // Some desktops only read the list of apps after this.
+        let _ = Command::new("update-desktop-database").arg(file.parent().unwrap_or(&file)).output();
+        Ok(())
     }
+
+    fn default_for(kind: &str) -> String {
+        Command::new("xdg-mime")
+            .args(["query", "default", kind])
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default()
+    }
+
     pub fn is_default() -> bool {
-        false
+        default_for("x-scheme-handler/https") == NAME
     }
-    pub fn open_settings() {}
+
+    /// Linux lets an app do this itself (you pressed the button in Seek).
+    pub fn open_settings() {
+        for kind in TYPES.split(';').filter(|t| !t.is_empty()) {
+            let _ = Command::new("xdg-mime").args(["default", NAME, kind]).output();
+        }
+        let _ = Command::new("xdg-settings").args(["set", "default-web-browser", NAME]).output();
+    }
+
+    pub fn unregister() {
+        if let Some(f) = file() {
+            let _ = std::fs::remove_file(f);
+        }
+    }
+
+    /// The AppImage was moved or replaced: point the file at this one.
+    pub fn repair() {
+        let Some(f) = file().filter(|f| f.exists()) else { return };
+        if text().is_some_and(|t| std::fs::read_to_string(&f).unwrap_or_default() != t) {
+            let _ = register();
+        }
+    }
+}
+
+// The Mac knows Seek is a browser from the app itself (Info.plist).
+#[cfg(target_os = "macos")]
+mod imp {
+    use objc2_app_kit::NSWorkspace;
+    use objc2_foundation::{NSBundle, NSString, NSURL};
+
+    pub fn register() -> Result<(), String> {
+        Ok(())
+    }
+
+    pub fn is_default() -> bool {
+        let Some(url) = NSURL::URLWithString(&NSString::from_str("https://example.com")) else { return false };
+        let app = NSWorkspace::sharedWorkspace().URLForApplicationToOpenURL(&url);
+        app.and_then(|a| a.path()).is_some_and(|p| p.to_string() == NSBundle::mainBundle().bundlePath().to_string())
+    }
+
+    /// The Mac asks you itself: "Use Seek as your default browser?"
+    pub fn open_settings() {
+        let me = NSBundle::mainBundle().bundleURL();
+        for scheme in ["http", "https"] {
+            NSWorkspace::sharedWorkspace().setDefaultApplicationAtURL_toOpenURLsWithScheme_completionHandler(&me, &NSString::from_str(scheme), None);
+        }
+    }
+
     pub fn unregister() {}
     pub fn repair() {}
 }
 
 pub use imp::{is_default, open_settings, register, repair, unregister};
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    #[test]
+    fn exec_paths() {
+        assert_eq!(super::imp::quoted("/opt/My Seek/seek"), "\"/opt/My Seek/seek\"");
+        assert_eq!(super::imp::quoted("/a$b/100%"), "\"/a\\\\$b/100%%\"");
+    }
+}

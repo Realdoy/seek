@@ -224,8 +224,13 @@
   Related hosts are offered from the key button. A frame from another site gets none (iCloud's Apple sign-in included).
 - **Card frames are decided in Rust** from the frame's real address (webview2.rs `Framed`): a check in the page's own
   world can be faked by the page.
-- **vault.rs for anything encrypted that syncs**: entries carry a time and deleted ones leave a mark, so newest wins. A file
+- **locker.rs for anything encrypted that syncs** (vault.rs does the encrypting, per system): entries carry a time and deleted ones leave a mark, so newest wins. A file
   that exists but can't be read is never saved over.
 - **The sync file's settings are not secret or signed**, so search engine, custom search, HTTPS first and ad blocking stay
   per PC: someone who can write to the shared folder could redirect searches.
 - **Agents open http and https only**, and Gemini runs without --yolo (it may use Seek's tools, nothing else).
+- **Linux and Mac use the system's WebKit** (2026-12-22), not a bundled Chromium: same idea as WebView2 on Windows (small,
+  low RAM). The price is no Chrome extensions there. Engine code stays behind `webview2.rs`'s `imp`, so Windows is unchanged.
+- **Welcome tour: Next does what's ticked** (owner, 2026-12-22): import, AI apps and default browser have no button of their
+  own. A step sets `f.next` (async; returns a note for the next step, or false to stay). A failure stays once, then Next
+  goes on. Every ticked thing says so ("Press Next to bring over Chrome."). tools/ui-tests/welcome.js guards it.

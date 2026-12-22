@@ -6,7 +6,7 @@
 </p>
 <p align="center"><b>Browse your way.</b></p>
 
-# Seek Browser for Windows
+# Seek Browser for Windows, Linux and Mac (beta)
 
 **Website and download: [realdoy.github.io/seek](https://realdoy.github.io/seek/)** ·
 [Latest release](https://github.com/Realdoy/seek/releases/latest)
@@ -91,6 +91,9 @@ cargo build --release     # small optimised seek.exe in target\release
 
 For an installer, install the Tauri CLI once with `cargo install tauri-cli --version "^2"`,
 then run `cargo tauri build` in `src-tauri`; it lands in `target\release\bundle\nsis`.
+
+Linux and the Mac (beta) use the system's WebKit instead: `cargo run` in `src-tauri` works there too,
+on Linux after installing `libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev`. See [linux-mac.md](docs/handoff/linux-mac.md).
 
 ## Measuring memory
 

@@ -24,8 +24,11 @@ fn plain(p: &Path) -> PathBuf {
     }
 }
 
-/// Lower-cased, for comparing Windows paths.
+/// For comparing paths: on Windows lower-cased, with one kind of slash.
 fn key(p: &Path) -> String {
+    if !cfg!(windows) {
+        return p.to_string_lossy().trim_end_matches('/').to_string();
+    }
     let s = plain(p).to_string_lossy().replace('/', "\\").to_lowercase();
     s.trim_end_matches('\\').to_string()
 }
@@ -57,7 +60,7 @@ pub fn allowed_files(paths: &[String], folders: &[String]) -> Result<Vec<String>
             return Err(format!("{p} is a folder, not a file."));
         }
         let k = key(&real);
-        if !roots.iter().any(|r| k.starts_with(&format!("{r}\\"))) {
+        if !roots.iter().any(|r| k.starts_with(&format!("{r}{}", std::path::MAIN_SEPARATOR))) {
             return Err(format!(
                 "{p} isn't in a folder agents may upload from ({}). The user can add folders in Seek: Settings › AI agents.",
                 folders.join("; ")

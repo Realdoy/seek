@@ -4,7 +4,7 @@
 // only for the host actually showing in the tab, never for one they name.
 
 use serde::{Deserialize, Serialize};
-use crate::vault::{Gone, Item, Vault};
+use crate::locker::{Gone, Item, Vault};
 use std::sync::{Mutex, OnceLock};
 
 
@@ -242,7 +242,7 @@ pub fn user_hint(tab: u64, host: &str) -> Option<String> {
 
 /// A page sent a sign-in form. Returns (is an update) if Seek should ask.
 pub fn offer(tab: u64, host: &str, user: &str, pass: &str) -> Option<bool> {
-    if pass.is_empty() || host.is_empty() || never().iter().any(|h| h == host) {
+    if pass.is_empty() || host.is_empty() || never().iter().any(|h| h == host) || !crate::vault::ready() {
         return None;
     }
     // Two-step sign-in: the name was on the page before.
@@ -311,50 +311,6 @@ fn parse_csv(text: &str) -> Vec<Vec<String>> {
         rows.push(row);
     }
     rows
-}
-
-#[cfg(windows)]
-pub(crate) fn protect(data: &[u8]) -> Option<Vec<u8>> {
-    dpapi(data, true)
-}
-
-#[cfg(windows)]
-pub(crate) fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
-    dpapi(data, false)
-}
-
-#[cfg(windows)]
-fn dpapi(data: &[u8], seal: bool) -> Option<Vec<u8>> {
-    use windows::Win32::Foundation::{LocalFree, HLOCAL};
-    use windows::Win32::Security::Cryptography::{
-        CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
-    };
-    let input = CRYPT_INTEGER_BLOB { cbData: data.len() as u32, pbData: data.as_ptr() as *mut u8 };
-    let mut out = CRYPT_INTEGER_BLOB::default();
-    unsafe {
-        let ok = if seal {
-            CryptProtectData(&input, None, None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out)
-        } else {
-            CryptUnprotectData(&input, None, None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out)
-        };
-        if ok.is_err() || out.pbData.is_null() {
-            return None;
-        }
-        let bytes = std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec();
-        let _ = LocalFree(Some(HLOCAL(out.pbData as _)));
-        Some(bytes)
-    }
-}
-
-// Other systems only exist so the code builds and tests there.
-#[cfg(not(windows))]
-pub(crate) fn protect(data: &[u8]) -> Option<Vec<u8>> {
-    Some(data.to_vec())
-}
-
-#[cfg(not(windows))]
-pub(crate) fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
-    Some(data.to_vec())
 }
 
 #[cfg(test)]

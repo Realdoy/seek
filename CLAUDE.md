@@ -16,7 +16,8 @@ Read `docs/handoff/` before doing anything. Start with `docs/handoff/README.md`.
 4. Works as a full main browser: import from Chrome, passwords, cards, default browser.
 
 ## How to work here
-- Build/run only works on Windows (Tauri 2 + WebView2, MSVC). From Linux you can only
+- The released Seek is the Windows one (Tauri 2 + WebView2, MSVC). Linux and Mac versions: docs/handoff/linux-mac.md
+  (they build and run on their own systems). For Windows, from Linux you can only
   `cargo check --target x86_64-pc-windows-msvc --no-default-features` in `src-tauri`
   (rusqlite needs MSVC, so the `import-history` feature is off there).
 - To really test, use the owner's PC (Remote Control session): repo at

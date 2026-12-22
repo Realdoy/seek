@@ -1,11 +1,6 @@
 # To do
 
 ## Before this branch can be released (looked at 2026-12-22: not released, owner said "only if you are sure")
-- [ ] Merge main (28 commits: 2.0.1, Linux, Mac, music stays awake). Conflicts in 8 Rust files and 3 handoff files. Watch:
-      both sides made a `vault.rs` (here: the synced list; main: the system's encryption), so one needs another name; and main's
-      WebKit code must get this branch's password fixes too (exact host only, nothing for other sites' frames).
-- [ ] Music: `too_many` counts from when you left the tab. After the merge it must count from the last sound and skip
-      `plays_music()` (put it in main's `next_step`, with a test), or Spotify can sleep in the silence between two songs.
 - [ ] Run the `windows` workflow (builds and starts Seek on Windows) on the merged branch, then the PC lists below.
 - [ ] New version number, then release.ps1 on the owner's PC (the signing key is only there).
 
@@ -39,7 +34,16 @@
 - [ ] Extensions: Google's signature isn't checked (only the secure connection), and they never update.
 - [ ] The public repo shows the PC's Windows user name (CLAUDE.md, bench/*.json, docs, tools/promo).
 
+## Linux and Mac (linux-mac.md)
+- [x] Released with 2.0.0 (Linux, Mac beta).
+- [ ] Import a file that Safari itself exported (only made-up ones tried so far).
+- [ ] Someone with a Mac tries it by hand: passwords, permissions, full-screen video, several windows, default browser.
+- [ ] Someone with a real Linux desktop: Wayland, default browser, keyring, full-screen video, screen scaling.
+- [ ] Measure memory on both. Updates by themselves need release.yml to publish these files too.
+- [ ] Mac: an Apple Developer account (paid, yearly) if people should open it without the warning.
+
 ## After 2.0.0
+- [ ] Music stays awake (status.md top): Spotify in the back for 20+ minutes over several songs: never stops. Paused: it sleeps after 15 min.
 - [ ] Owner checks: Claude signed in and its microphone question, a profile picture from a file, a screen scaled above 100 %.
 - [ ] F11 for the whole window. A tab opened only for a download should close itself.
 - [ ] Dock: middle click on a space with tabs still uses confirm() and auxclick (dock.js).

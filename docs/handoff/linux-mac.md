@@ -1,0 +1,60 @@
+# Seek on Linux and the Mac
+
+Owner, 2026-12-22: "can u make it usable for linux and mac too?" On main since 2.0.1.
+**Released on the v2.0.0 and v2.0.1 pages** (owner's word, 2026-12-22: "publish everything"), Windows' files unchanged:
+- Linux .deb: all of tools/smoke passes on Ubuntu 22.04 and 24.04. The .rpm is untried.
+- Mac beta (one .dmg for Intel and Apple chips): all of tools/smoke passes on GitHub's Macs, Intel (macOS 15) and Apple
+  chip (macOS 26). Nobody has used it by hand yet.
+
+Files go up through `.github/publish-desktop.json` and its workflow, because cloud sessions may not edit releases
+themselves. The owner said yes to that for 2.0.0 and 2.0.1; ask again for another release. `try-mac.yml` tries a finished Mac
+build on Apple chips. The AppImage (86 MB) isn't released.
+Never make a new "latest" release without latest.json: Windows' updates read it there. The Windows Seek keeps WebView2 and is not meant to change.
+
+## How it's built
+- `src/webview2.rs`: shared code, plus `imp`: WebView2 on Windows, `webkitgtk.rs` on Linux, `wkwebview.rs` on the Mac.
+  `mod webkit` in it holds what the two WebKit ones share.
+- Seek's page scripts (fill, picker, find) run in a script world of their own, "seek", over a small stand-in for
+  `chrome.webview`. Messages from that world and from the page's world have **different names** (`seek`, `seekPage`):
+  WebKitGTK doesn't tell a listener the world, and a page must never be able to ask for passwords as Seek's script.
+- Ads: EasyList and EasyPrivacy are turned into WebKit's own content-blocker rules (adblock's `content-blocking`)
+  and compiled once into `shield-webkit/` in the data folder. WebKit does the blocking; no Rust code runs per request.
+- Passwords and cards: a random key in the system's keyring (Secret Service / Keychain), `vault.rs`. No keyring: Seek
+  says so and saves nothing. Test copies (SEEK_DATA_DIR) use `test-vault.key` instead.
+- `os.rs`: every folder and "open this file" per system. `tauri.windows.conf.json`: what only Windows' bundle has.
+- Find on page: `scripts/find.js`, because WebKit's own search also finds the words in the find box.
+- wry answers "where does this download go?" itself (the folder Seek was started from); `take_over` in webkitgtk.rs
+  removes that. WebKitGTK doesn't say a new window has a size, so a small script in the page does (`POPUP_JS`).
+
+## Trying it on Linux
+`libwebkit2gtk-4.1-dev` and friends, `cargo build` in src-tauri. Without a screen: Xvfb, a D-Bus session,
+`SEEK_DATA_DIR`, `LIBGL_ALWAYS_SOFTWARE=1`; `claudeControl` on and control.json drive the tabs.
+The Windows check from Linux needs a file at `target/release/seek-mcp.exe` (any).
+
+## The Mac
+- `wkwebview.rs`. Seek's own navigation and question delegates stand in front of wry's and pass on what they don't use.
+- Cmd is Ctrl: one key monitor in Rust, and `ui/os.js` for Seek's own interface (also "PC" -> "Mac", Ctrl+ -> ⌘).
+- `browser::frame`: the Mac keeps its own three window buttons (title bar laid over the page, `.macos` in theme.css).
+- `own_storage`: cookies and logins per profile and test copy, by an id made from the data folder. Needs macOS 14.
+- `main.rs`: the menu bar (copy and paste need it) and links from other apps (`handed_over`).
+- The app is signed "ad hoc", not with a paid Apple Developer account. A downloaded copy is stopped by macOS until it's
+  allowed under System Settings > Privacy & Security.
+- From Linux only `cargo check --target aarch64-apple-darwin` works, with a stand-in `cc` that writes empty files.
+
+## Import from Safari (2.0.1, `safari.rs`)
+macOS lets no app read Safari's files or passwords, so Seek reads the zip Safari exports (File > Export Browsing Data to
+File). File names inside are localized: files are known by their content. Settings > Import takes it on every system. On
+macOS 27 "Open Safari" opens the export window itself (`SFSafariSettings`, untested). Send files to Rust as base64:
+Seek's CSP makes Tauri's bridge fall back to JSON, so raw bytes don't arrive as bytes.
+
+## Builds and the test that runs by itself
+`.github/workflows/desktop.yml` builds deb, rpm, AppImage and a universal dmg, starts Seek on both systems and runs
+`tools/smoke/smoke.py` (ads, icon, typing, downloads, back, screenshots, a real site). Pictures and installers are the
+run's artifacts. Same test here: `python3 tools/smoke/smoke.py src-tauri/target/debug/seek /tmp/pictures`.
+
+## The sandbox on Linux
+`sandbox_pages` turns on WebKitGTK's sandbox when bubblewrap can start one. Not in the AppImage, where its paths are wrong.
+
+## Not there, compared with Windows
+- Chrome extensions; card boxes inside payment companies' iframes; reading iframes for AI agents; memory per tab;
+  music from other apps in Now playing; website notifications on the Mac; updates by itself (says "no newer Seek yet").
