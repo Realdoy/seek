@@ -513,7 +513,14 @@ fn take_over(d: &webkit2gtk::Download) {
     let d = d.upcast_ref::<glib::Object>();
     unsafe {
         let signal = g::g_signal_lookup(c"decide-destination".as_ptr(), glib::translate::IntoGlib::into_glib(d.type_()));
-        g::g_signal_handlers_disconnect_matched(d.as_ptr(), g::G_SIGNAL_MATCH_ID, signal, 0, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut());
+// One at a time: GLib before 2.78 (Ubuntu 22.04) takes nothing off when asked for all of a signal's.
+        loop {
+            let id = g::g_signal_handler_find(d.as_ptr(), g::G_SIGNAL_MATCH_ID, signal, 0, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut());
+            if id == 0 {
+                break;
+            }
+            g::g_signal_handler_disconnect(d.as_ptr(), id);
+        }
     }
 }
 

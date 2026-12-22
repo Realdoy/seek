@@ -24,7 +24,7 @@ jobs:
           # The oldest Ubuntu GitHub still has: what is built there runs on newer ones too.
           - { name: linux, os: ubuntu-22.04, args: "" }
           # One app for both kinds of Mac, built and tried on both: Apple silicon and Intel.
-          - { name: mac, os: macos-15, args: "--target universal-apple-darwin" }
+          - { name: mac, os: macos-14, args: "--target universal-apple-darwin" }
           - { name: mac-intel, os: macos-15-intel, args: "--target universal-apple-darwin" }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -37,6 +37,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          cache-on-failure: true
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -50,7 +51,17 @@ jobs:
         run: cargo test --bin seek
       - name: Build
         working-directory: src-tauri
-        run: npx --yes @tauri-apps/cli@2 build ${{ matrix.args }}
+        # For both kinds of Mac at once Tauri only joins the main program, so seek-mcp is joined here.
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            cat > "$RUNNER_TEMP/join.sh" <<X
+          cd "$PWD/target"
+          lipo -create -output universal-apple-darwin/release/seek-mcp {aarch64,x86_64}-apple-darwin/release/seek-mcp
+          X
+            echo "{\"build\":{\"beforeBundleCommand\":\"bash $RUNNER_TEMP/join.sh\"}}" > "$RUNNER_TEMP/join.json"
+            set -- --config "$RUNNER_TEMP/join.json"
+          fi
+          npx --yes @tauri-apps/cli@2 build ${{ matrix.args }} "$@"
       - name: Try it (Linux)
         if: matrix.name == 'linux'
         run: |
