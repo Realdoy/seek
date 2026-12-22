@@ -22,6 +22,16 @@ pub fn enabled() -> bool {
     *ON.get_or_init(|| std::env::var_os("SEEK_NO_EXT").is_none())
 }
 
+/// Slim scroll bars that lie over the page and fade away, instead of Edge's
+/// wide ones (Windows). Like the arguments below, the same for every webview,
+/// or making one fails.
+pub fn scroll_bars() -> tauri::webview::ScrollBarStyle {
+    #[cfg(windows)]
+    return tauri::webview::ScrollBarStyle::FluentOverlay;
+    #[cfg(not(windows))]
+    tauri::webview::ScrollBarStyle::Default
+}
+
 /// WebView2's start-up switches, the same for every webview (one shared
 /// browser process). Tauri's default also turns off SmartScreen, Microsoft's
 /// check for dangerous sites and downloads; a browser keeps it on. Only the
@@ -352,7 +362,7 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, which: &str) -> Result<(),
         .title(&m.name)
         .inner_size(w, h)
         .initialization_script(format!("({})({front});", include_str!("../scripts/extpopup.js")))
-        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args());
+        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars());
     if let Some(dir) = crate::bench::webview_dir() {
         b = b.data_directory(dir);
     }

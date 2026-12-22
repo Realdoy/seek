@@ -1,5 +1,5 @@
-// "Find on page" for the systems whose web engine has no find box of its own
-// (Linux and the Mac; on Windows WebView2 brings one). A small box in the
+// "Find on page", in Seek's look on every system. WebKit has no find box of its
+// own; on Windows it stands in for Edge's (findkey.js). A small box in the
 // page's corner. It searches the text itself, because WebKit's own search also
 // finds the words typed into the box. It doesn't look inside iframes.
 // Calling it again while it's open just selects its text.
@@ -103,7 +103,7 @@
   }
   function build() {
     host = document.createElement("div");
-    host.style.cssText = "all:initial;position:fixed;top:12px;right:20px;z-index:2147483647";
+    host.style.cssText = "all:initial;display:block!important;position:fixed;top:12px;right:20px;z-index:2147483647";
     const root = host.attachShadow({ mode: "closed" });
     // Made piece by piece: some pages only allow HTML text from their own scripts.
     const el = (tag, cls, text) => {
@@ -112,14 +112,16 @@
       if (text) e.textContent = text;
       return e;
     };
-    const style = document.createElement("style");
-    style.textContent = `
-      .b{display:flex;align-items:center;gap:2px;font:13px system-ui,sans-serif;background:#fff;color:#222;border-radius:10px;padding:5px;box-shadow:0 6px 24px rgba(0,0,0,.2),0 0 0 1px rgba(0,0,0,.08)}
+    // Not a <style>: many pages only allow their own.
+    const style = new CSSStyleSheet();
+    style.replaceSync(`
+      .b{display:flex;align-items:center;gap:2px;font:13px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;background:#fff;color:#1d1d1f;border-radius:13px;padding:6px;box-shadow:0 12px 40px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.08),0 0 0 1px rgba(0,0,0,.07)}
       input{all:unset;width:190px;padding:4px 8px;font:inherit;color:inherit;cursor:text}
       .n{min-width:44px;text-align:right;padding-right:6px;color:#888;font-size:12px;font-variant-numeric:tabular-nums}
-      button{all:unset;width:26px;height:26px;border-radius:6px;text-align:center;cursor:default}
+      button{all:unset;width:26px;height:26px;border-radius:8px;text-align:center;cursor:default}
       button:hover{background:rgba(128,128,128,.18)} button:focus-visible{outline:2px solid #5b6cff}
-      @media (prefers-color-scheme:dark){.b{background:#2a2a2e;color:#eee;box-shadow:0 6px 24px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.1)}}`;
+      @media (prefers-color-scheme:dark){.b{background:#262628;color:#f1f1f3;box-shadow:0 6px 24px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.1)}}`);
+    root.adoptedStyleSheets = [style];
     const box = el("div", "b");
     input = el("input", "");
     input.placeholder = "Find on page";
@@ -128,7 +130,7 @@
     const up = el("button", "", "\u2191"), down = el("button", "", "\u2193"), x = el("button", "", "\u2715");
     up.title = "Previous"; down.title = "Next"; x.title = "Close";
     box.append(input, count, up, down, x);
-    root.append(style, box);
+    root.append(box);
     input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 120); });
     up.addEventListener("click", () => step(true));
     down.addEventListener("click", () => step(false));

@@ -349,6 +349,23 @@ function draw() {
   // The tab in front crashed: a card with Reload instead of a white page.
   $("#crashed").hidden = !(tab && tab.crashed);
   if (tab && tab.crashed) $("#crashed .crash-sub").textContent = `${nameOf(tab)} stopped working. Your other tabs are fine.`;
+  // The page couldn't be reached: Seek's card instead of the engine's error page.
+  const lost = tab && !tab.crashed && !splitPair() && tab.failed;
+  $("#unreached").hidden = !lost;
+  if (lost) {
+    const site = hostOf(tab.url) || "This site";
+    const [title, sub] = {
+      name: ["Can't find this site", `There's no site at ${site}. Check the address for a typo.`],
+      offline: ["You're offline", "The page opens by itself when you're back online."],
+      slow: ["This site isn't answering", `${site} took too long. It may be busy or down.`],
+      refused: ["Can't reach this site", `${site} didn't let Seek connect. It may be down for a moment.`],
+    }[lost];
+    $("#unreached .crash-title").textContent = title;
+    $("#unreached .crash-sub").textContent = sub;
+    const again = $("#unreached-retry");
+    again.disabled = tab.loading;
+    again.textContent = tab.loading ? "Trying\u2026" : "Try again";
+  }
   // Phone preview: the page sits phone-sized in the middle; dim the card around it.
   $("#stage").classList.toggle("phone", !!(tab && phoneSizes.has(tab.id)));
   const wasHidden = $("#empty").style.display === "none";
@@ -511,6 +528,8 @@ $("#strip-tabs").addEventListener("wheel", (e) => {
 // New tab: the app opens (or goes back to) a tab showing the Start page.
 Seek.newTab = () => { document.activeElement?.blur(); return invoke("shortcut", { name: "new-tab" }); };
 $("#new-tab").addEventListener("click", () => Seek.newTab());
+$("#unreached-retry").addEventListener("click", () => invoke("go", { to: "reload" }));
+addEventListener("online", () => { const t = activeTab(); if (t && t.failed === "offline" && !t.loading) invoke("go", { to: "reload" }); });
 $("#crash-reload").addEventListener("click", () => { const t = activeTab(); if (t) invoke("select_tab", { id: t.id }); });
 // No middle-click autoscroll anywhere in the column.
 $("#column").addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });

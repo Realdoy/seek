@@ -220,3 +220,9 @@
 - **Welcome tour: Next does what's ticked** (owner, 2026-12-22): import, AI apps and default browser have no button of their
   own. A step sets `f.next` (async; returns a note for the next step, or false to stay). A failure stays once, then Next
   goes on. Every ticked thing says so ("Press Next to bring over Chrome."). tools/ui-tests/welcome.js guards it.
+- **Engine stays WebView2; Edge's look is replaced piece by piece** (2026-12-22, engine change is the owner's decision). Checked: CEF
+  (Chromium inside Seek) is a 132 MB download and 412 MB unpacked (measured, CEF 150 minimal, 51 MB of it languages); Tauri only has it in
+  the 3.0 alpha, without Chromium's sandbox on Windows; its ready-made builds lack H.264/AAC (own Chromium builds needed); every
+  security update would have to be shipped by us; everything in webview2.rs would be rewritten. It wouldn't lower RAM.
+- **Page menu is drawn in the page, not in a webview of its own**: no extra process or RAM. It runs in an isolated world with a closed
+  shadow root, and any change to its element closes it, because "Paste" picked by a page would hand it the clipboard.

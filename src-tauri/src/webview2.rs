@@ -17,6 +17,8 @@ const READER_JS: &str = include_str!("../scripts/reader.js");
 const PIP_JS: &str = include_str!("../scripts/pip.js");
 pub const FILL_JS: &str = include_str!("../scripts/fill.js");
 pub const MEDIA_JS: &str = include_str!("../scripts/media.js");
+/// Ctrl+F for Seek's own find box; WebKit's versions listen to the key in Rust.
+pub const FINDKEY_JS: &str = if cfg!(windows) { include_str!("../scripts/findkey.js") } else { "" };
 const CARDFRAME_JS: &str = include_str!("../scripts/cardframe.js");
 
 /// Each tab's main frame id (tab id -> frame id), for memory per tab.
@@ -55,6 +57,11 @@ pub fn doc_script() -> String {
     let dark = crate::settings::get().dark_pages;
     let dark_sites = serde_json::to_string(&crate::sites::dark_hosts()).unwrap_or_else(|_| "[]".into());
     format!("({DOC_JS})({map}, {dark}, {dark_sites});")
+}
+
+/// Opens the find box (find.js), or with "next" / "back" goes on in it.
+pub fn find_script(go: &str) -> String {
+    format!("({})({});", include_str!("../scripts/find.js").trim_end(), js_string(go))
 }
 
 fn js_string(s: &str) -> String {
@@ -208,6 +215,15 @@ fn page_message<R: Runtime>(app: &AppHandle<R>, id: u64, v: &serde_json::Value, 
             }
             browser::update_tab(&app, id, |t| t.media = media)
         });
+        return;
+    }
+    // Ctrl+F on the page (findkey.js).
+    #[cfg(windows)]
+    if v["seek"] == "find" {
+        if let Some(wv) = app.get_webview(&crate::tab::label(id)) {
+            let go = v["go"].as_str().filter(|g| matches!(*g, "next" | "back")).unwrap_or("");
+            run_script(&wv, find_script(go));
+        }
         return;
     }
     // The page has card fields: Seek's interface offers saved cards.
@@ -1376,6 +1392,7 @@ mod imp {
             }
         });
         set_doc_script(wv, wv.label().to_string(), doc_script());
+        crate::pagelook::prepare(wv, app.clone(), id);
         let _ = wv.with_webview(move |pw| {
             let controller = pw.controller();
             let env = pw.environment();
@@ -1721,6 +1738,18 @@ mod imp {
                     let _ = controller.add_ZoomFactorChanged(&handler, &mut token);
                 }
 
+                // Right click: Seek's own menu.
+                if let Ok(c11) = c.cast::<ICoreWebView2_11>() {
+                    let (app, ctl) = (app.clone(), controller.clone());
+                    let handler = ContextMenuRequestedEventHandler::create(Box::new(move |sender, args| {
+                        let (Some(c), Some(args)) = (sender, args) else { return Ok(()) };
+                        let mut zoom = 1.0f64;
+                        let _ = ctl.ZoomFactor(&mut zoom);
+                        crate::pagelook::menu(&app, id, &c, zoom, &args)
+                    }));
+                    let _ = c11.add_ContextMenuRequested(&handler, &mut token);
+                }
+
                 // Keys.
                 let app_keys = app.clone();
                 let keys = AcceleratorKeyPressedEventHandler::create(Box::new(move |_sender, args| {
@@ -1867,11 +1896,6 @@ mod webkit {
             1 => STEPS.into_iter().find(|s| *s > now + 0.005).unwrap_or(5.0),
             _ => STEPS.into_iter().rev().find(|s| *s < now - 0.005).unwrap_or(0.25),
         }
-    }
-
-    /// Opens the find box (find.js), or with "next" / "back" goes on in it.
-    pub fn find_script(go: &str) -> String {
-        format!("({})({});", include_str!("../scripts/find.js").trim_end(), js_string(go))
     }
 
     // ---- permissions

@@ -2,6 +2,18 @@
 
 _Last updated: 2026-12-22 (2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Less Edge (2026-12-22): on branch claude/project-thread-qpyr74, not on main, not released, NOT YET RUN ON WINDOWS
+Owner: "Weniger Edge-Look durch WebView2, alles schick, schlicht und besser." What the engine drew in Edge's look, now Seek's (Windows):
+- **Right-click menu on pages** (pagelook.rs `menu`, scripts/pagemenu.js): the engine's own list, drawn by Seek in an isolated script
+  world (the page can't see or press it). Edge's Share, Web capture, Web select and QR code entries are left out. Other entries
+  (Ask AI, VirusTotal) are added to `args.MenuItems` before `pagelook::menu` is called; keep that call last, in one handler.
+- **Find on page**: find.js (from Linux/Mac) on Ctrl+F, F3, Ctrl+G through scripts/findkey.js. A page that uses Ctrl+F itself keeps it.
+- **Link address** in the corner: scripts/linkpill.js. **Page can't be reached**: a card in the interface (`Tab.failed`, `browser::reveal`).
+- **Scroll bars**: slim, over the page (`extensions::scroll_bars`, must be the same on every webview).
+Tested: cargo check for Windows, the scripts in Chromium (tools/ui-tests/pagelook.js), the error card, all UI tests.
+Still the engine's: PDF viewer, print preview, alert/confirm boxes, the box for saved form entries, certificate warnings (on purpose),
+find in PDFs and pages that are mostly a frame, developer tools.
+
 ## 2.0.2 (2026-12-22): released for Windows, Linux and the Mac (beta) on the owner's word ("push to release! now"). Music stays awake
 Owner: "my spotify should never go to sleep when musi is running". Cause (from the code, not seen on the PC): the wait before
 freezing and sleeping counted from when you left the tab, and only sound at that very moment protected it. So a tab left long

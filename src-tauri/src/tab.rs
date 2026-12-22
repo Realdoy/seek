@@ -58,6 +58,9 @@ pub struct Tab {
     pub zoom: f64,
     /// Its page crashed; it reloads when you open it (or press Reload).
     pub crashed: bool,
+    /// Its page couldn't be reached, and why ("name", "offline", "slow",
+    /// "refused"): Seek's card shows instead of the engine's error page.
+    pub failed: Option<&'static str>,
     /// The page's language as it says itself (<html lang>), for Translate.
     pub lang: String,
     /// The tab whose link opened this one (keeps link tabs in order).
@@ -104,6 +107,7 @@ impl Tab {
             group: None,
             zoom: 0.0,
             crashed: false,
+            failed: None,
             lang: String::new(),
             opener: None,
         }
@@ -168,6 +172,7 @@ pub struct TabView {
     pub group: Option<u64>,
     pub zoom: f64,
     pub crashed: bool,
+    pub failed: Option<&'static str>,
     pub lang: String,
     /// A new tab showing the Start page.
     pub start: bool,
@@ -194,6 +199,7 @@ impl From<&Tab> for TabView {
             group: t.group,
             zoom: t.zoom,
             crashed: t.crashed,
+            failed: t.failed,
             lang: t.lang.clone(),
             start: t.is_start(),
         }
