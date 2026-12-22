@@ -120,8 +120,9 @@
       (requestMediaKeySystemAccess says yes), the Spotify web player loads; playing needs an account,
       not verified. Windows media-session pause of desktop apps compiles and runs, not seen with Spotify.
 - [x] Website is live at https://realdoy.github.io/seek/ (Pages source = GitHub Actions) and shows bench/results.json.
-- [ ] Google: owner adds https://realdoy.github.io/seek/ in Search Console and sends the meta tag; add it,
-      push, then submit sitemap.xml and request indexing. Optional: Bing Webmaster Tools "import from GSC".
+- [x] Google: Search Console verified, sitemap submitted (status "couldn't fetch" on 2026-12-22, look again in a few days).
+- [x] Home page realdoy.github.io is live (home/). Look in a few weeks if Google shows "Seek Browser" and the icon.
+- [ ] Idea: Microsoft Store (free for individuals; as MSIX Microsoft signs it, so no certificate). Needs packaging work.
 - [ ] GitHub repo About: description, website https://realdoy.github.io/seek/, topics (see status.md Website).
 - [ ] Website: welcome picture (shots/light-welcome.webp) still says "Welcome to Seek 1.0"; retake on the PC.
 - [ ] Installer isn't Authenticode-signed, so SmartScreen warns on first run (the site explains "More info › Run anyway").
