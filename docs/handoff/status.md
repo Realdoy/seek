@@ -32,6 +32,18 @@ Final audit (same day, interface only; checked in Chromium: layouts x sizes x li
 - Settings > Music added a Spotify listener per opening (fixed; the test stand-in now keeps every listener).
 - Screen readers: every control has a name, switches and choices say their state (Seek.speak in panels.js).
 
+### Benchmark 2.0.0 against 1.9.1 (2026-12-22, owner's PC, perf.ps1 defaults, 2 runs each, private MB, averages)
+| | 1.9.1 | 2.0.0 | spread within a version |
+|---|---|---|---|
+| Empty | 280 | 281 | up to 19 |
+| 10 pages | 1916 | 1901 | up to 104 |
+| 10 pages after 6 min | 1602 | 1653 | up to 88 |
+| CPU after 6 min, % of one core | 12.8 | 14.0 | up to 15 |
+
+No measurable difference; two runs would not show less than about 100 MB. seek.exe 9.9 -> 10.3 MB. perf.ps1 and
+compare.ps1 now allow "Your agent" in their throwaway profile: without it 2.0.0 asks, opens no pages and looks far too good.
+That change to the two scripts itself has not been run (the runs used a private copy with the same idea).
+
 ## Permissions that are remembered (branch claude/project-thread-uth92r, 2026-12-22, for 2.0.0, not on main yet)
 Owner: "Remember permissions and eliminate repeated Allow prompts", to be in before 2.0.0 is released. permissions.rs is
 rewritten and is the one place that decides; permissions.json in each Seek profile's folder.

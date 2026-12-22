@@ -15,6 +15,8 @@ $cores = (Get-CimInstance Win32_ComputerSystem).NumberOfLogicalProcessors
 $tmp = Join-Path $env:TEMP ("seek-perf-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
 New-Item -ItemType Directory $tmp | Out-Null
 '{"autoUpdate":false,"askedDefault":true,"onboardingDone":"9.9.9","restoreSession":false,"claudeControl":true}' | Set-Content (Join-Path $tmp "settings.json") -Encoding ascii
+# From 2.0.0 Seek asks before an app opens pages: allowed here, in this throwaway profile only.
+'{"version":1,"agents":{"Your agent":{"*":{"read":"allow","act":"allow"}}}}' | Set-Content (Join-Path $tmp "permissions.json") -Encoding ascii
 $shield = Join-Path $env:APPDATA "app.seek.browser\shield.dat"
 if (Test-Path $shield) { Copy-Item $shield $tmp }
 $envArgs = if ($ExtraArgs) { "set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=$ExtraArgs&& " } else { "" }

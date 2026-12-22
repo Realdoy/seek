@@ -113,6 +113,8 @@ function Run-One([string]$name) {
   switch ($name) {
     "Seek" {
       '{"autoUpdate":false,"askedDefault":true,"onboardingDone":"9.9.9","restoreSession":false,"claudeControl":true}' | Set-Content (Join-Path $tmp "settings.json") -Encoding ascii
+      # From 2.0.0 Seek asks before an app opens pages: allowed here, in this throwaway profile only.
+      '{"version":1,"agents":{"Your agent":{"*":{"read":"allow","act":"allow"}}}}' | Set-Content (Join-Path $tmp "permissions.json") -Encoding ascii
       $shield = Join-Path $env:APPDATA "app.seek.browser\shield.dat"
       if (Test-Path $shield) { Copy-Item $shield $tmp }   # same ad-block lists as the real Seek, without a download
       $launch = "cmd /c set SEEK_DATA_DIR=$tmp&& `"$exe`""
