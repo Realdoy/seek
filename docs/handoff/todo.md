@@ -121,7 +121,7 @@
       not verified. Windows media-session pause of desktop apps compiles and runs, not seen with Spotify.
 - [x] Website is live at https://realdoy.github.io/seek/ (Pages source = GitHub Actions) and shows bench/results.json.
 - [x] Google: Search Console verified, sitemap submitted (status "couldn't fetch" on 2026-12-22, look again in a few days).
-- [ ] Google: own name and icon in results needs an own domain or a public realdoy.github.io repo (owner decides).
+- [ ] Google: own name and icon in results needs the public repo Realdoy/realdoy.github.io (owner creates it), then push home/ into it.
 - [ ] Idea: Microsoft Store (free for individuals; as MSIX Microsoft signs it, so no certificate). Needs packaging work.
 - [ ] GitHub repo About: description, website https://realdoy.github.io/seek/, topics (see status.md Website).
 - [ ] Website: welcome picture (shots/light-welcome.webp) still says "Welcome to Seek 1.0"; retake on the PC.

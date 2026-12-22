@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://realdoy.github.io/seek/sitemap.xml
+Sitemap: https://realdoy.github.io/sitemap.xml

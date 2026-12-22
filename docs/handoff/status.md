@@ -735,7 +735,9 @@ Results go here when the owner reports back.
   page 1 (Android app, Seekon, SEEK jobs, Microsoft Store apps). Google's AI even said no Seek Browser for Windows exists.
 - Google shows "GitHub Pages documentation" and a globe instead of Seek's name and icon: both are per host name, and
   realdoy.github.io/ isn't ours to fill from this repo. Fix = own domain, or a public repo Realdoy/realdoy.github.io
-  with a small home page (WebSite data + favicon). Owner decides.
+  with a small home page (WebSite data + favicon).
+  Owner chose the free repo (2026-12-22). Its files are in home/ here, ready to copy to the root of that repo; the
+  owner must create it (cloud sessions can't). Change home/ and that repo together.
 - German page (2026-12-22): /seek/de/, made at deploy by tools/make_de.py from index.html + tools/de.json (not in git).
   Change English text in index.html or app.js -> change the same key in de.json, or that piece stays English
   (the deploy lists it as a warning). hreflang links both; footer has Deutsch/English and the YouTube channel.
