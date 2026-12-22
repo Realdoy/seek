@@ -2,6 +2,11 @@
 
 _Last updated: 2026-12-22 (2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## "Buy us a coffee" (2026-12-23, main, NOT released in the app)
+Owner: add donating to Seek "but subtle". One line in Settings > About Seek (`Seek.coffee` in extras.js; empty = no line) opens
+https://ko-fi.com/realdoy in a tab. Also a link in the website's footer, the README and .github/FUNDING.yml.
+Tested: UI tests in Chrome. Not tried in the real app, nor from the separate Settings window.
+
 ## Phone preview's list of sizes (2026-12-22): fixed, not released
 Owner: "fix the Action - phone preview", its pop-up at the top left sometimes doesn't work. Cause: after a Ctrl+K action
 the page got the keyboard back 60 ms later; a menu closes when Seek loses the keyboard, so with a side column the list
