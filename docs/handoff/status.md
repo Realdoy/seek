@@ -1,9 +1,9 @@
 # Status
 
-_Last updated: 2026-12-22 (customisation overhaul on a branch, not on main; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-22 (customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## Customisation overhaul (branch claude/dazzling-mccarthy-ctw0hy, 2026-12-22, NOT on main)
-Meant for main, held back because 2.0.0 ("everything on main") was being released. Merge after that release.
+## Customisation overhaul (main, 2026-12-22, part of 2.0.0, not yet released)
+Owner said "Add it to 2.0.0". Never built or run on Windows: test it before release.ps1.
 Owner asked for Opera GX / Vivaldi / Arc depth in Appearance, Browser layout and Tabs, all in one go, to end up on main.
 - Settings > Appearance (was Look): theme by time, one accent or per space, own background/text per theme with a
   "hard to read" warning, icon colour, tint, gradient, glass see-through, blur behind menus, corner slider,
