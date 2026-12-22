@@ -744,7 +744,8 @@ Results go here when the owner reports back.
 - Repo description/homepage/topics can't be set from a cloud session: owner does it on GitHub (About, gear).
 - Download buttons (2026-12-22): Windows (.exe) and Linux (.deb, .rpm as a small link) in the hero and at the end; on a
   Linux PC the Linux button comes first. app.js asks GitHub's API and takes each file from the newest of the last 5
-  releases that has it (falls back to the releases page). The mini home page (home/) has the same two buttons.
+  releases that has it ; tools/bake_downloads.py also writes direct links at
+  every deploy (and daily), so a click downloads even when that API fails. Phones and Macs: the top button scrolls to the choice. The mini home page (home/) has the same two buttons.
   No Mac button until a Mac file is on the release page: then add it, and change the Linux/Mac question (page +
   JSON-LD + tools/de.json) and home/. The compare table is about Windows (Linux: WebKitGTK, no extensions).
 - "Compare" section (was "Vergleich", id #compare) draws bars from `bench/results.json` (copied in at deploy, raw main as fallback).

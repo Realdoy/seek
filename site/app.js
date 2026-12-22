@@ -193,6 +193,10 @@ $("img[data-l=light-side]", looks).classList.add("on");
 // ---- download button + releases ----
 const UA = navigator.userAgent, onLinux = /Linux/i.test(UA) && !/Android/i.test(UA);
 if (!/Windows/i.test(UA) && !onLinux) $$(".fine:not(.sys)").forEach(f => f.insertAdjacentHTML("beforeend", " · " + T("For Windows and Linux PCs")));
+// The button at the top: the Linux file on Linux; on a phone or a Mac it goes to the choice of downloads.
+const top1 = $(".nav .dl");
+if (onLinux) { top1.classList.replace("dl", "dl-linux"); top1.href = $(".ctas .dl-linux").href; }
+else if (!/Windows/i.test(UA)) { top1.classList.remove("dl"); top1.href = "#download"; }
 // On a Linux PC the Linux button comes first, in black.
 if (onLinux) $$(".ctas .dl-linux").forEach(l => {
   const w = $(".dl", l.parentNode);
@@ -211,7 +215,6 @@ fetch(`https://api.github.com/repos/${REPO}/releases?per_page=5`)
     if (rpm) $$("a.dl-rpm").forEach(a => a.href = rpm.browser_download_url);
     if (exe) {
       $$("a.dl").forEach(a => a.href = exe.browser_download_url);
-      if (onLinux && deb) $(".nav .dl").href = deb.browser_download_url;
       $$(".js-size").forEach(e => e.textContent = dec((exe.size / 1048576).toFixed(1)) + " MB");
     }
     $$(".js-version").forEach(e => e.textContent = "Version " + rel.tag_name.replace(/^v/, ""));

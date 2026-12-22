@@ -5,7 +5,9 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ["site/**", "bench/**", "tools/make_de.py", "tools/de.json", ".github/workflows/pages.yml"]
+    paths: ["site/**", "bench/**", "tools/make_de.py", "tools/bake_downloads.py", "tools/de.json", ".github/workflows/pages.yml"]
+  schedule:
+    - cron: "17 4 * * *" # once a day, so the download links follow new releases
   workflow_dispatch:
 
 permissions:
@@ -31,6 +33,12 @@ jobs:
           # The site shows site/results.json, a reviewed copy of a benchmark run. bench/results.json is
           # only used when no reviewed copy exists, so a new or partial run never goes live by itself.
           if [ ! -f _site/results.json ] && [ -f bench/results.json ]; then cp bench/results.json _site/results.json; fi
+      - name: Direct download links
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/releases?per_page=5" > "$RUNNER_TEMP/releases.json" || true
+          python3 tools/bake_downloads.py _site "$RUNNER_TEMP/releases.json"
       - name: German page
         run: python3 tools/make_de.py _site
       - uses: actions/configure-pages@v5
