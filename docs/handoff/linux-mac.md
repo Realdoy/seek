@@ -1,10 +1,14 @@
 # Seek on Linux and the Mac
 
 Owner, 2026-12-22: "can u make it usable for linux and mac too?" Branch `claude/project-thread-f34g1z`, not on main.
-**Linux is released** (owner's word, 2026-12-22): .deb and .rpm on the v2.0.0 release, beside Windows' files, which didn't
-change. The .deb passed tools/smoke on Ubuntu 24.04. On 22.04 that .deb can't save files (GLib before 2.78 ignores a bulk
-disconnect, fixed after it in `take_over`): needs the next version. The .rpm is untried. **Mac: to be a beta**, not out yet.
-Cloud sessions may not edit releases; `publish-desktop.yml` went around that, so only use it if the owner says so.
+**Released on the v2.0.0 page** (owner's word, 2026-12-22: "publish everything"), Windows' files unchanged:
+- Linux .deb: all of tools/smoke passes on Ubuntu 22.04 and 24.04. The .rpm is untried.
+- Mac beta (one .dmg for Intel and Apple chips): all of tools/smoke passes on GitHub's Macs, Intel (macOS 15) and Apple
+  chip (macOS 26). Nobody has used it by hand yet.
+
+Files go up through `.github/publish-desktop.json` and its workflow, because cloud sessions may not edit releases
+themselves. The owner said yes to that for 2.0.0; ask again for another release. `try-mac.yml` tries a finished Mac
+build on Apple chips. The AppImage (86 MB) isn't released.
 Never make a new "latest" release without latest.json: Windows' updates read it there. The Windows Seek keeps WebView2 and is not meant to change.
 
 ## How it's built

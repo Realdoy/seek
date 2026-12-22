@@ -1,7 +1,8 @@
 # To do
 
 ## Linux and Mac (branch claude/project-thread-f34g1z, linux-mac.md)
-- [ ] Owner decides: merge to main, and whether to put the files on a release.
+- [x] Released with 2.0.0 (Linux, Mac beta).
+- [ ] Owner decides: merge to main. The website still says Windows only.
 - [ ] Someone with a Mac tries it by hand: passwords, permissions, full-screen video, several windows, default browser.
 - [ ] Someone with a real Linux desktop: Wayland, default browser, keyring, full-screen video, screen scaling.
 - [ ] Measure memory on both. Updates by themselves need release.yml to publish these files too.

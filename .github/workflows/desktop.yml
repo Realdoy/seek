@@ -24,7 +24,7 @@ jobs:
           # The oldest Ubuntu GitHub still has: what is built there runs on newer ones too.
           - { name: linux, os: ubuntu-22.04, args: "" }
           # One app for both kinds of Mac, built and tried on both: Apple silicon and Intel.
-          - { name: mac, os: macos-14, args: "--target universal-apple-darwin" }
+          - { name: mac, os: macos-26, args: "--target universal-apple-darwin" }
           - { name: mac-intel, os: macos-15-intel, args: "--target universal-apple-darwin" }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}

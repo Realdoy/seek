@@ -92,7 +92,7 @@ cargo build --release     # small optimised seek.exe in target\release
 For an installer, install the Tauri CLI once with `cargo install tauri-cli --version "^2"`,
 then run `cargo tauri build` in `src-tauri`; it lands in `target\release\bundle\nsis`.
 
-Linux and the Mac (new, not released yet) use the system's WebKit instead: `cargo run` in `src-tauri` works there too,
+Linux and the Mac (beta) use the system's WebKit instead: `cargo run` in `src-tauri` works there too,
 on Linux after installing `libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev`. See [linux-mac.md](docs/handoff/linux-mac.md).
 
 ## Measuring memory
