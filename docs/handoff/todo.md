@@ -1,5 +1,10 @@
 # To do
 
+## At Numa's "release" for 2.0.0
+- [ ] Merge claude/project-thread-0lp50v into main (pull main first; if it changed, build and test again), then on the PC
+      `release.ps1 -Notes (Get-Content docs/handoff/release-notes-2.0.0.md -Raw)`, then install.ps1. The website text for
+      2.0 is already on that branch, so it goes live with the merge.
+
 
 ## Before 2.0.0: try the permissions work on the PC (ask the owner first)
 - [ ] Camera + microphone on one page: two cards, both work. Always allow, restart Seek: no card.
@@ -20,7 +25,6 @@
       over the chat; Always allow sticks after a restart and is in Settings › Permissions); small window,
       side panel (all layouts, full-screen video, minimize, two Seek windows), always on top; the title bar's menu;
       closing Seek closes it (no process left); memory with bench/measure.ps1. Then merge to main.
-      At release: site/index.html still says Ctrl+J opens the AI beside the page.
 - [ ] Click outside to close (status.md top, on main, so part of any new build): on the PC build
       and check: page gets the keyboard after closing Settings; no flash when the page returns after the fade;
       Settings › Appearance colour picker and a drop-down, then click beside them (Settings should stay); Island:
