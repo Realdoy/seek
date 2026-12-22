@@ -308,7 +308,7 @@
       const f = el("div", "wl-step", `<h2>A few extras</h2><p>All of these can be changed later in Settings.</p>`);
       f.append(
         sw("adblock", "Block ads and trackers", "Pages load faster and use less memory."),
-        sw("showClaudeButton", "Claude button", "Ask Claude beside any page with Ctrl+J."),
+        sw("showClaudeButton", "Claude button", "Ctrl+J opens Claude in a window of its own."),
         sw("pauseOtherApps", "One thing plays at a time", "A video in Seek pauses Spotify, Apple Music and other tabs."),
       );
       return f;

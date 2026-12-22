@@ -682,6 +682,9 @@ mod imp {
                     media_in_use(app, tab, &host, k);
                 }
                 Some(false) => args.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY)?,
+                // The AI chat's window has no column for Seek's card: WebView2
+                // asks there itself.
+                None if tab == crate::assistant::ID && crate::assistant::standalone() => {}
                 None => {
                     let deferral = args.GetDeferral()?;
                     let choices = crate::permissions::choices(&p);
@@ -1426,7 +1429,10 @@ mod imp {
                         // SaveFileSecurityCheckStarting (below). A WebView2 too old for
                         // that keeps its own box for programs, or they'd hang (seen).
                         let program = is_program(&ext_of(&path));
-                        args.SetHandled(!program || has_check)?;
+                        // The AI chat's window has no column to show Seek's card, so
+                        // files get WebView2's box there (and are in Seek's list too).
+                        let own_box = id == crate::assistant::ID && crate::assistant::standalone();
+                        args.SetHandled(if program { has_check } else { !own_box })?;
                         let url = read(|p| op.Uri(p));
                         let mut total = 0i64;
                         let _ = op.TotalBytesToReceive(&mut total);
@@ -1714,8 +1720,12 @@ mod imp {
                         return Ok(());
                     }
                     let Some(key) = crate::keys::lookup(vk, mods) else { return Ok(()) };
-                    args.SetHandled(true)?;
                     let app = app_keys.clone();
+                    if id == crate::assistant::ID {
+                        // Most keys in the AI chat's own window are the chat's.
+                        return args.SetHandled(crate::assistant::key(&app, key));
+                    }
+                    args.SetHandled(true)?;
                     // The key was pressed in this tab's window: that window is the one meant.
                     tauri::async_runtime::spawn(async move {
                         browser::focus_tab_window(&app, id);

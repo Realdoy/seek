@@ -373,13 +373,26 @@ fn window_size<R: Runtime>(app: &AppHandle<R>, win: &str) -> LogicalSize<f64> {
         .unwrap_or(LogicalSize::new(1280.0, 800.0))
 }
 
+/// A window has a full-screen page (a video).
+fn has_fullscreen<R: Runtime>(app: &AppHandle<R>, win: &str) -> bool {
+    with(app, |b| b.fullscreen.map_or(false, |id| b.get(id).map_or(false, |t| t.win() == win)))
+}
+
+/// What the interface and its pages get: the window, minus the AI chat's side
+/// panel at the right if it is there (assistant.rs).
+pub fn interface_size<R: Runtime>(app: &AppHandle<R>, win: &str) -> LogicalSize<f64> {
+    let size = window_size(app, win);
+    let dock = if has_fullscreen(app, win) { 0.0 } else { crate::assistant::dock_width(win, size.width) };
+    LogicalSize::new(size.width - dock, size.height)
+}
+
 /// The area pages get in one window.
 pub fn page_area_of<R: Runtime>(app: &AppHandle<R>, win: &str) -> (f64, f64, f64, f64) {
     let s = crate::settings::get();
-    let size = window_size(app, win);
+    let size = interface_size(app, win);
     let peek = with(app, |b| b.state_of(win).map_or(false, |w| w.peek));
     // A video (or page) gone full screen gets the whole window.
-    if with(app, |b| b.fullscreen.map_or(false, |id| b.get(id).map_or(false, |t| t.win() == win))) {
+    if has_fullscreen(app, win) {
         return (0.0, 0.0, size.width.max(1.0), size.height.max(1.0));
     }
     let inset = if s.page_inset { 8.0 } else { 0.0 };
@@ -470,11 +483,10 @@ pub fn layout<R: Runtime>(app: &AppHandle<R>) {
 /// Lays out one Seek window: its interface, and its page(s) in front.
 pub fn layout_window<R: Runtime>(app: &AppHandle<R>, win: &str) {
     let ui_label = ui_of(win);
-    if let (Some(window), Some(ui)) = (app.get_window(win), app.get_webview(&ui_label)) {
-        if let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) {
-            let _ = ui.set_position(LogicalPosition::new(0.0, 0.0));
-            let _ = ui.set_size(size.to_logical::<f64>(scale));
-        }
+    let (size, room) = (window_size(app, win), interface_size(app, win));
+    if let (Some(_), Some(ui)) = (app.get_window(win), app.get_webview(&ui_label)) {
+        let _ = ui.set_position(LogicalPosition::new(0.0, 0.0));
+        let _ = ui.set_size(room);
     }
     let st = with(app, |b| b.state_of(win));
     // Minimized: its pages and interface stop drawing (no graphics work for
@@ -483,6 +495,7 @@ pub fn layout_window<R: Runtime>(app: &AppHandle<R>, win: &str) {
     if let Some(ui) = app.get_webview(&ui_label) {
         let _ = if minimized { ui.hide() } else { ui.show() };
     }
+    crate::assistant::place_dock(app, win, size, if minimized { 0.0 } else { size.width - room.width });
     if let Some(WinState { active: Some(id), covered: false, .. }) = st {
         for (tid, area) in page_slots(app, id) {
             if let Some(wv) = app.get_webview(&tab::label(tid)) {
@@ -1137,7 +1150,7 @@ pub fn picture_soon<R: Runtime>(app: &AppHandle<R>, id: u64, ms: u64) {
 }
 
 /// Sign-in pages that are opened as popups and talk back to their opener.
-fn is_sign_in(url: &tauri::Url) -> bool {
+pub fn is_sign_in(url: &tauri::Url) -> bool {
     let host = url.host_str().unwrap_or("").to_ascii_lowercase();
     [
         "accounts.google.com",
@@ -1158,7 +1171,7 @@ fn is_sign_in(url: &tauri::Url) -> bool {
 
 /// A popup window for window.open() that keeps its link to the page that
 /// opened it, closes when the page calls window.close(), and fills passwords.
-fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url, features: tauri::webview::NewWindowFeatures, private: bool, profile: Option<[u8; 16]>) -> Result<tauri::WebviewWindow<R>, String> {
+pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url, features: tauri::webview::NewWindowFeatures, private: bool, profile: Option<[u8; 16]>) -> Result<tauri::WebviewWindow<R>, String> {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
     let label = format!("popup-{}", N.fetch_add(1, Ordering::Relaxed));
@@ -1423,6 +1436,7 @@ pub fn close_window<R: Runtime>(app: &AppHandle<R>, win: &str) {
     if win == MAIN {
         return;
     }
+    crate::assistant::window_closing(app, win);
     let ids: Vec<u64> = with(app, |b| b.tabs.iter().filter(|t| t.win() == win).map(|t| t.id).collect());
     with(app, |b| {
         if b.cur() == win {
@@ -1630,6 +1644,9 @@ fn page_language<R: Runtime>(app: &AppHandle<R>, id: u64) {
 /// A page went full screen (a video's full-screen button) or left it: its
 /// window goes full screen too and the page gets all of it.
 pub fn page_fullscreen<R: Runtime>(app: &AppHandle<R>, id: u64, on: bool) {
+    if id == crate::assistant::ID {
+        return crate::assistant::fullscreen(app, on);
+    }
     let win = with(app, |b| {
         let w = b.get(id)?.win().to_string();
         if on {
@@ -1663,6 +1680,9 @@ pub fn page_fullscreen<R: Runtime>(app: &AppHandle<R>, id: u64, on: bool) {
 /// A tab's page crashed (or stopped responding): its webview goes, the tab
 /// keeps its place and shows "This page crashed" until reloaded.
 pub fn page_crashed<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    if id == crate::assistant::ID {
+        return crate::assistant::crashed(app);
+    }
     let known = with(app, |b| {
         let t = b.get_mut(id)?;
         t.crashed = true;
@@ -2038,6 +2058,9 @@ pub fn focus_page<R: Runtime>(app: &AppHandle<R>) {
 /// in-page move (history.pushState, #anchors), which gets no page-load event,
 /// so it is also recorded in history here.
 pub fn page_moved<R: Runtime>(app: &AppHandle<R>, id: u64, url: String, same_page: bool) {
+    if id == crate::assistant::ID {
+        return crate::assistant::moved(url);
+    }
     let info = with(app, |b| {
         b.get_mut(id).and_then(|t| {
             if t.url == url {
@@ -2111,88 +2134,11 @@ pub fn save_for_later_info<R: Runtime>(app: &AppHandle<R>) -> Option<(String, St
     with(app, |b| b.active.and_then(|id| b.get(id)).filter(|t| !t.private && !t.is_start()).map(|t| (t.url.clone(), t.title.clone())))
 }
 
-/// Claude beside the page you're on (Ctrl+J, or the Claude button). Pressed
-/// again, it closes the split. With nothing open, Claude gets the whole window.
-pub fn claude<R: Runtime>(app: &AppHandle<R>) {
-    let s = crate::settings::get();
-    let url = if s.claude_url.trim().is_empty() { "https://claude.ai/new".to_string() } else { s.claude_url.clone() };
-    if s.ai_window {
-        // Only minimize the dedicated chat window. Never close a conversation.
-        static CHAT: Mutex<Option<(String, String, u64)>> = Mutex::new(None);
-        static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-        use std::sync::atomic::Ordering;
-        if BUSY.swap(true, Ordering::SeqCst) { return; }
-        let app = app.clone();
-        let space = with(&app, |b| b.active_space);
-        tauri::async_runtime::spawn_blocking(move || {
-            let old = CHAT.lock().unwrap().clone();
-            if let Some((label, address, id)) = old {
-                if address == url && with(&app, |b| b.get(id).is_some_and(|t| t.win() == label)) {
-                    if let Some(w) = app.get_window(&label) {
-                        if w.is_minimized().unwrap_or(false) {
-                            let _ = w.unminimize();
-                            let _ = w.set_focus();
-                        } else {
-                            let _ = w.minimize();
-                        }
-                        BUSY.store(false, Ordering::SeqCst);
-                        return;
-                    }
-                }
-            }
-            match new_window(&app, None, Some(space)) {
-                Ok(label) => {
-                    focus_window(&app, &label);
-                    if let Some(id) = open(&app, url.clone(), false, false) {
-                        *CHAT.lock().unwrap() = Some((label, url, id));
-                    }
-                }
-                Err(e) => emit_here(&app, "toast", e),
-            }
-            BUSY.store(false, Ordering::SeqCst);
-        });
-        return;
-    }
-    // "Claude" here is whichever chat site is set (Your AI can be ChatGPT, Gemini...).
-    let ai_host = crate::sites::host_of(&url);
-    let is_claude = |u: &str| {
-        let h = crate::sites::host_of(u);
-        !ai_host.is_empty() && (h == ai_host || h.ends_with(&format!(".{ai_host}")))
-    };
-    let (active, existing, split_with_claude) = with(app, |b| {
-        // A new tab counts as nothing open: the chat gets the whole window.
-        let active = b.active.filter(|a| b.get(*a).map_or(false, |t| !t.is_start()));
-        let existing = b.tabs.iter().find(|t| t.space == b.active_space && b.here(t) && is_claude(&t.url)).map(|t| t.id);
-        let split = active.and_then(|a| b.partner(a)).map_or(false, |(x, y, _)| {
-            [x, y].iter().any(|id| b.get(*id).map_or(false, |t| is_claude(&t.url)))
-        });
-        (active, existing, split)
-    });
-    if split_with_claude {
-        return unsplit(app);
-    }
-    let on_claude = active.map_or(false, |a| Some(a) == existing);
-    match (active, !on_claude) {
-        (Some(_), true) => {
-            let id = existing.or_else(|| open(app, url, true, false));
-            if let Some(id) = id {
-                split(app, Some(id));
-            }
-        }
-        _ => match existing {
-            Some(id) => select(app, id),
-            None => {
-                open(app, url, false, false);
-            }
-        },
-    }
-}
-
 pub fn shortcut<R: Runtime>(app: &AppHandle<R>, key: Shortcut) {
     use Shortcut::*;
     let active = with(app, |b| b.active);
     match key {
-        Claude => claude(app),
+        Claude => crate::assistant::press(app),
         SaveForLater => {
             let msg = match save_for_later_info(app) {
                 Some((url, title)) if crate::readlist::add(&url, &title) => "Saved to your reading list",

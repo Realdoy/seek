@@ -8,6 +8,7 @@
 
 mod agents;
 mod ask;
+mod assistant;
 mod bench;
 mod bookmarks;
 mod browser;
@@ -63,7 +64,7 @@ pub fn glass<R: Runtime>(app: &AppHandle<R>, on: bool) {
     };
     for (label, w) in app.windows() {
         let browser_window = label == "main" || label.starts_with("win-");
-        if browser_window || label == "settings" {
+        if browser_window || label == "settings" || label == assistant::WINDOW {
             let _ = w.set_theme(theme);
             if !browser_window {
                 continue;
@@ -212,6 +213,7 @@ fn main() {
             commands::selected_text,
             commands::phone_preview,
             commands::open_claude,
+            commands::open_claude_in,
             commands::connect_claude_app,
             commands::claude_app_connected,
             commands::agent_watch,
@@ -364,6 +366,7 @@ fn main() {
                 WindowEvent::CloseRequested { .. } => {
                     browser::save_now(&handle);
                     control::shutdown();
+                    assistant::shutdown(&handle);
                     if let Some(w) = handle.get_webview_window("settings") {
                         let _ = w.close();
                     }

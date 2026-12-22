@@ -599,7 +599,7 @@
     newtab: "new tab shortcuts tiles speed dial snow christmas fun easter eggs",
     passwords: "password passwords login logins sign in save fill autofill import csv",
     cards: "card cards credit payment pay autofill",
-    claude: "claude ai assistant control plugin mcp",
+    claude: "claude ai assistant control plugin mcp window compact small docked side panel always on top",
     music: "music spotify apple youtube pause now playing",
     extensions: "extensions add-ons addons chrome web store ublock bitwarden",
     downloads: "downloads download files save folder ask where",

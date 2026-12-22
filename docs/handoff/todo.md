@@ -13,6 +13,13 @@
 - [ ] Add an extension: the list of what it can do, then it installs.
 
 ## Now
+- [ ] Claude's own window (status.md top, branch claude/project-thread-ju1gil): build on the PC when Numa gives a time,
+      then: Ctrl+J opens it signed in; again = focus, minimized = restored, never two; close, reopen (same chat);
+      restart Seek; size and place kept, second monitor, monitor unplugged, maximized; a space with separate logins and
+      a second profile; a link in a chat -> Seek tab; Google sign-in popup; upload, download, microphone; small window,
+      side panel (all layouts, full-screen video, minimize, two Seek windows), always on top; the title bar's menu;
+      closing Seek closes it (no process left); memory with bench/measure.ps1. Then merge to main.
+      At release: site/index.html still says Ctrl+J opens the AI beside the page.
 - [ ] Release 2.0.0 (everything on main, Numa asked 2026-12-22): PC test of the never-run parts below, release.ps1, install.ps1.
 - [ ] Customisation overhaul (status.md, on main, IN 2.0.0 at the owner's word; pull main before building,
       an earlier build doesn't have it). On the PC build and check before release.ps1: first start looks as

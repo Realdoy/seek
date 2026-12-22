@@ -25,6 +25,14 @@ rewritten and is the one place that decides; permissions.json in each Seek profi
   restarts and two profile folders; the cards and Settings page in Chromium with a stubbed Tauri. NOT built or run on
   Windows: see todo.md for what to try.
 
+## Claude in its own window (branch claude/project-thread-ju1gil, 2026-12-22, not on main, not released)
+Owner asked for a standalone assistant window on Ctrl+J. Built: assistant.rs (see decisions.md), Settings > AI chat
+(opens in own window / small window / side panel, last or new chat, always on top, shortcut hides it, panel width),
+right-click on the AI button, three Ctrl+K commands. Default is now the own window, also for people who had the split.
+- Checked: cargo check for Windows; all 35 Rust tests on Linux (5 new: links, signing in, last chat, missing monitor,
+  panel width); settings page and menu in Chromium with a stubbed Tauri. NOT built or run on Windows.
+- Merges cleanly with the permissions branch (claude/project-thread-uth92r).
+
 ## Customisation overhaul (main, 2026-12-22, part of 2.0.0, not yet released)
 Owner said "Add it to 2.0.0". Never built or run on Windows: test it before release.ps1.
 Owner asked for Opera GX / Vivaldi / Arc depth in Appearance, Browser layout and Tabs, all in one go, to end up on main.

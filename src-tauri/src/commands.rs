@@ -18,6 +18,7 @@ pub fn apply_settings<R: Runtime>(app: &AppHandle<R>, patch: Value) -> Settings 
     browser::layout(app);
     webview2::refresh_settings(app);
     crate::control::sync(app);
+    crate::assistant::settings_changed(app);
     browser::emit_all(app, "settings", s.clone());
     s
 }
@@ -37,6 +38,11 @@ const SETTINGS_PLACE: &str = "settings-window.json";
 /// Opens the Settings window (or brings it forward) on a panel and section.
 #[tauri::command]
 pub async fn open_settings_window(app: AppHandle, panel: Option<String>, section: Option<String>, arg: Option<String>) -> Res<()> {
+    settings_window(app, panel, section, arg)
+}
+
+/// Off the main thread: it waits for it to make the window.
+pub fn settings_window<R: Runtime>(app: AppHandle<R>, panel: Option<String>, section: Option<String>, arg: Option<String>) -> Res<()> {
     let payload = serde_json::json!({ "panel": panel.clone().unwrap_or_else(|| "settings".into()), "section": section, "arg": arg });
     if let Some(w) = app.get_webview_window("settings") {
         let _ = w.unminimize();
@@ -1077,7 +1083,17 @@ pub async fn make_default_browser(app: AppHandle) -> Res<()> {
 
 #[tauri::command]
 pub async fn open_claude(app: AppHandle) {
-    browser::claude(&app);
+    crate::assistant::press(&app);
+}
+
+/// Opens the AI chat in one of its places, which it keeps from then on:
+/// "window", "compact" or "docked".
+#[tauri::command]
+pub async fn open_claude_in(app: AppHandle, place: String) {
+    if ["window", "compact", "docked"].contains(&place.as_str()) {
+        apply_settings(&app, serde_json::json!({ "aiOpen": place }));
+        crate::assistant::open(&app);
+    }
 }
 
 /// Turns on "Let Claude control Seek" and registers seek-mcp with the Claude app.

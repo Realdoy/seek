@@ -37,8 +37,16 @@
   window (owner's ask). It loads the same index.html with `?window=settings`; app.js
   hides the column and turns `Seek.openPanel` into "open/focus that window" in the main
   window. Rust emits `tabs` and `settings` to both labels.
-- **Claude**: Ctrl+J / button opens `claudeUrl` (default claude.ai/new) in split view
-  beside the current tab; pressing again closes the split. Ctrl+J was free (no downloads page).
+- **Claude (Ctrl+J) has a window type of its own** (2026-12-22, replaces the split view and the friend's aiWindow,
+  which was a normal Seek window): assistant.rs. A normal Windows frame with one webview, no interface webview, not in
+  browser.rs' windows or tabs. Agents can't see it. One webview, label `tab-0` (no real tab gets 0), so
+  passwords, ad blocking, zoom and downloads work as in a tab; own window, small window and side panel only reparent it,
+  so nothing reloads. Same WebView2 profile as the space you press it from (separate logins get their own chat).
+  X closes it for real (memory comes back; the chat's address is kept in assistant-window.json); hidden with the
+  shortcut it closes after the tab sleep time. Links leave for a Seek tab unless they're part of signing in (`stays`).
+  Extra choices sit in the title bar's right-click menu (Windows' system menu), so no toolbar was added. In its own
+  window only Ctrl+J, Ctrl+W, Ctrl+T, Ctrl+N, Ctrl+Shift+J and Ctrl+, are Seek's; Ctrl+K stays Claude's search.
+  Camera/mic questions and normal downloads show WebView2's own box there, as there's no column for Seek's cards.
 - **Claude control** = local HTTP endpoint inside Seek + a separate stdio MCP binary
   (`seek-mcp`), rather than an MCP server inside seek.exe: Claude starts its own process,
   Seek stays the only thing touching webviews. Page access goes through WebView2's

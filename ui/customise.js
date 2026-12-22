@@ -45,6 +45,7 @@
     box.append(input, out);
     return box;
   }
+  Seek.range = range;
   // A range that shows its change at once and saves when you let go.
   const slider = (key, min, max, step, show) =>
     range(S()[key], min, max, step, show, (v) => preview({ [key]: v }), (v) => U().set({ [key]: v }));

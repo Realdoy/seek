@@ -544,17 +544,21 @@
   // the Claude app. Never blocks Claude; skipped when it's already set up.
   let pluginAsked = false;
   const prevOnState = Seek.onState;
-  Seek.onState = function () {
-    if (prevOnState) prevOnState();
+  const offerPlugin = () => {
     if (pluginAsked || Seek.windowed || Seek.settings.askedClaudePlugin) return;
-    const st = Seek.state;
-    const open = st && st.tabs.some((t) => !t.private && t.space === st.activeSpace && t.state === "awake" && /(^|\.)claude\.ai$/.test(hostOf(t.url)));
-    if (!open) return;
     pluginAsked = true;
     invoke("claude_app_connected").then((on) => {
       if (on && Seek.settings.claudeControl) Seek.ui.set({ askedClaudePlugin: true });
       else addPrompt({ kind: "claude-plugin", tabId: null });
     }).catch(() => {});
+  };
+  listen("claude-open", offerPlugin); // in its own window or the side panel
+  Seek.onState = function () {
+    if (prevOnState) prevOnState();
+    if (pluginAsked || Seek.windowed || Seek.settings.askedClaudePlugin) return;
+    const st = Seek.state;
+    const open = st && st.tabs.some((t) => !t.private && t.space === st.activeSpace && t.state === "awake" && /(^|\.)claude\.ai$/.test(hostOf(t.url)));
+    if (open) offerPlugin();
   };
 
   // ------------------------------------------------------------ downloads
@@ -1598,6 +1602,18 @@
     load();
   };
 
+  // Right-click on the AI button: where the chat opens, now and from then on.
+  Seek.aiIn = (place) => invoke("open_claude_in", { place });
+  Seek.aiMenu = (x, y) => {
+    const s = Seek.settings;
+    const to = (label, icon, place) => ({ label, icon, on: s.aiOpen === place, run: () => Seek.aiIn(place) });
+    Seek.openMenu([
+      to("Own window", "pip", "window"), to("Small window", "tab", "compact"), to("Side panel", "split", "docked"), "-",
+      { label: "Always on top", icon: "pin", on: s.aiOnTop, run: () => invoke("set_settings", { patch: { aiOnTop: !s.aiOnTop } }) },
+      { label: "AI chat settings", icon: "settings", run: () => Seek.openPanel("settings", "claude") },
+    ], x, y);
+  };
+
   Seek.pages.claude = function (body) {
     const { head, group, opt, toggle, seg, set } = U();
     const url = el("input", "text-in");
@@ -1605,15 +1621,24 @@
     url.addEventListener("change", () => set({ claudeUrl: url.value.trim() }));
     const tryIt = el("button", "btn primary", "Open Claude now");
     tryIt.addEventListener("click", () => { Seek.closeOverlay(false); invoke("open_claude"); });
+    const keys = el("button", "btn", esc(Seek.keyFor("claude") || "No key"));
+    keys.addEventListener("click", () => Seek.openPanel("settings", "keys"));
     const agents = el("button", "btn", "AI agents…");
     agents.addEventListener("click", () => Seek.openPanel("settings", "agents"));
     body.append(
       head("AI chat", "Open your selected chat site with Ctrl+J or the AI button."),
       group("",
         opt("Claude button", "In the column, next to Settings.", toggle("showClaudeButton")),
-        opt("Ctrl+J", "Press again to hide the chat. Your conversation stays open.", seg("aiWindow", [[false, "Side panel"], [true, "New window"]])),
+        opt("Opens in", "Its own window has only the chat in it. The side panel sits at the right of Seek.", seg("aiOpen", [["window", "Own window"], ["compact", "Small window"], ["docked", "Side panel"]])),
+        opt("Starts with", "", seg("aiResume", [[true, "Your last chat"], [false, "A new chat"]])),
         opt("Address", "Where Claude opens. claude.ai/new starts a fresh chat.", url),
         opt("Try it", "", tryIt),
+      ),
+      group("Window",
+        opt("Always on top", "The chat's window stays above your other windows.", toggle("aiOnTop")),
+        opt("Press the shortcut again to hide it", "Off: the shortcut only brings the window to the front.", toggle("aiToggle")),
+        opt("Side panel width", "", Seek.range(Seek.settings.aiDockWidth || 420, 320, 720, 20, (v) => v + " px", null, (v) => set({ aiDockWidth: v }))),
+        opt("Shortcut", "Change the key that opens the chat.", keys),
       ),
       group("Let Claude use Seek",
         opt("Claude, Codex and other agents", "Let AI agents open pages, read, click and type in Seek, in a space of their own.", agents),
