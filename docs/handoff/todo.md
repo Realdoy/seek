@@ -14,6 +14,7 @@
 - [ ] The Mac has no Seek items in its right-click menu yet.
 
 ## After 2.0.0
+- [ ] Phone preview from Ctrl+K (status.md top, not released): with a side column the list of sizes stays; pick one, then Desktop view.
 - [ ] Music stays awake (status.md top): Spotify in the back for 20+ minutes over several songs: never stops. Paused: it sleeps after 15 min.
 - [ ] Owner checks: Claude signed in and its microphone question, a profile picture from a file, a screen scaled above 100 %.
 - [ ] F11 for the whole window. A tab opened only for a download should close itself.
