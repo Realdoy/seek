@@ -1,9 +1,9 @@
 # Status
 
-_Last updated: 2026-12-22 (permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-22 (2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## 2.0.0 test build: first PC results (branch claude/project-thread-0lp50v, 2026-12-22, NOT released)
-Everything in one build: main, permissions, Claude's own window. On hold: Numa has one last test and must say "release".
+## 2.0.0 (2026-12-22): released, with permissions, Claude's own window and the final audit in it
+The sections below that say "not on main" or "not released" for those parts are from before this release.
 Worked on Windows: 48 Rust tests, installer, data from 1.9.1, profiles, permissions, side panel in 6 layouts.
 Found, fixed and re-tested on the PC (build b7aec3b): Slim bar's hidden toolbar flickered at the edge; the top bar's hover card
 froze the page (now not for the tab you're on, a tab just clicked, or while the page plays sound); no room for tabs in a
@@ -26,6 +26,7 @@ Final audit (same day, interface only; checked in Chromium: layouts x sizes x li
   tabs, the dock in a very narrow window, a question above a folded Slim bar.
 - Then: deleting a space from its menu closed its own question (dismiss.js gave the page the keyboard); a middle click on
   a tab or space was lost while the page had the keyboard (now press + release by id, like the left button).
+- Last PC build tested: 95c4254. Only 414e2e5 (dock: middle click keeps pinned tabs) came after it, checked in Chromium.
 - Known, left as is: no F11 for the whole window; a tab opened only for a download stays empty; real Windows display
   scaling, Claude signed in and its microphone question are untested.
 - Settings > Music added a Spotify listener per opening (fixed; the test stand-in now keeps every listener).

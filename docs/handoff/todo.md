@@ -1,12 +1,11 @@
 # To do
 
-## At Numa's "release" for 2.0.0
-- [ ] Merge claude/project-thread-0lp50v into main (pull main first; if it changed, build and test again), then on the PC
-      `release.ps1 -Notes (Get-Content docs/handoff/release-notes-2.0.0.md -Raw)`, then install.ps1. The website text for
-      2.0 is already on that branch, so it goes live with the merge.
+## After 2.0.0
+- [ ] Owner checks: Claude signed in and its microphone question, a profile picture from a file, a screen scaled above 100 %.
+- [ ] F11 for the whole window. A tab opened only for a download should close itself.
+- [ ] Dock: middle click on a space with tabs still uses confirm() and auxclick (dock.js).
 
-
-## Before 2.0.0: try the permissions work on the PC (ask the owner first)
+## Permissions: what to look at on the PC (most of it passed in the 2.0.0 tests)
 - [ ] Camera + microphone on one page: two cards, both work. Always allow, restart Seek: no card.
 - [ ] Allow once: asks again after a reload. For this session: asks again after a restart. X: asks again next time.
 - [ ] Settings > Permissions: change Allow to Block, reload the page: blocked. Reset all: everything asks.
@@ -30,9 +29,8 @@
       Settings › Appearance colour picker and a drop-down, then click beside them (Settings should stay); Island:
       the dock's settings button toggles, a dock tab closes Settings; a full-screen video then Ctrl+,; Ctrl+K ›
       Settings (no blank picture behind). Then release.
-- [ ] Unmerged: claude/project-thread-shed7g (speed work, search in Rust); ask the owner first. 0lp50v is the 2.0.0 test
-      build: main + uth92r (permissions) + ju1gil (Claude window). New panels should use SeekLayers (dismiss.js).
-- [ ] Release 2.0.0 (everything on main, Numa asked 2026-12-22): PC test of the never-run parts below, release.ps1, install.ps1.
+- [ ] Unmerged: claude/project-thread-shed7g (speed work, search in Rust); ask the owner first.
+      New panels should use SeekLayers (dismiss.js).
 - [ ] Customisation overhaul (status.md, on main, IN 2.0.0 at the owner's word; pull main before building,
       an earlier build doesn't have it). On the PC build and check before release.ps1: first start looks as
       before; each layout; theme By time (title bar, glass, pages flip too); toolbar hide-and-peek in Top, Side+bar
