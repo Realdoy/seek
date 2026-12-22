@@ -1,6 +1,11 @@
 # To do
 
 ## Now
+- [ ] Click outside to close (status.md top, branch claude/dazzling-mccarthy-ctw0hy, not merged): on the PC build
+      and check: page gets the keyboard after closing Settings; no flash when the page returns after the fade;
+      Settings › Appearance colour picker and a drop-down, then click beside them (Settings should stay); Island:
+      the dock's settings button toggles, a dock tab closes Settings; a full-screen video then Ctrl+,; Ctrl+K ›
+      Settings (no blank picture behind). Then merge to main and release.
 - [ ] Release 2.0.0 (everything on main, Numa asked 2026-12-22): PC test of the never-run parts below, release.ps1, install.ps1.
 - [ ] Customisation overhaul (status.md, on main, IN 2.0.0 at the owner's word; pull main before building,
       an earlier build doesn't have it). On the PC build and check before release.ps1: first start looks as

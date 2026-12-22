@@ -8,6 +8,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const root = document.documentElement;
 
 const Seek = (window.Seek = {
+  layers: window.SeekLayers, // dismiss.js: how panels, menus and dialogs close
   state: { tabs: [], spaces: [], activeSpace: 0, active: null, blocked: 0 },
   settings: {},
   area: [260, 8, 1000, 800],
@@ -126,10 +127,32 @@ function placeStage([x, y, w, h]) {
   Object.assign($("#stage").style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px", right: "auto", bottom: "auto" });
   placeBar();
   drawSplitHandle();
-  // Settings open over the page: keep them on the page when the layout changes.
-  const panel = Seek.overlayOpen === "panel" && !Seek.windowed && $("#overlay .panel");
-  if (panel) Object.assign(panel.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+  placeOverlay(); // what's open over the page stays on it
 }
+// The overlay only catches the pointer over the page's part of the window
+// (its "catch" layer), so Seek's own column and bar stay clickable. Panels are
+// a card in the middle of that part, with room around it to click.
+function placeOverlay() {
+  if (Seek.windowed) return;
+  const [x, y, w, h] = Seek.area;
+  const c = $("#overlay > .catch");
+  if (c) Object.assign(c.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+  const p = $("#overlay > .panel");
+  if (!p) return;
+  const gap = Math.round(Math.max(16, Math.min(40, Math.min(w, h) * 0.05)));
+  let top = y, bottom = y + h;
+  // Island: clear of the floating dock and the window buttons (island.rs).
+  if (root.classList.contains("island-layout")) {
+    if (Seek.settings.islandTop) top = Math.max(top, 68);
+    else { bottom = Math.min(bottom, innerHeight - 72); top = Math.max(top, 46 - gap); }
+  }
+  const pw = Math.min(1080, w - 2 * gap), ph = Math.min(780, bottom - top - 2 * gap);
+  Object.assign(p.style, {
+    left: Math.round(x + (w - pw) / 2) + "px", top: Math.round(top + (bottom - top - ph) / 2) + "px",
+    width: pw + "px", height: ph + "px",
+  });
+}
+Seek.placeOverlay = placeOverlay;
 // "Bar above the page" and Slim bar (layout "arc"): the bar sits exactly over the page.
 function placeBar() {
   const tb = $("#topbar"), a = Seek.area;
@@ -392,7 +415,6 @@ function tabRelease(e) {
   }
   if (Seek.settings.doubleClickTabs) return;
   if (Math.abs(e.clientX - p.x) > 4 || Math.abs(e.clientY - p.y) > 4) return;
-  if (Seek.overlayOpen === "panel") Seek.closeOverlay(); // clicking a tab leaves Settings
   if (p.id !== Seek.state.active) invoke("select_tab", { id: p.id });
 }
 document.addEventListener("dragstart", () => { press = null; }, true);
@@ -477,7 +499,9 @@ function fieldButton(e) {
   const b = e.target.closest(".key, .card");
   if (!b) return false;
   const r = b.getBoundingClientRect();
-  if (b.classList.contains("key")) Seek.keyMenu(r.left, r.bottom + 4);
+  const of = b.classList.contains("key") ? "key" : "card";
+  if (Seek.menuOpen && $("#menu").dataset.of === of) closeMenu({ why: "toggle" });
+  else if (of === "key") Seek.keyMenu(r.left, r.bottom + 4);
   else Seek.cardMenu(r.left, r.bottom + 4);
   return true;
 }
@@ -504,24 +528,8 @@ $("#t-address").addEventListener("contextmenu", (e) => { e.preventDefault(); pag
 $("#claude").addEventListener("click", () => invoke("open_claude"));
 $("#music").addEventListener("click", () => invoke("open_music"));
 for (const to of ["back", "forward", "reload"]) $("#" + to).addEventListener("click", () => invoke("go", { to }));
-$("#open-settings").addEventListener("click", () => Seek.openPanel("settings"));
+$("#open-settings").addEventListener("click", () => Seek.togglePanel("settings"));
 $("#add-space").addEventListener("click", () => invoke("add_space", { name: "", color: "" }));
-// An overlay can cover the title bar and consume the first click.
-document.addEventListener("mousedown", e=>{
-  if(e.button!==0 || !Seek.overlayOpen || e.target!==$("#overlay")) return;
-  const close=Array.from(document.querySelectorAll('[data-win="close"]')).find(b=>{
-    const r=b.getBoundingClientRect();
-    return r.width && e.clientX>=r.left && e.clientX<=r.right && e.clientY>=r.top && e.clientY<=r.bottom;
-  });
-  if(close){ e.preventDefault();e.stopPropagation();
-    const release=up=>{
-      const r=close.getBoundingClientRect();
-      if(up.button===0 && up.clientX>=r.left && up.clientX<=r.right && up.clientY>=r.top && up.clientY<=r.bottom)
-        invoke("window_action",{action:"close"});
-    };
-    document.addEventListener("mouseup",release,{once:true,capture:true});
-  }
-},true);
 document.querySelectorAll("[data-win]").forEach(b=>b.addEventListener("click",()=>invoke("window_action",{action:b.dataset.win})));
 // Every empty bit of Seek's own chrome moves the window (and a double-click
 // there maximizes: Tauri does that itself, so no handler of ours, or it would
@@ -584,9 +592,10 @@ $("#topbar").addEventListener("mouseleave", () => {
     clearTimeout(timer);
     shown = null;
     card.hidden = true;
-    if (covered && !Seek.overlayOpen && !Seek.menuOpen) invoke("cover", { on: false });
+    if (covered && !Seek.overlayOpen && !Seek.menuOpen && !SeekLayers.covering()) invoke("cover", { on: false });
     covered = false;
   }
+  SeekLayers.onOpen(hide); // the card is only a tooltip: anything opening replaces it
   async function show(row) {
     const id = Number(row.dataset.id);
     const t = Seek.state.tabs.find((x) => x.id === id);
@@ -724,16 +733,17 @@ $("#topbar").addEventListener("mouseleave", () => {
 })();
 
 // ------------------------------------------------------------ menus
-function closeMenu() {
+let menuLayer = null;
+// why: "outside", "esc", "blur", "toggle", or "code" (something replaces it).
+function closeMenu({ why = "code" } = {}) {
   const m = $("#menu");
-  if (m.hidden) return;
-  m.hidden = true;
+  SeekLayers.flush(m);
+  if (m.hidden || !Seek.menuOpen) return;
   Seek.menuClosed = { of: m.dataset.of, at: Date.now() };
   delete m.dataset.of;
   document.querySelectorAll('[aria-expanded="true"]').forEach((b) => b.setAttribute("aria-expanded", "false"));
   Seek.menuOpen = false;
-  if (Seek.menuCovered && !Seek.overlayOpen) invoke("cover", { on: false });
-  Seek.menuCovered = false;
+  SeekLayers.end(menuLayer, { node: m, why, hide: () => (m.hidden = true) });
 }
 Seek.closeMenu = closeMenu;
 
@@ -741,7 +751,7 @@ Seek.closeMenu = closeMenu;
 // opens under it, right edges lined up, or above it when there's no room.
 function openMenu(items, x, y, anchor) {
   const m = $("#menu");
-  if (!m.hidden) closeMenu();
+  closeMenu();
   m.replaceChildren();
   for (const it of items) {
     if (it === "-") { m.append(el("hr")); continue; }
@@ -753,6 +763,11 @@ function openMenu(items, x, y, anchor) {
   }
   m.hidden = false;
   Seek.menuOpen = true;
+  menuLayer = SeekLayers.open({
+    id: "menu", node: () => m, blur: true,
+    toggles: "[aria-haspopup], #address .key, #address .card, #t-address .key, #t-address .card",
+    dismiss: (why) => closeMenu({ why }),
+  });
   // Sidebar menus can stay entirely outside the page webview.
   const [sx,sy,sw,sh] = Seek.area;
   const rail = x <= sx ? [0,sx] : x >= sx + sw ? [sx+sw,innerWidth] : null;
@@ -772,12 +787,9 @@ function openMenu(items, x, y, anchor) {
   // A menu reaching over the page needs the page out of the way.
   const [ax, ay, aw, ah] = Seek.area;
   const overlaps = !fit && !(left + r.width < ax || left > ax + aw || top + r.height < ay || top > ay + ah);
-  if (overlaps && !Seek.overlayOpen && activeTab()) { Seek.menuCovered = true; invoke("cover", { on: true }); }
+  if (overlaps && !Seek.overlayOpen && activeTab()) menuLayer.cover();
 }
 Seek.openMenu = openMenu;
-// A button with a menu of its own opens and closes it on click.
-document.addEventListener("mousedown", (e) => { if (!e.target.closest("#menu, [aria-haspopup]")) closeMenu(); });
-addEventListener("blur", closeMenu);
 
 // "Add to group" in a tab's menu: a new group, or one of this space's groups.
 function groupItems(t) {
@@ -971,6 +983,12 @@ function hiddenMenu(host, hidden, x, y) {
 // What a shortcut does while Seek's own interface has the keyboard. Most go
 // straight to the UI; the rest go to browser::shortcut like a page's keys.
 function runKey(id, tab) {
+  // These two open and close their panel; everything else may leave Settings,
+  // so unsaved changes are asked about first.
+  if (id === "settings" || id === "history" || id === "downloads") return Seek.togglePanel(id);
+  SeekLayers.leave().then((ok) => ok && doKey(id, tab));
+}
+function doKey(id, tab) {
   const m = /^(tab|space)-(\d)$/.exec(id);
   if (m) {
     const n = Number(m[2]);
@@ -986,11 +1004,8 @@ function runKey(id, tab) {
     "field": () => Seek.openPalette(tab ? "edit" : "new"),
     "switcher": () => Seek.openPalette("tabs"),
     "claude": () => invoke("open_claude"),
-    "downloads": () => Seek.openPanel("downloads"),
     "close-tab": () => Seek.state.active != null && invoke("close_tab", { id: Seek.state.active }),
     "duplicate": () => tab && invoke("duplicate_tab", { id: tab.id }),
-    "history": () => Seek.openPanel("history"),
-    "settings": () => Seek.openPanel("settings"),
     "ask-selection": () => Seek.askSelection(),
   }[id];
   if (local) local(); else invoke("shortcut", { name: id });
@@ -1000,19 +1015,18 @@ Seek.keyFor = (id) => ((Seek.keys && Seek.keys.rows.find((r) => r.id === id)) ||
 listen("keys", (e) => { Seek.keys = e.payload; });
 
 document.addEventListener("keydown", (e) => {
+  // Esc on anything open was taken by dismiss.js, which runs first.
+  if (e.key === "Escape" && e.defaultPrevented) return;
   if (Seek.windowed) {
     // The Settings window: Esc or Ctrl+W closes it; other keys belong to its fields.
     const typing = e.target.closest && e.target.closest("input, textarea, select");
-    if ((e.key === "Escape" && !typing && $("#menu").hidden) || (e.ctrlKey && e.key.toLowerCase() === "w")) { e.preventDefault(); invoke("close_settings_window"); }
-    else if (e.key === "Escape" && !$("#menu").hidden) closeMenu();
+    if ((e.key === "Escape" && !typing) || (e.ctrlKey && e.key.toLowerCase() === "w")) {
+      e.preventDefault();
+      SeekLayers.leave().then((ok) => ok && invoke("close_settings_window"));
+    }
     return;
   }
-  if (e.key === "Escape") {
-    if (!$("#menu").hidden) { closeMenu(); e.preventDefault(); return; }
-    if (Seek.overlayOpen) { Seek.closeOverlay(); e.preventDefault(); return; }
-    invoke("focus_page");
-    return;
-  }
+  if (e.key === "Escape") return void invoke("focus_page");
   if (Seek.overlayOpen === "utility") return;
   if (Seek.overlayOpen === "palette") return; // the palette handles its own keys
   const tab = activeTab();
@@ -1066,7 +1080,11 @@ listen("tabs", (e) => {
   const s = JSON.stringify(e.payload);
   if (s === lastState) return;
   lastState = s;
+  const was = Seek.state.active;
   Seek.state = e.payload; draw(); if (Seek.onState) Seek.onState();
+  // Another tab came to the front (the Island's dock, a key): it has the
+  // window now, so a panel closes.
+  if (was !== Seek.state.active) leftPanel();
   // Another tab came to the front: the old page's picture must not linger.
   if (!$("#cover-pic").hidden && String(Seek.state.active) !== $("#cover-pic").dataset.tab) clearCoverPic();
 });
@@ -1090,9 +1108,16 @@ listen("cover-picture", async (e) => {
 listen("power", (e) => root.classList.toggle("battery", !!e.payload));
 invoke("power_saving").then((on) => root.classList.toggle("battery", !!on)).catch(() => {});
 listen("layout", (e) => placeStage(e.payload));
-listen("palette", (e) => Seek.openPalette(e.payload.mode));
-listen("start", () => { closeMenu(); Seek.closeOverlay(false); });
-listen("panel", (e) => Seek.openPanel(e.payload.panel));
+function leftPanel() {
+  if (Seek.windowed || Seek.overlayOpen !== "panel") return;
+  if (!SeekLayers.unsaved($("#overlay")).length) return Seek.closeOverlay(false);
+  // Unsaved changes: hide the new page again while asking.
+  invoke("cover", { on: true });
+  SeekLayers.leave().then((ok) => (ok ? Seek.closeOverlay(true) : null));
+}
+listen("palette", (e) => SeekLayers.leave().then((ok) => ok && Seek.openPalette(e.payload.mode)));
+listen("start", () => SeekLayers.leave().then((ok) => { if (ok) { closeMenu(); Seek.closeOverlay(false); } }));
+listen("panel", (e) => Seek.togglePanel(e.payload.panel));
 listen("toast", (e) => toast(String(e.payload)));
 listen("newtab-image", () => { Seek.ntImage = null; applyLook(); });
 listen("copy", (e) => { navigator.clipboard.writeText(e.payload); toast("Link copied"); });

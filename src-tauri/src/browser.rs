@@ -1300,7 +1300,7 @@ pub fn navigate<R: Runtime>(app: &AppHandle<R>, input: &str) {
             if let Ok(parsed) = url.parse() {
                 let _ = wv.navigate(parsed);
             }
-            uncover(app);
+            uncover(app, true);
             let _ = wv.set_focus();
         }
         None => {
@@ -1903,16 +1903,21 @@ static COVER_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::n
 /// then says `cover_ready`: only then does the page hide, and nothing looks
 /// changed except the menu on top.
 pub fn cover<R: Runtime>(app: &AppHandle<R>) {
-    let gen = COVER_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
-    let (ids, win) = with(app, |b| {
-        b.covered = true;
+    let (ids, win, again) = with(app, |b| {
+        let again = std::mem::replace(&mut b.covered, true);
         let win = b.cur().to_string();
-        let Some(a) = b.active else { return (vec![], win) };
+        let Some(a) = b.active else { return (vec![], win, again) };
         match b.partner(a) {
-            Some((x, y, _)) => (vec![x, y], win),
-            None => (vec![a], win),
+            Some((x, y, _)) => (vec![x, y], win, again),
+            None => (vec![a], win, again),
         }
     });
+    // Already covered (one panel taking over from another): keep the picture
+    // there is; photographing a hidden page could replace it with a blank one.
+    if again {
+        return hide_pages(app, &ids);
+    }
+    let gen = COVER_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
     if let [id] = ids[..] {
         if let Some(wv) = app.get_webview(&tab::label(id)) {
             let app2 = app.clone();
@@ -1963,7 +1968,9 @@ fn hide_pages<R: Runtime>(app: &AppHandle<R>, ids: &[u64]) {
     }
 }
 
-pub fn uncover<R: Runtime>(app: &AppHandle<R>) {
+/// The page comes back. `focus`: it takes the keyboard too (not when the
+/// interface is putting it back on one of its own buttons).
+pub fn uncover<R: Runtime>(app: &AppHandle<R>, focus: bool) {
     COVER_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let (active, win) = with(app, |b| {
         let was = b.covered;
@@ -1993,7 +2000,7 @@ pub fn uncover<R: Runtime>(app: &AppHandle<R>) {
     }
     // The page is back on top: its picture can go.
     let _ = app.emit_to(ui_of(&win).as_str(), "cover-picture", serde_json::Value::Null);
-    if let Some(wv) = app.get_webview(&tab::label(id)) {
+    if let Some(wv) = app.get_webview(&tab::label(id)).filter(|_| focus) {
         let _ = wv.set_focus();
     }
 }
@@ -2012,7 +2019,7 @@ pub fn set_peek<R: Runtime>(app: &AppHandle<R>, win: &str, on: bool) {
 }
 
 pub fn focus_page<R: Runtime>(app: &AppHandle<R>) {
-    uncover(app);
+    uncover(app, true);
     if let Some(wv) = with(app, |b| b.active).and_then(|id| app.get_webview(&tab::label(id))) {
         let _ = wv.set_focus();
     }

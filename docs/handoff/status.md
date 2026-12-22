@@ -2,6 +2,14 @@
 
 _Last updated: 2026-12-22 (customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Click outside to close (branch claude/dazzling-mccarthy-ctw0hy, 2026-12-22, NOT on main, not in 2.0.0)
+Owner asked for natural dismissal of Settings and other temporary panels. Owner's choices: Settings, History,
+Bookmarks and Downloads are a floating card over the dimmed page; a click on Seek's tabs or toolbar closes the card
+and does its job in one click; a click on the page only closes. How it works: decisions.md.
+- Checked: cargo check for Windows; in Chromium with a stubbed Tauri, side, side+bar, top, bar above page, Slim
+  bar, Island (dock top/bottom), folded column, hidden toolbar and a full-window page area, each at two sizes, plus
+  menus, dialogs, select, shortcut recorder, unsaved forms, focus and the Settings window. NOT built or run on Windows.
+
 ## Customisation overhaul (main, 2026-12-22, part of 2.0.0, not yet released)
 Owner said "Add it to 2.0.0". Never built or run on Windows: test it before release.ps1.
 Owner asked for Opera GX / Vivaldi / Arc depth in Appearance, Browser layout and Tabs, all in one go, to end up on main.

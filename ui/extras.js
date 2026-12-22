@@ -67,6 +67,10 @@
       saveTiles(list);
     };
     [name, url].forEach((i) => i.addEventListener("keydown", (e) => { if (e.key === "Enter") done(); }));
+    for (const [i, was] of [[name, t.title], [url, t.url]]) {
+      i.classList.add("guarded");
+      i._unsaved = () => i.value !== was;
+    }
     Seek.openMenu([
       { custom: el("div", "menu-title", index == null ? "Add shortcut" : "Edit shortcut") },
       { custom: name }, { custom: url },
@@ -106,6 +110,14 @@
     Seek.tilesInto(box, (url) => invoke("open_url", { input: url }));
   }
 
+  // Closing over a form you've typed in asks first (dismiss.js).
+  function guard(f) {
+    let typed = false;
+    f.classList.add("guarded");
+    f.addEventListener("input", () => (typed = true));
+    f._unsaved = () => typed;
+  }
+
   // ------------------------------------------------------------ passwords: key button
   let pwList = [];
   Seek.refreshPw = async function () {
@@ -136,6 +148,7 @@
       "-",
       { label: "Manage passwords", icon: "key", run: () => Seek.openPanel("settings", "passwords", hostOf(t.url)) },
     ], x, y);
+    $("#menu").dataset.of = "key";
   };
 
   // ------------------------------------------------------------ cards: card button
@@ -153,6 +166,7 @@
       ...(cardList.length ? ["-"] : []),
       { label: cardList.length ? "Manage cards" : "Add a card…", icon: cardList.length ? "settings" : "plus", run: () => Seek.openPanel("settings", "cards") },
     ], x, y);
+    $("#menu").dataset.of = "card";
   };
   listen("cardfields", (e) => {
     cardTabs.set(e.payload.tabId, e.payload.host);
@@ -400,19 +414,21 @@
     Seek.closeOverlay(false);
     const ov=$("#overlay");
     ov.hidden=false;ov.className="dim";Seek.overlayOpen="utility";
-    if(Seek.activeTab())invoke("cover",{on:true});
+    const layer=Seek.openOverlay(".seek-utility");
+    if(Seek.activeTab())layer.cover();
     const card=el("section","seek-utility"), bar=el("div","util-head");
     card.setAttribute("role","dialog");card.setAttribute("aria-label",title);
-    const close=el("button","ib",icon("close",16));close.title="Close";close.onclick=()=>Seek.closeOverlay();
+    const close=el("button","ib",icon("close",16));close.title="Close";
+    close.onclick=()=>Seek.layers.leave().then(ok=>ok&&Seek.closeOverlay(true,{why:"toggle"}));
     bar.append(el("strong","",esc(title)),close);
-    card.append(bar,el("p","",esc(subtitle)));ov.replaceChildren(card);
-    ov.onmousedown=e=>{if(e.target===ov)Seek.closeOverlay();};
+    card.append(bar,el("p","",esc(subtitle)));ov.append(card);
     return card;
   }
   function button(label,fn,primary=false){
     const b=el("button",primary?"btn primary":"btn",esc(label));b.onclick=fn;return b;
   }
   listen("ask-selection",()=>Seek.askSelection());
+  // Cancelling it by a stray click or Esc asks first once a question is typed.
   Seek.askSelection=async()=>{
     try{
       const quote=await invoke("selected_text");
@@ -427,6 +443,7 @@
       const row=el("div","util-row");
       for(const action of ["Explain","Summarize","Translate"])row.append(button(action,()=>{q.value=action+" this text";q.focus();}));
       row.append(button("Ask AI",send,true));card.append(excerpt,q,row);q.focus();
+      card.classList.add("guarded");card._unsaved=()=>!!q.value.trim();
       q.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)send();};
     }catch(e){Seek.toast(String(e));}
   };
@@ -699,23 +716,26 @@
   invoke("downloads_list").then((l) => { l.forEach((d) => dlSeen.add(d.id + d.state)); onDownloads(l); });
 
   // ---- the card from the column's button
-  let popCovered = false;
-  function closeDlPop() {
+  let popLayer = null;
+  function closeDlPop({ why = "code" } = {}) {
     const p = $("#dlpop");
-    if (!p || p.hidden) return;
-    p.hidden = true;
+    if (!p) return;
+    Seek.layers.flush(p);
+    if (p.hidden || !popLayer) return;
+    const layer = popLayer;
+    popLayer = null;
     $("#dl") && $("#dl").classList.remove("on");
-    if (popCovered && !Seek.overlayOpen) invoke("cover", { on: false });
-    popCovered = false;
+    Seek.layers.end(layer, { node: p, why, hide: () => (p.hidden = true) });
   }
   function openDlPop() {
     const p = $("#dlpop"), b = $("#dl");
     if (!p || Seek.windowed) return;
     Seek.closeMenu && Seek.closeMenu();
+    closeDlPop();
     const head = el("div", "dlpop-head", `${mark(14)}<b>Downloads</b>`);
     head.append(
       act(icon("folder", 15), "Open the Downloads folder", () => invoke("downloads_folder")),
-      act(icon("close", 15), "Close (Esc)", closeDlPop),
+      act(icon("close", 15), "Close (Esc)", () => closeDlPop({ why: "toggle" })),
     );
     const list = el("div", "dlpop-list");
     const all = el("button", "dlpop-all", `<span>See all downloads</span><kbd>Ctrl Shift J</kbd>`);
@@ -730,6 +750,7 @@
     dlDrawPop();
     p.hidden = false;
     b && b.classList.add("on");
+    popLayer = Seek.layers.open({ id: "downloads-card", node: () => p, toggles: "#dl", blur: true, dismiss: (why) => closeDlPop({ why }) });
     // In the side column the card fits the column; elsewhere it sits by the button.
     const col = $("#column").getBoundingClientRect();
     const br = b && !b.hidden ? b.getBoundingClientRect() : { left: col.left + 8, top: innerHeight - 8, bottom: innerHeight - 8, width: 0 };
@@ -746,13 +767,10 @@
     p.style.top = y + "px";
     const [ax, ay, aw, ah] = Seek.area;
     const over = !(x + w <= ax || x >= ax + aw || y + h <= ay || y >= ay + ah);
-    if (over && !Seek.overlayOpen && Seek.activeTab && Seek.activeTab()) { popCovered = true; invoke("cover", { on: true }); }
+    if (over && !Seek.overlayOpen && Seek.activeTab && Seek.activeTab()) popLayer.cover();
   }
   Seek.openDownloads = openDlPop;
-  $("#dl") && $("#dl").addEventListener("click", () => ($("#dlpop").hidden ? openDlPop() : closeDlPop()));
-  document.addEventListener("mousedown", (e) => { if (!e.target.closest("#dlpop, #dl")) closeDlPop(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#dlpop").hidden) { e.stopPropagation(); closeDlPop(); } }, true);
-  addEventListener("blur", closeDlPop);
+  $("#dl") && $("#dl").addEventListener("click", () => (popLayer ? closeDlPop({ why: "toggle" }) : openDlPop()));
 
   // ---- Settings › Downloads: only the setting, and a way to the list.
   Seek.pages.downloads = function (body) {
@@ -818,7 +836,9 @@
     const b = $("#exts");
     if (b) b.hidden = Seek.windowed || !extList.some((x) => x.enabled && (x.hasPopup || x.hasOptions));
   }
+  $("#exts") && $("#exts").setAttribute("aria-haspopup", "menu");
   $("#exts") && $("#exts").addEventListener("click", (e) => {
+    if (Seek.menuOpen && $("#menu").dataset.of === "exts") return Seek.closeMenu({ why: "toggle" });
     const r = e.currentTarget.getBoundingClientRect();
     Seek.openMenu([
       { custom: el("div", "menu-title", "Extensions") },
@@ -827,7 +847,8 @@
       })),
       "-",
       { label: "Manage extensions", icon: "settings", run: () => Seek.openPanel("settings", "extensions") },
-    ], r.left, r.top - 8);
+    ], r.left, r.top - 8, r); // beside its button, not over it: a second click closes it
+    $("#menu").dataset.of = "exts";
   });
 
   Seek.pages.extensions = async function (body) {
@@ -1086,10 +1107,24 @@
     bar.addEventListener("pointercancel", () => { dragging = false; box.classList.remove("dragging"); setBar(); });
   }
 
+  // The list is redrawn with the card, so the layer finds it each time.
+  let queueLayer = null;
+  function closeQueue(why = "code") {
+    if (!queueLayer) return;
+    const layer = queueLayer;
+    queueLayer = null;
+    queueOpen = false;
+    const q = document.querySelector("#nowplaying .np-queue");
+    Seek.layers.end(layer, { node: q || document.createElement("div"), why, hide: () => q && q.remove() });
+  }
   async function toggleQueue(box) {
-    const old = $(".np-queue", box);
-    if (old) { old.remove(); queueOpen = false; return; }
+    if ($(".np-queue", box)) return closeQueue("toggle");
+    closeQueue();
     queueOpen = true;
+    queueLayer = Seek.layers.open({
+      id: "up-next", node: () => document.querySelector("#nowplaying .np-queue"),
+      toggles: "#nowplaying", blur: false, dismiss: closeQueue,
+    });
     const q = el("div", "np-queue");
     q.innerHTML = `<div class="np-q-head">Up next</div><div class="np-q-note">Asking Spotify…</div>`;
     q.addEventListener("click", (e) => e.stopPropagation());
@@ -1104,11 +1139,6 @@
       if (q.isConnected) q.innerHTML = `<div class="np-q-head">Up next</div><div class="np-q-note">${esc(String(err))}</div>`;
     }
   }
-  document.addEventListener("pointerdown", (e) => {
-    const q = document.querySelector("#nowplaying .np-queue");
-    if (q && !e.target.closest("#nowplaying")) { q.remove(); queueOpen = false; }
-  });
-
   // Which sound the card shows (first match wins): the tab you're on, then a
   // streaming site in another tab, then a music app, then any other tab. When
   // nothing plays, what was paused, in the same order.
@@ -1139,7 +1169,7 @@
     const found = order.map((t) => ({ t, rank: rank(t) + (playing(t) ? 0 : 10) }));
     if (am) found.push({ t: null, rank: am.state === "playing" ? 2 : 12 });
     const best = found.sort((a, b) => a.rank - b.rank)[0];
-    if (!best) { box.hidden = true; box.replaceChildren(); shown = null; lastSig = lastKey = ""; return; }
+    if (!best) { closeQueue(); box.hidden = true; box.replaceChildren(); shown = null; lastSig = lastKey = ""; return; }
     const t = best.t, useApp = !t;
 
     // What to show, from the music app or the tab.
@@ -1181,7 +1211,7 @@
     if (sig === lastSig && !force) { setBar(); return; }
     const songChanged = lastKey && v.key !== lastKey;
     lastSig = sig; lastKey = v.key;
-    if (songChanged) { queueOpen = false; }
+    if (songChanged) closeQueue();
     const keepQueue = queueOpen && $(".np-queue", box);
 
     box.hidden = false;
@@ -1362,6 +1392,7 @@
         } catch (e) { msg.textContent = String(e); }
       });
       cancel.addEventListener("click", load);
+      guard(f);
       f.append(site, user, pass, eye, save, cancel, msg);
       return f;
     }
@@ -1455,6 +1486,7 @@
         } catch (e) { msg.textContent = String(e); }
       });
       cancel.addEventListener("click", load);
+      guard(f);
       f.append(nick, name, num, mm, yy, save, cancel, msg);
       return f;
     }

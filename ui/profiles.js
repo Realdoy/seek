@@ -42,7 +42,7 @@
 
   // The face, Ctrl+Shift+U and the dock all come here: open, or close again.
   async function menu() {
-    if (!$("#menu").hidden && $("#menu").dataset.of === "profiles") return Seek.closeMenu();
+    if (Seek.menuOpen && $("#menu").dataset.of === "profiles") return Seek.closeMenu({ why: "toggle" });
     // Island: pressing the dock's face takes focus from here, which has just
     // closed the menu; don't open it straight back.
     const closed = Seek.menuClosed;
@@ -94,24 +94,15 @@
   }
 
   // Deleting can't be undone, so it gets a question of its own.
-  function confirmDelete(p, done) {
-    const d = el("dialog", "pf-dialog");
-    const keep = button("Cancel", () => d.close());
-    keep.autofocus = true;
-    const go = button("Delete profile", async () => {
-      go.disabled = true;
-      try { await invoke("profile_delete", { id: p.id }); toast(`${p.name} deleted`); } catch (e) { toast(String(e), 4000); }
-      d.close();
-      done();
-    }, "btn pf-danger");
-    const acts = el("div", "pf-dialog-acts");
-    acts.append(keep, go);
-    d.append(face(p, "huge"), el("h4", "", `Delete “${esc(p.name)}”?`),
-      el("p", "", "Its tabs, history, bookmarks, passwords, cards, extensions and logins are removed from this PC for good. This can't be undone."), acts);
-    d.addEventListener("keydown", (e) => e.stopPropagation()); // Esc closes the question, not Settings
-    d.addEventListener("close", () => d.remove());
-    document.body.append(d);
-    d.showModal();
+  async function confirmDelete(p, done) {
+    const yes = await Seek.layers.ask({
+      title: `Delete “${p.name}”?`,
+      text: "Its tabs, history, bookmarks, passwords, cards, extensions and logins are removed from this PC for good. This can't be undone.",
+      yes: "Delete profile", danger: true, head: face(p, "huge"),
+    });
+    if (!yes) return;
+    try { await invoke("profile_delete", { id: p.id }); toast(`${p.name} deleted`); } catch (e) { toast(String(e), 4000); }
+    done();
   }
 
   // A little Seek window in the chosen theme, colour and wallpaper.
@@ -145,7 +136,9 @@
       name: start.name, about: start.about || "", color: start.color, icon: start.icon || "", avatar: start.avatar || "",
       initials: start.initials || "", bg: start.bg || "", photo: null, theme: look.theme, newTabLook: look.newTabLook, wallpaper: null,
     };
+    const first = { ...d }; // to tell whether anything was changed
     let saved = start.photo || null; // the photo it has now
+    let wasReset = false;
     let crop = null;
     const shown = () => ({ ...d, name: d.name.trim() || "?", photo: d.photo || saved });
 
@@ -255,6 +248,7 @@
     const reset = button("Reset picture", () => {
       if (crop) crop.done();
       crop = null;
+      wasReset = !!start.photo;
       saved = null;
       Object.assign(d, { avatar: "", icon: "", initials: "", bg: "", photo: null });
       tab = "initials";
@@ -375,7 +369,8 @@
     );
     const foot = el("div", "pf-foot");
     foot.append(error, cancel, save);
-    const box = el("div", "pf-editor");
+    const box = el("div", "pf-editor guarded");
+    box._unsaved = () => wasReset || Object.keys(first).some((k) => d[k] !== first[k]);
     box.append(preview, form);
     box.addEventListener("drop", (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) usePhoto(f); });
 

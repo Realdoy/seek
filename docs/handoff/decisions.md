@@ -193,3 +193,10 @@
 - **Duplicate copies files by name** (settings minus sync/agent/upload/AI-chat choices, keys, wallpaper, photo),
   never a folder, so cookies, history and passwords can't come along.
 - **Profile reordering uses pointer events**: HTML drag and drop depends on Tauri's drop catcher being off.
+- **Dismissal** (2026-12-22): ui/dismiss.js holds a stack of layers and the only click-outside, Esc and blur
+  listeners. New temporary UI: `SeekLayers.open({id, node, dismiss})`, close it through `SeekLayers.end`; don't add
+  document listeners. A form that can lose typing gets class "guarded" and `_unsaved()`. #overlay is
+  click-through; its `.catch` child, sized to the page area, takes presses meant for the page, so Seek's own chrome
+  stays usable. The page is shown again only after the 120 ms fade (a native page would pop over it). `cover`
+  has a `focus` flag (keyboard focus back to a Seek button), and covering an already covered page keeps the old
+  picture instead of photographing a hidden one. The welcome tour is deliberately not a layer (Esc/Skip only).
