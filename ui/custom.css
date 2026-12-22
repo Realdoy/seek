@@ -150,3 +150,45 @@
 #t-tools { gap: 6px; flex: none; }
 /* Tabs on top, narrow window: the address gives up room so tabs stay in reach. */
 @media (max-width: 940px) { :root.top-layout #t-address { width: clamp(120px, calc(50vw - 190px), 280px); } }
+:root.top-layout #t-address { margin: 0; }
+
+/* ------------------------------------------------ small windows and big display scaling */
+.panel { container: panel / inline-size; }
+.panel nav { overflow-y: auto; scrollbar-width: thin; }
+.panel nav > * { flex-shrink: 0; }
+/* Settings in little room: controls go under their text, then the list of pages is icons only. */
+@container panel (max-width: 780px) {
+  .panel .opt { flex-wrap: wrap; }
+  .panel .opt > .l { flex: 1 1 180px; }
+  .panel .opt > :last-child { max-width: 100%; min-width: 0 !important; }
+  .panel .seg { flex-wrap: wrap; flex-shrink: 1; }
+}
+@container panel (max-width: 640px) {
+  .panel nav { width: 54px; padding: 14px 8px; }
+  .panel nav :is(h2, .nav-search, span) { display: none; }
+  .panel nav button { justify-content: center; padding: 0; }
+  .panel .body, .panel .body.dlpage { padding: 22px 16px 40px; }
+  .panel .wl-cards.lay-cards { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+  .panel :is(.dl-top, .dl-head, .toolbar, .lay-cards, .looks) { flex-wrap: wrap; min-width: 0; }
+}
+/* A question in the bar on top never pushes the window buttons away. */
+.prompts.top { flex: 0 1 auto; min-width: 0; }
+.prompts.top :is(.prompt, .pt, .pt span) { min-width: 0; }
+.prompts.top .prompt .pt { flex: 1 1 0; overflow: hidden; }
+.prompts.top .prompt .check { white-space: nowrap; margin: 0; }
+@media (max-width: 1100px) {
+  :root.top-layout #topbar:has(#t-prompts > .prompt) #t-address { display: none; }
+  .prompts.top { max-width: 52%; }
+  .prompts.top .prompt.perm select { max-width: 120px; }
+}
+@media (max-width: 760px) {
+  .prompts.top { max-width: none; flex: 0 1 460px; }
+  :root.top-layout #topbar:has(#t-prompts > .prompt) :is(#t-tools, #strip-tabs, #t-new) { display: none; }
+  .prompts.top .prompt.agent .check { display: none; } /* the choice for this site stays */
+}
+.prompts.top .prompt.perm select { min-width: 92px; }
+/* A narrow column: the buttons give way before the space dots do. */
+.foot .ib { flex: 0 1 30px; min-width: 20px; }
+.foot .spaces { min-width: 24px; }
+/* In a short window the cards scroll, so the buttons below stay in reach. */
+@media (max-height: 640px) { #prompts { max-height: 42vh; overflow-y: auto; flex: none; padding: 1px; } }

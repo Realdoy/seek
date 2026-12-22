@@ -26,6 +26,24 @@ const { chromium, start, calls, clear, settle, check, done } = require("./lib.js
     await page.waitForTimeout(700); check(!(await covers()), "no card on a tab just clicked");
     await page.close();
   }
+  for (const layout of ["top", "side"]) {
+    const { page } = await start(b, { ...bar(760), layout });
+    const list = layout === "top" ? "#strip-tabs" : "#tabs";
+    const seen = () => page.evaluate((l) => { const a = document.querySelector(l).getBoundingClientRect(), r = document.querySelector(l + " .active").getBoundingClientRect(); return r.left >= a.left - 2 && r.right <= a.right + 2 && r.top >= a.top - 2 && r.bottom <= a.bottom + 2; }, list);
+    const go = (i) => page.evaluate((n) => { __state.active = 900 + n; __emit("tabs", JSON.parse(JSON.stringify(__state))); }, i);
+    await page.evaluate(() => { const t = __state.tabs.find((x) => !x.pinned && x.space === __state.activeSpace); for (let i = 0; i < 40; i++) __state.tabs.push({ ...t, id: 900 + i, group: null }); });
+    await go(39); check(await seen(), `${layout}: the last of many tabs is in sight when you switch to it`);
+    await go(0); check(await seen(), `${layout}: and so is the first`);
+    if (layout === "top") {
+      const at = () => page.evaluate(() => document.querySelector("#strip-tabs").scrollLeft);
+      await page.hover("#strip-tabs .active"); const was = await at();
+      await page.mouse.wheel(0, 300); await page.waitForTimeout(100); const now = await at();
+      check(now > was + 200, `the wheel scrolls the tabs (${was} to ${now})`);
+      await page.evaluate(() => { __state.tabs[0].title = "New title"; __emit("tabs", JSON.parse(JSON.stringify(__state))); });
+      check(await at() === now, "a page's new title doesn't scroll them back");
+    }
+    await page.close();
+  }
   {
     // The page moves down when the bar comes out, as browser.rs lays it out.
     const { page } = await start(b, { layout: "arc", area: [260, 8, 1012, 784], settings: { barAutohide: true } });

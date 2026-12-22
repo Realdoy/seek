@@ -6,3 +6,4 @@ test the Rust side or real web pages. Needs Node with `playwright` and its Chrom
     node tools/ui-tests/layouts.js    # every layout, two window sizes
     node tools/ui-tests/children.js   # menus, dialogs, unsaved forms, focus, command bar
     node tools/ui-tests/bars.js       # top bar and hidden toolbar
+    node tools/ui-tests/leaks.js      # opening and closing everything leaves nothing in memory

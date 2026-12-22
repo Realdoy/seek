@@ -278,8 +278,9 @@
     box.innerHTML = `<div class="field">${icon(mode === "tabs" ? "tab" : mode === "private" ? "incognito" : "search", 18)}
       <input spellcheck="false" autocomplete="off" placeholder="${mode === "tabs" ? "Find a tab (or ? to ask your AI)" : "Search or enter address"}">
       <span class="mode">${esc(titles[mode] || "")}</span></div><div class="list"></div>`;
-    // Centre it over the page area.
+    // Centre it over the page area, and no wider than that.
     const [x, , w] = Seek.area;
+    box.style.width = Math.min(640, Math.max(300, w - 24)) + "px";
     box.style.transform = `translateX(${Math.round(x + w / 2 - innerWidth / 2)}px)`;
     ov.append(box);
     const input = $("input", box);

@@ -251,7 +251,7 @@ kbd { font: 11px var(--font); color: var(--faint); }
 .palette .field { display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 54px; border-bottom: 1px solid var(--line); color: var(--quiet); }
 .palette input { flex: 1; border: 0; outline: none; background: none; font-size: calc(16px * var(--fs, 1)); color: var(--ink); user-select: text; }
 .palette .mode { font-size: calc(11.5px * var(--fs, 1)); font-weight: 600; color: var(--space); }
-.palette .list { max-height: 420px; overflow-y: auto; padding: 6px; }
+.palette .list { max-height: min(420px, calc(86vh - 70px)); overflow-y: auto; padding: 6px; }
 .palette .item {
   width: 100%; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px;
   border-radius: calc(9px * var(--rs, 1)); text-align: left;

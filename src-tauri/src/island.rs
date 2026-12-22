@@ -113,12 +113,6 @@ pub fn sync<R: Runtime>(app: &AppHandle<R>, win: &str) {
     }
 }
 
-pub fn sync_all<R: Runtime>(app: &AppHandle<R>) {
-    for win in browser::with(app, |b| b.windows()) {
-        sync(app, &win);
-    }
-}
-
 /// The dock was used (pointer on it, a click): it stays out a while longer.
 pub fn touched(win: &str) {
     set_away(win, false);

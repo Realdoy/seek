@@ -5,10 +5,17 @@ _Last updated: 2026-12-22 (permissions rework on a branch, for 2.0.0; customisat
 ## 2.0.0 test build: first PC results (branch claude/project-thread-0lp50v, 2026-12-22, NOT released)
 Everything in one build: main, permissions, Claude's own window. On hold: Numa has one last test and must say "release".
 Worked on Windows: 48 Rust tests, installer, data from 1.9.1, profiles, permissions, side panel in 6 layouts.
-Found and fixed (not yet re-tested on the PC): Slim bar's hidden toolbar flickered at the edge; the top bar's hover card
+Found, fixed and re-tested on the PC (build b7aec3b): Slim bar's hidden toolbar flickered at the edge; the top bar's hover card
 froze the page (now not for the tab you're on, a tab just clicked, or while the page plays sound); no room for tabs in a
 narrow window; Island's dock hid at once and stayed hidden after turning "Hide it when not used" off.
 Test copies can have profiles: SEEK_DATA_DIR + SEEK_TEST_PROFILES=1.
+Final audit (same day, interface only; checked in Chromium: layouts x sizes x light/dark x scaling 100-200% x looks):
+- Settings kept every old panel in memory (a document key listener per opening): one listener for good now, and
+  tools/ui-tests/leaks.js guards it. The body-wide watcher that set `draggable` is gone.
+- Small windows / big scaling: command bar and its list ran off screen, Settings squashed (now container queries on
+  .panel: 780 px controls wrap, 640 px icon-only list), permission cards pushed the window buttons away, space dot cut.
+- With more tabs than fit, the tab you switch to scrolls into sight and the wheel scrolls the top bar's tabs.
+- Screen readers: every control has a name, switches and choices say their state (Seek.speak in panels.js).
 
 ## Permissions that are remembered (branch claude/project-thread-uth92r, 2026-12-22, for 2.0.0, not on main yet)
 Owner: "Remember permissions and eliminate repeated Allow prompts", to be in before 2.0.0 is released. permissions.rs is

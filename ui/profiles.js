@@ -32,8 +32,9 @@
   // island.rs). None when no face is showing (a folded column).
   function anchor() {
     if (document.documentElement.classList.contains("island-layout")) {
-      const w = Math.max(320, Math.min(860, innerWidth - 48));
-      const right = Math.round((innerWidth - w) / 2) + w - 10, top = innerHeight - 58 - 14; // clear of the whole dock
+      const up = Seek.settings.islandTop;
+      const w = Math.max(320, Math.min(860, innerWidth - (up ? 264 : 48)));
+      const right = Math.round((innerWidth - w) / 2) + w - 10, top = up ? 10 : innerHeight - 58 - 14; // clear of the whole dock
       return { left: right - 32, right, top, bottom: top + 58 };
     }
     const b = [$("#profile"), $("#t-profile")].find((b) => b.offsetParent);

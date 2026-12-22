@@ -169,6 +169,7 @@ function placeBar() {
 function tabRow(tab) {
   const b = el("button", "row " + (tab.start ? "start" : tab.state));
   b.dataset.id = tab.id;
+  b.draggable = true;
   if (tab.id === Seek.state.active) b.classList.add("active");
   if (tab.loading) b.classList.add("loading");
   if (tab.private) b.classList.add("private");
@@ -258,6 +259,7 @@ function groupMenu(id, x, y) {
 function pinTile(tab) {
   const b = el("button", "pin " + tab.state);
   b.dataset.id = tab.id;
+  b.draggable = true;
   if (tab.id === Seek.state.active) b.classList.add("active");
   if (tab.loading) b.classList.add("loading");
   const badge = badgeOf(tab);
@@ -275,6 +277,7 @@ function spaceDot(space) {
   return b;
 }
 
+let inSight = "";
 function draw() {
   // Mid-drag, redrawing the rows would cancel the drag: wait for the drop.
   if (Seek.dragging) { Seek.pendingDraw = true; return; }
@@ -301,6 +304,13 @@ function draw() {
   $("#spaces").replaceChildren(...Seek.state.spaces.map(spaceDot));
   $("#t-spaces").replaceChildren(...(Seek.state.spaces.length > 1 ? Seek.state.spaces.map(spaceDot) : []));
   $("#strip-tabs").replaceChildren(...pins.map(pinTile), ...loose.map(tabRow));
+  // The tab you switched to is in sight, however many there are. Only then:
+  // a redraw doesn't undo your own scrolling.
+  const shown = `${Seek.state.active} ${Seek.settings.layout}`;
+  if (shown !== inSight) {
+    inSight = shown;
+    for (const row of document.querySelectorAll("#tabs .active, #strip-tabs .active")) row.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
 
   const tab = activeTab();
   for (const a of [$("#address"), $("#t-address")]) {
@@ -485,6 +495,11 @@ $("#column").addEventListener("wheel", (e) => {
     wheelAcc = 0;
   }
 }, { passive: true });
+
+// The tabs in the top bar scroll with an ordinary mouse wheel.
+$("#strip-tabs").addEventListener("wheel", (e) => {
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); }
+}, { passive: false });
 
 // New tab: the app opens (or goes back to) a tab showing the Start page.
 Seek.newTab = () => { document.activeElement?.blur(); return invoke("shortcut", { name: "new-tab" }); };
@@ -719,9 +734,6 @@ $("#topbar").addEventListener("mouseleave", () => {
       endDrag();
     });
   }
-  // Rows are draggable once drawn.
-  new MutationObserver(() => document.querySelectorAll("#tabs .row, #pins .pin, #strip-tabs .row, #strip-tabs .pin").forEach((r) => (r.draggable = true)))
-    .observe(document.body, { childList: true, subtree: true });
   // Dropping on the pins area when it's empty pins the tab.
   $("#column").addEventListener("dragover", (e) => { if (dragId != null) e.preventDefault(); });
   $(".space-title").addEventListener("drop", (e) => {

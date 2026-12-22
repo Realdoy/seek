@@ -208,6 +208,7 @@
         if (p.color) c.style.setProperty("--agent", p.color);
         c.append(el("div", "pt", `${icon(/^Claude/.test(p.agent) ? "claude" : "agent", 15)}<span><b>${esc(p.agent)}</b> wants to ${esc(p.what)}${site}</span>`));
       } else c.append(el("div", "pt", `${icon({ camera: "camera", microphone: "mic", location: "globe" }[p.perm] || "shield", 15)}<span><b>${esc(p.host || "This page")}</b> wants to ${esc(p.what)}</span>`));
+      c.lastChild.title = c.lastChild.textContent; // a narrow bar cuts it short
       const everywhere = el("input");
       everywhere.type = "checkbox";
       if (ai && p.site) {
@@ -392,7 +393,9 @@
     const key = JSON.stringify(shown) + "|" + active;
     if (key === promptsKey && $("#prompts").childElementCount === shown.length) return;
     promptsKey = key;
-    for (const box of [$("#prompts"), $("#t-prompts")]) box.replaceChildren(...shown.map((p) => promptCard(p, box.id === "t-prompts")));
+    $("#prompts").replaceChildren(...shown.map((p) => promptCard(p)));
+    // The bar on top has room for one; the next comes when it's answered.
+    $("#t-prompts").replaceChildren(...shown.slice(-1).map((p) => promptCard(p, true)));
   }
   listen("pwsave", (e) => addPrompt({ kind: "pw", ...e.payload }));
   // An AI agent at work (control.rs). The card follows each step; "finished" goes
@@ -830,6 +833,7 @@
     });
     const foot = el("div", "dl-foot");
     foot.append(el("span", "", "Ask where to save each file"), ask);
+    Seek.speak(foot, "Ask where to save each file");
     body.append(top, list, foot);
     dlDrawPage = () => {
       const q = search.value.trim().toLowerCase();
@@ -1724,6 +1728,8 @@
     model.addEventListener("change", () => Seek.ui.set({ aiModel: model.value.trim() }));
     sync();
     const row = el("div", "ai-row");
+    pick.setAttribute("aria-label", "Your AI");
+    model.setAttribute("aria-label", "Model");
     row.append(pick, model, dl);
     box.append(row, note);
     return box;

@@ -12,8 +12,23 @@
     const row = el("div", "opt");
     row.innerHTML = `<div class="l"><span>${esc(title)}</span>${help ? `<small>${esc(help)}</small>` : ""}</div>`;
     row.append(control);
+    speak(row, title);
     return row;
   }
+  // For screen readers: a control without words of its own gets its row's
+  // name, and switches and choices say whether they're on.
+  function speak(row, name) {
+    const tell = () => {
+      for (const c of row.querySelectorAll("button, input, select, textarea")) {
+        if (!c.hasAttribute("aria-label") && !c.title && !(c.tagName === "BUTTON" && c.textContent.trim())) c.setAttribute("aria-label", name);
+        if (c.classList.contains("switch")) { c.setAttribute("role", "switch"); c.setAttribute("aria-checked", String(c.classList.contains("on"))); }
+        else if (c.parentElement.classList.contains("seg")) c.setAttribute("aria-pressed", String(c.classList.contains("on")));
+      }
+    };
+    tell();
+    if (row.querySelector(".switch, .seg")) new MutationObserver(tell).observe(row, { subtree: true, childList: true, attributeFilter: ["class"] });
+  }
+  Seek.speak = speak;
   // A picture made small enough to keep as a new-tab background.
   Seek.shrinkPicture = async function (file) {
     const img = await createImageBitmap(file);
@@ -549,6 +564,7 @@
       for (const [key, it] of Object.entries(navItems)) {
         const b = el("button", "", `${icon(it.i, 15)}<span>${esc(it.t)}</span>`);
         b.dataset.key = key;
+        b.title = it.t;
         b.addEventListener("click", () => onPick(key));
         nav.append(b);
       }
@@ -724,14 +740,16 @@
         hits[sel].scrollIntoView({ block: "nearest" });
       } else if (e.key === "Enter" && shown[sel]) { e.preventDefault(); go(shown[sel]); }
     });
-    // Ctrl+F, or just start typing anywhere that isn't a field, searches.
-    document.addEventListener("keydown", (e) => {
-      if (!document.body.contains(box)) return;
-      const typing = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
-      if (e.ctrlKey && e.key.toLowerCase() === "f") { e.preventDefault(); box.focus(); box.select(); return; }
-      if (!typing && !e.ctrlKey && !e.altKey && !e.metaKey && e.key.length === 1 && e.key !== " ") box.focus();
-    });
   }
+  // Ctrl+F, or just start typing anywhere that isn't a field, searches. One
+  // listener for good: one per opened panel kept every old panel in memory.
+  document.addEventListener("keydown", (e) => {
+    const box = $("#overlay .nav-search");
+    if (!box) return;
+    const typing = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
+    if (e.ctrlKey && e.key.toLowerCase() === "f") { e.preventDefault(); box.focus(); box.select(); return; }
+    if (!typing && !e.ctrlKey && !e.altKey && !e.metaKey && e.key.length === 1 && e.key !== " ") box.focus();
+  });
 
   function ago(t) {
     const d = new Date(t * 1000);
