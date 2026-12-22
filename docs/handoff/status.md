@@ -15,6 +15,9 @@ Final audit (same day, interface only; checked in Chromium: layouts x sizes x li
 - Small windows / big scaling: command bar and its list ran off screen, Settings squashed (now container queries on
   .panel: 780 px controls wrap, 640 px icon-only list), permission cards pushed the window buttons away, space dot cut.
 - With more tabs than fit, the tab you switch to scrolls into sight and the wheel scrolls the top bar's tabs.
+- Island and a folded column never showed cards (permissions, passwords to save, an AI's questions): they get a line of
+  their own beside the page now (#ask-bar, browser::set_asking). A top bar that hides itself comes out for them.
+- Settings > Music added a Spotify listener per opening (fixed; the test stand-in now keeps every listener).
 - Screen readers: every control has a name, switches and choices say their state (Seek.speak in panels.js).
 
 ## Permissions that are remembered (branch claude/project-thread-uth92r, 2026-12-22, for 2.0.0, not on main yet)

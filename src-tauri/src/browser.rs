@@ -395,8 +395,35 @@ pub fn interface_size<R: Runtime>(app: &AppHandle<R>, win: &str) -> LogicalSize<
     LogicalSize::new(size.width - dock, size.height)
 }
 
+/// Windows where a question (a permission, a password to save...) shows on a
+/// line beside the page, because Seek's own column is out of sight.
+static ASKING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+const ASK_BAR: f64 = 46.0; // ui/custom.css: #ask-bar
+
+pub fn set_asking<R: Runtime>(app: &AppHandle<R>, win: &str, on: bool) {
+    {
+        let mut a = ASKING.lock().unwrap();
+        a.retain(|w| w != win);
+        if on {
+            a.push(win.to_string());
+        }
+    }
+    layout_window(app, win);
+}
+
 /// The area pages get in one window.
 pub fn page_area_of<R: Runtime>(app: &AppHandle<R>, win: &str) -> (f64, f64, f64, f64) {
+    let (x, y, w, h) = whole_page_area(app, win);
+    if has_fullscreen(app, win) || !ASKING.lock().unwrap().iter().any(|a| a == win) {
+        return (x, y, w, h);
+    }
+    // Above the page; below it when the Island's dock floats at the top.
+    let s = crate::settings::get();
+    let y = if s.layout == "island" && s.island_top { y } else { y + ASK_BAR };
+    (x, y, w, (h - ASK_BAR).max(1.0))
+}
+
+fn whole_page_area<R: Runtime>(app: &AppHandle<R>, win: &str) -> (f64, f64, f64, f64) {
     let s = crate::settings::get();
     let size = interface_size(app, win);
     let peek = with(app, |b| b.state_of(win).map_or(false, |w| w.peek));

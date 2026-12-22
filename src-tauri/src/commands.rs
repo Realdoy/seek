@@ -796,6 +796,12 @@ pub async fn peek(app: AppHandle, webview: tauri::Webview, on: bool) {
     browser::set_peek(&app, webview.window().label(), on);
 }
 
+/// A question needs a line of its own beside the page (see browser::set_asking).
+#[tauri::command]
+pub async fn ask_bar(app: AppHandle, webview: tauri::Webview, on: bool) {
+    browser::set_asking(&app, webview.window().label(), on);
+}
+
 #[tauri::command]
 pub async fn suggest(app: AppHandle, input: String) -> Vec<crate::suggest::Suggestion> {
     let tabs: Vec<(u64, String, String)> =

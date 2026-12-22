@@ -157,6 +157,7 @@ fn main() {
             commands::cover_ready,
             commands::focus_page,
             commands::peek,
+            commands::ask_bar,
             commands::suggest,
             commands::switch_space,
             commands::add_space,

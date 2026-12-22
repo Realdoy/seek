@@ -383,19 +383,31 @@
   }
   // Redrawn only when what it shows changes: the column redraws on every tab
   // update, and a card rebuilt under the pointer loses the click being made.
-  let promptsKey = "";
+  let promptsKey = "", asking = "";
   function drawPrompts() {
     const active = Seek.state.active;
     const here = prompts.filter((p) => p.tabId == null || p.tabId === active);
     // A question waits for an answer, so it always stays in view.
     const waits = (p) => ["ask", "perm", "agentperm"].includes(p.kind);
     const shown = [...here.filter((p) => !waits(p)), ...here.filter(waits)].slice(-2);
-    const key = JSON.stringify(shown) + "|" + active;
+    // Where neither the column nor the top bar is in sight (Island, a folded
+    // column) what needs you gets a line of its own by the page. A top bar that
+    // hides itself comes out instead.
+    const s = Seek.settings;
+    const out = !Seek.windowed && (s.layout === "island" || (s.layout === "top" ? s.barAutohide : s.folded));
+    const line = out ? here.filter((p) => waits(p) || p.kind === "pw" || (p.kind === "agent" && p.state !== "done")).sort((a, b) => waits(a) - waits(b)).slice(-1) : [];
+    const key = JSON.stringify([shown, line]) + "|" + active;
     if (key === promptsKey && $("#prompts").childElementCount === shown.length) return;
     promptsKey = key;
     $("#prompts").replaceChildren(...shown.map((p) => promptCard(p)));
     // The bar on top has room for one; the next comes when it's answered.
     $("#t-prompts").replaceChildren(...shown.slice(-1).map((p) => promptCard(p, true)));
+    $("#ask-bar").replaceChildren(...(s.layout === "top" ? [] : line).map((p) => promptCard(p, true)));
+    const bar = line.length ? (s.layout === "top" ? "top" : "own") : "";
+    if (bar === asking) return;
+    if ((bar === "own") !== (asking === "own")) { $("#ask-bar").hidden = bar !== "own"; invoke("ask_bar", { on: bar === "own" }); }
+    if ((bar === "top") !== (asking === "top")) { Seek.barWanted = bar === "top"; document.documentElement.classList.toggle("peek", Seek.barWanted); invoke("peek", { on: Seek.barWanted }); }
+    asking = bar;
   }
   listen("pwsave", (e) => addPrompt({ kind: "pw", ...e.payload }));
   // An AI agent at work (control.rs). The card follows each step; "finished" goes
@@ -1112,7 +1124,7 @@
         body));
     };
     draw();
-    listen("spotify", (e) => { if (wrap.isConnected) draw(e.payload); });
+    spotifyPage = (st) => { if (wrap.isConnected) draw(st); else spotifyPage = null; };
     invoke("spotify_status").then((st) => { if (wrap.isConnected) draw(st); }).catch(() => {});
     return wrap;
   }
@@ -1154,9 +1166,10 @@
   // (Settings › Music) it also gets a ♥ and Up next.
   Seek.appMedia = null;
   Seek.spotify = { connected: false };
+  var spotifyPage = null; // redraws Settings › Music while it is open
   let spotifyTrack = null; // { title, liked } for the song Spotify says is playing
   listen("appmedia", (e) => { Seek.appMedia = e.payload; drawNowPlaying(); });
-  listen("spotify", (e) => { Seek.spotify = e.payload || { connected: false }; if (!Seek.spotify.connected) spotifyTrack = null; drawNowPlaying(true); });
+  listen("spotify", (e) => { Seek.spotify = e.payload || { connected: false }; if (!Seek.spotify.connected) spotifyTrack = null; drawNowPlaying(true); spotifyPage?.(e.payload); });
   listen("spotifytrack", (e) => { spotifyTrack = e.payload; drawNowPlaying(true); });
   invoke("spotify_status").then((st) => { if (st) { Seek.spotify = st; drawNowPlaying(true); } }).catch(() => {});
 

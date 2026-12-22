@@ -158,6 +158,7 @@
 .panel nav > * { flex-shrink: 0; }
 /* Settings in little room: controls go under their text, then the list of pages is icons only. */
 @container panel (max-width: 780px) {
+  .panel .wl-cards.lay-cards { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
   .panel .opt { flex-wrap: wrap; }
   .panel .opt > .l { flex: 1 1 180px; }
   .panel .opt > :last-child { max-width: 100%; min-width: 0 !important; }
@@ -168,7 +169,6 @@
   .panel nav :is(h2, .nav-search, span) { display: none; }
   .panel nav button { justify-content: center; padding: 0; }
   .panel .body, .panel .body.dlpage { padding: 22px 16px 40px; }
-  .panel .wl-cards.lay-cards { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
   .panel :is(.dl-top, .dl-head, .toolbar, .lay-cards, .looks) { flex-wrap: wrap; min-width: 0; }
 }
 /* A question in the bar on top never pushes the window buttons away. */
@@ -192,3 +192,8 @@
 .foot .spaces { min-width: 24px; }
 /* In a short window the cards scroll, so the buttons below stay in reach. */
 @media (max-height: 640px) { #prompts { max-height: 42vh; overflow-y: auto; flex: none; padding: 1px; } }
+/* A question where the column and the top bar are out of sight (Island, folded). */
+#ask-bar { position: fixed; height: 46px; max-width: none; align-items: center; justify-content: center; padding: 0 8px; box-sizing: border-box; }
+#ask-bar[hidden] { display: none; }
+#ask-bar .prompt { flex: 0 1 640px; min-width: 0; }
+:root.island-layout #ask-bar { padding-right: 126px; } /* the floating window buttons */

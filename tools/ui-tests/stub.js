@@ -11,7 +11,7 @@
     tabs: [tab(1, "First page"), tab(2, "Second page")], spaces: [{ id: 1, name: "Personal", color: "#5b6cff", icon: "" }],
     activeSpace: 1, active: 1, blocked: 0, window: "main", windows: ["main"], groups: [],
   });
-  window.__emit = (ev, payload) => handlers[ev] && handlers[ev]({ payload });
+  window.__emit = (ev, payload) => (handlers[ev] || []).forEach((f) => f({ payload }));
   const answers = {
     get_settings: () => ({ ...settings }),
     set_settings: ({ patch }) => ({ ...Object.assign(settings, patch) }),
@@ -30,6 +30,6 @@
   };
   window.__TAURI__ = {
     core: { invoke: (cmd, args = {}) => { log.push({ cmd, args, at: performance.now() }); const r = answers[cmd] ? answers[cmd](args) : null; return new Promise((ok) => setTimeout(() => ok(r), 1)); } },
-    webview: { getCurrentWebview: () => ({ listen: (ev, fn) => { handlers[ev] = fn; return Promise.resolve(() => {}); } }) },
+    webview: { getCurrentWebview: () => ({ listen: (ev, fn) => { (handlers[ev] ||= []).push(fn); return Promise.resolve(() => {}); } }) },
   };
 })();

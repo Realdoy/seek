@@ -125,6 +125,9 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyLook)
 function placeStage([x, y, w, h]) {
   Seek.area = [x, y, w, h];
   Object.assign($("#stage").style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px", right: "auto", bottom: "auto" });
+  // browser.rs leaves this line free: above the page, or below it when the Island's dock is on top.
+  const under = Seek.settings?.layout === "island" && Seek.settings.islandTop;
+  Object.assign($("#ask-bar").style, { left: x + "px", width: w + "px", top: (under ? y + h : y - 46) + "px" });
   placeBar();
   drawSplitHandle();
   placeOverlay(); // what's open over the page stays on it
@@ -571,7 +574,7 @@ $("#bar-strip").addEventListener("mouseenter", () => {
 });
 $("#bar-strip").addEventListener("mouseleave", () => clearTimeout(barTimer));
 $("#topbar").addEventListener("mouseleave", () => {
-  if (root.classList.contains("bar-tucks") && root.classList.contains("peek") && !Seek.menuOpen) { root.classList.remove("peek"); invoke("peek", { on: false }); }
+  if (root.classList.contains("bar-tucks") && root.classList.contains("peek") && !Seek.menuOpen && !Seek.barWanted) { root.classList.remove("peek"); invoke("peek", { on: false }); }
 });
 
 // Split view divider.

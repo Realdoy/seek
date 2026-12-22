@@ -44,6 +44,34 @@ const { chromium, start, calls, clear, settle, check, done } = require("./lib.js
     }
     await page.close();
   }
+  for (const [layout, extra] of [["island", {}], ["island", { islandTop: true }], ["side", { folded: true }], ["side", {}]]) {
+    const under = extra.islandTop, out = layout === "island" || extra.folded;
+    const { page, errors } = await start(b, { layout, size: [820, 560], area: [8, 8, 804, 544], settings: extra });
+    const name = `${layout} ${JSON.stringify(extra)}`;
+    await page.evaluate(() => __emit("permission", { id: 9, tabId: 1, host: "a.example", kind: "camera", what: "use your camera", choices: ["once", "always", "block"] }));
+    await settle(page);
+    const on = await calls(page, "ask_bar");
+    if (!out) { check(!on.length, `${name}: the column shows the question itself`); await page.close(); continue; }
+    check(on.length === 1 && on[0].on, `${name}: the page makes room for a question`);
+    await page.evaluate((u) => __emit("layout", u ? [8, 8, 804, 498] : [8, 54, 804, 498]), under);
+    const box = await page.locator("#ask-bar .prompt").boundingBox();
+    check(box && (under ? box.y >= 506 : box.y + box.height <= 54) && box.y >= 0 && box.y + box.height <= 560, `${name}: it is in sight (${JSON.stringify(box)})`);
+    if (layout === "island") check(box.x + box.width <= 820 - 122, `${name}: clear of the window buttons`);
+    await page.click("#ask-bar .btn.primary"); await settle(page);
+    check((await calls(page, "permission_answer")).length === 1, `${name}: and can be answered`);
+    check((await calls(page, "ask_bar")).at(-1).on === false && await page.locator("#ask-bar").isHidden(), `${name}: then the page has its room back`);
+    check(!errors.length, errors.join());
+    await page.close();
+  }
+  {
+    const { page } = await start(b, { layout: "top", size: [820, 560], area: [8, 8, 804, 544], settings: { barAutohide: true } });
+    const out = () => page.evaluate(() => document.documentElement.classList.contains("peek"));
+    await page.evaluate(() => __emit("permission", { id: 9, tabId: 1, host: "a.example", kind: "camera", what: "use your camera", choices: ["once", "block"] }));
+    await settle(page); check(await out(), "a hidden top bar comes out with a question");
+    await page.mouse.move(400, 20); await page.mouse.move(400, 300); await settle(page); check(await out(), "and stays until it's answered");
+    await page.click("#t-prompts .btn.primary"); await settle(page); check(!(await out()), "then hides again");
+    await page.close();
+  }
   {
     // The page moves down when the bar comes out, as browser.rs lays it out.
     const { page } = await start(b, { layout: "arc", area: [260, 8, 1012, 784], settings: { barAutohide: true } });
