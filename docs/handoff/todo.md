@@ -1,5 +1,14 @@
 # To do
 
+## Before this branch can be released (looked at 2026-12-22: not released, owner said "only if you are sure")
+- [ ] Merge main (28 commits: 2.0.1, Linux, Mac, music stays awake). Conflicts in 8 Rust files and 3 handoff files. Watch:
+      both sides made a `vault.rs` (here: the synced list; main: the system's encryption), so one needs another name; and main's
+      WebKit code must get this branch's password fixes too (exact host only, nothing for other sites' frames).
+- [ ] Music: `too_many` counts from when you left the tab. After the merge it must count from the last sound and skip
+      `plays_music()` (put it in main's `next_step`, with a test), or Spotify can sleep in the silence between two songs.
+- [ ] Run the `windows` workflow (builds and starts Seek on Windows) on the merged branch, then the PC lists below.
+- [ ] New version number, then release.ps1 on the owner's PC (the signing key is only there).
+
 ## Less memory: measure and try on the PC (status.md top)
 - [ ] bench\perf.ps1 with the old and the new seek.exe, 2 runs each: compare tabs10_after. Put the numbers in status.md.
 - [ ] 6+ tabs on Normal: after ~5-6 min the oldest sleep, the last 3 don't. One with typed text, a call in the background,
