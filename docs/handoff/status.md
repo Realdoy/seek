@@ -16,7 +16,7 @@ Owner: "fix everything, make tabs with sounds not go asleep, update it so it fit
   Shown with the real Linux app, and gone now: every message says itself where it came from, in Seek's own script world
   (webview2.rs `Message`), and permissions ask the page too. Windows never had it (WebView2 names the sender; now also checked
   when you fill a login or card by hand, `post_secret`). Test: tools/smoke/steal.py.
-- Smaller ones: a popup's card fields and icon no longer count as its tab's; Seek's folder is only readable by you (Linux, Mac);
+- Smaller ones: "now playing" goes by the view's address (a page could name Spotify and wear out your Spotify access); a popup's card fields and icon no longer count as its tab's; Seek's folder is only readable by you (Linux, Mac);
   another browser's data is copied into that folder and not the shared temp one; a Mac page without an address can't look like
   Seek asking; web pages can't open your files in a tab; a zip can't fill the memory; "Save as" on the Mac keeps the old file
   until the new one is there; two Seeks starting together keep one password key; a private download on the Mac stays out of the

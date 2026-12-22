@@ -236,7 +236,8 @@ fn media_scripts<R: Runtime>(view: &WKWebView, app: AppHandle<R>, id: u64) {
         }
         // A page could send these itself: nothing but what it plays is believed.
         if let Some(m) = Message::read(&outer).filter(|m| m.v["seek"] == "media") {
-            page_message(&app, id, &m.v, &m.page);
+            // Here the page could also lie about its address: the view's own then.
+            page_message(&app, id, &m.v, &address(view));
             // Whether there is sound WebKit knows, a moment later.
             for wait in [400, 2500] {
                 let app = app.clone();

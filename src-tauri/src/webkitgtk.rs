@@ -169,10 +169,13 @@ pub fn popup_size(id: u64) -> Option<(f64, f64)> {
 
 /// "Now playing" has to change the page's own mediaSession, so it runs beside the page's scripts.
 fn media_scripts<R: Runtime>(view: &WebView, app: AppHandle<R>, id: u64) {
+    let weak = view.downgrade();
     on_message(view, None, PAGE_BRIDGE, move |outer, reply| {
         // A page could send these itself: nothing but what it plays is believed.
         if let Some(m) = Message::read(&outer).filter(|m| m.v["seek"] == "media") {
-            page_message(&app, id, &m.v, &m.page);
+            // Here the page could also lie about its address: the view's own then.
+            let page = weak.upgrade().and_then(|v| v.uri()).map(|u| u.to_string()).unwrap_or_default();
+            page_message(&app, id, &m.v, &page);
         } else if let Some(m) = Message::read(&outer).filter(|m| m.v["seek"] == "popup") {
             let side = |k: &str| m.v[k].as_f64().unwrap_or(0.0).clamp(0.0, 2000.0);
             POPUPS.with(|p| p.borrow_mut().insert(id, ((side("w"), side("h")), std::time::Instant::now())));
