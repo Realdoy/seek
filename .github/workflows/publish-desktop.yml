@@ -1,0 +1,32 @@
+# Adds Linux and Mac files, built and tried by desktop.yml, to a release that
+# exists. Which ones: .github/publish-desktop.json (changing it starts this).
+# Never replaces a file, so Windows' installer and latest.json stay as they are.
+name: publish linux and mac
+on:
+  push:
+    branches: ["main", "claude/project-thread-f34g1z"]
+    paths: [".github/publish-desktop.json"]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          want() { jq -r "$1" .github/publish-desktop.json; }
+          tag=$(want .release)
+          gh run download "$(want .run)" -n "$(want .artifact)" -D built
+          there=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          want '.files[]' | while read -r name; do
+            if grep -qxF "$name" <<<"$there"; then echo "$name is already there"; continue; fi
+            file=$(find built -type f -name "$name")
+            sha256sum "$file"
+            gh release upload "$tag" "$file"
+          done
