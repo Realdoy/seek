@@ -9,6 +9,7 @@
 - [ ] Mac: an Apple Developer account (paid, yearly) if people should open it without the warning.
 
 ## After 2.0.0
+- [ ] Music stays awake (status.md top): Spotify in the back for 20+ minutes over several songs: never stops. Paused: it sleeps after 15 min.
 - [ ] Owner checks: Claude signed in and its microphone question, a profile picture from a file, a screen scaled above 100 %.
 - [ ] F11 for the whole window. A tab opened only for a download should close itself.
 - [ ] Dock: middle click on a space with tabs still uses confirm() and auxclick (dock.js).

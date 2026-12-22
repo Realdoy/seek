@@ -20,6 +20,14 @@ pub fn service_url(service: &str) -> &'static str {
     }
 }
 
+/// Whether an address is a music service's own player.
+pub fn is_music_site(url: &str) -> bool {
+    const SITES: [&str; 8] =
+        ["open.spotify.com", "music.apple.com", "music.youtube.com", "soundcloud.com", "deezer.com", "tidal.com", "music.amazon.com", "qobuz.com"];
+    let host = crate::sites::host_of(url);
+    SITES.iter().any(|s| host == *s || host.strip_suffix(s).is_some_and(|sub| sub.ends_with('.')))
+}
+
 /// A tab started (or stopped) making sound.
 pub fn audio_changed<R: Runtime>(app: &AppHandle<R>, id: u64, on: bool) {
     let s = crate::settings::get();

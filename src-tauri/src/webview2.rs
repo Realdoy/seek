@@ -1614,7 +1614,7 @@ mod imp {
                         let on = playing.as_bool();
                         let app = app.clone();
                         tauri::async_runtime::spawn(async move {
-                            browser::update_tab(&app, id, |t| t.audible = on);
+                            browser::update_tab(&app, id, |t| t.set_audible(on));
                             crate::music::audio_changed(&app, id, on);
                         });
                         Ok(())

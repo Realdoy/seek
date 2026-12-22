@@ -884,7 +884,7 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
             let on = v.is_playing_audio();
             let a = a.clone();
             tauri::async_runtime::spawn(async move {
-                browser::update_tab(&a, id, |t| t.audible = on);
+                browser::update_tab(&a, id, |t| t.set_audible(on));
                 crate::music::audio_changed(&a, id, on);
             });
         });

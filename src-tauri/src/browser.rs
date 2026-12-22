@@ -1843,7 +1843,7 @@ pub fn page_crashed<R: Runtime>(app: &AppHandle<R>, id: u64) {
 
 /// Puts every tab that isn't on screen (in any window) to sleep. Returns how many.
 pub fn sleep_others<R: Runtime>(app: &AppHandle<R>) -> usize {
-    let ids: Vec<u64> = with(app, |b| b.tabs.iter().filter(|t| t.state.has_webview() && !b.on_screen(t.id) && !t.audible && !t.keep_awake).map(|t| t.id).collect());
+    let ids: Vec<u64> = with(app, |b| b.tabs.iter().filter(|t| t.state.has_webview() && !b.on_screen(t.id) && !t.plays_music() && !t.keep_awake).map(|t| t.id).collect());
     for id in &ids {
         crate::lifecycle::sleep_now(app, *id);
     }

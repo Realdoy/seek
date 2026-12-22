@@ -38,6 +38,8 @@ pub struct Tab {
     pub state: State,
     pub loading: bool,
     pub audible: bool,
+    /// When it last made sound (or stopped): a pause between songs isn't silence yet.
+    pub last_sound: Option<Instant>,
     pub muted: bool,
     pub reader: bool,
     pub keep_awake: bool,
@@ -91,6 +93,7 @@ impl Tab {
             state: State::Unloaded,
             loading: false,
             audible: false,
+            last_sound: None,
             muted: false,
             reader: false,
             keep_awake: false,
@@ -111,6 +114,21 @@ impl Tab {
     /// Label of the Seek window this tab is in.
     pub fn win(&self) -> &str {
         self.window.as_deref().unwrap_or("main")
+    }
+}
+
+impl Tab {
+    /// Sound went on or off.
+    pub fn set_audible(&mut self, on: bool) {
+        self.audible = on;
+        self.last_sound = Some(Instant::now());
+    }
+
+    /// Making sound, or a music site that says it's playing (between two songs,
+    /// loading the next one, volume at zero). Other sites' word isn't enough:
+    /// a silent looping video says "playing" too.
+    pub fn plays_music(&self) -> bool {
+        self.audible || (self.media.state == "playing" && crate::music::is_music_site(&self.url))
     }
 }
 

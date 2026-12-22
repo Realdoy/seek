@@ -242,7 +242,7 @@ fn sound_check<R: Runtime>(app: &AppHandle<R>, id: u64) {
     let Some(wv) = app.get_webview(&crate::tab::label(id)) else { return };
     let on = playing_audio(&wv);
     if browser::with(app, |b| b.get(id).is_some_and(|t| t.audible != on)) {
-        browser::update_tab(app, id, |t| t.audible = on);
+        browser::update_tab(app, id, |t| t.set_audible(on));
         crate::music::audio_changed(app, id, on);
     }
 }

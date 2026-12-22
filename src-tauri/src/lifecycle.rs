@@ -6,8 +6,9 @@
 //                         title are kept; coming back reloads the page.
 //
 // How long is Settings › Tabs › Sleep (Sooner 30 s/5 min, Normal 1/15 min,
-// Later 15 min/2 h, Never). Never touched: the tab on screen, a tab playing
-// sound, one you asked to keep awake. Pins in the space on screen are
+// Later 15 min/2 h, Never), counted from when you left the tab or, if later,
+// from its last sound. Never touched: the tab on screen, a tab playing sound,
+// a music site that says it's playing (Tab::plays_music), one you asked to keep awake. Pins in the space on screen are
 // suspended but not put to sleep.
 //
 // Also here: closing tabs you haven't looked at for a long time, if asked
@@ -19,7 +20,7 @@
 // SEEK_SUSPEND_SECS and SEEK_SLEEP_SECS override the waits, for testing.
 
 use crate::browser;
-use crate::tab::{self, State};
+use crate::tab::{self, State, Tab};
 use crate::webview2;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, Runtime};
@@ -28,7 +29,7 @@ fn override_secs(var: &str) -> Option<u64> {
     std::env::var(var).ok().and_then(|v| v.parse().ok())
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum Step {
     Suspend,
     Sleep,
@@ -106,6 +107,31 @@ mod tests {
     }
 }
 
+/// What a tab that isn't on screen is due for, if anything.
+/// `pace`: seconds until it's suspended and until it sleeps; None = never.
+fn next_step(t: &Tab, active_space: u64, pace: Option<(u64, u64)>, close_after: Option<u64>, now: Instant, wall: u64) -> Option<Step> {
+    if t.keep_awake || (t.state.has_webview() && t.plays_music()) {
+        return None;
+    }
+    // The wait starts when the sound stops, not when you left the tab: else a
+    // tab you left an hour ago would be frozen in the silence between two songs.
+    let since_sound = t.last_sound.map(|s| now.saturating_duration_since(s).as_secs());
+    let pinned_here = t.pinned && t.space == active_space;
+    if let Some(limit) = close_after {
+        let unseen = wall.saturating_sub(t.last_seen).min(since_sound.unwrap_or(u64::MAX));
+        if !t.pinned && t.space == active_space && unseen > limit {
+            return Some(Step::Close);
+        }
+    }
+    let (suspend_after, sleep_after) = pace?;
+    let away = now.saturating_duration_since(t.hidden_since?).as_secs().min(since_sound.unwrap_or(u64::MAX));
+    match t.state {
+        State::Hidden | State::Suspended if !pinned_here && away >= sleep_after => Some(Step::Sleep),
+        State::Hidden if away >= suspend_after => Some(Step::Suspend),
+        _ => None,
+    }
+}
+
 fn run<R: Runtime>(app: &AppHandle<R>) {
     let s = crate::settings::get();
     let pace = match (override_secs("SEEK_SUSPEND_SECS"), override_secs("SEEK_SLEEP_SECS")) {
@@ -148,22 +174,8 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
         b.tabs
             .iter()
             // Tabs on screen in any window are never frozen, slept or closed.
-            .filter(|t| !b.on_screen(t.id) && !t.keep_awake && !t.audible)
-            .filter_map(|t| {
-                if let Some(limit) = close_after {
-                    if !t.pinned && t.space == b.active_space && wall.saturating_sub(t.last_seen) > limit {
-                        return Some((t.id, Step::Close));
-                    }
-                }
-                let (suspend_after, sleep_after) = pace?;
-                let away = now.duration_since(t.hidden_since?).as_secs();
-                let pinned_here = t.pinned && t.space == b.active_space;
-                match t.state {
-                    State::Hidden | State::Suspended if !pinned_here && away >= sleep_after => Some((t.id, Step::Sleep)),
-                    State::Hidden if away >= suspend_after => Some((t.id, Step::Suspend)),
-                    _ => None,
-                }
-            })
+            .filter(|t| !b.on_screen(t.id))
+            .filter_map(|t| next_step(t, b.active_space, pace, close_after, now, wall).map(|step| (t.id, step)))
             .collect()
     });
 
@@ -229,5 +241,66 @@ pub fn sleep_now<R: Runtime>(app: &AppHandle<R>, id: u64) {
             let _ = wv.close();
         }
         browser::changed(app);
+    }
+}
+
+#[cfg(test)]
+mod step_tests {
+    use super::*;
+    use std::time::Duration;
+
+    const PACE: Option<(u64, u64)> = Some((60, 900));
+
+    /// A tab left at `t0`.
+    fn hidden(url: &str, t0: Instant) -> Tab {
+        let mut t = Tab::new(1, 1, url.into(), String::new());
+        t.state = State::Hidden;
+        t.hidden_since = Some(t0);
+        t.last_seen = 0;
+        t
+    }
+
+    fn step(t: &Tab, t0: Instant, secs: u64) -> Option<Step> {
+        next_step(t, 1, PACE, None, t0 + Duration::from_secs(secs), secs)
+    }
+
+    #[test]
+    fn quiet_tabs_still_freeze_and_sleep() {
+        let t0 = Instant::now();
+        let t = hidden("https://example.com/", t0);
+        assert_eq!(step(&t, t0, 59), None);
+        assert_eq!(step(&t, t0, 60), Some(Step::Suspend));
+        assert_eq!(step(&t, t0, 900), Some(Step::Sleep));
+    }
+
+    #[test]
+    fn silence_between_songs_is_not_idle() {
+        let t0 = Instant::now();
+        let mut t = hidden("https://example.com/radio", t0);
+        // An hour of music in the background, which stopped 5 seconds ago.
+        t.last_sound = Some(t0 + Duration::from_secs(3595));
+        assert_eq!(step(&t, t0, 3600), None);
+        assert_eq!(next_step(&t, 1, PACE, Some(1800), t0 + Duration::from_secs(3600), 3600), None);
+        // Stopped for good: the usual waits, from there.
+        assert_eq!(step(&t, t0, 3595 + 60), Some(Step::Suspend));
+        assert_eq!(step(&t, t0, 3595 + 900), Some(Step::Sleep));
+    }
+
+    #[test]
+    fn spotify_stays_awake_while_it_plays() {
+        let t0 = Instant::now();
+        let mut t = hidden("https://open.spotify.com/playlist/1", t0);
+        t.media.state = "playing".into();
+        assert_eq!(step(&t, t0, 100_000), None);
+        t.media.state = "paused".into();
+        assert_eq!(step(&t, t0, 100_000), Some(Step::Sleep));
+    }
+
+    #[test]
+    fn a_silent_video_elsewhere_does_not_count() {
+        let t0 = Instant::now();
+        let mut t = hidden("https://notspotify.com/", t0);
+        t.media.state = "playing".into();
+        assert_eq!(step(&t, t0, 900), Some(Step::Sleep));
     }
 }
