@@ -27,6 +27,8 @@ pub struct Source {
     pub root: PathBuf,
     #[serde(skip)]
     pub firefox: bool,
+    /// Safari: only the file it exports itself can be read (safari.rs).
+    pub file: bool,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -34,6 +36,7 @@ pub struct Report {
     pub bookmarks: usize,
     pub history: usize,
     pub passwords: usize,
+    pub cards: usize,
     /// Passwords the other browser locks to itself (new Chrome / Edge).
     pub locked: usize,
     pub errors: Vec<String>,
@@ -114,6 +117,7 @@ pub fn sources() -> Vec<Source> {
                     dir: root.clone(),
                     root: root.clone(),
                     firefox: false,
+                    file: false,
                 });
             }
             profiles_in(&browser, &root, &mut out);
@@ -135,10 +139,13 @@ pub fn sources() -> Vec<Source> {
                 if dir.join("places.sqlite").exists() {
                     let folder = e.file_name().to_string_lossy().to_string();
                     let profile = folder.split_once('.').map(|(_, n)| n.to_string()).unwrap_or(folder.clone());
-                    out.push(Source { id: format!("Firefox:{folder}"), browser: "Firefox".into(), profile, dir, root: root.clone(), firefox: true });
+                    out.push(Source { id: format!("Firefox:{folder}"), browser: "Firefox".into(), profile, dir, root: root.clone(), firefox: true, file: false });
                 }
             }
         }
+    }
+    if crate::safari::here() {
+        out.push(Source { id: "Safari".into(), browser: "Safari".into(), profile: String::new(), dir: PathBuf::new(), root: PathBuf::new(), firefox: false, file: true });
     }
     out
 }
@@ -164,6 +171,7 @@ fn profiles_in(browser: &str, root: &Path, out: &mut Vec<Source>) {
             dir,
             root: root.to_path_buf(),
             firefox: false,
+            file: false,
         });
     }
 }
@@ -177,7 +185,7 @@ fn profile_name(root: &Path, folder: &str) -> Option<String> {
 
 pub fn import(ids: &[String]) -> Report {
     let mut report = Report::default();
-    for src in sources().into_iter().filter(|s| ids.contains(&s.id)) {
+    for src in sources().into_iter().filter(|s| !s.file && ids.contains(&s.id)) {
         let label = format!("{} ({})", src.browser, src.profile);
         let result = if src.firefox { firefox(&src, &label) } else { chromium(&src, &label) };
         match result {
@@ -557,7 +565,7 @@ mod tests {
                 "unsorted":{"type":"folder","name":"Unsorted","children":[{"type":"url","name":"U","url":"https://u.example/"}]},
                 "trash":{"type":"folder","name":"Trash","children":[{"type":"url","name":"T","url":"https://trash.example/"}]}
             }}}"#).unwrap();
-        let src = Source { id: "x".into(), browser: "Opera".into(), profile: "Main profile".into(), dir: dir.clone(), root: dir.clone(), firefox: false };
+        let src = Source { id: "x".into(), browser: "Opera".into(), profile: "Main profile".into(), dir: dir.clone(), root: dir.clone(), firefox: false, file: false };
         let (marks, _, _) = chromium(&src, "Opera").unwrap();
         let urls: Vec<&str> = marks.iter().map(|b| b.url.as_str()).collect();
         for u in ["https://a.example/", "https://youtube.com/", "https://u.example/"] {

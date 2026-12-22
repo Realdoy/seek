@@ -3558,6 +3558,7 @@ dependencies = [
  "block2",
  "cairo-rs",
  "cbc",
+ "flate2",
  "gdk",
  "gtk",
  "javascriptcore-rs",

@@ -926,6 +926,22 @@ pub async fn import_run(app: AppHandle, ids: Vec<String>) -> crate::import::Repo
     report
 }
 
+/// The file Safari exported (its bytes are the message itself, not JSON).
+#[tauri::command]
+pub async fn import_safari(app: AppHandle, request: tauri::ipc::Request<'_>) -> Res<crate::import::Report> {
+    let tauri::ipc::InvokeBody::Raw(file) = request.body() else { return Err("No file.".into()) };
+    let file = file.clone();
+    let report = tauri::async_runtime::spawn_blocking(move || crate::safari::import(&file)).await.map_err(|e| e.to_string())?;
+    browser::changed(&app);
+    report
+}
+
+/// Opens Safari's export window, or Safari if macOS can't. True for the first.
+#[tauri::command]
+pub fn safari_export() -> bool {
+    crate::safari::open_export()
+}
+
 /// A passwords export (CSV text) from another browser. Returns how many were added.
 #[tauri::command]
 pub async fn passwords_import(csv: String) -> Res<usize> {

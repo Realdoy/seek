@@ -25,6 +25,7 @@ mod preview;
 mod profiles;
 mod readlist;
 mod routines;
+mod safari;
 mod region;
 mod island;
 mod keys;
@@ -247,6 +248,8 @@ fn main() {
             commands::edit_site,
             commands::import_sources,
             commands::import_run,
+            commands::import_safari,
+            commands::safari_export,
             commands::passwords_import,
             commands::passwords_count,
             commands::passwords_clear,

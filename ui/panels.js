@@ -412,9 +412,15 @@
       );
     },
     async import(body) {
-      body.append(head("Import", "Bring bookmarks, history and saved passwords from another browser on this PC: Chrome, Edge, Opera, Opera GX, Brave, Vivaldi or Firefox. It works while that browser is open, and nothing leaves your PC."));
-      const sources = await invoke("import_sources");
-      if (!sources.length) { body.append(el("p", "lead", "No other browser found on this PC.")); await passwords(body); return; }
+      body.append(head("Import", "Bring bookmarks, history and saved passwords from another browser on this PC: Chrome, Edge, Opera, Opera GX, Brave, Vivaldi, Firefox or Safari. It works while that browser is open, and nothing leaves your PC."));
+      const sources = (await invoke("import_sources")).filter((s) => !s.file);
+      const safari = () => {
+        const g = group("Safari");
+        const said = el("p", "lead");
+        g.append(Seek.safariImport((r) => { said.textContent = importSummary(r); }));
+        body.append(g, said);
+      };
+      if (!sources.length) { if (!SeekOS.mac) body.append(el("p", "lead", "No other browser found on this PC.")); safari(); await passwords(body); return; }
       const g = group("Found on this PC");
       const boxes = [];
       for (const s of sources) {
@@ -439,6 +445,7 @@
         result.textContent = importSummary(r);
       });
       body.append(g, go, result);
+      safari();
       await passwords(body);
     },
     async keys(body) {
@@ -534,12 +541,50 @@
 
   // What an import brought in, in one sentence.
   function importSummary(r) {
-    let t = `Brought in ${r.bookmarks} bookmarks, ${r.history} history entries and ${r.passwords} passwords.`;
+    let t = `Brought in ${r.bookmarks} bookmarks, ${r.history} history entries and ${r.passwords} passwords${r.cards ? `, and ${r.cards} card${r.cards === 1 ? "" : "s"}` : ""}.`;
     if (r.locked) t += ` ${r.locked} passwords are locked by that browser (new Chrome and Edge do this): export them there as a file and add it under Passwords below.`;
+    if (r.file) t += ` Now delete "${r.file}": anyone who opens it can read your passwords.`;
     if (r.errors.length) t += " Problems: " + r.errors.join("; ");
     return t;
   }
   Seek.importSummary = importSummary;
+
+  // Safari's things come in the file it exports (safari.rs): on this Mac, or
+  // sent over from an iPhone. Calls after(report) when it's in.
+  Seek.safariImport = function (after) {
+    const box = el("div", "safari-in", SeekOS.mac
+      ? `<ol class="steps"><li>In Safari's menu: <b>File › Export Browsing Data to File…</b> Tick what you want and save it.</li><li>Choose that file here. That's all.</li></ol>`
+      : `<ol class="steps"><li>On the Mac, in Safari: <b>File › Export Browsing Data to File…</b> On an iPhone: <b>Settings › Apps › Safari › Export</b>.</li><li>Bring the file to this PC and choose it here.</li></ol>`);
+    const file = el("input");
+    file.type = "file";
+    file.accept = ".zip,.html,.csv,.json";
+    file.hidden = true;
+    const row = el("div", "wl-actions");
+    const msg = el("p", "wl-msg");
+    if (SeekOS.mac) {
+      const open = el("button", "btn", "Open Safari");
+      open.addEventListener("click", () => invoke("safari_export"));
+      row.append(open);
+    }
+    const pick = el("button", "btn primary", "Choose the file…");
+    pick.addEventListener("click", () => file.click());
+    file.addEventListener("change", async () => {
+      const f = file.files[0];
+      if (!f) return;
+      file.value = "";
+      pick.disabled = true; pick.textContent = "Importing…";
+      try {
+        const r = await invoke("import_safari", new Uint8Array(await f.arrayBuffer()));
+        msg.textContent = "";
+        if (Seek.refreshPw) Seek.refreshPw();
+        after({ ...r, file: f.name });
+      } catch (e) { msg.textContent = String(e); }
+      pick.disabled = false; pick.textContent = "Choose the file…";
+    });
+    row.append(pick, file);
+    box.append(row, msg);
+    return box;
+  };
 
   // ------------------------------------------------------------ the panel frame
   function frame(name, navItems, onPick) {

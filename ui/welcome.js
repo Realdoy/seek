@@ -47,7 +47,7 @@
   const brands = {
     Chrome: logo("#4285f4", "googlechrome", "C"), Edge: { c: "#0c8fd6", letter: "E" },
     Brave: logo("#fb542b", "brave", "B"), Vivaldi: logo("#ef3939", "vivaldi", "V"), Opera: logo("#ff1b2d", "opera", "O"),
-    "Opera GX": logo("#ee2950", "operagx", "GX"), "Opera Air": logo("#7c5cff", "opera", "Air"), Firefox: logo("#ff7139", "firefoxbrowser", "F"),
+    "Opera GX": logo("#ee2950", "operagx", "GX"), "Opera Air": logo("#7c5cff", "opera", "Air"), Firefox: logo("#ff7139", "firefoxbrowser", "F"), Safari: logo("#0a84ff", "safari", "S"),
     claude: logo("#d97757", "claude", "C"), openai: site("#10a37f", "https://chatgpt.com/favicon.ico", "G"),
     gemini: logo("#8e75b2", "googlegemini", "G"), cursor: logo("#1f1f1f", "cursor", "Cu"), copilot: logo("#1f1f1f", "githubcopilot", "VS"),
     windsurf: logo("#0b100f", "windsurf", "W"), lmstudio: logo("#1f1f1f", "lmstudio", "LM"), perplexity: logo("#1fb8cd", "perplexity", "P"),
@@ -64,7 +64,8 @@
 
   // Import is the step people care about most, so it comes right after hello.
   // Every browser found on the PC is a card (Opera, Opera GX, Edge... not just
-  // Chrome); pick one or more and bring them over in one go.
+  // Chrome); the ticked ones come over when you press Next, no other button.
+  // Safari is the exception: macOS only gives out a file you export yourself.
   async function importStep() {
     const f = el("div", "wl-step", `<h2>Bring your things over</h2><p>Bookmarks, history and saved passwords come over from the browsers you used before. Opera's Speed Dial comes too. Nothing leaves your PC.</p>`);
     const sources = await invoke("import_sources").catch(() => []);
@@ -73,54 +74,56 @@
       f.append(el("p", "wl-msg", "No other browser was found on this PC, so there's nothing to bring over. You can import later in Settings › Import."));
       return f;
     }
+    const fromFile = (n) => sources.some((s) => s.browser === n && s.file);
     // Chrome if it's here, otherwise the first browser found. Keep what was
-    // picked when coming Back to this step.
-    const picked = importStep.picked || new Set([names.includes("Chrome") ? "Chrome" : names[0]]);
-    importStep.picked = picked;
+    // picked, and what already came over, when coming Back to this step.
+    const picked = importStep.picked || (importStep.picked = new Set([names.includes("Chrome") ? "Chrome" : names[0]]));
+    const done = importStep.done || (importStep.done = new Set());
     const grid = el("div", "wl-browsers");
-    const go = el("button", "btn primary");
-    const label = () => {
-      const p = names.filter((n) => picked.has(n));
-      go.disabled = !p.length;
-      go.textContent = p.length ? `Import from ${joinNames(p)}` : "Pick a browser";
+    const msg = el("p", "wl-msg");
+    const say = () => {
+      const p = names.filter((n) => picked.has(n) && !done.has(n));
+      msg.textContent = p.length ? `Press Next to bring over ${joinNames(p)}.` : done.size ? "Already brought over. Press Next to go on." : "Nothing ticked, so Next goes on without importing.";
     };
     for (const n of names) {
       const count = sources.filter((s) => s.browser === n).length;
-      const b = el("button", "wl-browser" + (picked.has(n) ? " on" : ""),
-        `${badgeFor(n)}<span><b>${esc(n)}</b><small>${count === 1 ? "1 profile" : `${count} profiles`}</small></span><i class="wl-tick"></i>`);
+      const sub = done.has(n) ? "Brought over" : fromFile(n) ? "With a file it makes" : count === 1 ? "1 profile" : `${count} profiles`;
+      const b = el("button", "wl-browser" + (picked.has(n) ? " on" : ""), `${badgeFor(n)}<span><b>${esc(n)}</b><small>${sub}</small></span><i class="wl-tick"></i>`);
       b.addEventListener("click", () => {
         picked.has(n) ? picked.delete(n) : picked.add(n);
         b.classList.toggle("on", picked.has(n));
-        label();
+        say();
       });
       grid.append(b);
     }
-    const msg = el("p", "wl-msg");
-    const pw = el("button", "btn", "Passwords from a file…");
-    label();
-    go.addEventListener("click", async () => {
-      const from = names.filter((n) => picked.has(n));
-      go.disabled = true; go.textContent = "Importing…";
-      try {
-        const ids = sources.filter((s) => picked.has(s.browser)).map((s) => s.id);
-        const r = await invoke("import_run", { ids });
-        let text = Seek.importSummary ? Seek.importSummary(r) : `Brought in ${r.bookmarks} bookmarks and ${r.history} history entries.`;
-        if (from.includes("Chrome")) { try { const n = await invoke("shortcuts_import_chrome"); text += n ? ` Added ${n} new-tab shortcuts.` : ""; } catch {} }
-        msg.textContent = text;
-        go.textContent = "Done";
-        f.classList.add("wl-done");
-      } catch (e) { msg.textContent = String(e); label(); }
-    });
-    pw.addEventListener("click", () => Seek.openPanel("settings", "passwords"));
-    const row = el("div", "wl-actions");
-    row.append(go, pw);
-    f.append(grid, row, msg);
+    say();
+    f.append(grid, msg);
+    f.busy = "Importing…";
+    f.next = async () => {
+      const todo = names.filter((n) => picked.has(n) && !done.has(n));
+      const direct = todo.filter((n) => !fromFile(n));
+      let text = "";
+      if (direct.length) {
+        const r = await invoke("import_run", { ids: sources.filter((s) => direct.includes(s.browser)).map((s) => s.id) });
+        direct.forEach((n) => done.add(n));
+        text = Seek.importSummary(r);
+        if (direct.includes("Chrome")) { try { const n = await invoke("shortcuts_import_chrome"); text += n ? ` Added ${n} new-tab shortcuts.` : ""; } catch {} }
+      }
+      const safari = todo.find(fromFile);
+      if (!safari) return text;
+      // Its own small page: the file, then on by itself. Next goes on without.
+      const box = Seek.safariImport((r) => { done.add(safari); f.go(join(text, Seek.importSummary(r))); });
+      f.replaceChildren(el("h2", "", "Now Safari"), el("p", "", "A Mac lets no other app read Safari's passwords, so Safari puts everything in a file for you."), box, el("p", "wl-msg", esc(text)));
+      f.next = async () => text;
+      return false;
+    };
     return f;
   }
+  const join = (...a) => a.filter(Boolean).join(" ");
 
   // Connect AI apps: each agent Seek knows (agents.rs decides the list, so new
-  // ones show up here by themselves) is a card. Installed ones are picked; one
-  // button adds Seek's plugin to all of them. Not installed: a "Get it" link.
+  // ones show up here by themselves) is a card. Installed ones are ticked;
+  // Next adds Seek's plugin to the ticked ones. Not installed: a "Get it" link.
   // Logo and download page for each AI (ids from agents.rs and ask.rs).
   const aiInfo = {
     "claude-app": ["claude", "https://claude.ai/download"],
@@ -141,14 +144,12 @@
     const f = el("div", "wl-step", `<h2>Bring your AI along</h2><p>Seek's plugin lets Claude and other AI apps open pages, read and click for you. Connect as many as you like: each one works in a space of its own, and you can watch or stop any of them. Optional.</p>`);
     let list = await invoke("agents_status").catch(() => []);
     const grid = el("div", "wl-browsers wl-ais");
-    const go = el("button", "btn primary");
     const msg = el("p", "wl-msg");
     const picked = aiStep.picked || new Set(list.filter((a) => a.installed && !a.connected).map((a) => a.id));
     aiStep.picked = picked;
     const label = () => {
       const p = list.filter((a) => picked.has(a.id) && !a.connected);
-      go.disabled = !p.length;
-      go.textContent = p.length ? `Connect ${joinNames(p.map((a) => a.name))}` : list.some((a) => a.connected) ? "Connected" : "Pick an AI app";
+      msg.textContent = p.length ? `Press Next to connect ${joinNames(p.map((a) => a.name))}.` : "";
     };
     function draw() {
       // Installed first, then the ones to get.
@@ -174,18 +175,16 @@
       }));
       label();
     }
-    go.addEventListener("click", async () => {
-      const todo = list.filter((a) => picked.has(a.id) && !a.connected);
-      go.disabled = true; go.textContent = "Connecting…";
+    f.busy = "Connecting…";
+    f.next = async () => {
       const lines = [];
-      for (const a of todo) {
-        try { lines.push(`${a.name}: ${await invoke("agent_connect", { id: a.id })}`); picked.delete(a.id); }
+      for (const a of list.filter((a) => picked.has(a.id) && !a.connected)) {
+        try { lines.push(`${a.name}: ${await invoke("agent_connect", { id: a.id })}`); }
         catch (e) { lines.push(`${a.name}: ${e}`); }
+        picked.delete(a.id);
       }
-      msg.textContent = lines.join(" ");
-      list = await invoke("agents_status").catch(() => list);
-      draw();
-    });
+      return lines.join(" ");
+    };
     const other = el("button", "btn", "Another AI app…");
     other.addEventListener("click", async () => {
       try {
@@ -200,7 +199,7 @@
     }
     draw();
     const row = el("div", "wl-actions");
-    row.append(go, other);
+    row.append(other);
     f.append(grid, row, msg);
     return f;
   }
@@ -292,16 +291,26 @@
     },
     aiStep,
     yourAiStep,
-    async () => {
+    async function defaultStep() {
       const f = el("div", "wl-step", `<h2>Make Seek your browser</h2><p>Links you click in other apps will open in Seek.${SeekOS.win ? " Windows asks you to confirm with one click." : SeekOS.mac ? " macOS asks you to confirm." : ""}</p>`);
-      const msg = el("p", "wl-msg");
-      const go = el("button", "btn primary", "Make Seek my default browser");
-      if (await invoke("default_browser_status")) { go.textContent = "Seek is your default browser"; go.disabled = true; }
-      go.addEventListener("click", async () => {
-        try { await invoke("make_default_browser"); msg.textContent = Seek.defaultSaid(); }
-        catch (e) { msg.textContent = String(e); }
-      });
-      f.append(go, msg);
+      if (await invoke("default_browser_status")) { f.append(el("p", "wl-msg", "Seek is your default browser.")); return f; }
+      if (defaultStep.want === undefined) defaultStep.want = true;
+      const row = el("div", "wl-chips");
+      for (const [v, t] of [[true, "Yes, use Seek"], [false, "Not now"]]) {
+        const b = el("button", "wl-chip" + (defaultStep.want === v ? " on" : ""), t);
+        b.addEventListener("click", () => {
+          defaultStep.want = v;
+          row.querySelectorAll(".wl-chip").forEach((x) => x.classList.toggle("on", x === b));
+        });
+        row.append(b);
+      }
+      f.append(row);
+      f.next = async () => {
+        if (!defaultStep.want) return "";
+        await invoke("make_default_browser");
+        defaultStep.want = false; // Back and Next again doesn't ask twice
+        return Seek.defaultSaid();
+      };
       return f;
     },
     () => {
@@ -342,10 +351,16 @@
     box.append(panel);
     document.body.append(box);
     let i = 0;
-    async function show() {
+    let step = null;
+    let busy = false;
+    // note: what the step before did ("Brought in 120 bookmarks...").
+    async function show(note) {
       const n = i;
-      const step = await steps[n]();
+      const s = await steps[n]();
       if (n !== i) return; // moved on while this step was loading
+      step = s;
+      step.go = (said) => { if (step === s) { i++; show(said); } };
+      if (note) step.append(el("p", "wl-note", esc(note)));
       body.replaceChildren(step);
       dots.replaceChildren(...steps.map((_, n) => el("i", n === i ? "on" : "")));
       back.style.visibility = i ? "" : "hidden";
@@ -357,9 +372,31 @@
       open = false;
       invoke("cover", { on: false });
     }
-    next.addEventListener("click", () => { if (i < steps.length - 1) { i++; show(); } else finish(); });
-    back.addEventListener("click", () => { if (i) { i--; show(); } });
-    dots.addEventListener("click", (e) => { const n = [...dots.children].indexOf(e.target); if (n >= 0 && n !== i) { i = n; show(); } });
+    // Next does what's ticked on a step (import, connect...), then moves on.
+    // When that fails it says so and stays; Next again goes on without it.
+    async function forward() {
+      if (busy) return;
+      let note = "";
+      const s = step;
+      if (s && s.next && !s.failed) {
+        const label = next.textContent;
+        busy = next.disabled = back.disabled = true;
+        if (s.busy) next.textContent = s.busy;
+        try { note = await s.next(); }
+        catch (e) {
+          s.failed = true;
+          s.append(el("p", "wl-note", esc(`${e} Press Next to go on without it.`)));
+          note = false;
+        }
+        busy = next.disabled = back.disabled = false;
+        next.textContent = label;
+        if (note === false || !open || step !== s) return;
+      }
+      if (i < steps.length - 1) { i++; show(note); } else finish();
+    }
+    next.addEventListener("click", forward);
+    back.addEventListener("click", () => { if (i && !busy) { i--; show(); } });
+    dots.addEventListener("click", (e) => { const n = [...dots.children].indexOf(e.target); if (n >= 0 && n !== i && !busy) { i = n; show(); } });
     skip.addEventListener("click", finish);
     // Esc closes, the arrow keys step through (not while typing).
     box.addEventListener("keydown", (e) => {

@@ -35,6 +35,8 @@ tauri-plugin-updater = { version = "2", default-features = false, features = ["n
 # The public suffix list ("co.uk", "github.io"), to tell which hosts are one site
 # for saved passwords. Already built in for the ad blocker, so it adds nothing.
 psl = "2"
+# Opening the zip that Safari exports.
+flate2 = "1"
 
 # Raw WebView2 access for the controls Tauri doesn't wrap. These versions
 # must match what Tauri's wry uses.
