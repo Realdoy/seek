@@ -1,0 +1,43 @@
+# Builds Seek for Windows and tries it (tools/smoke), so a change made for
+# another system can't break it unseen. Releases come from release.ps1.
+name: windows
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main", "claude/project-thread-f34g1z"]
+    paths: ["src-tauri/**", "ui/**", "tools/smoke/**", ".github/workflows/windows.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+      - name: Build
+        working-directory: src-tauri
+        shell: bash
+        # seek-mcp.exe is one of the installer's files, and building anything
+        # here asks for those to be there: an empty one first, then the real one.
+        run: |
+          mkdir -p target/release
+          [ -e target/release/seek-mcp.exe ] || touch target/release/seek-mcp.exe
+          cargo build --release
+      - name: Try it
+        run: python tools/smoke/smoke.py src-tauri/target/release/seek.exe pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-windows
+          path: pictures
