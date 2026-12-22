@@ -9,11 +9,12 @@
 - [ ] Mac: an Apple Developer account (paid, yearly) if people should open it without the warning.
 
 ## Less Edge (branch claude/project-thread-qpyr74): before merging, on the PC (ask the owner first)
-- [ ] Seek starts at all (every webview shares the scroll bar setting), Settings window, a sign-in popup, Island, the AI window.
-- [ ] Right click on: text, a link, a picture, a text box (paste), inside a frame, a PDF (engine's menu), at 125 % screen scaling and
-      with a zoomed page (does it open at the pointer?). Ask AI and VirusTotal entries work from it.
-- [ ] Ctrl+F on a normal page, Google Docs, a PDF. Link address on hover. A misspelled address, then Try again, back, a good address,
-      split view; Wi-Fi off and on. A certificate warning (expired.badssl.com) still shows.
+- [x] Seek starts at all (every webview shares the scroll bar setting), Settings window, a popup, Island.
+- [ ] The AI window. Real keys and mouse (the test used DevTools input): Ctrl+F on a page, in the find box and in a PDF.
+- [x] Right click on: text, a link, a picture, a text box (paste), inside a frame, a PDF (engine's menu), a page at 150 %. Ask AI.
+- [ ] The menu at 125 % screen scaling, and the VirusTotal entry once it is in. "Kennwörter importieren" (Import passwords) in text boxes is Edge's, but has no name to go by.
+- [x] Link address on hover. A misspelled address, then Try again, back, a good address. The certificate warning still shows.
+- [ ] Ctrl+F in Google Docs. The error card in split view; Wi-Fi off and on.
 
 ## Right-click items (status.md top, main, not released)
 - [ ] On the PC: select text, right-click, "Ask AI about selected text" sits under Copy; the card shows the text and takes typing

@@ -11,7 +11,10 @@
     const w = Math.min(r.right, innerWidth) - Math.max(r.left, 0), h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
     return w > 0 && h > 0 && w * h > innerWidth * innerHeight * 0.3;
   });
+  let now = null;
   function last(e) {
+    // Left over from a key the page stopped on its way: this one isn't it.
+    if (e !== now) return;
     if (e.defaultPrevented || framed()) return;
     const go = e.key === "F3" || e.key.toLowerCase() === "g" ? (e.shiftKey ? "back" : "next") : "";
     e.preventDefault();
@@ -20,6 +23,7 @@
   addEventListener("keydown", (e) => {
     const k = (e.key || "").toLowerCase(), ctrl = e.ctrlKey && !e.altKey && !e.metaKey;
     if (!e.isTrusted || !((ctrl && !e.shiftKey && k === "f") || (ctrl && k === "g") || (k === "f3" && !e.ctrlKey && !e.altKey))) return;
+    now = e;
     // Added now, so it runs after every listener the page has.
     addEventListener("keydown", last, { once: true });
   }, true);

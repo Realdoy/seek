@@ -28,7 +28,8 @@
       --pop:0 12px 40px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.08),0 0 0 1px rgba(0,0,0,.07)}
     :host(.dark){color-scheme:dark;--bg:#262628;--ink:#f1f1f3;--quiet:#9a9aa0;--faint:#7c7c82;--line:rgba(255,255,255,.09);--hot:color-mix(in srgb,var(--accent) 30%,transparent);
       --pop:0 16px 48px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.3),0 0 0 1px rgba(255,255,255,.09)}
-    .menu{position:absolute;box-sizing:border-box;min-width:236px;max-width:360px;max-height:calc(100% - 12px);overflow:auto;scrollbar-width:none;padding:6px;
+    .back{position:absolute;inset:0}
+    .menu{outline:none;position:absolute;box-sizing:border-box;min-width:236px;max-width:360px;max-height:calc(100% - 12px);overflow:auto;scrollbar-width:none;padding:6px;
       background:var(--bg);color:var(--ink);border-radius:var(--round);box-shadow:var(--pop);font:13px/1.35 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
       user-select:none;cursor:default;animation:in .11s cubic-bezier(.2,.8,.2,1)}
     @keyframes in{from{opacity:0;transform:scale(.97)}}
@@ -69,7 +70,11 @@
   const box = document.createElement("div");
   box.className = "menu";
   box.setAttribute("role", "menu");
-  root.append(box);
+  // Fills the page behind the menu: a press on the host itself never enters its
+  // shadow root, so without this a click outside goes unnoticed.
+  const back = document.createElement("div");
+  back.className = "back";
+  root.append(back, box);
 
   let hot = null, done, ended = false, focused = document.hasFocus();
   globalThis.__seekMenu = new Promise((r) => (done = r));
@@ -184,13 +189,19 @@
     for (const [on, t, f] of watch) on.removeEventListener(t, f, true);
     host.remove();
     globalThis.__seekMenuEnd = null;
-    done(what);
+    if (!frame || !frame.isConnected) return done(what);
+    // The frame gets the keyboard back first: Copy and Paste act where it is.
+    frame.focus({ preventScroll: true });
+    setTimeout(() => done(what), 30);
   }
   globalThis.__seekMenuEnd = end;
   document.documentElement.append(host);
   host.showPopover();
   place();
   const shown = performance.now();
+  // Right-clicked in a frame: it has the keyboard, and Esc and the arrows would go there.
+  const frame = /^I?FRAME$/.test(document.activeElement?.tagName) ? document.activeElement : null;
+  if (frame) { box.tabIndex = -1; box.focus({ preventScroll: true }); }
   for (const [on, t, f] of watch) on.addEventListener(t, f, true);
   guard.observe(host, { attributes: true });
   guard.observe(document.documentElement, { childList: true });

@@ -140,6 +140,13 @@
     box.addEventListener("keydown", (e) => {
       if (e.key === "Escape") { e.preventDefault(); close(); }
       else if (e.key === "Enter" && e.target === input) { e.preventDefault(); step(e.shiftKey); }
+      // Windows: findkey.js doesn't hear these from in here, and Edge's own box
+      // would open. (On Linux and the Mac, Rust takes them.)
+      else if (window.chrome && chrome.webview && !e.altKey && !e.metaKey) {
+        const k = e.key.toLowerCase();
+        if ((k === "f3" && !e.ctrlKey) || (k === "g" && e.ctrlKey)) { e.preventDefault(); step(e.shiftKey); }
+        else if (k === "f" && e.ctrlKey && !e.shiftKey) { e.preventDefault(); input.select(); }
+      }
     });
     document.documentElement.appendChild(host);
   }

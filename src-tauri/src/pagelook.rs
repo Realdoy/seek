@@ -37,6 +37,12 @@ fn plain(label: &str) -> String {
     out
 }
 
+/// "Open link in new window" is a tab in Seek (browser::open_from_link). The
+/// engine's words are in Windows' language; one not known here stays as it is.
+fn in_tab(label: &str) -> String {
+    label.replace("new window", "new tab").replace("neuem Fenster", "neuem Tab").replace("une nouvelle fenêtre", "un nouvel onglet")
+}
+
 fn items(list: &ICoreWebView2ContextMenuItemCollection) -> windows::core::Result<Vec<serde_json::Value>> {
     let mut out = vec![];
     let mut n = 0u32;
@@ -60,9 +66,8 @@ fn items(list: &ICoreWebView2ContextMenuItemCollection) -> windows::core::Result
             it.IsChecked(&mut checked)?;
         }
         let mut label = plain(&read(|p| unsafe { it.Label(p) }));
-        // In Seek that's a tab (browser::open_from_link).
-        if label == "Open link in new window" {
-            label = "Open link in new tab".into();
+        if name == "openLinkInNewWindow" {
+            label = in_tab(&label);
         }
         let mut v = serde_json::json!({
             "id": id, "name": name, "label": label, "on": on.as_bool(), "checked": checked.as_bool(),
@@ -75,7 +80,12 @@ fn items(list: &ICoreWebView2ContextMenuItemCollection) -> windows::core::Result
             v["icon"] = "shield".into();
         }
         if kind == COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SUBMENU {
-            v["items"] = items(&unsafe { it.Children()? })?.into();
+            let kids = items(&unsafe { it.Children()? })?;
+            // "More tools" on a link holds only Edge's entries: nothing left to open.
+            if kids.iter().all(|k| k["line"] == true) {
+                continue;
+            }
+            v["items"] = kids.into();
         }
         out.push(v);
     }
@@ -218,5 +228,11 @@ mod tests {
     fn menu_letters() {
         assert_eq!(super::plain("Copy &link"), "Copy link");
         assert_eq!(super::plain("Save && quit"), "Save & quit");
+    }
+
+    #[test]
+    fn links_open_in_tabs() {
+        assert_eq!(super::in_tab("Open link in new window"), "Open link in new tab");
+        assert_eq!(super::in_tab("Link in neuem Fenster öffnen"), "Link in neuem Tab öffnen");
     }
 }
