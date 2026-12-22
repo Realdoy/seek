@@ -165,7 +165,7 @@ function placeBar() {
   if (!a || !(pagebar || arc)) { Object.assign(tb.style, { left: "", width: "", right: "", top: "", height: "" }); return; }
   // As browser.rs lays the page out: Slim bar's strip is 10 px less than the bar.
   const h = Seek.settings.barHeight || 46, slim = h - 10;
-  Object.assign(tb.style, { left: a[0] + "px", width: a[2] + "px", right: "auto", top: (arc ? Math.max(0, a[1] - slim) : 0) + "px", height: (arc ? slim : h) + "px" });
+  Object.assign(tb.style, { left: a[0] + "px", width: a[2] + "px", right: "auto", top: (arc ? Math.max(0, a[1] - slim - ($("#ask-bar").hidden ? 0 : 46)) : 0) + "px", height: (arc ? slim : h) + "px" });
 }
 
 // ------------------------------------------------------------ drawing
@@ -916,7 +916,7 @@ function spaceMenu(id, x, y) {
         ? "This space shares logins with the others again"
         : "This space now has its own logins and cookies. Sign in here with another account. Uses a bit more memory (about 30–60 MB) while its tabs are open.")) },
     { label: "New space", icon: "plus", run: () => invoke("add_space", { name: "", color: "" }) },
-    ...(Seek.state.spaces.length > 1 ? [{ label: "Delete space and its tabs", icon: "trash", danger: true, run: () => invoke("delete_space", { id }) }] : []),
+    ...(Seek.state.spaces.length > 1 ? [{ label: "Delete space and its tabs", icon: "trash", danger: true, run: () => closeSpace(id, x, y) }] : []),
   ], x, y);
   setTimeout(() => name.focus(), 0);
 }

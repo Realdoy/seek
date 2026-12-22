@@ -1608,6 +1608,10 @@ pub fn move_to_window<R: Runtime>(app: &AppHandle<R>, id: u64, target: &str) -> 
     let _ = win.unminimize();
     let _ = win.set_focus();
     layout(app);
+    // Its last tab went: an extra window doesn't stay behind empty.
+    if src != MAIN && with(app, |b| !b.tabs.iter().any(|t| t.win() == src)) {
+        close_window(app, &src);
+    }
     Ok(())
 }
 

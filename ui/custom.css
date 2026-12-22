@@ -197,3 +197,9 @@
 #ask-bar[hidden] { display: none; }
 #ask-bar .prompt { flex: 0 1 640px; min-width: 0; }
 :root.island-layout #ask-bar { padding-right: 126px; } /* the floating window buttons */
+/* Colours and icons in a menu (a space, a tab group): round and in rows, not stretched like its lines. */
+#menu .colors { display: flex; flex-wrap: wrap; gap: 8px; max-width: 262px; padding: 6px 8px; }
+#menu .colors .swatch { flex: none; width: 22px; height: 22px; min-width: 0; padding: 0; border-radius: 50%; background: var(--c); }
+#menu .colors .dot { flex: none; width: 26px; height: 26px; min-width: 0; padding: 0; margin: -2px; display: grid; place-items: center; }
+#menu .colors .color-pick { margin: 0; }
+#menu > .text-in { min-width: 0; }

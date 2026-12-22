@@ -21,6 +21,11 @@ Final audit (same day, interface only; checked in Chromium: layouts x sizes x li
   other_half / put_away).
 - Seek could freeze for good while the AI chat went from side panel to window (seen on the PC with 28 tabs). Cause, from
   the code: Webview::reparent off the main thread. Always use browser::reparent; tabs moved to another window too.
+- PC test of 3f85ed0 passed (freeze gone in 150 switches, 28 tabs, real keyboard and mouse 15/15). After it, small ones:
+  an extra window closes with its last tab, the space menu's colours, a question first before deleting a space that has
+  tabs, the dock in a very narrow window, a question above a folded Slim bar.
+- Known, left as is: no F11 for the whole window; a tab opened only for a download stays empty; real Windows display
+  scaling, Claude signed in and its microphone question are untested.
 - Settings > Music added a Spotify listener per opening (fixed; the test stand-in now keeps every listener).
 - Screen readers: every control has a name, switches and choices say their state (Seek.speak in panels.js).
 

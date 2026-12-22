@@ -32,3 +32,11 @@ html, body.dock-body { background: transparent; height: 100%; overflow: hidden; 
 .dock .np img, .dock .np .letter { width: 16px; height: 16px; border-radius: 4px; }
 .dock .spaces { display: flex; gap: 2px; padding: 0 4px; flex: none; }
 .dock .dot { width: 24px; height: 24px; }
+/* A dock in a very narrow window: everything stays in it, a bit tighter. */
+@media (max-width: 470px) {
+  .dock { gap: 0; padding: 0 6px; }
+  .dock .pill { min-width: 56px; padding: 0 8px; margin: 0 2px; }
+  .dock .ib { width: 28px; }
+  .dock .ib[title="Forward"] { display: none; }
+  .dock .spaces { padding: 0; }
+}
