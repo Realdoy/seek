@@ -1,6 +1,9 @@
 # To do
 
 ## Now
+- [ ] Promo videos (YouTube "Seek Browser" + the owner's TikTok): 22 to 29 Dec 2026 are planned on both, one a day.
+      A Saturday task checks the stats and makes the next week's videos. Tools: `tools/promo/`; clips, music and
+      the FilmCraft pipeline are on the PC in `Videos\Seek YouTube\`.
 - [ ] Profiles redesign (status.md top, main, not released): build on the PC and
       check: existing profile looks unchanged; pick a photo (file dialog, and drag one onto the editor in the panel
       and in the Settings window); two profiles open, edit one from the other then click its window (name, picture,
