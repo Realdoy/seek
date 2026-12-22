@@ -91,6 +91,28 @@ fn link_in(args: &[String]) -> Option<String> {
     })
 }
 
+/// Web pages run in processes that can't touch your files. Chromium always does
+/// this; WebKitGTK only when it's told to, and it needs bubblewrap. Systems
+/// that don't allow it (some containers, some hardened kernels) and the
+/// AppImage, whose own files the sandbox can't see, go without.
+#[cfg(target_os = "linux")]
+fn sandbox_pages() {
+    const ON: &str = "WEBKIT_FORCE_SANDBOX";
+    if std::env::var_os(ON).is_some() || std::env::var_os("APPIMAGE").is_some() {
+        return;
+    }
+    let runs = |cmd: &str, args: &[&str]| {
+        use std::process::{Command, Stdio};
+        Command::new(cmd).args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+    };
+    if runs("bwrap", &["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--unshare-user", "--unshare-pid", "true"]) && runs("xdg-dbus-proxy", &["--version"]) {
+        // No other thread runs yet, so nothing else reads the environment now.
+        std::env::set_var(ON, "1");
+    } else {
+        eprintln!("seek: this system can't sandbox web pages (bubblewrap)");
+    }
+}
+
 fn main() {
     bench::mark("process start");
     // `seek.exe --register-browser`: tell Windows about Seek (for Default apps) and stop.
@@ -102,6 +124,8 @@ fn main() {
         std::process::exit(0);
     }
     let args: Vec<String> = std::env::args().collect();
+    #[cfg(target_os = "linux")]
+    sandbox_pages();
     // Which profile this Seek is decides every folder it uses.
     profiles::init(&args);
     let mut context = tauri::generate_context!();
