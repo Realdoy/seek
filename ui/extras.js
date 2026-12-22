@@ -1165,6 +1165,8 @@
     return wrap;
   }
 
+  // Address of the owner's Ko-fi page. While it is empty, the line isn't shown.
+  Seek.coffee = "https://ko-fi.com/realdoy";
   Seek.pages.about = async function (body) {
     const { head, group, opt, toggle } = U();
     const st = await invoke("update_status");
@@ -1184,13 +1186,15 @@
     row.querySelector(".l").append(note);
     const tour = el("button", "btn", "Show the welcome tour");
     tour.addEventListener("click", () => { invoke("close_settings_window"); invoke("open_welcome"); });
+    const coffee = el("button", "btn", "Buy us a coffee");
+    coffee.addEventListener("click", () => { Seek.closeOverlay(false); invoke("open_url", { input: Seek.coffee }); });
     const logo = el("img", "about-logo");
     logo.src = "logo.png";
     body.append(
       logo,
       head(`Seek ${st.current}`, `A small, quiet browser. It uses ${SeekOS.win ? "the WebView2 engine already on your PC" : SeekOS.mac ? "Safari's engine, already on your Mac" : "the WebKitGTK engine of your system"}, so the app itself stays tiny.`),
       group("Updates", row, opt("Update Seek by itself", "New versions download in the background; you choose when to restart.", toggle("autoUpdate"))),
-      group("", opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour)),
+      group("", opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour), ...(Seek.coffee ? [opt("Like Seek?", "It's free. A coffee helps keep it going.", coffee)] : [])),
       el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy, and Mozilla's Readability."),
     );
   };

@@ -22,6 +22,8 @@ No code is shared with either; they're design inspiration only.
 
 **Status:** in daily use, new versions often, updates itself. See the [releases](https://github.com/Realdoy/seek/releases).
 
+Seek is free. If you like it, you can [buy us a coffee](https://ko-fi.com/realdoy).
+
 ## Features
 
 - **Column of tabs** (or a top tab strip, left or right side, adjustable width),

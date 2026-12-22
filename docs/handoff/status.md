@@ -15,6 +15,11 @@ Owner: "add a virustotal checker with right click also for downloads". virustota
   link was checked the same way (entry below "Copy link"). Not tried on the owner's PC.
 - The Mac's page right-click menu has no entry yet (Downloads there does).
 
+## "Buy us a coffee" (2026-12-23, main, NOT released in the app)
+Owner: add donating to Seek "but subtle". One line in Settings > About Seek (`Seek.coffee` in extras.js; empty = no line) opens
+https://ko-fi.com/realdoy in a tab. Also a link in the website's footer, the README and .github/FUNDING.yml.
+Tested: UI tests in Chrome. Not tried in the real app, nor from the separate Settings window.
+
 ## Phone preview's list of sizes (2026-12-22): fixed, not released
 Owner: "fix the Action - phone preview", its pop-up at the top left sometimes doesn't work. Cause: after a Ctrl+K action
 the page got the keyboard back 60 ms later; a menu closes when Seek loses the keyboard, so with a side column the list
