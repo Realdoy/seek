@@ -16,6 +16,8 @@ const P = {
   arrow: "M5 12h14m-5-5 5 5-5 5",
   down: "m6 9 6 6 6-6",
   windows: "M3 5.5 10.5 4.4v7.1H3zm8.5-1.2L21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zm8.5 0H21V21l-9.5-1.3z",
+  linux: "M12 3c-2.2 0-3.5 1.7-3.5 4v2.5C8.5 11.5 6 13.5 6 17c0 2.5 2.5 4 6 4s6-1.5 6-4c0-3.5-2.5-5.5-2.5-7.5V7c0-2.3-1.3-4-3.5-4zM10.6 7.4h.01M13.4 7.4h.01M10.7 9.6l1.3 1.1 1.3-1.1",
+  mac: "M5 5h14v10H5zM2.5 19h19",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm9 2-4-4",
   pause: "M9 6v12M15 6v12", play: "M8 5.5v13l10-6.5z",
   fold: "M4 5h16v14H4zM9 5v14M6 8.5h1M6 11h1",
@@ -190,13 +192,33 @@ $$(".chipset").forEach(set => set.addEventListener("click", ev => {
 $("img[data-l=light-side]", looks).classList.add("on");
 
 // ---- download button + releases ----
-if (!/Windows/i.test(navigator.userAgent)) $$(".fine").forEach(f => f.insertAdjacentHTML("beforeend", " · " + T("Made for Windows PCs")));
-fetch(`https://api.github.com/repos/${REPO}/releases?per_page=5`)
+const UA = navigator.userAgent;
+const OS = /Windows/i.test(UA) ? "" : /Linux/i.test(UA) && !/Android/i.test(UA) ? "linux"
+  : /Macintosh/i.test(UA) && navigator.maxTouchPoints < 2 ? "mac" : "phone"; // an iPad says Macintosh too
+if (OS === "phone") $$(".fine:not(.sys)").forEach(f => f.insertAdjacentHTML("beforeend", " · " + T("For Windows, Linux and Mac")));
+// The button at the top gives this computer's file; on a phone it goes to the choice of downloads.
+// On Linux and the Mac their own button comes first, in black.
+const top1 = $(".nav .dl");
+if (OS === "phone") { top1.classList.remove("dl"); top1.href = "#download"; }
+else if (OS) {
+  top1.classList.replace("dl", "dl-" + OS); top1.href = $(".ctas .dl-" + OS).href;
+  $$(".ctas .dl-" + OS).forEach(l => {
+    const w = $(".dl", l.parentNode);
+    l.classList.replace("btn-soft", "btn-ink"); w.classList.replace("btn-ink", "btn-soft");
+    l.parentNode.insertBefore(l, w);
+  });
+}
+fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`)
   .then(r => r.ok ? r.json() : Promise.reject())
   .then(list => {
     list = list.filter(r => !r.draft && !r.prerelease);
     if (!list.length) return;
-    const rel = list[0], exe = rel.assets.find(a => /-setup\.exe$/i.test(a.name));
+    // each file from the newest release that has it (a quick Windows fix may come without Linux files)
+    const file = re => list.flatMap(r => r.assets).find(a => re.test(a.name));
+    const rel = list[0], exe = file(/-setup\.exe$/i), deb = file(/_amd64\.deb$/i), rpm = file(/x86_64\.rpm$/i), dmg = file(/\.dmg$/i);
+    if (deb) $$("a.dl-linux").forEach(a => a.href = deb.browser_download_url);
+    if (rpm) $$("a.dl-rpm").forEach(a => a.href = rpm.browser_download_url);
+    if (dmg) $$("a.dl-mac").forEach(a => a.href = dmg.browser_download_url);
     if (exe) {
       $$("a.dl").forEach(a => a.href = exe.browser_download_url);
       $$(".js-size").forEach(e => e.textContent = dec((exe.size / 1048576).toFixed(1)) + " MB");

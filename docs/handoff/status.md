@@ -742,7 +742,13 @@ Results go here when the owner reports back.
   Change English text in index.html or app.js -> change the same key in de.json, or that piece stays English
   (the deploy lists it as a warning). hreflang links both; footer has Deutsch/English and the YouTube channel.
 - Repo description/homepage/topics can't be set from a cloud session: owner does it on GitHub (About, gear).
-- Download button asks GitHub's API for the latest release's `-setup.exe` (falls back to the releases page).
+- Download buttons (2026-12-22): Windows (.exe) and Linux (.deb, .rpm as a small link) in the hero and at the end; on a
+  Linux PC the Linux button comes first. app.js asks GitHub's API and takes each file from the newest of the last 30
+  releases that has it ; tools/bake_downloads.py also writes direct links at
+  every deploy (and daily), so a click downloads even when that API fails. Phones: the top button scrolls to the choice. The mini home page (home/) has the same two buttons.
+  Since 2026-12-22 the Mac beta (.dmg,
+  macOS 14+, blocked until "Open Anyway") is a real button too, first and black on a Mac. When it leaves beta or gets
+  signed, change the buttons, the small line, the Linux/Mac question (page + JSON-LD + tools/de.json) and home/. The compare table is about Windows (Linux, Mac: WebKit, no extensions).
 - "Compare" section (was "Vergleich", id #compare) draws bars from `bench/results.json` (copied in at deploy, raw main as fallback).
   Shows a "measurements are running" note until that file exists. Since 2026-12-01 it shows the real run
   (Seek, Chrome, Brave, Firefox; Edge not installed): headline cards computed vs Chrome (memory, idle CPU; not disk,
