@@ -1268,3 +1268,23 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .wl-cards.lay-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 4px 0 14px; }
 .wl-cards.lay-cards .wl-card { padding: 12px 6px 10px; min-width: 0; }
 .wl-cards.lay-cards .wl-art .mini.lay { width: 84px; height: 54px; }
+
+/* ------------------------------------------------ closing (dismiss.js) */
+/* The overlay itself lets presses through to Seek's column and bar; .catch,
+   sized to the page's part of the window, takes the ones meant for the page. */
+#overlay { pointer-events: none; }
+#overlay > * { pointer-events: auto; }
+#overlay > .catch { position: absolute; z-index: -1; }
+/* A panel is a card over the gently dimmed page. */
+#overlay > .catch:has(~ .panel) { background: rgba(10, 10, 20, .16); border-radius: var(--radius); animation: fade-in .14s var(--ease); }
+:root.dark #overlay > .catch:has(~ .panel) { background: rgba(0, 0, 0, .4); }
+#overlay > .panel { animation: pop-in .16s var(--ease); outline: none; }
+/* 120 ms, as FADE in dismiss.js. `translate` and `scale`, not `transform`:
+   the command bar is centred with one. */
+.closing { animation: fade-out .12s var(--ease) forwards !important; pointer-events: none !important; }
+#overlay.closing * { pointer-events: none !important; }
+#overlay.closing > :not(.catch), .menu.closing, .dlpop.closing, .np-queue.closing, .pf-dialog.closing[open] { animation: fade-away .12s var(--ease) forwards !important; }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes fade-away { to { opacity: 0; translate: 0 -4px; scale: .985; } }
+@media (prefers-reduced-motion: reduce) { .closing, #overlay.closing > * { animation: none !important; } }
+:root.battery .closing, :root.battery #overlay.closing > * { animation: none !important; }

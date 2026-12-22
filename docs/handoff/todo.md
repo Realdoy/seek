@@ -21,6 +21,13 @@
       side panel (all layouts, full-screen video, minimize, two Seek windows), always on top; the title bar's menu;
       closing Seek closes it (no process left); memory with bench/measure.ps1. Then merge to main.
       At release: site/index.html still says Ctrl+J opens the AI beside the page.
+- [ ] Click outside to close (status.md top, on main, so part of any new build): on the PC build
+      and check: page gets the keyboard after closing Settings; no flash when the page returns after the fade;
+      Settings › Appearance colour picker and a drop-down, then click beside them (Settings should stay); Island:
+      the dock's settings button toggles, a dock tab closes Settings; a full-screen video then Ctrl+,; Ctrl+K ›
+      Settings (no blank picture behind). Then release.
+- [ ] Unmerged: claude/project-thread-shed7g (speed work, search in Rust); ask the owner first. 0lp50v is the 2.0.0 test
+      build: main + uth92r (permissions) + ju1gil (Claude window). New panels should use SeekLayers (dismiss.js).
 - [ ] Release 2.0.0 (everything on main, Numa asked 2026-12-22): PC test of the never-run parts below, release.ps1, install.ps1.
 - [ ] Customisation overhaul (status.md, on main, IN 2.0.0 at the owner's word; pull main before building,
       an earlier build doesn't have it). On the PC build and check before release.ps1: first start looks as
