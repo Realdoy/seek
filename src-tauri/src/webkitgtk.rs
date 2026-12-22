@@ -20,7 +20,7 @@ use webkit2gtk::{
     DownloadExt, FaviconDatabaseExt, PolicyDecisionExt, PrintOperationExt, ResponsePolicyDecisionExt,
     SettingsExt, URIRequestExt, URIResponseExt, UserContentManagerExt, WebContextExt, WebInspectorExt, WebViewExt,
 };
-use webkit2gtk::{gio, glib};
+use webkit2gtk::{gio, glib, ContextMenuExt, ContextMenuItemExt, HitTestResultExt};
 use webkit2gtk::{UserContentInjectedFrames, UserScript, UserScriptInjectionTime, WebView};
 
 /// Seek's own script world in each page.
@@ -803,6 +803,31 @@ pub fn popup_passwords<R: Runtime>(w: &tauri::WebviewWindow<R>, opener: u64) {
 
 /// Everything a page's webview needs once, right after it is made (and before
 /// its first page has come in: browser.rs makes both in one go).
+/// Seek's own items in a page's right-click menu, among WebKit's.
+fn page_menu<R: Runtime>(app: &AppHandle<R>, id: u64, menu: &webkit2gtk::ContextMenu, hit: &webkit2gtk::HitTestResult) {
+    let copy = built_in(menu, webkit2gtk::ContextMenuAction::Copy);
+    // Copy is grey in a password field: nothing to ask about there either.
+    if hit.context_is_selection() && copy.is_none_or(|c| c.1) && browser::can_ask_selection(app, id) {
+        let app = app.clone();
+        // WebKit doesn't say what is selected here: the interface asks the page.
+        add_item(menu, copy.map_or(0, |c| c.0 + 1), "seek-ask", ASK_SELECTION, move || browser::ask_selection(&app, id, None));
+    }
+}
+
+/// WebKit's own item for something: its place, and whether it can be picked.
+fn built_in(menu: &webkit2gtk::ContextMenu, what: webkit2gtk::ContextMenuAction) -> Option<(i32, bool)> {
+    let items = menu.items();
+    let at = items.iter().position(|i| i.stock_action() == what)?;
+    Some((at as i32, items[at].gaction().is_none_or(|a| a.is_enabled())))
+}
+
+/// Adds an item to the right-click menu that is about to open.
+fn add_item(menu: &webkit2gtk::ContextMenu, at: i32, name: &str, label: &str, run: impl Fn() + 'static) {
+    let action = gio::SimpleAction::new(name, None);
+    action.connect_activate(move |_, _| run());
+    menu.insert(&webkit2gtk::ContextMenuItem::from_gaction(&action, label, None), at);
+}
+
 pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
     apply_settings(wv);
     set_doc_script(wv, wv.label().to_string(), doc_script());
@@ -906,6 +931,12 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
                 let a = a.clone();
                 tauri::async_runtime::spawn(async move { browser::page_crashed(&a, id) });
             }
+        });
+
+        let a = app.clone();
+        view.connect_context_menu(move |_, menu, _, hit| {
+            page_menu(&a, id, menu, hit);
+            false
         });
 
         let a = app.clone();

@@ -8,6 +8,11 @@
 - [ ] Measure memory on both. Updates by themselves need release.yml to publish these files too.
 - [ ] Mac: an Apple Developer account (paid, yearly) if people should open it without the warning.
 
+## Right-click items (status.md top, main, not released)
+- [ ] On the PC: select text, right-click, "Ask AI about selected text" sits under Copy; the card shows the text and takes typing
+      at once; also in a text box, a frame, a split and a second window; not in a private tab or password box.
+- [ ] The Mac has no Seek items in its right-click menu yet.
+
 ## After 2.0.0
 - [ ] Phone preview from Ctrl+K (status.md top, not released): with a side column the list of sizes stays; pick one, then Desktop view.
 - [ ] Music stays awake (status.md top): Spotify in the back for 20+ minutes over several songs: never stops. Paused: it sleeps after 15 min.
