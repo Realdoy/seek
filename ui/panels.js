@@ -439,12 +439,13 @@
       // Click a key, press the new one: Esc cancels.
       function record(row, chip, note) {
         if (stop) stop();
+        const label = chip.textContent;
         chip.classList.add("rec");
         chip.textContent = "Press keys…";
         note.textContent = "Esc to cancel";
         const onKey = async (e) => {
           e.preventDefault(); e.stopImmediatePropagation();
-          if (e.key === "Escape") return end(true);
+          if (e.key === "Escape") return end(true, "esc");
           if (names[e.key] || e.key === "Meta") {
             chip.textContent = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift"].filter(Boolean).join("+") + "+…";
             return;
@@ -457,17 +458,18 @@
           } catch (err) { note.textContent = String(err); chip.textContent = "Press keys…"; }
         };
         const onUp = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
-        const onClick = (e) => { if (e.target !== chip) end(true); };
-        function end(redraw) {
+        const layer = Seek.layers.open({ id: "record", node: () => chip, blur: true, dismiss: (why) => end(true, why) });
+        function end(cancelled, why) {
           window.removeEventListener("keydown", onKey, true);
           window.removeEventListener("keyup", onUp, true);
-          window.removeEventListener("mousedown", onClick, true);
+          Seek.layers.end(layer, { node: chip, why: why === "esc" ? "outside" : why, now: true, uncover: false, hide: () => {} });
           stop = null;
-          if (redraw) draw();
+          // Put the key's label back (no redraw: that would swallow the click
+          // that cancelled this).
+          if (cancelled) { chip.classList.remove("rec"); chip.textContent = label; note.textContent = ""; }
         }
         window.addEventListener("keydown", onKey, true);
         window.addEventListener("keyup", onUp, true);
-        window.addEventListener("mousedown", onClick, true);
         stop = () => end(false);
       }
       function control(row) {
@@ -524,23 +526,21 @@
   Seek.importSummary = importSummary;
 
   // ------------------------------------------------------------ the panel frame
-  function frame(navItems, onPick) {
+  function frame(name, navItems, onPick) {
     Seek.closeOverlay(false);
     const ov = $("#overlay");
     ov.className = "";
     ov.hidden = false;
     Seek.overlayOpen = "panel";
     const p = el("div", "panel");
+    p.tabIndex = -1;
     const close = el("button", "ib close-panel", icon("close", 15));
     close.title = "Close (Esc)";
     if (Seek.windowed) {
       // Its own window: the panel is the whole window.
       close.addEventListener("click", () => invoke("close_settings_window"));
     } else {
-      if (Seek.activeTab()) invoke("cover", { on: true });
-      const [x, y, w, h] = Seek.area;
-      Object.assign(p.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
-      close.addEventListener("click", () => Seek.closeOverlay(true));
+      close.addEventListener("click", () => Seek.layers.leave().then((ok) => ok && Seek.closeOverlay(true, { why: "toggle" })));
     }
     const body = el("div", "body");
     if (navItems) {
@@ -555,7 +555,15 @@
       p.append(nav);
     }
     p.append(body, close);
-    ov.replaceChildren(p);
+    Seek.panelName = name;
+    if (Seek.windowed) ov.replaceChildren(p);
+    else {
+      const layer = Seek.openOverlay(".panel", name === "settings" ? "#open-settings" : "");
+      ov.append(p);
+      Seek.placeOverlay();
+      if (Seek.activeTab()) layer.cover();
+      p.focus({ preventScroll: true });
+    }
     return { p, body };
   }
 
@@ -565,16 +573,27 @@
     document.title = "Seek Settings";
   }
 
+  // The settings button and the shortcuts: open, or close what they opened.
+  Seek.togglePanel = function (name) {
+    const same = !Seek.windowed && Seek.overlayOpen === "panel" && Seek.panelName === name;
+    return Seek.layers.leave().then((ok) => {
+      if (!ok) return;
+      if (same) Seek.closeOverlay(true, { why: "toggle" });
+      else Seek.openPanel(name);
+    });
+  };
+
   Seek.openPanel = function (name, section, arg) {
     // Settings, History and Bookmarks open over the page, in the same window
     // (owner, 1.8.1: "it sucks that I always have to open Settings in a new window").
     if (Seek.windowed) document.title = name === "history" ? "History - Seek" : name === "bookmarks" ? "Bookmarks - Seek" : section === "downloads" ? "Downloads - Seek" : "Seek Settings";
-    if (name === "downloads") return Seek.downloadsPage(frame(null).body);
+    if (name === "downloads") return Seek.downloadsPage(frame(name, null).body);
     if (name === "history") return history();
     if (name === "bookmarks") return section === "reading" ? readingList() : bookmarks();
-    const { p, body } = frame(SECTIONS, pick);
+    const { p, body } = frame("settings", SECTIONS, pick);
     let current = section || "look";
     async function pick(key) {
+      if (!(await Seek.layers.leave(body))) return;
       current = key;
       p.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.key === key));
       body.replaceChildren();
@@ -651,6 +670,8 @@
     async function run() {
       const q = box.value.trim().toLowerCase();
       if (!q) { pick(current()); return; }
+      // Results replace the section: not over unsaved changes without asking.
+      if (!(await Seek.layers.leave(body))) { box.value = ""; return; }
       if (!searchIndex) searchIndex = await buildIndex();
       const words = q.split(/\s+/);
       shown = searchIndex.filter((it) => {
@@ -726,7 +747,7 @@
   }
 
   function history() {
-    const { body } = frame(null);
+    const { body } = frame("history", null);
     const search = el("input", "text-in");
     search.placeholder = "Search history";
     search.style.width = "100%";
@@ -766,7 +787,7 @@
   }
 
   async function readingList() {
-    const { body } = frame(null);
+    const { body } = frame("bookmarks", null);
     document.title = "Reading list - Seek";
     shelfSwitch(body, "reading");
     const list = el("div", "list-rows");
@@ -796,7 +817,7 @@
   }
 
   async function bookmarks() {
-    const { body } = frame(null);
+    const { body } = frame("bookmarks", null);
     shelfSwitch(body, "bookmarks");
     const search = el("input", "text-in");
     search.placeholder = "Search bookmarks";
