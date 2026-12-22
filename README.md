@@ -6,7 +6,7 @@
 </p>
 <p align="center"><b>Browse your way.</b></p>
 
-# Seek Browser for Windows and Linux
+# Seek Browser for Windows, Linux and Mac (beta)
 
 **Website and download: [realdoy.github.io/seek](https://realdoy.github.io/seek/)** ·
 [Latest release](https://github.com/Realdoy/seek/releases/latest)

@@ -37,7 +37,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/${{ github.repository }}/releases?per_page=5" > "$RUNNER_TEMP/releases.json" || true
+          gh api "repos/${{ github.repository }}/releases?per_page=30" > "$RUNNER_TEMP/releases.json" || true
           python3 tools/bake_downloads.py _site "$RUNNER_TEMP/releases.json"
       - name: German page
         run: python3 tools/make_de.py _site

@@ -192,34 +192,33 @@ $$(".chipset").forEach(set => set.addEventListener("click", ev => {
 $("img[data-l=light-side]", looks).classList.add("on");
 
 // ---- download button + releases ----
-const UA = navigator.userAgent, onLinux = /Linux/i.test(UA) && !/Android/i.test(UA);
-if (!/Windows/i.test(UA) && !onLinux) $$(".fine:not(.sys)").forEach(f => f.insertAdjacentHTML("beforeend", " · " + T("For Windows and Linux PCs")));
-// The button at the top: the Linux file on Linux; on a phone or a Mac it goes to the choice of downloads.
+const UA = navigator.userAgent;
+const OS = /Windows/i.test(UA) ? "" : /Linux/i.test(UA) && !/Android/i.test(UA) ? "linux"
+  : /Macintosh/i.test(UA) && navigator.maxTouchPoints < 2 ? "mac" : "phone"; // an iPad says Macintosh too
+if (OS === "phone") $$(".fine:not(.sys)").forEach(f => f.insertAdjacentHTML("beforeend", " · " + T("For Windows, Linux and Mac")));
+// The button at the top gives this computer's file; on a phone it goes to the choice of downloads.
+// On Linux and the Mac their own button comes first, in black.
 const top1 = $(".nav .dl");
-if (onLinux) { top1.classList.replace("dl", "dl-linux"); top1.href = $(".ctas .dl-linux").href; }
-else if (!/Windows/i.test(UA)) { top1.classList.remove("dl"); top1.href = "#download"; }
-// On a Linux PC the Linux button comes first, in black.
-if (onLinux) $$(".ctas .dl-linux").forEach(l => {
-  const w = $(".dl", l.parentNode);
-  l.classList.replace("btn-soft", "btn-ink"); w.classList.replace("btn-ink", "btn-soft");
-  l.parentNode.insertBefore(l, w);
-});
-fetch(`https://api.github.com/repos/${REPO}/releases?per_page=5`)
+if (OS === "phone") { top1.classList.remove("dl"); top1.href = "#download"; }
+else if (OS) {
+  top1.classList.replace("dl", "dl-" + OS); top1.href = $(".ctas .dl-" + OS).href;
+  $$(".ctas .dl-" + OS).forEach(l => {
+    const w = $(".dl", l.parentNode);
+    l.classList.replace("btn-soft", "btn-ink"); w.classList.replace("btn-ink", "btn-soft");
+    l.parentNode.insertBefore(l, w);
+  });
+}
+fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`)
   .then(r => r.ok ? r.json() : Promise.reject())
   .then(list => {
     list = list.filter(r => !r.draft && !r.prerelease);
     if (!list.length) return;
     // each file from the newest release that has it (a quick Windows fix may come without Linux files)
     const file = re => list.flatMap(r => r.assets).find(a => re.test(a.name));
-    const rel = list[0], exe = file(/-setup\.exe$/i), deb = file(/_amd64\.deb$/i), rpm = file(/x86_64\.rpm$/i);
+    const rel = list[0], exe = file(/-setup\.exe$/i), deb = file(/_amd64\.deb$/i), rpm = file(/x86_64\.rpm$/i), dmg = file(/\.dmg$/i);
     if (deb) $$("a.dl-linux").forEach(a => a.href = deb.browser_download_url);
     if (rpm) $$("a.dl-rpm").forEach(a => a.href = rpm.browser_download_url);
-    // Mac: "coming soon" turns into a download once a .dmg is out
-    const dmg = file(/\.dmg$/i);
-    if (dmg) {
-      $$("a.dl-mac").forEach(a => a.href = dmg.browser_download_url);
-      $$(".mac-on").forEach(e => e.hidden = false); $$(".mac-off").forEach(e => e.hidden = true);
-    }
+    if (dmg) $$("a.dl-mac").forEach(a => a.href = dmg.browser_download_url);
     if (exe) {
       $$("a.dl").forEach(a => a.href = exe.browser_download_url);
       $$(".js-size").forEach(e => e.textContent = dec((exe.size / 1048576).toFixed(1)) + " MB");
