@@ -16,6 +16,7 @@ const READER_JS: &str = include_str!("../scripts/reader.js");
 const PIP_JS: &str = include_str!("../scripts/pip.js");
 pub const FILL_JS: &str = include_str!("../scripts/fill.js");
 pub const MEDIA_JS: &str = include_str!("../scripts/media.js");
+const DRAFT_JS: &str = include_str!("../scripts/draft.js");
 const CARDFRAME_JS: &str = include_str!("../scripts/cardframe.js");
 
 /// Each tab's main frame id (tab id -> frame id), for memory per tab.
@@ -1016,14 +1017,40 @@ mod imp {
         });
     }
 
-    pub fn suspend<R: Runtime>(wv: &Webview<R>) {
-        let _ = wv.with_webview(|pw| {
+    /// Freezes a page. False if WebView2 wouldn't, which it does for a page that
+    /// is busy (a call, a download...). Never call on the main thread.
+    pub fn suspend<R: Runtime>(wv: &Webview<R>) -> bool {
+        let (tx, rx) = mpsc::channel();
+        let asked = wv.with_webview(move |pw| {
             let _ = unsafe { pw.controller().SetIsVisible(false) };
             if let Some(c3) = core(&pw).and_then(|c| c.cast::<ICoreWebView2_3>().ok()) {
-                let done = TrySuspendCompletedHandler::create(Box::new(|_r, _ok| Ok(())));
+                let done = TrySuspendCompletedHandler::create(Box::new(move |r, ok| {
+                    let _ = tx.send(r.is_ok() && ok);
+                    Ok(())
+                }));
                 let _ = unsafe { c3.TrySuspend(&done) };
             }
         });
+        asked.is_ok() && rx.recv_timeout(Duration::from_secs(2)).unwrap_or(false)
+    }
+
+    /// Whether something is typed on the page (or in its frames) that a reload
+    /// would lose; also true when the page doesn't answer. Ask before freezing
+    /// it: a frozen page can't. Never call on the main thread.
+    pub fn has_draft<R: Runtime>(wv: &Webview<R>, id: u64) -> bool {
+        let (tx, rx) = mpsc::channel::<String>();
+        let asked = wv.with_webview(move |pw| {
+            let Some(c) = core(&pw) else { return };
+            let done = ExecuteScriptCompletedHandler::create(Box::new(move |res, json| {
+                let _ = tx.send(if res.is_ok() { json } else { String::new() });
+                Ok(())
+            }));
+            let _ = unsafe { c.ExecuteScript(&HSTRING::from(DRAFT_JS), &done) };
+        });
+        if asked.is_err() || rx.recv_timeout(Duration::from_secs(2)).map_or(true, |a| a != "false") {
+            return true;
+        }
+        eval_frames(wv, id, DRAFT_JS.into(), None, Duration::from_secs(2)).iter().any(|(_, a)| a != "false")
     }
 
     pub fn playing_audio<R: Runtime>(wv: &Webview<R>) -> bool {
@@ -1866,7 +1893,8 @@ mod imp {
         Err("Only on Windows.".into())
     }
     pub fn wake<R: Runtime>(_: &Webview<R>) {}
-    pub fn suspend<R: Runtime>(_: &Webview<R>) {}
+    pub fn suspend<R: Runtime>(_: &Webview<R>) -> bool { false }
+    pub fn has_draft<R: Runtime>(_: &Webview<R>, _: u64) -> bool { true }
     pub fn playing_audio<R: Runtime>(_: &Webview<R>) -> bool {
         false
     }

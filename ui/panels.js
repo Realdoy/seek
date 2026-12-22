@@ -221,7 +221,7 @@
       body.append(
         head("Tabs and memory", "Tabs you aren't looking at give their memory back. Coming back to a frozen tab is instant; a sleeping tab reloads."),
         group("",
-          opt("Sleep", "Sooner: frozen after 30 s, asleep after 5 min. Normal: 1 and 15 min. Later: 15 min and 2 h. Frozen tabs come back instantly; asleep ones reload. Tabs playing sound stay awake.",
+          opt("Sleep", "Sooner: frozen after 30 s, asleep after 5 min. Normal: 1 and 15 min. Later: 15 min and 2 h. With many tabs open, the ones you used longest ago sleep sooner: after 5 min on Normal (the last 3 stay), 2 min on Sooner (the last 1 stays). Not when you typed something in them. Frozen tabs come back instantly; asleep ones reload. Tabs playing sound stay awake.",
             seg("sleepPace", [["sooner", "Sooner"], ["normal", "Normal"], ["later", "Later"], ["never", "Never"]])),
           opt("Close old tabs", "Tabs you haven't opened for this long close on their own. Pins never do.",
             select("closeOldTabs", [["never", "Never"], ["12h", "After 12 hours"], ["24h", "After a day"], ["7d", "After a week"], ["30d", "After a month"]])),

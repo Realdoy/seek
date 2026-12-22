@@ -1,5 +1,12 @@
 # To do
 
+## Less memory: measure and try on the PC (status.md top)
+- [ ] bench\perf.ps1 with the old and the new seek.exe, 2 runs each: compare tabs10_after. Put the numbers in status.md.
+- [ ] 6+ tabs on Normal: after ~5-6 min the oldest sleep, the last 3 don't. One with typed text, a call in the background,
+      a running download: they stay.
+- [ ] Try for the empty browser: perf.ps1 -ExtraArgs with --disable-features=...,SpareRendererForSitePerProcess (keep
+      msWebOOUI,msPdfOOUI in the list). Only add it to browser_args if it clearly saves memory.
+
 ## Security check: try on the PC before releasing (status.md top)
 - [ ] First start on a copy of the real data: every password and card still there, tabs back.
 - [ ] Type `http://tauri.localhost/index.html` in the field: it searches, never opens. Settings, a second window, Island's dock

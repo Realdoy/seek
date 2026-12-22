@@ -947,6 +947,7 @@ fn load_behind<R: Runtime>(app: &AppHandle<R>, id: u64) {
         std::thread::sleep(std::time::Duration::from_millis(500));
         if with(&app, |b| b.get(id).is_some() && !b.on_screen(id)) {
             let _ = wv.hide();
+            webview2::lower(&wv);
         }
     });
 }
@@ -2060,6 +2061,7 @@ pub fn unsplit<R: Runtime>(app: &AppHandle<R>) {
 fn put_away<R: Runtime>(app: &AppHandle<R>, id: u64) {
     if let Some(wv) = app.get_webview(&tab::label(id)) {
         let _ = wv.hide();
+        webview2::lower(&wv);
     }
     with(app, |b| {
         if let Some(t) = b.get_mut(id) {

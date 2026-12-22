@@ -10,6 +10,11 @@
 // sound, one you asked to keep awake. Pins in the space on screen are
 // suspended but not put to sleep.
 //
+// Loaded pages are what costs memory, so only the few tabs you used last stay
+// loaded: with more, the oldest sleep after 5 min on Normal (3 stay), 2 min on
+// Sooner (1 stays). Only ones with nothing to lose (Tab::spare), never private
+// ones, and none while a download runs.
+//
 // Also here: closing tabs you haven't looked at for a long time, if asked
 // (Settings › Tabs › Close old tabs). Pins are never closed.
 //
@@ -89,6 +94,13 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
         Some((a, b)) if saving_battery() => Some((a.min(30), b.min(300))),
         p => p,
     };
+    let low = pace.is_some() && memory_load() >= 85;
+    let keep = match s.keep_loaded() {
+        _ if override_secs("SEEK_SLEEP_SECS").is_some() => None, // a test sets its own waits
+        _ if low => Some((1, 60)),
+        k => k,
+    };
+    let keep = keep.filter(|_| !crate::downloads::list().iter().any(|d| d.state == "in_progress"));
     // Theme "By time": the window, its glass and the pages follow the clock.
     if s.theme == "time" {
         use std::sync::atomic::{AtomicU8, Ordering};
@@ -113,6 +125,17 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
     let wall = crate::history::now();
 
     let due: Vec<(u64, Step)> = browser::with(app, |b| {
+        // Pages behind that are loaded, and which of them are too many.
+        let behind: Vec<Behind> = b
+            .tabs
+            .iter()
+            .filter(|t| t.state.has_webview() && !b.on_screen(t.id))
+            .filter_map(|t| {
+                let may = t.state == State::Suspended && t.spare && !t.private && !(t.pinned && t.space == b.active_space);
+                Some(Behind { id: t.id, away: now.duration_since(t.hidden_since?).as_secs(), may })
+            })
+            .collect();
+        let extra = keep.map_or(vec![], |(n, after)| too_many(behind, n, after));
         b.tabs
             .iter()
             // Tabs on screen in any window are never frozen, slept or closed.
@@ -128,6 +151,7 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
                 let pinned_here = t.pinned && t.space == b.active_space;
                 match t.state {
                     State::Hidden | State::Suspended if !pinned_here && away >= sleep_after => Some((t.id, Step::Sleep)),
+                    State::Suspended if extra.contains(&t.id) => Some((t.id, Step::Sleep)),
                     State::Hidden if away >= suspend_after => Some((t.id, Step::Suspend)),
                     _ => None,
                 }
@@ -145,6 +169,8 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
         if webview2::playing_audio(&wv) {
             continue;
         }
+        // Asked now: a frozen page can't answer any more.
+        let draft = matches!(step, Step::Suspend) && webview2::has_draft(&wv, id);
         let still = browser::with(app, |b| {
             if b.on_screen(id) {
                 return false;
@@ -153,6 +179,7 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
             if !matches!(t.state, State::Hidden | State::Suspended) {
                 return false;
             }
+            t.spare = false;
             t.state = match step {
                 Step::Suspend => State::Suspended,
                 _ => {
@@ -166,7 +193,14 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
             continue;
         }
         match step {
-            Step::Suspend => webview2::suspend(&wv),
+            Step::Suspend => {
+                let spare = webview2::suspend(&wv) && !draft;
+                browser::with(app, |b| {
+                    if let Some(t) = b.get_mut(id) {
+                        t.spare = spare && t.state == State::Suspended;
+                    }
+                });
+            }
             _ => {
                 let _ = wv.close();
             }
@@ -176,6 +210,22 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
     if any {
         browser::changed(app);
     }
+}
+
+/// A loaded page that isn't on screen.
+struct Behind {
+    id: u64,
+    /// Seconds since it was last on screen.
+    away: u64,
+    /// Nothing is lost if it sleeps.
+    may: bool,
+}
+
+/// The pages to put to sleep so that about `keep` stay loaded: never one of the
+/// `keep` used last, nor one looked at less than `after` seconds ago.
+fn too_many(mut behind: Vec<Behind>, keep: usize, after: u64) -> Vec<u64> {
+    behind.sort_by_key(|t| t.away);
+    behind.into_iter().skip(keep).filter(|t| t.may && t.away >= after).map(|t| t.id).collect()
 }
 
 /// By hand, from the tab's menu.
@@ -197,5 +247,22 @@ pub fn sleep_now<R: Runtime>(app: &AppHandle<R>, id: u64) {
             let _ = wv.close();
         }
         browser::changed(app);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_old_pages_with_nothing_to_lose_make_room() {
+        let tabs = |busy: &[u64]| (1..=6).map(|id| Behind { id, away: (7 - id) * 100, may: !busy.contains(&id) }).collect::<Vec<_>>();
+        // 6 was used last (100 s ago), 1 longest ago (600 s).
+        assert_eq!(too_many(tabs(&[]), 3, 300), vec![3, 2, 1]);
+        assert_eq!(too_many(tabs(&[]), 3, 500), vec![2, 1]);
+        // Something typed in 2: it stays, and nobody else goes in its place.
+        assert_eq!(too_many(tabs(&[2]), 3, 300), vec![3, 1]);
+        assert!(too_many(tabs(&[]), 6, 0).is_empty());
+        assert!(too_many(vec![], 1, 0).is_empty());
     }
 }

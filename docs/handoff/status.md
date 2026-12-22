@@ -2,6 +2,18 @@
 
 _Last updated: 2026-12-22 (security and bug check on a branch, untested on Windows; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Less memory with many tabs (2026-12-22, same branch, NOT on main, NOT released, NOT measured)
+Owner: "make it so the browser uses less ram". Loaded background pages are most of it (10 frozen tabs ~1.65 GB, 9 of 10
+asleep 1.05 GB), so tabs used longest ago sleep sooner when many are loaded (lifecycle.rs `too_many`, settings.rs `keep_loaded`):
+- Normal: the last 3 behind stay, older ones sleep after 5 min (all still after 15). Sooner: last 1, 2 min. Later and Never:
+  as before. PC memory 85 %+ full (not on Never): last 1, 1 min.
+- Only when nothing is lost: WebView2 agreed to freeze the page (it refuses for calls and other busy pages), nothing typed
+  in it or its frames (scripts/draft.js, asked just before freezing), not private, no download running. A page with typed
+  text still sleeps after the normal 15 min, as before.
+- Pages leaving split view or opened in the background now also get WebView2's low memory target (they didn't).
+- Checked on Linux: cargo check for Windows, 59 + 1 Rust tests, all interface tests, draft.js in Chromium (13 cases).
+  Expected ~400 MB less with 10 tabs after 5 min (about 6 asleep x 70 MB, from the older numbers): an estimate, not a measurement.
+
 ## Security and bug check (2026-12-22, branch claude/exciting-meitner-bqqynb, NOT on main, NOT released)
 Owner: "Debug check for security breaches or any other problems". All the code was read; what was found is fixed below.
 Checked on Linux only: builds for Windows (cargo check, without import-history), 58 Rust tests, all interface tests
