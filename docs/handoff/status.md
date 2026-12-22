@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-22 (Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## 2.0.1 (2026-12-22): Safari import, welcome tour without extra buttons
+## 2.0.1 (2026-12-22): released for Windows, Linux and the Mac (beta). Safari import, welcome tour without extra buttons
 Owner: "add import from safari!!", "once you click next it works!", "after that publish!". Tested: UI tests, the real app on
 Linux (Firefox through the tour; a made-up Safari zip through Settings), smoke tests at GitHub on all three systems. Not
 tested: a zip that Safari itself made. Windows is released from the owner's PC (signing key), with the text in docs/release-notes-2.0.1.md.

@@ -1,8 +1,8 @@
 # To do
 
-## Linux and Mac (branch claude/project-thread-f34g1z, linux-mac.md)
+## Linux and Mac (linux-mac.md)
 - [x] Released with 2.0.0 (Linux, Mac beta).
-- [ ] Owner decides: merge to main. The website still says Windows only.
+- [ ] Import a file that Safari itself exported (only made-up ones tried so far).
 - [ ] Someone with a Mac tries it by hand: passwords, permissions, full-screen video, several windows, default browser.
 - [ ] Someone with a real Linux desktop: Wayland, default browser, keyring, full-screen video, screen scaling.
 - [ ] Measure memory on both. Updates by themselves need release.yml to publish these files too.
