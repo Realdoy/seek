@@ -2,6 +2,10 @@
 // and the measured comparison. No numbers are written into the page: they
 // come from GitHub's API and bench/results.json.
 const REPO = "Realdoy/seek";
+// The German page (de/, made by tools/make_de.py) sets window.SEEK_T: English text -> German.
+const DE = document.documentElement.lang === "de", ROOT = DE ? "../" : "";
+const dec = s => DE ? String(s).replace(".", ",") : s;
+const T = s => (window.SEEK_T || {})[s] || s;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -127,11 +131,11 @@ const ALL = [
 (function buildAll() {
   const shown = 12;
   $("#allgrid").innerHTML = ALL.map(([i, t, d], n) =>
-    `<li class="${n >= shown ? "extra" : ""}"><span class="ic">${svg(i)}</span><span><b>${esc(t)}</b>${esc(d)}</span></li>`).join("");
+    `<li class="${n >= shown ? "extra" : ""}"><span class="ic">${svg(i)}</span><span><b>${esc(T(t))}</b>${esc(T(d))}</span></li>`).join("");
   $("#morecount").textContent = ALL.length - shown;
   $("#more").addEventListener("click", () => {
     const box = $(".all"); box.classList.toggle("open");
-    $("#moretxt").innerHTML = box.classList.contains("open") ? "Show fewer" : `Show ${ALL.length - shown} more`;
+    $("#moretxt").innerHTML = box.classList.contains("open") ? T("Show fewer") : T("Show # more").replace("#", ALL.length - shown);
   });
 })();
 paintIcons();
@@ -186,7 +190,7 @@ $$(".chipset").forEach(set => set.addEventListener("click", ev => {
 $("img[data-l=light-side]", looks).classList.add("on");
 
 // ---- download button + releases ----
-if (!/Windows/i.test(navigator.userAgent)) $$(".fine").forEach(f => f.insertAdjacentHTML("beforeend", " · Made for Windows PCs"));
+if (!/Windows/i.test(navigator.userAgent)) $$(".fine").forEach(f => f.insertAdjacentHTML("beforeend", " · " + T("Made for Windows PCs")));
 fetch(`https://api.github.com/repos/${REPO}/releases?per_page=5`)
   .then(r => r.ok ? r.json() : Promise.reject())
   .then(list => {
@@ -195,7 +199,7 @@ fetch(`https://api.github.com/repos/${REPO}/releases?per_page=5`)
     const rel = list[0], exe = rel.assets.find(a => /-setup\.exe$/i.test(a.name));
     if (exe) {
       $$("a.dl").forEach(a => a.href = exe.browser_download_url);
-      $$(".js-size").forEach(e => e.textContent = (exe.size / 1048576).toFixed(1) + " MB");
+      $$(".js-size").forEach(e => e.textContent = dec((exe.size / 1048576).toFixed(1)) + " MB");
     }
     $$(".js-version").forEach(e => e.textContent = "Version " + rel.tag_name.replace(/^v/, ""));
     // The "New" pill is written by hand for each minor version (1.5, 1.6...). If a newer one
@@ -206,16 +210,16 @@ fetch(`https://api.github.com/repos/${REPO}/releases?per_page=5`)
       const first = list.find(r => r.tag_name === `v${a}.${b}.0`) || rel;
       const head = (first.body || "").split("\n").map(s => s.trim()).find(Boolean) || "";
       const m = head.match(/^Seek [\d.]+:\s*([^,.(]+)/);
-      $(".js-news", news).textContent = `Seek ${a}.${b}` + (m ? `: ${m[1].trim()}` : " is out");
+      $(".js-news", news).textContent = `Seek ${a}.${b}` + (m ? `: ${m[1].trim()}` : " " + T("is out"));
       news.href = rel.html_url;
     }
-    const fmt = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    const fmt = d => new Date(d).toLocaleDateString(DE ? "de-DE" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
     $("#rels").innerHTML = list.slice(0, 4).map(r => {
       const first = (r.body || "").split("\n").map(s => s.replace(/^[-*#\s]+/, "").trim()).find(Boolean) || r.name || "";
       return `<li><b>${esc(r.tag_name)}</b><span>${esc(first.slice(0, 90))}</span><span class="d">${fmt(r.published_at)}</span></li>`;
     }).join("");
   })
-  .catch(() => { $("#rels").innerHTML = `<li class="ph"><a href="https://github.com/${REPO}/releases">See all releases on GitHub</a></li>`; });
+  .catch(() => { $("#rels").innerHTML = `<li class="ph"><a href="https://github.com/${REPO}/releases">${T("See all releases on GitHub")}</a></li>`; });
 
 // ---- measured comparison ----
 const METRICS = {
@@ -231,9 +235,9 @@ const METRICS = {
 const ORDER = ["Seek", "Chrome", "Edge", "Brave", "Opera", "Firefox"];
 const num = v => typeof v === "number" ? v : (v && typeof v === "object" ? ["median", "mean", "avg", "value"].map(k => v[k]).find(x => typeof x === "number") ?? null : null);
 function fmtv(v, u) {
-  if (u === "mb") return (v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString("en-US")) + " MB";
-  if (u === "ms") return v >= 1000 ? (v / 1000).toFixed(1) + " s" : Math.round(v) + " ms";
-  if (u === "pct") return v.toFixed(1) + " %";
+  if (u === "mb") return (v < 10 ? dec(v.toFixed(1)) : Math.round(v).toLocaleString(DE ? "de-DE" : "en-US")) + " MB";
+  if (u === "ms") return v >= 1000 ? dec((v / 1000).toFixed(1)) + " s" : Math.round(v) + " ms";
+  if (u === "pct") return dec(v.toFixed(1)) + " %";
   return String(Math.round(v * 10) / 10);
 }
 function render(data) {
@@ -253,7 +257,7 @@ function render(data) {
       const a = num(seek[k]), b = num(rival[k]);
       if (a === null || b === null || !(a < b)) return;
       const r = b / a;
-      heads.push(`<div class="head"><b>${r >= 2 ? (r >= 10 ? Math.round(r) : r.toFixed(1)) + "×" : Math.round((1 - a / b) * 100) + " %"}</b><span>less ${esc(label)} than ${esc(rival.name)}</span></div>`);
+      heads.push(`<div class="head"><b>${r >= 2 ? (r >= 10 ? Math.round(r) : dec(r.toFixed(1))) + "×" : Math.round((1 - a / b) * 100) + " %"}</b><span>${esc(T("less # than").replace("#", T(label)))} ${esc(rival.name)}</span></div>`);
     };
     cmp("ram_10tabs_mb", "memory with 10 sites open");
     cmp("cpu_idle_10tabs_pct", "CPU while idle");
@@ -269,29 +273,39 @@ function render(data) {
     const vals = names.map(n => [n, num(by[n][k])]);
     const max = Math.max(...vals.map(([, v]) => v ?? 0)) || 1;
     vals.sort((a, b) => (a[1] ?? Infinity) - (b[1] ?? Infinity));
-    return `<div class="metric"><h3>${esc(title)}</h3><p class="hint">${esc(hints[k] || hint)}</p>${vals.map(([n, v]) => `
+    return `<div class="metric"><h3>${esc(T(title))}</h3><p class="hint">${esc(T(hints[k] || hint))}</p>${vals.map(([n, v]) => `
       <div class="bar${n === "Seek" ? " me" : ""}"><span>${esc(n)}</span>
       <span class="track"><span class="fill" style="width:${v === null ? 0 : Math.max(2, v / max * 100)}%"></span></span>
-      <span class="v">${v === null ? "not measured" : fmtv(v, unit)}</span></div>`).join("")}</div>`;
+      <span class="v">${v === null ? T("not measured") : fmtv(v, unit)}</span></div>`).join("")}</div>`;
   }).join("");
   $("#bench").innerHTML = (heads.length ? `<div class="heads">${heads.join("")}</div>` : "") + charts;
 
   const versions = names.map(n => by[n].version ? `${n} ${by[n].version}` : n).join(", ");
   const missing = ORDER.filter(n => !by[n]);
-  const caveats = [
+  const wv = seek && num(seek.webview2_runtime_mb) ? ` (${fmtv(num(seek.webview2_runtime_mb), "mb")})` : "";
+  const caveats = (DE ? [
+    `${esc(data.measured || "")} auf ${esc(data.machine || "einem Windows-PC")}. ${esc(versions)}. Mediane aus ${esc(String(seek?.runs || 3))} Durchläufen, jeweils mit frischem Profil, ohne Erweiterungen und mit denselben zehn beliebten Websites.`,
+    "Seek und Brave blockieren Werbung von Anfang an, die anderen nicht. Das spart Arbeitsspeicher auf Seiten mit viel Werbung.",
+    `In der Größe von Seek ist WebView2 nicht enthalten, das Windows schon mitbringt${wv}.`,
+    "Jeder Browser behielt seinen eigenen Speichersparer in der Standardeinstellung; Seek legt verdeckte Tabs nach ein paar Minuten schlafen.",
+    "Der PC wurde normal benutzt, die Zahlen können also leicht schwanken.",
+    by.Chrome && by.Chrome.runs === 2 ? "Einer der drei Chrome-Durchläufe fehlt, weil die Seiten nie geladen haben. Die Zahlen für Chrome stammen aus den anderen beiden." : "",
+    "Firefox ist die Version aus dem Microsoft Store, und ein ganz neues Firefox-Profil hat beim ersten Start mehr zu tun.",
+    missing.length ? `Nicht auf dem Test-PC installiert und darum nicht dabei: ${missing.join(", ")}.` : "",
+  ] : [
     `${esc(data.measured || "")} on ${esc(data.machine || "a Windows PC")}. ${esc(versions)}. Medians of ${esc(String(seek?.runs || 3))} runs, each with a fresh profile and no extensions, the same ten popular sites.`,
     "Seek and Brave block ads by default, the others don't, which lowers memory on ad-heavy sites.",
-    `Seek's size doesn't include the WebView2 engine that Windows already has${seek && num(seek.webview2_runtime_mb) ? ` (${fmtv(num(seek.webview2_runtime_mb), "mb")})` : ""}.`,
+    `Seek's size doesn't include the WebView2 engine that Windows already has${wv}.`,
     "Every browser kept its own memory saver at the default; Seek puts hidden tabs to sleep after a few minutes.",
     "The PC was in normal use, so numbers can wobble a little.",
     by.Chrome && by.Chrome.runs === 2 ? "One of Chrome's three runs is left out because its pages never loaded, so Chrome's numbers come from the other two." : "",
     "Firefox is the Microsoft Store version, and a brand-new Firefox profile does extra work on first start.",
     missing.length ? `${missing.join(" and ")} ${missing.length > 1 ? "weren't" : "wasn't"} installed on the test PC, so ${missing.length > 1 ? "they aren't" : "it isn't"} shown.` : "",
-  ].filter(Boolean);
+  ]).filter(Boolean);
   $("#bench-note").innerHTML = `<ul class="cav">${caveats.map(c => `<li>${c}</li>`).join("")}</ul>
-    <a class="btn btn-soft btn-sm" href="results.json">Every run, in full</a>`;
+    <a class="btn btn-soft btn-sm" href="${ROOT}results.json">${T("Every run, in full")}</a>`;
 }
-fetch("results.json", { cache: "no-cache" })
+fetch(ROOT + "results.json", { cache: "no-cache" })
   .then(r => r.ok ? r.json() : Promise.reject())
   .then(render)
   .catch(() => {});

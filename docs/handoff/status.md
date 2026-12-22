@@ -729,10 +729,17 @@ Results go here when the owner reports back.
   site/sitemap.xml (bump lastmod on big changes). No robots.txt: Google only reads it at realdoy.github.io/,
   which isn't this repo. The FAQ also says Seek isn't the Android "Seek Browser" or Seekr, because Google's AI
   overview mixed them up. README now opens with "Seek Browser" and the website link.
-- Google Search Console: not set up yet (needs the owner's Google account). Plan: URL-prefix property
-  https://realdoy.github.io/seek/, verify with the HTML meta tag (Claude adds it to index.html <head>),
-  submit sitemap.xml, request indexing. Repo description/homepage/topics can't be set from a Claude cloud
-  session (proxy refuses repo settings): owner sets them on GitHub (About ⚙) or a PC session does it with gh.
+- Google Search Console (checked 2026-12-22): verified (site/google6dfb87bc3e7f39b0.html, never delete it), sitemap.xml
+  submitted 2026-12-21, status "couldn't fetch", 0 pages; the file itself opens fine. Google does list the page.
+  Rank that day (de/lu, signed in): "seek browser realdoy" yes; "seek browser" and "seek browser windows" not on
+  page 1 (Android app, Seekon, SEEK jobs, Microsoft Store apps). Google's AI even said no Seek Browser for Windows exists.
+- Google shows "GitHub Pages documentation" and a globe instead of Seek's name and icon: both are per host name, and
+  realdoy.github.io/ isn't ours to fill from this repo. Fix = own domain, or a public repo Realdoy/realdoy.github.io
+  with a small home page (WebSite data + favicon). Owner decides.
+- German page (2026-12-22): /seek/de/, made at deploy by tools/make_de.py from index.html + tools/de.json (not in git).
+  Change English text in index.html or app.js -> change the same key in de.json, or that piece stays English
+  (the deploy lists it as a warning). hreflang links both; footer has Deutsch/English and the YouTube channel.
+- Repo description/homepage/topics can't be set from a cloud session: owner does it on GitHub (About, gear).
 - Download button asks GitHub's API for the latest release's `-setup.exe` (falls back to the releases page).
 - "Compare" section (was "Vergleich", id #compare) draws bars from `bench/results.json` (copied in at deploy, raw main as fallback).
   Shows a "measurements are running" note until that file exists. Since 2026-12-01 it shows the real run
