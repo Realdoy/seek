@@ -1,5 +1,12 @@
 # To do
 
+## Linux and Mac (branch claude/project-thread-f34g1z, linux-mac.md)
+- [ ] Owner decides: merge to main, and whether to put the files on a release.
+- [ ] Someone with a Mac tries it by hand: passwords, permissions, full-screen video, several windows, default browser.
+- [ ] Someone with a real Linux desktop: Wayland, default browser, keyring, full-screen video, screen scaling.
+- [ ] Measure memory on both. Updates by themselves need release.yml to publish these files too.
+- [ ] Mac: an Apple Developer account (paid, yearly) if people should open it without the warning.
+
 ## After 2.0.0
 - [ ] Owner checks: Claude signed in and its microphone question, a profile picture from a file, a screen scaled above 100 %.
 - [ ] F11 for the whole window. A tab opened only for a download should close itself.

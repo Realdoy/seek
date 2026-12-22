@@ -215,3 +215,5 @@
   stays usable. The page is shown again only after the 120 ms fade (a native page would pop over it). `cover`
   has a `focus` flag (keyboard focus back to a Seek button), and covering an already covered page keeps the old
   picture instead of photographing a hidden one. The welcome tour is deliberately not a layer (Esc/Skip only).
+- **Linux and Mac use the system's WebKit** (2026-12-22), not a bundled Chromium: same idea as WebView2 on Windows (small,
+  low RAM). The price is no Chrome extensions there. Engine code stays behind `webview2.rs`'s `imp`, so Windows is unchanged.

@@ -23,6 +23,24 @@ nothing released. The Windows Seek keeps WebView2 and is not meant to change.
 `SEEK_DATA_DIR`, `LIBGL_ALWAYS_SOFTWARE=1`; `claudeControl` on and control.json drive the tabs.
 The Windows check from Linux needs a file at `target/release/seek-mcp.exe` (any).
 
+## The Mac
+- `wkwebview.rs`. Seek's own navigation and question delegates stand in front of wry's and pass on what they don't use.
+- Cmd is Ctrl: one key monitor in Rust, and `ui/os.js` for Seek's own interface (also "PC" -> "Mac", Ctrl+ -> ⌘).
+- `browser::frame`: the Mac keeps its own three window buttons (title bar laid over the page, `.macos` in theme.css).
+- `own_storage`: cookies and logins per profile and test copy, by an id made from the data folder. Needs macOS 14.
+- `main.rs`: the menu bar (copy and paste need it) and links from other apps (`handed_over`).
+- The app is signed "ad hoc", not with a paid Apple Developer account. A downloaded copy is stopped by macOS until it's
+  allowed under System Settings > Privacy & Security.
+- From Linux only `cargo check --target aarch64-apple-darwin` works, with a stand-in `cc` that writes empty files.
+
+## Builds and the test that runs by itself
+`.github/workflows/desktop.yml` builds deb, rpm, AppImage and a universal dmg, starts Seek on both systems and runs
+`tools/smoke/smoke.py` (ads, icon, typing, downloads, back, screenshots, a real site). Pictures and installers are the
+run's artifacts. Same test here: `python3 tools/smoke/smoke.py src-tauri/target/debug/seek /tmp/pictures`.
+
+## The sandbox on Linux
+`sandbox_pages` turns on WebKitGTK's sandbox when bubblewrap can start one. Not in the AppImage, where its paths are wrong.
+
 ## Not there, compared with Windows
 - Chrome extensions; card boxes inside payment companies' iframes; reading iframes for AI agents; memory per tab;
-  music from other apps in Now playing; passwords straight from Chrome's files (its CSV export works).
+  music from other apps in Now playing; website notifications on the Mac; updates by itself (says "no newer Seek yet").
