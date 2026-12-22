@@ -35,6 +35,25 @@ const { check, info, calls, clear, settle } = t;
   await page.keyboard.press("Control+,"); await settle(page);
   check((await info(page)).overlay === null, "Ctrl+, closes");
 
+  console.log("== Phone preview from the command bar");
+  // As in the app: giving the page the keyboard takes it from the interface.
+  await page.evaluate(() => { __answers.cover = ({ on, focus }) => { if (!on && focus !== false) window.dispatchEvent(new Event("blur")); }; });
+  for (const [where, a] of [["side column", area], ["narrow column", [190, 8, 1082, 784]], ["top bar", [8, 84, 1264, 708]]]) {
+    await page.evaluate((v) => { Seek.area = v; Seek.openPalette("tabs"); }, a);
+    await page.locator(".palette input").fill("phone preview"); await settle(page);
+    await page.locator(".palette .item", { hasText: "test mobile layout" }).click(); await settle(page);
+    check((await info(page)).menu, `${where}: the list of sizes stays open`);
+    const b = await page.evaluate(() => { const r = document.querySelector("#menu").getBoundingClientRect(); return [r.left + r.width / 2, r.top, r.bottom]; });
+    check(Math.abs(b[0] - (a[0] + a[2] / 2)) < 3 && b[1] >= a[1] && b[2] <= a[1] + a[3], `${where}: in the middle of the page (${b})`);
+    await clear(page);
+    if ((await info(page)).menu) await page.locator("#menu button", { hasText: "390" }).click();
+    await settle(page);
+    check((await calls(page, "phone_preview")).some((c) => c.id === 1 && c.width === 390 && c.height === 844), `${where}: a size starts the preview`);
+    check((await calls(page, "cover")).some((c) => !c.on), `${where}: and the page comes back`);
+    await closeAll();
+  }
+  await page.evaluate((v) => { delete __answers.cover; Seek.area = v; }, area);
+
   console.log("== a native select and colour picker");
   await panel("browsing");
   const select = page.locator("#overlay select").first();
