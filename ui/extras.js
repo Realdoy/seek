@@ -311,6 +311,12 @@
         if (p.state === "stopped") btn("Let it continue", "", () => { invoke("agent_continue"); dropPrompt(p); });
         x.addEventListener("click", () => dropPrompt(p));
       }
+    } else if (p.kind === "virustotal") {
+      // A download's page there is open: its "Item not found" needs a word.
+      c.append(el("div", "pt", `${icon("shield", 15)}<span><b>${esc(p.name)}</b>: \u201cItem not found\u201d means nobody has checked it yet, not that it's safe.</span>`));
+      c.append(el("div", "ps note", "Only its fingerprint was sent, not the file."));
+      btn("OK", "", () => dropPrompt(p));
+      x.addEventListener("click", () => dropPrompt(p));
     } else if (p.kind === "routine") {
       c.classList.add("agent", "routine", p.state);
       c.style.setProperty("--agent", "#5b6cff");
@@ -487,23 +493,24 @@
       q.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)send();};
     }catch(e){Seek.toast(String(e));if(!Seek.overlayOpen)invoke("focus_page");} // nothing to ask: keep typing in the page
   };
-  Seek.checkLink=()=>{
+  // `link`: one from a page or a download that looks private, shown before it's sent.
+  listen("check-link",(e)=>Seek.checkLink(e.payload));
+  Seek.checkLink=(link)=>{
     const card=utility("Check a link","VirusTotal will receive the address below. Avoid private links, password resets and sign-in URLs.");
     const input=el("input","text-in");input.placeholder="https://example.com/";input.type="url";
     const tab=Seek.activeTab();
-    if(tab&&!tab.private&&/^https?:/.test(tab.url)){
+    if(link)input.value=link;
+    else if(tab&&!tab.private&&/^https?:/.test(tab.url)){
       const url=new URL(tab.url);url.search="";url.hash="";url.username="";url.password="";input.value=url.href;
     }
-    const note=el("small","","Query parameters were removed from the suggested address.");
+    const note=el("small","",link?"This one looks private: it may hold a key or a code. Anyone can look up what VirusTotal has checked.":"Query parameters were removed from the suggested address.");
     const send=()=>{
       let url;
       try{url=new URL(input.value.trim());}catch{}
       if(!url || !/^https?:$/.test(url.protocol) || url.username || url.password){
         note.textContent="Enter a valid HTTP or HTTPS address without login credentials.";return;
       }
-      url.hash="";
-      Seek.closeOverlay();
-      invoke("open_url",{input:"https://www.virustotal.com/gui/search/"+encodeURIComponent(url.href)});
+      invoke("link_virustotal",{url:url.href}).then(()=>Seek.closeOverlay(),(e)=>{note.textContent=String(e);});
     };
     card.append(input,note,button("Look up on VirusTotal ↗",send,true));input.select();
     input.onkeydown=e=>{if(e.key==="Enter")send();};
@@ -570,6 +577,12 @@
   listen("agent-ask-done", (e) => {
     const q = prompts.find((p) => p.kind === "ask" && p.id === e.payload.id);
     if (q) dropPrompt(q);
+  });
+  listen("virustotal", (e) => {
+    if (Seek.windowed) return;
+    const p = { kind: "virustotal", tabId: null, name: e.payload.name };
+    addPrompt(p);
+    setTimeout(() => dropPrompt(p), 30000);
   });
   listen("update-ready", (e) => addPrompt({ kind: "update", tabId: null, version: e.payload.version }));
 
@@ -674,6 +687,26 @@
     b.addEventListener("click", (e) => { e.stopPropagation(); Promise.resolve(run()).catch((err) => Seek.toast(String(err))); });
     return b;
   };
+  // VirusTotal: a finished file by its fingerprint, others by their address.
+  async function checkDownload(d) {
+    if (d.state === "done") Seek.toast(`Reading ${d.name}…`);
+    await invoke("download_virustotal", { id: d.id });
+    closeDlPop();
+    if (!Seek.windowed && Seek.overlayOpen === "panel") Seek.closeOverlay(false);
+  }
+  function dlMenu(d, x, y) {
+    const web = /^https?:/.test(d.url);
+    const say = (e) => Seek.toast(String(e));
+    Seek.openMenu([
+      ...(d.state === "done" ? [
+        { label: "Open", icon: "arrowright", run: () => invoke("download_open", { id: d.id }).catch(say) },
+        { label: "Show in folder", icon: "folder", run: () => invoke("download_show", { id: d.id }).catch(say) },
+      ] : []),
+      ...(d.state === "done" || web ? [{ label: "Check with VirusTotal", icon: "shield", run: () => checkDownload(d).catch(say) }] : []),
+      ...(web ? [{ label: "Copy link", icon: "copy", run: () => { navigator.clipboard.writeText(d.url); Seek.toast("Link copied"); } }] : []),
+      ...(d.state === "in_progress" ? [] : ["-", { label: "Remove from the list", sub: "The file stays", icon: "trash", run: () => invoke("download_remove", { id: d.id }) }]),
+    ], x, y);
+  }
   // One file. Same look in the card and the window; the window adds the time.
   function dlRow(d, withTime) {
     const going = d.state === "in_progress", bad = d.state === "cancelled" || d.state === "failed", ok = needsOk(d);
@@ -700,14 +733,16 @@
     if (d.check) tools.append(
       act("Keep", "Keep this program", () => invoke("download_confirm", { id: d.id, keep: true }), "btn primary small"),
       act(icon("trash", 14), "Delete it", () => invoke("download_confirm", { id: d.id, keep: false })),
+      ...(/^https?:/.test(d.url) ? [act(icon("shield", 14), "Check where it comes from with VirusTotal", () => checkDownload(d))] : []),
     );
     else if (going) tools.append(act(icon("close", 14), "Cancel", () => invoke("download_cancel", { id: d.id })));
     else {
       if (bad) tools.append(act(icon("reload", 14), "Try again", () => invoke("open_url", { input: d.url, background: true })));
-      else tools.append(act(icon("folder", 14), "Show in folder", () => invoke("download_show", { id: d.id })));
+      else tools.append(act(icon("folder", 14), "Show in folder", () => invoke("download_show", { id: d.id })), act(icon("shield", 14), "Check with VirusTotal", () => checkDownload(d)));
       tools.append(act(icon("trash", 14), "Remove from the list (the file stays)", () => invoke("download_remove", { id: d.id })));
     }
     r.append(tools);
+    r.addEventListener("contextmenu", (e) => { e.preventDefault(); dlMenu(d, e.clientX, e.clientY); });
     if (d.state === "done") r.addEventListener("click", () => invoke("download_open", { id: d.id }).catch((e) => Seek.toast(String(e))));
     return r;
   }
@@ -1130,6 +1165,8 @@
     return wrap;
   }
 
+  // Address of the owner's Ko-fi page. While it is empty, the line isn't shown.
+  Seek.coffee = "https://ko-fi.com/realdoy";
   Seek.pages.about = async function (body) {
     const { head, group, opt, toggle } = U();
     const st = await invoke("update_status");
@@ -1149,13 +1186,15 @@
     row.querySelector(".l").append(note);
     const tour = el("button", "btn", "Show the welcome tour");
     tour.addEventListener("click", () => { invoke("close_settings_window"); invoke("open_welcome"); });
+    const coffee = el("button", "btn", "Buy us a coffee");
+    coffee.addEventListener("click", () => { Seek.closeOverlay(false); invoke("open_url", { input: Seek.coffee }); });
     const logo = el("img", "about-logo");
     logo.src = "logo.png";
     body.append(
       logo,
       head(`Seek ${st.current}`, `A small, quiet browser. It uses ${SeekOS.win ? "the WebView2 engine already on your PC" : SeekOS.mac ? "Safari's engine, already on your Mac" : "the WebKitGTK engine of your system"}, so the app itself stays tiny.`),
       group("Updates", row, opt("Update Seek by itself", "New versions download in the background; you choose when to restart.", toggle("autoUpdate"))),
-      group("", opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour)),
+      group("", opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour), ...(Seek.coffee ? [opt("Like Seek?", "It's free. A coffee helps keep it going.", coffee)] : [])),
       el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy, and Mozilla's Readability."),
     );
   };

@@ -226,3 +226,6 @@
   security update would have to be shipped by us; everything in webview2.rs would be rewritten. It wouldn't lower RAM.
 - **Page menu is drawn in the page, not in a webview of its own**: no extra process or RAM. It runs in an isolated world with a closed
   shadow root, and any change to its element closes it, because "Paste" picked by a page would hand it the clipboard.
+
+- **VirusTotal** (2026-12-22): its website in a tab, no API key: a key in Seek would be public and shared by everyone (its free
+  limit is per key), and an own key means an account. Files are never uploaded; only the fingerprint goes out.

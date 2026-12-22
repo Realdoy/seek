@@ -898,10 +898,14 @@ pub fn open_start<R: Runtime>(app: &AppHandle<R>) {
 /// page opened before (so they stay in order), in the same group, and stays
 /// in the background unless Settings › Tabs says to switch to it.
 pub fn open_from_link<R: Runtime>(app: &AppHandle<R>, opener: u64, url: String, private: bool) -> Option<u64> {
+    open_beside(app, opener, url, private, crate::settings::get().switch_to_link_tabs)
+}
+
+/// The same, with a say in whether to switch to the new tab.
+pub fn open_beside<R: Runtime>(app: &AppHandle<R>, opener: u64, url: String, private: bool, switch: bool) -> Option<u64> {
     if url.is_empty() {
         return None;
     }
-    let switch = crate::settings::get().switch_to_link_tabs;
     let id = with(app, |b| {
         let Some(src) = b.get(opener).cloned() else { return b.add(url.clone(), url, private) };
         let id = b.new_id();

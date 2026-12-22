@@ -812,6 +812,12 @@ fn page_menu<R: Runtime>(app: &AppHandle<R>, id: u64, menu: &webkit2gtk::Context
         // WebKit doesn't say what is selected here: the interface asks the page.
         add_item(menu, copy.map_or(0, |c| c.0 + 1), "seek-ask", ASK_SELECTION, move || browser::ask_selection(&app, id, None));
     }
+    let link = hit.link_uri().map(|l| l.to_string()).unwrap_or_default();
+    if crate::virustotal::can_check(&link) {
+        let at = built_in(menu, webkit2gtk::ContextMenuAction::CopyLinkToClipboard).map_or(0, |c| c.0 + 1);
+        let app = app.clone();
+        add_item(menu, at, "seek-virustotal", crate::virustotal::CHECK_LINK, move || crate::virustotal::picked(&app, id, &link));
+    }
 }
 
 /// WebKit's own item for something: its place, and whether it can be picked.

@@ -21,6 +21,24 @@ Engine labels are in Windows' language, so go by an entry's name, not its label.
 Still the engine's: PDF viewer, print preview, alert/confirm boxes, the box for saved form entries, certificate warnings (on purpose),
 find in PDFs and pages that are mostly a frame, developer tools.
 
+## Check with VirusTotal (2026-12-22, not released)
+Owner: "add a virustotal checker with right click also for downloads". virustotal.rs; Seek only opens VirusTotal's own page in a tab.
+- Link: right-click > "Check link with VirusTotal". Not offered for local addresses. A link that looks private (token, code,
+  reset, invite...) opens the "Check a link" window first, because what VirusTotal checks is public.
+- Downloads: right-click a file, or the shield on it. Finished: only its SHA-256 is sent. Waiting for "Keep this file?" or
+  not finished: the address it comes from. A card explains VirusTotal's "Item not found".
+- Fixed: Ctrl+K > "Check link on VirusTotal" stopped at an address VirusTotal's page didn't open (it must be encoded twice).
+- Checked: Rust tests, cargo check for Windows, Downloads and the window in Chromium with a stubbed Tauri, VirusTotal's
+  addresses for a known link, an unknown link, a known file and an unknown file.
+- Tried in the real app: on Linux a link and a download, menu to VirusTotal's result. On a Windows machine at GitHub the
+  link was checked the same way (entry below "Copy link"). Not tried on the owner's PC.
+- The Mac's page right-click menu has no entry yet (Downloads there does).
+
+## "Buy us a coffee" (2026-12-23, main, NOT released in the app)
+Owner: add donating to Seek "but subtle". One line in Settings > About Seek (`Seek.coffee` in extras.js; empty = no line) opens
+https://ko-fi.com/realdoy in a tab. Also a link in the website's footer, the README and .github/FUNDING.yml.
+Tested: UI tests in Chrome. Not tried in the real app, nor from the separate Settings window.
+
 ## Phone preview's list of sizes (2026-12-22): fixed, not released
 Owner: "fix the Action - phone preview", its pop-up at the top left sometimes doesn't work. Cause: after a Ctrl+K action
 the page got the keyboard back 60 ms later; a menu closes when Seek loses the keyboard, so with a side column the list

@@ -701,7 +701,7 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
     import: "import chrome edge brave firefox bookmarks history",
     sync: "sync onedrive dropbox other pc passphrase backup",
     keys: "shortcuts keyboard keys hotkeys keybinds key binds rebind change keys",
-    about: "about version update updates check welcome tour",
+    about: "about version update updates check welcome tour coffee donate support",
   };
   // Extra words for single rows (the section words above only find the section).
   const ROW_KEYS = {

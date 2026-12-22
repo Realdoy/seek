@@ -19,7 +19,7 @@
   const ICONS = {
     back: "back", forward: "forward", reload: "reload", copy: "copy", cut: "cut", paste: "paste", pasteAndMatchStyle: "paste", undo: "undo", redo: "redo",
     openLinkInNewWindow: "tab", saveAs: "save", saveLinkAs: "save", saveImageAs: "save", saveMediaAs: "save", saveVideoFrameAs: "image",
-    copyLinkLocation: "link", copyLinkToHighlight: "link", copyImage: "image", copyImageLocation: "link", copyVideoFrame: "image", print: "print",
+    copyLinkLocation: "link", copyLink: "link", copyLinkToHighlight: "link", copyImage: "image", copyImageLocation: "link", copyVideoFrame: "image", print: "print",
     inspectElement: "code", selectAll: "all", emoji: "smile",
   };
   const NAV = ["back", "forward", "reload"];
