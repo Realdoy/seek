@@ -402,6 +402,18 @@ pub async fn download_remove(app: AppHandle, id: u64) {
     crate::downloads::changed(&app);
 }
 
+/// Checks a download with VirusTotal (virustotal.rs). A big file takes a moment to read.
+#[tauri::command]
+pub async fn download_virustotal(app: AppHandle, id: u64) -> Res<()> {
+    tauri::async_runtime::spawn_blocking(move || crate::virustotal::check_download(&app, id)).await.map_err(|e| e.to_string())?
+}
+
+/// "Check a link": the address you saw and sent.
+#[tauri::command]
+pub async fn link_virustotal(app: AppHandle, url: String) -> Res<()> {
+    crate::virustotal::check_link(&app, None, &url, true)
+}
+
 // ---- permissions (permissions.rs)
 
 /// The column's "github.com wants to use your camera" card. `choice`: once,

@@ -9,8 +9,39 @@ downloads card, the tab preview, and the new tab's field and shortcuts. Setting:
 Windows, off on Linux/Mac, where WebKit can't bend what's behind). Credit: that row, About ("Made together"), the
 "credits" easter egg, README, website footer.
 - Checked: tools/ui-tests/glass.js (with Seek's CSP), all other UI tests with it off and on. Chromium, no GPU here: opening the
-  command bar costs one 75-120 ms step, a menu up to 60 ms, typing nothing measurable. NOT built or run on Windows, RAM/GPU not measured.
+  command bar costs one 75-120 ms step, a menu up to 60 ms, typing nothing measurable. see below for Windows.
+- Tested on the owner's PC (release build of de0e21f, test copy, 100 % scaling): glass shows everywhere, switch and links
+  work, page always comes back. Found: page flashed grey 40-100 ms on opening (6 of 6, 0 of 6 without glass); placeholder contrast
+  1.2 over dark pages; about 100 MB more in the GPU process (262-276 -> 358-368 MB with the bar open; whole-app readings
+  wobble by 90 MB); GPU use under 0.3 % (bar), 2 % (new tab with snow, 0.5 % without); white scrollbar strip.
+- Changed after it, NOT yet retried on Windows: the surface opens plain and turns to glass only after `cover_ready`; one copy
+  of the picture per filter instead of four (`thin`); glass gets thicker over pages that go against the text (`against`, all
+  text at least 4.5:1 in glass.js); stronger bend, less blur; scrollbar; lighter shortcut circles in dark.
 - His repo has no licence file: ask him to add one (todo.md). BridgeOne (his Claude <-> ChatGPT app) isn't needed for this.
+## Check with VirusTotal (2026-12-22, not released)
+Owner: "add a virustotal checker with right click also for downloads". virustotal.rs; Seek only opens VirusTotal's own page in a tab.
+- Link: right-click > "Check link with VirusTotal". Not offered for local addresses. A link that looks private (token, code,
+  reset, invite...) opens the "Check a link" window first, because what VirusTotal checks is public.
+- Downloads: right-click a file, or the shield on it. Finished: only its SHA-256 is sent. Waiting for "Keep this file?" or
+  not finished: the address it comes from. A card explains VirusTotal's "Item not found".
+- Fixed: Ctrl+K > "Check link on VirusTotal" stopped at an address VirusTotal's page didn't open (it must be encoded twice).
+- Checked: Rust tests, cargo check for Windows, Downloads and the window in Chromium with a stubbed Tauri, VirusTotal's
+  addresses for a known link, an unknown link, a known file and an unknown file.
+- Tried in the real app: on Linux a link and a download, menu to VirusTotal's result. On a Windows machine at GitHub the
+  link was checked the same way (entry below "Copy link"). Not tried on the owner's PC.
+- The Mac's page right-click menu has no entry yet (Downloads there does).
+
+## "Buy us a coffee" (2026-12-23, main, NOT released in the app)
+Owner: add donating to Seek "but subtle". One line in Settings > About Seek (`Seek.coffee` in extras.js; empty = no line) opens
+https://ko-fi.com/realdoy in a tab. Also a link in the website's footer, the README and .github/FUNDING.yml.
+Tested: UI tests in Chrome. Not tried in the real app, nor from the separate Settings window.
+
+## Phone preview's list of sizes (2026-12-22): fixed, not released
+Owner: "fix the Action - phone preview", its pop-up at the top left sometimes doesn't work. Cause: after a Ctrl+K action
+the page got the keyboard back 60 ms later; a menu closes when Seek loses the keyboard, so with a side column the list
+vanished as it appeared (with tabs on top it stayed). Now the page only gets the keyboard if the action opened nothing
+(palette.js choose), and the list opens over the middle of the page (openMenu without x, y). The action is only offered
+with a page open. Tested: UI tests in Chromium (children.js, failed before). Not tried on the PC.
 
 ## Right-click selected text: "Ask AI about selected text" (2026-12-22, main, NOT released)
 Owner: select text, right-click, a button that takes the text to my AI. It opens the same card as Ctrl+Shift+A.

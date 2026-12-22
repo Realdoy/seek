@@ -58,6 +58,7 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
     await page.keyboard.type("se");
     await page.waitForTimeout(500);
     check(/url\(/.test(await bent(page, ".palette")), `${theme}: the command bar bends the page (${await bent(page, ".palette")})`);
+    check(await page.evaluate(() => [...document.querySelectorAll("body > svg filter")].every((f) => f.querySelectorAll("feImage").length === 1)), "each filter keeps one copy of the picture");
     await snap(page, `search-${theme}`);
     await page.keyboard.press("Escape");
     await settle(page);
@@ -85,6 +86,48 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
     await start.evaluate(() => document.querySelector(".cz-by").scrollIntoView({ block: "center" }));
     await snap(start, `settings-${theme}`);
     await start.close();
+  }
+
+  // The glass waits until the page has given way to its picture (else its place flashes grey).
+  {
+    const page = await open({ theme: "light", liquidGlass: true });
+    await page.evaluate(() => { __answers.cover = () => null; Seek.openPalette("new"); });
+    await page.waitForTimeout(500);
+    check(await page.evaluate(() => !document.querySelector(".palette.glassed")), "no glass while the page's picture isn't there");
+    await page.evaluate((pic) => __emit("cover-picture", { src: pic, tab: 1, gen: 1 }), pic);
+    await page.waitForFunction(() => document.querySelector(".palette.glassed"));
+    check(await page.evaluate(() => __log.some((l) => l.cmd === "cover_ready")), "the page was told to hide before the glass came");
+    await page.close();
+  }
+  // Text stays readable over the pages that go against the theme most.
+  for (const [theme, back] of [["light", "#000"], ["light", "#fff"], ["dark", "#fff"], ["dark", "#000"], ["light", "#c22"], ["dark", "#7bf"]]) {
+    const flat = await b.newPage({ viewport: { width: 1012, height: 784 } });
+    await flat.setContent(`<body style="margin:0;background:${back}">`);
+    const src = "data:image/png;base64," + (await flat.screenshot()).toString("base64");
+    await flat.close();
+    const page = await open({ theme, liquidGlass: true });
+    await page.evaluate((src) => { __answers.cover = ({ on }) => __emit("cover-picture", on ? { src, tab: 1, gen: 1 } : null); Seek.openPalette("new"); }, src);
+    await bent(page, ".palette");
+    await page.waitForTimeout(300);
+    const box = await page.locator(".palette").boundingBox();
+    const ground = (await page.screenshot({ clip: { x: box.x + box.width / 2, y: box.y + 8, width: 1, height: 1 } })).toString("base64");
+    const bad = await page.evaluate(async (ground) => {
+      const c = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+      const img = new Image(); img.src = "data:image/png;base64," + ground; await img.decode();
+      const lum = () => { const [r, g, b] = [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const on = (color) => { c.drawImage(img, 0, 0); if (color) { c.fillStyle = color; c.fillRect(0, 0, 1, 1); } return lum(); };
+      const under = on(), out = {};
+      const p = document.querySelector(".palette");
+      for (const [name, color] of Object.entries({
+        placeholder: getComputedStyle(p.querySelector("input"), "::placeholder").color, mode: getComputedStyle(p.querySelector(".mode")).color,
+        row: getComputedStyle(p.querySelector(".item .t")).color, site: getComputedStyle(p.querySelector(".item .k")).color })) {
+        const t = on(color); out[name] = +((Math.max(t, under) + 0.05) / (Math.min(t, under) + 0.05)).toFixed(1);
+      }
+      return out;
+    }, ground);
+    check(Object.values(bad).every((v) => v >= 4.5), `${theme} over ${back}: contrast ${JSON.stringify(bad)}`);
+    if (shots) console.log(theme, back, JSON.stringify(bad));
+    await page.close();
   }
 
   const off = await open({ liquidGlass: false });

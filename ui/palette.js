@@ -12,7 +12,7 @@
     { t: "Ask AI about selected text", i:"claude", k: "Ctrl+Shift+A", key: "ask-selection", tab:true, run:()=>Seek.askSelection() },
     { t: "Check link on VirusTotal", i:"shield", run:()=>Seek.checkLink() },
     { t: "Manage site cookies", i:"settings", tab:true, run:()=>Seek.cookies() },
-    { t: "Phone preview · test mobile layout", i: "globe", run: () => { const t = Seek.activeTab(); if(t) Seek.phoneMenu(t.id); } },
+    { t: "Phone preview · test mobile layout", i: "globe", tab: true, run: () => Seek.phoneMenu(Seek.activeTab().id) },
     { t: "Open AI chat", i: "claude", k: "Ctrl+J", key: "claude", run: () => invoke("open_claude") },
     { t: "AI chat in its own window", i: "pip", run: () => Seek.aiIn("window") },
     { t: "AI chat in a small window", i: "tab", run: () => Seek.aiIn("compact") },
@@ -249,7 +249,9 @@
     if (!it) return;
     if (it.kind === "action") {
       Seek.closeOverlay(false);
-      Promise.resolve(it.run()).finally(() => setTimeout(() => { if (!Seek.overlayOpen && !Seek.layers.covering()) invoke("cover", { on: false }); }, 60));
+      // The page gets the keyboard only if the action opened nothing: a menu closes
+      // when Seek loses the keyboard, so it would vanish as soon as it appeared.
+      Promise.resolve(it.run()).finally(() => setTimeout(() => { if (!Seek.overlayOpen && !Seek.layers.covering()) invoke("cover", { on: false, focus: !Seek.layers.top() }); }, 60));
       return;
     }
     // A tab: select_tab ends the cover itself. Sending "cover off" as well

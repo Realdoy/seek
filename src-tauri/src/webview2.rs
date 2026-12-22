@@ -1410,6 +1410,16 @@ mod imp {
             let app = app.clone();
             add_item(env, &items, copy.map_or(0, |c| c.0 + 1), ASK_SELECTION, move || browser::ask_selection(&app, id, text.clone()))?;
         }
+        let mut has = BOOL(0);
+        unsafe { target.HasLinkUri(&mut has)? };
+        let link = if has.as_bool() { read(|p| unsafe { target.LinkUri(p) }) } else { String::new() };
+        if crate::virustotal::can_check(&link) {
+            // The name follows Edge's English label, which has changed before.
+            let copy = built_in(&items, "copyLink")?.or(built_in(&items, "copyLinkLocation")?);
+            let at = copy.map_or(0, |c| c.0 + 1);
+            let app = app.clone();
+            add_item(env, &items, at, crate::virustotal::CHECK_LINK, move || crate::virustotal::picked(&app, id, &link))?;
+        }
         Ok(())
     }
 

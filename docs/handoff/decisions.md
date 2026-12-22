@@ -97,7 +97,8 @@
 - **Liquid Glass** (BitBoxBusiness, ui/liquid-glass/): glass can only bend what is in the same document. That works because a
   page under a menu is a still picture there (#cover-pic); it can't work over a live page, nor on the Island dock (its own
   webview). The glass is a separate pane behind the content, so his styles never meet Seek's. Its size follows late and only
-  past 25 %, as each new size costs up to 0.1 s. No `opacity` animation on a surface or its parents: that blinds the glass.
+  past 25 %, as each new size costs up to 0.1 s. `opacity` on a surface or its parents
+  blinds the glass: it opens plain first, and closes by fading its parts.
 - **Music apps in Now playing**: GlobalSystemMediaTransportControlsSessionManager read every 3 s on a
   background thread (event only when it changes); controls via TryTogglePlayPause/Skip.
 - **Startup**: window at ~60 ms, interface ready ~0.4 s (SEEK_TIMING=1 prints steps). The benchmark's
@@ -224,3 +225,5 @@
 - **Welcome tour: Next does what's ticked** (owner, 2026-12-22): import, AI apps and default browser have no button of their
   own. A step sets `f.next` (async; returns a note for the next step, or false to stay). A failure stays once, then Next
   goes on. Every ticked thing says so ("Press Next to bring over Chrome."). tools/ui-tests/welcome.js guards it.
+- **VirusTotal** (2026-12-22): its website in a tab, no API key: a key in Seek would be public and shared by everyone (its free
+  limit is per key), and an own key means an account. Files are never uploaded; only the fingerprint goes out.

@@ -3,3 +3,4 @@ Allow: /
 
 Sitemap: https://realdoy.github.io/seek/sitemap.xml
 Sitemap: https://realdoy.github.io/sitemap.xml
+Sitemap: https://realdoy.github.io/seek-phone/sitemap.xml

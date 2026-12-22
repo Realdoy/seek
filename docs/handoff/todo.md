@@ -10,8 +10,8 @@
 
 ## Liquid Glass (status.md top, branch claude/project-thread-8dvagb)
 - [ ] BitBoxBusiness adds a licence to his repo (MIT, say), then note it in ui/liquid-glass/README.md.
-- [ ] On the PC: menus and Ctrl+T over a light, a dark and a busy page; first opening smooth? New tab with a wallpaper and
-      snow: GPU use in Task Manager; battery; bench/measure.ps1 with it on and off. Then merge and release on the owner's word.
+- [ ] Second try on the PC (owner's yes first): grey flash gone? GPU process memory with the bar open, glass on and off; typing
+      frames; scaling above 100 %; a downloads card with files; split view. Then merge and release on the owner's word.
 
 ## Right-click items (status.md top, main, not released)
 - [ ] On the PC: select text, right-click, "Ask AI about selected text" sits under Copy; the card shows the text and takes typing
@@ -19,10 +19,14 @@
 - [ ] The Mac has no Seek items in its right-click menu yet.
 
 ## After 2.0.0
+- [ ] Settings > About Seek > Buy us a coffee opens ko-fi.com/realdoy in a tab, also from the separate Settings window.
+- [ ] Phone preview from Ctrl+K (status.md top, not released): with a side column the list of sizes stays; pick one, then Desktop view.
 - [ ] Music stays awake (status.md top): Spotify in the back for 20+ minutes over several songs: never stops. Paused: it sleeps after 15 min.
 - [ ] Owner checks: Claude signed in and its microphone question, a profile picture from a file, a screen scaled above 100 %.
 - [ ] F11 for the whole window. A tab opened only for a download should close itself.
 - [ ] Dock: middle click on a space with tabs still uses confirm() and auxclick (dock.js).
+- [ ] VirusTotal (status.md top): on the PC right-click a link, a finished download and a program waiting for "Keep".
+- [ ] Mac: "Check link with VirusTotal" in the page's right-click menu (WKWebView needs willOpenMenu and the link from a script).
 
 ## Permissions: what to look at on the PC (most of it passed in the 2.0.0 tests)
 - [ ] Camera + microphone on one page: two cards, both work. Always allow, restart Seek: no card.
