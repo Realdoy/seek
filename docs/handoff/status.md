@@ -33,6 +33,16 @@ right-click on the AI button, three Ctrl+K commands. Default is now the own wind
   panel width); settings page and menu in Chromium with a stubbed Tauri. NOT built or run on Windows.
 - Has the permissions branch and the 2.0.0 test build (claude/project-thread-0lp50v) merged in.
 
+## Click outside to close (main, 2026-12-22, not released)
+Merged to main at the user's request on 2026-12-22. Browser tests: tools/ui-tests/ (see its README). v2.0.0 isn't published yet (latest release 1.9.1), so a 2.0.0
+built from main now includes this: check it first, or build 2.0.0 from 0b47d4b to leave it out.
+Owner asked for natural dismissal of Settings and other temporary panels. Owner's choices: Settings, History,
+Bookmarks and Downloads are a floating card over the dimmed page; a click on Seek's tabs or toolbar closes the card
+and does its job in one click; a click on the page only closes. How it works: decisions.md.
+- Checked: cargo check for Windows; in Chromium with a stubbed Tauri, side, side+bar, top, bar above page, Slim
+  bar, Island (dock top/bottom), folded column, hidden toolbar and a full-window page area, each at two sizes, plus
+  menus, dialogs, select, shortcut recorder, unsaved forms, focus and the Settings window. NOT built or run on Windows.
+
 ## Customisation overhaul (main, 2026-12-22, part of 2.0.0, not yet released)
 Owner said "Add it to 2.0.0". Never built or run on Windows: test it before release.ps1.
 Owner asked for Opera GX / Vivaldi / Arc depth in Appearance, Browser layout and Tabs, all in one go, to end up on main.

@@ -249,7 +249,7 @@
     if (!it) return;
     if (it.kind === "action") {
       Seek.closeOverlay(false);
-      Promise.resolve(it.run()).finally(() => setTimeout(() => { if (!Seek.overlayOpen) invoke("cover", { on: false }); }, 60));
+      Promise.resolve(it.run()).finally(() => setTimeout(() => { if (!Seek.overlayOpen && !Seek.layers.covering()) invoke("cover", { on: false }); }, 60));
       return;
     }
     // A tab: select_tab ends the cover itself. Sending "cover off" as well
@@ -271,7 +271,8 @@
     ov.className = "dim";
     ov.hidden = false;
     Seek.overlayOpen = "palette";
-    if (tab) invoke("cover", { on: true });
+    const layer = Seek.openOverlay(".palette");
+    if (tab) layer.cover();
     const titles = { new: "New tab", private: "Private tab", edit: "", tabs: "Switch tab" };
     const box = el("div", "palette");
     box.innerHTML = `<div class="field">${icon(mode === "tabs" ? "tab" : mode === "private" ? "incognito" : "search", 18)}
@@ -280,8 +281,7 @@
     // Centre it over the page area.
     const [x, , w] = Seek.area;
     box.style.transform = `translateX(${Math.round(x + w / 2 - innerWidth / 2)}px)`;
-    ov.replaceChildren(box);
-    ov.onmousedown = (e) => { if (e.target === ov) Seek.closeOverlay(true); };
+    ov.append(box);
     const input = $("input", box);
     query = mode === "edit" ? tab.url : text || "";
     input.value = query;
@@ -303,7 +303,7 @@
         }
         if (!items.length && q) choose(looksLikeAddress(q) ? { kind: "go", url: q } : { kind: "search", title: q }, e.altKey);
         else choose(items[sel], e.altKey);
-      } else if (e.key === "Escape") { e.preventDefault(); Seek.closeOverlay(true); }
+      }
     });
     // Focus at once so nothing typed quickly is lost; typed text stays unselected.
     input.focus();
@@ -312,14 +312,34 @@
     if ((mode === "new" || mode === "private") && Seek.reloadTiles) Seek.reloadTiles();
   };
 
-  Seek.closeOverlay = function (backToPage = true) {
+  // What the overlay is holding (command bar, panel, small card), as a layer.
+  // The "catch" under it takes the presses on the page's part of the window.
+  let overlayLayer = null;
+  Seek.openOverlay = function (card, toggles) {
     const ov = $("#overlay");
+    const under = el("div", "catch");
+    ov.replaceChildren(under);
+    overlayLayer = Seek.layers.open({
+      id: "overlay", node: () => ov.querySelector(`:scope > ${card}`), modal: true, toggles,
+      dismiss: (why) => Seek.closeOverlay(true, { why }),
+    });
+    Seek.placeOverlay();
+    return overlayLayer;
+  };
+
+  // `backToPage` false: something else takes over (another panel, a tab just
+  // picked), so it goes at once and the page is left to whatever comes next.
+  Seek.closeOverlay = function (backToPage = true, { why = "code" } = {}) {
+    const ov = $("#overlay");
+    Seek.layers.flush(ov);
     if (!Seek.overlayOpen) return;
     Seek.overlayOpen = null;
-    ov.hidden = true;
-    ov.replaceChildren();
-    ov.onmousedown = null;
-    Seek.draw();
-    if (backToPage) invoke("cover", { on: false });
+    Seek.layers.end(overlayLayer, {
+      node: ov, why, uncover: backToPage, now: !backToPage,
+      hide: () => { ov.hidden = true; ov.className = ""; ov.replaceChildren(); },
+    });
+    // Not during the press or click that closed it: redrawing would take the
+    // button out from under the pointer.
+    setTimeout(Seek.draw, 0);
   };
 })();

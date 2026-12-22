@@ -772,11 +772,11 @@ pub async fn split_share(app: AppHandle, share: f64) {
 // ---- the interface over the page
 
 #[tauri::command]
-pub async fn cover(app: AppHandle, on: bool) {
+pub async fn cover(app: AppHandle, on: bool, focus: Option<bool>) {
     if on {
         browser::cover(&app)
     } else {
-        browser::uncover(&app)
+        browser::uncover(&app, focus.unwrap_or(true))
     }
 }
 

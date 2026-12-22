@@ -1,0 +1,7 @@
+# Interface tests (click outside to close)
+
+Seek's real `ui/` in Chromium, with a stand-in for the app (`stub.js`). No Windows needed; they don't
+test the Rust side or real web pages. Needs Node with `playwright` and its Chromium.
+
+    node tools/ui-tests/layouts.js    # every layout, two window sizes
+    node tools/ui-tests/children.js   # menus, dialogs, unsaved forms, focus, command bar
