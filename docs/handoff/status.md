@@ -726,18 +726,18 @@ Results go here when the owner reports back.
 - Search engines (2026-12-21): title/description say "Seek Browser"; canonical, Open Graph + Twitter card
   (site/og.jpg, 1200x630, made from light-side.webp over dawn.svg); JSON-LD SoftwareApplication + WebSite +
   FAQPage (the FAQPage block must match the visible "Questions" section word for word: edit both together);
-  site/sitemap.xml (bump lastmod on big changes). No robots.txt: Google only reads it at realdoy.github.io/,
-  which isn't this repo. The FAQ also says Seek isn't the Android "Seek Browser" or Seekr, because Google's AI
+  site/sitemap.xml (bump lastmod on big changes). robots.txt is in the realdoy.github.io repo (Google only
+  reads it at the root). The FAQ also says Seek isn't the Android "Seek Browser" or Seekr, because Google's AI
   overview mixed them up. README now opens with "Seek Browser" and the website link.
 - Google Search Console (checked 2026-12-22): verified (site/google6dfb87bc3e7f39b0.html, never delete it), sitemap.xml
   submitted 2026-12-21, status "couldn't fetch", 0 pages; the file itself opens fine. Google does list the page.
   Rank that day (de/lu, signed in): "seek browser realdoy" yes; "seek browser" and "seek browser windows" not on
   page 1 (Android app, Seekon, SEEK jobs, Microsoft Store apps). Google's AI even said no Seek Browser for Windows exists.
 - Google shows "GitHub Pages documentation" and a globe instead of Seek's name and icon: both are per host name, and
-  realdoy.github.io/ isn't ours to fill from this repo. Fix = own domain, or a public repo Realdoy/realdoy.github.io
+  realdoy.github.io/ was empty. Fix = own domain, or a public repo Realdoy/realdoy.github.io
   with a small home page (WebSite data + favicon).
-  Owner chose the free repo (2026-12-22). Its files are in home/ here, ready to copy to the root of that repo; the
-  owner must create it (cloud sessions can't). Change home/ and that repo together.
+  Owner chose the free repo (2026-12-22). Live at https://realdoy.github.io/ since 2026-12-22, a copy of
+  home/ here (it also holds the host's robots.txt, which names both sitemaps). Change home/ and that repo together.
 - German page (2026-12-22): /seek/de/, made at deploy by tools/make_de.py from index.html + tools/de.json (not in git).
   Change English text in index.html or app.js -> change the same key in de.json, or that piece stays English
   (the deploy lists it as a warning). hreflang links both; footer has Deutsch/English and the YouTube channel.
