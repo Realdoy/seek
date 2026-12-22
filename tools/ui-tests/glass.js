@@ -44,10 +44,12 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
     await page.waitForTimeout(700);
     return page;
   }
-  const bent = (page, sel) => page.evaluate((s) => {
+  // The glass's own filter, once it's there (it may take a moment on a busy computer).
+  const bent = (page, sel) => page.waitForFunction((s) => {
     const p = document.querySelector(s + " > .glass-pane > .lg");
-    return p ? getComputedStyle(p, "::before").backdropFilter : "";
-  }, sel);
+    const f = p ? getComputedStyle(p, "::before").backdropFilter : "";
+    return /url\(/.test(f) && f;
+  }, sel, { timeout: 8000 }).then((h) => h.jsonValue(), () => "");
   const snap = (page, name) => shots && page.screenshot({ path: path.join(shots, name + ".png") });
 
   for (const theme of ["light", "dark"]) {
