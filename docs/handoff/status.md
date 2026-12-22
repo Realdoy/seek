@@ -5,7 +5,7 @@ _Last updated: 2026-12-22 (Linux and a Mac beta released on the 2.0.0 page, code
 ## 2.0.1 (2026-12-22): Safari import, welcome tour without extra buttons
 Owner: "add import from safari!!", "once you click next it works!", "after that publish!". Tested: UI tests, the real app on
 Linux (Firefox through the tour; a made-up Safari zip through Settings), smoke tests at GitHub on all three systems. Not
-tested: a zip that Safari itself made. Windows is released from the owner's PC (signing key).
+tested: a zip that Safari itself made. Windows is released from the owner's PC (signing key), with the text in docs/release-notes-2.0.1.md.
 
 ## 2.0.0 (2026-12-22): released, with permissions, Claude's own window and the final audit in it
 The sections below that say "not on main" or "not released" for those parts are from before this release.

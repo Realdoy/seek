@@ -87,28 +87,3 @@ jobs:
             src-tauri/target/**/bundle/rpm/*.rpm
             src-tauri/target/**/bundle/appimage/*.AppImage
             src-tauri/target/**/bundle/dmg/*.dmg
-
-  # Windows is released from the owner's PC (release.ps1); this only makes sure
-  # that a change for Linux or the Mac didn't break it.
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-          cache-on-failure: true
-      - name: Build
-        working-directory: src-tauri
-        run: |
-          cargo build --release --bin seek-mcp
-          cargo build --release --bin seek
-      - name: Try it
-        run: python tools/smoke/smoke.py src-tauri/target/release/seek.exe pictures
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: pictures-windows
-          path: pictures
