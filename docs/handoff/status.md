@@ -12,7 +12,7 @@ Owner: "add a virustotal checker with right click also for downloads". virustota
 - Checked: Rust tests, cargo check for Windows, Downloads and the window in Chromium with a stubbed Tauri, VirusTotal's
   addresses for a known link, an unknown link, a known file and an unknown file.
 - Tried in the real app: on Linux a link and a download, menu to VirusTotal's result. On a Windows machine at GitHub the
-  entry shows below "Copy link". Not tried on the owner's PC.
+  link was checked the same way (entry below "Copy link"). Not tried on the owner's PC.
 - The Mac's page right-click menu has no entry yet (Downloads there does).
 
 ## Phone preview's list of sizes (2026-12-22): fixed, not released
