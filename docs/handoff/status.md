@@ -24,6 +24,15 @@ button (above the dock in Island).
 - Checked in Chromium with a stubbed Tauri: 120 cases (6 layouts, light/dark, compact, 100-200 % scale, window and column
   sizes, column left/right). NOT built or run on Windows.
 
+## Fix: old page stuck after picking a tab in Ctrl+K (main, PR 3, not released)
+Seen while filming 1.9.1: after jumping to a tab from Ctrl+K, the next switch (and the dim backdrop of the next Ctrl+K)
+still showed the previous page until that tab was closed. Cause: choosing a tab sent `select_tab` and "cover off" at the
+same time; the two async commands could interleave so `uncover` re-showed the old page's webview after `select` hid it.
+That webview then stayed visible though its tab was "hidden". Fix: the palette sends only `select_tab` for tabs;
+`select` now ends the cover itself (clears the picture, cancels pending cover steps); `uncover` re-hides what it showed if
+another tab came to the front meanwhile. Checked: cargo check for Windows; built and tried on the PC 2026-12-21
+(separate test copy, 13 Ctrl+K pick-then-switch rounds fast and slow: old page never stayed). 1.9.1 not re-tested for comparison.
+
 ## New tab goes to the Start page (main, 2026-12-21, not released)
 Owner: "If the User opens a new Tab they should get send to the Start page". Ctrl+T and every + button now add (or
 return to) a "New Tab" row showing the Start page; typing a letter or pasting opens the search box with it. At start with

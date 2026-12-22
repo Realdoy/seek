@@ -1,6 +1,7 @@
 # To do
 
 ## Now
+- [ ] Release the Ctrl+K old-page fix in 1.9.2 (tried on the PC, merged; candidate commit 0398c02 = without the profiles redesign).
 - [ ] Promo videos (YouTube "Seek Browser" + the owner's TikTok): 22 to 29 Dec 2026 are planned on both, one a day.
       A Saturday task checks the stats and makes the next week's videos. Tools: `tools/promo/`; clips, music and
       the FilmCraft pipeline are on the PC in `Videos\Seek YouTube\`.
