@@ -19,6 +19,13 @@ Engine labels are in Windows' language, so go by an entry's name, not its label.
 Still the engine's: PDF viewer, print preview, alert/confirm boxes, the box for saved form entries, certificate warnings (on purpose),
 find in PDFs and pages that are mostly a frame, developer tools.
 
+## Phone preview's list of sizes (2026-12-22): fixed, not released
+Owner: "fix the Action - phone preview", its pop-up at the top left sometimes doesn't work. Cause: after a Ctrl+K action
+the page got the keyboard back 60 ms later; a menu closes when Seek loses the keyboard, so with a side column the list
+vanished as it appeared (with tabs on top it stayed). Now the page only gets the keyboard if the action opened nothing
+(palette.js choose), and the list opens over the middle of the page (openMenu without x, y). The action is only offered
+with a page open. Tested: UI tests in Chromium (children.js, failed before). Not tried on the PC.
+
 ## Right-click selected text: "Ask AI about selected text" (2026-12-22, main, NOT released)
 Owner: select text, right-click, a button that takes the text to my AI. It opens the same card as Ctrl+Shift+A.
 - `page_menu` in webview2.rs (the one ContextMenuRequested handler) and in webkitgtk.rs adds Seek's items to the engine's own
