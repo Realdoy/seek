@@ -8,6 +8,9 @@ const $ = (s, el = document) => el.querySelector(s);
 const root = document.documentElement;
 
 const Seek = (window.Seek = {
+  // What keeps passwords encrypted, and what to say after "make Seek the default".
+  vaultName: SeekOS.win ? "your Windows account" : SeekOS.mac ? "a key in your Mac's keychain" : "a key in your system's keyring",
+  defaultSaid: () => (SeekOS.win ? "In the Windows window that opened, click \"Set default\" at the top." : SeekOS.mac ? "Choose \"Use Seek\" in the question macOS asks." : "Done. Links from other apps open in Seek now."),
   layers: window.SeekLayers, // dismiss.js: how panels, menus and dialogs close
   state: { tabs: [], spaces: [], activeSpace: 0, active: null, blocked: 0 },
   settings: {},

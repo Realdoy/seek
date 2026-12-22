@@ -89,7 +89,7 @@
       return i;
     };
     const themeRows = [opt("Theme", "Pages follow it when they have a dark look of their own.",
-      seg(S().theme, [["system", "Windows"], ["light", "Light"], ["dark", "Dark"], ["time", "By time"]], (v) => choose({ theme: v })))];
+      seg(S().theme, [["system", SeekOS.win ? "Windows" : "System"], ["light", "Light"], ["dark", "Dark"], ["time", "By time"]], (v) => choose({ theme: v })))];
     if (S().theme === "time") themeRows.push(opt("Dark from", "", time("darkFrom")), opt("Light again from", "", time("lightFrom")));
 
     // One accent for everything, or a colour for each space.
@@ -138,8 +138,8 @@
       );
     }
 
-    const glassRows = [opt("Glass", "See-through frame (Windows 11). Uses a little more GPU.", toggle("glass", again))];
-    if (S().glass) {
+    const glassRows = !SeekOS.win ? [] : [opt("Glass", "See-through frame (Windows 11). Uses a little more GPU.", toggle("glass", again))];
+    if (S().glass && SeekOS.win) {
       glassRows.push(
         opt("Glass style", "Frosted shows what's behind the window, blurred; Subtle is Windows' calm Mica tint.", seg(S().glassStyle, [["acrylic", "Frosted"], ["mica", "Subtle"]], (v) => choose({ glassStyle: v }))),
         opt("See-through amount", "Windows decides how strong the blur is; this is how much of it shows.", slider("seeThrough", 0, 100, 5, (v) => v + " %")),

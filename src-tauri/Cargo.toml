@@ -46,6 +46,9 @@ windows-core = "0.62"
 # Linux and the Mac: WebKit is the engine, and it takes the ad-block lists in its own form.
 [target.'cfg(not(windows))'.dependencies]
 adblock = { version = "0.13", default-features = false, features = ["content-blocking"] }
+aes = "0.9"
+cbc = { version = "0.2", features = ["alloc"] }
+sha1 = "0.10"
 libc = "0.2"
 
 # The same versions Tauri's wry uses.

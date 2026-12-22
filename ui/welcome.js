@@ -246,14 +246,14 @@
     () => {
       const f = el("div", "wl-step wl-hello");
       f.innerHTML = `<img src="logo.png" alt="" class="wl-logo"><h1>Welcome to Seek</h1>
-        <p>A small, quiet browser for Windows that stays light on memory. Let's make it yours. It takes about a minute, and you can skip any step.</p>
+        <p>A small, quiet browser that stays light on memory. Let's make it yours. It takes about a minute, and you can skip any step.</p>
         <div class="wl-pills"><span>Your bookmarks and passwords</span><span>Ad blocking built in</span><span>Claude and AI agents</span></div>`;
       return f;
     },
     importStep,
     () => {
       const f = el("div", "wl-step", `<h2>How should Seek look?</h2><p>Pick a theme and a colour. Each space can have its own colour later.</p>`);
-      f.append(card([["light", "Light", art.light], ["dark", "Dark", art.dark], ["system", "Like Windows", art.system]], "theme"));
+      f.append(card([["light", "Light", art.light], ["dark", "Dark", art.dark], ["system", SeekOS.win ? "Like Windows" : "Like the system", art.system]], "theme"));
       const space = Seek.currentSpace && Seek.currentSpace();
       if (space) {
         const row = el("div", "swatches wl-swatches");
@@ -293,12 +293,12 @@
     aiStep,
     yourAiStep,
     async () => {
-      const f = el("div", "wl-step", `<h2>Make Seek your browser</h2><p>Links you click in other apps will open in Seek. Windows asks you to confirm with one click.</p>`);
+      const f = el("div", "wl-step", `<h2>Make Seek your browser</h2><p>Links you click in other apps will open in Seek.${SeekOS.win ? " Windows asks you to confirm with one click." : SeekOS.mac ? " macOS asks you to confirm." : ""}</p>`);
       const msg = el("p", "wl-msg");
       const go = el("button", "btn primary", "Make Seek my default browser");
       if (await invoke("default_browser_status")) { go.textContent = "Seek is your default browser"; go.disabled = true; }
       go.addEventListener("click", async () => {
-        try { await invoke("make_default_browser"); msg.textContent = "In the Windows window that opened, click \"Set default\" at the top."; }
+        try { await invoke("make_default_browser"); msg.textContent = Seek.defaultSaid(); }
         catch (e) { msg.textContent = String(e); }
       });
       f.append(go, msg);

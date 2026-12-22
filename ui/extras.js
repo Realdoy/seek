@@ -246,7 +246,7 @@
       c.append(el("div", "ps", "Links you click in other apps will open here."));
       btn("Yes", "primary", async () => {
         dropPrompt(p);
-        try { await invoke("make_default_browser"); Seek.toast("In Windows' window, click \"Set default\""); } catch (e) { Seek.toast(String(e)); }
+        try { await invoke("make_default_browser"); Seek.toast(Seek.defaultSaid()); } catch (e) { Seek.toast(String(e)); }
       });
       x.addEventListener("click", () => { Seek.ui.set({ askedDefault: true }); dropPrompt(p); });
       btn("Not now", "", () => { Seek.ui.set({ askedDefault: true }); dropPrompt(p); });
@@ -938,8 +938,8 @@
       out.push(
         el("h4", "perm-h", "Websites"), ...(siteGroups.length ? siteGroups : [el("p", "lead", "No answers yet. A website that wants your camera, location or notifications asks on a card.")]),
         el("h4", "perm-h", "AI apps"), ...(agents.length ? agents : [el("p", "lead", "No AI app has permission. One that wants to work in Seek asks on a card.")]),
-        el("h4", "perm-h", "Extensions"), extRows.length ? group("", ...extRows) : el("p", "lead", "No extensions."),
-        group("Reset", opt("Reset all permissions", "Websites and AI apps ask again. Extensions stay: remove them in Extensions.", reset)),
+        ...(SeekOS.win ? [el("h4", "perm-h", "Extensions"), extRows.length ? group("", ...extRows) : el("p", "lead", "No extensions.")] : []),
+        group("Reset", opt("Reset all permissions", "Websites and AI apps ask again." + (SeekOS.win ? " Extensions stay: remove them in Extensions." : ""), reset)),
       );
       page.replaceChildren(...out);
     }
@@ -1152,7 +1152,7 @@
     logo.src = "logo.png";
     body.append(
       logo,
-      head(`Seek ${st.current}`, "A small, quiet browser for Windows. It uses the WebView2 engine already on your PC, so the app itself stays tiny."),
+      head(`Seek ${st.current}`, `A small, quiet browser. It uses ${SeekOS.win ? "the WebView2 engine already on your PC" : SeekOS.mac ? "Safari's engine, already on your Mac" : "the WebKitGTK engine of your system"}, so the app itself stays tiny.`),
       group("Updates", row, opt("Update Seek by itself", "New versions download in the background; you choose when to restart.", toggle("autoUpdate"))),
       group("", opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour)),
       el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy, and Mozilla's Readability."),
@@ -1494,7 +1494,7 @@
   Seek.pages.passwords = async function (body, focusHost) {
     const { head, group, opt, toggle, passwordsImport } = U();
     body.append(
-      head("Passwords", "Kept on this PC, encrypted with your Windows account. Seek fills them in on sign-in pages: look for the key in the address field."),
+      head("Passwords", `Kept on this PC, encrypted with ${Seek.vaultName}. Seek fills them in on sign-in pages: look for the key in the address field.`),
       group("",
         opt("Fill in passwords", "On a sign-in page, a saved login goes in by itself; with several, pick one from the list.", toggle("fillPasswords")),
         opt("Offer to save passwords", "After you sign in somewhere new, a card in the column asks.", toggle("savePasswords")),
@@ -1601,7 +1601,7 @@
   Seek.pages.cards = async function (body) {
     const { head, group, opt, toggle } = U();
     body.append(
-      head("Payment cards", "Kept on this PC, encrypted with your Windows account. The security code (CVV) is never saved: you type it each time."),
+      head("Payment cards", `Kept on this PC, encrypted with ${Seek.vaultName}. The security code (CVV) is never saved: you type it each time.`),
       group("", opt("Offer saved cards", "On a payment page, a card button appears in the address field. Click it and pick a card.", toggle("offerCards"))),
     );
     const list = el("div", "list-rows");

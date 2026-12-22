@@ -153,7 +153,7 @@
       if (!f) return;
       try {
         const n = await invoke("passwords_import", { csv: await f.text() });
-        result.textContent = `Imported ${n} password${n === 1 ? "" : "s"}. Seek fills them in when you sign in. Now delete the file "${f.name}" (and empty the Recycle Bin): anyone who opens it can read your passwords.`;
+        result.textContent = `Imported ${n} password${n === 1 ? "" : "s"}. Seek fills them in when you sign in. Now delete the file "${f.name}" (and empty the ${SeekOS.win ? "Recycle Bin" : "Trash"}): anyone who opens it can read your passwords.`;
       } catch (e) {
         result.textContent = String(e);
       }
@@ -170,7 +170,7 @@
     });
     const steps = el("ol", "steps", `
       <li>In Chrome, open <b>chrome://password-manager/settings</b> (Edge: <b>edge://wallet/passwords</b>, Firefox: <b>about:logins</b> › ⋯ menu).</li>
-      <li>Click <b>Export passwords</b> (Chrome asks for your Windows PIN or password). It saves a .csv file, usually in Downloads.</li>
+      <li>Click <b>Export passwords</b> (Chrome asks for your computer's PIN or password). It saves a .csv file, usually in Downloads.</li>
       <li>Click the button below and choose that file.</li>`);
     const row = el("div", "opt");
     row.style.display = "block";
@@ -210,6 +210,7 @@
     keys: { t: "Shortcuts", i: "keyboard" },
     about: { t: "About Seek", i: "info" },
   };
+  if (!SeekOS.win) delete SECTIONS.extensions; // Chrome extensions need WebView2
 
   const draw = {
     look: (body) => Seek.pages.look(body),
@@ -242,12 +243,12 @@
       makeDefault.addEventListener("click", async () => {
         try {
           await invoke("make_default_browser");
-          defaultHelp.textContent = "Windows' Default apps opened on Seek. Click \"Set default\" at the top there.";
+          defaultHelp.textContent = Seek.defaultSaid();
         } catch (e) { defaultHelp.textContent = String(e); }
       });
       invoke("default_browser_status").then((on) => {
         defaultHelp.textContent = on ? "Seek is your default browser." : "Links from other apps open in another browser now.";
-        if (on) makeDefault.textContent = "Open Windows settings";
+        if (on) { if (SeekOS.win) makeDefault.textContent = "Open Windows settings"; else makeDefault.hidden = true; }
       });
       const defaultRow = opt("Default browser", "", makeDefault);
       defaultRow.querySelector(".l").append(defaultHelp);
@@ -266,7 +267,7 @@
           opt("Search engine", "", select("searchEngine", [["google", "Google"], ["duckduckgo", "DuckDuckGo"], ["bing", "Bing"], ["brave", "Brave Search"], ["startpage", "Startpage"], ["ecosia", "Ecosia"], ["kagi", "Kagi"], ["custom", "Custom"]])),
           opt("Custom search address", "%s is where your words go.", custom),
           opt("Region", "Which country searches and sites answer for. Sites see it after Seek restarts.", select("region", [
-            ["auto", "Same as Windows"], ["de-LU", "Luxembourg (Deutsch)"], ["fr-LU", "Luxembourg (Français)"], ["lb-LU", "Lëtzebuergesch"], ["en-LU", "Luxembourg (English)"],
+            ["auto", SeekOS.win ? "Same as Windows" : "Same as the system"], ["de-LU", "Luxembourg (Deutsch)"], ["fr-LU", "Luxembourg (Français)"], ["lb-LU", "Lëtzebuergesch"], ["en-LU", "Luxembourg (English)"],
             ["de-DE", "Deutschland"], ["fr-FR", "France"], ["fr-BE", "Belgique (Français)"], ["nl-BE", "België (Nederlands)"], ["nl-NL", "Nederland"],
             ["de-AT", "Österreich"], ["de-CH", "Schweiz (Deutsch)"], ["fr-CH", "Suisse (Français)"], ["it-IT", "Italia"], ["es-ES", "España"], ["pt-PT", "Portugal"],
             ["en-GB", "United Kingdom"], ["en-IE", "Ireland"], ["en-US", "United States"]])),
@@ -366,10 +367,10 @@
       }
     },
     async sync(body) {
-      body.append(head("Sync", "Keep bookmarks, reading list, shortcuts and settings the same on your PCs, through a folder both can see (OneDrive is easiest). Nothing goes to Seek or anyone else."));
+      body.append(head("Sync", `Keep bookmarks, reading list, shortcuts and settings the same on your PCs, through a folder both can see (OneDrive${SeekOS.win ? "" : " or Dropbox"} is easiest). Nothing goes to Seek or anyone else.`));
       const st = await invoke("sync_status");
       const folder = el("input", "text-in");
-      folder.placeholder = "C:\\Users\\you\\OneDrive\\Seek";
+      folder.placeholder = SeekOS.win ? "C:\\Users\\you\\OneDrive\\Seek" : "~/Dropbox/Seek";
       folder.value = st.folder || "";
       folder.style.minWidth = "320px";
       folder.addEventListener("change", () => invoke("set_settings", { patch: { syncFolder: folder.value.trim() } }));
