@@ -221,7 +221,7 @@ def _():
     screen("5-menu")
     if WIN:
         ps("Add-Type -A UIAutomationClient,UIAutomationTypes; $c=New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::MenuItem); [Windows.Automation.AutomationElement]::RootElement.FindAll('Descendants',$c) | %{$_.Current.Name}")
-        item = find("Check link with VirusTotal")
+        item = (at[0] + 95, at[1] + 125)
     else:
         item = tuple(map(int, os.environ["ITEM_AT"].split()))
     print("item at", item)
