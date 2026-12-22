@@ -97,7 +97,11 @@ pub struct Settings {
     // New tab and Claude
     pub show_shortcuts: bool,
     pub show_claude_button: bool,
-    pub ai_window: bool,
+    pub ai_open: String,   // where Ctrl+J opens the AI chat (assistant.rs): window | compact | docked
+    pub ai_toggle: bool,   // Ctrl+J again hides its window (the side panel always does)
+    pub ai_on_top: bool,   // its window stays above others
+    pub ai_resume: bool,   // it opens on the last chat, not a new one
+    pub ai_dock_width: f64, // the side panel's width
     pub youtube_windowed: bool,
     pub smooth_tracks: bool,
     pub claude_beside: bool, // Claude opens beside the page (split) or as its own tab
@@ -209,7 +213,11 @@ impl Default for Settings {
             new_tab_position: "next".into(),
             show_shortcuts: true,
             show_claude_button: true,
-            ai_window: false,
+            ai_open: "window".into(),
+            ai_toggle: false,
+            ai_on_top: false,
+            ai_resume: true,
+            ai_dock_width: 420.0,
             youtube_windowed: true,
             smooth_tracks: true,
             claude_beside: true,
@@ -292,6 +300,7 @@ impl Settings {
         self.corner_radius = self.corner_radius.clamp(0.0, 18.0);
         self.font_size = self.font_size.clamp(11.0, 17.0);
         self.bar_height = self.bar_height.clamp(40.0, 64.0);
+        self.ai_dock_width = self.ai_dock_width.clamp(320.0, 720.0);
         self.tab_width = self.tab_width.clamp(100.0, 320.0);
         if self.tab_height != 0.0 {
             self.tab_height = self.tab_height.clamp(24.0, 48.0);

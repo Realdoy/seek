@@ -29,7 +29,7 @@ const SETTINGS: &[&str] = &[
     "theme", "accent", "glass", "glassStyle", "density", "corners", "font", "newTabLook", "showCloseButtons",
     "showControls", "layout", "columnWidth", "columnRight", "searchEngine", "customSearch", "httpsFirst", "adblock",
     "darkPages", "sleepPace", "newTabPosition", "showShortcuts", "doubleClickTabs", "tabPreviews", "batterySaver",
-    "pageZoom", "showClaudeButton", "claudeBeside",
+    "pageZoom", "showClaudeButton", "claudeBeside", "aiOpen", "aiToggle", "aiOnTop", "aiResume", "aiDockWidth",
     "darkFrom", "lightFrom", "accentMode", "bgLight", "bgDark", "fgLight", "fgDark", "iconColor", "gradient", "gradientFrom",
     "gradientTo", "gradientAngle", "tint", "seeThrough", "blur", "cornerRadius", "fontName", "fontSize", "pageInset",
     "minimalist", "barAutohide", "barHeight", "centerAddress", "islandTop", "toolbarTop", "toolbarBottom", "hiddenParts",

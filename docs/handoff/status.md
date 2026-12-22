@@ -1,5 +1,13 @@
 # Status
 
+## Claude in its own window (branch claude/project-thread-ju1gil, 2026-12-22, not on main, not released)
+Owner asked for a standalone assistant window on Ctrl+J. Built: assistant.rs (see decisions.md), Settings > AI chat
+(opens in own window / small window / side panel, last or new chat, always on top, shortcut hides it, panel width),
+right-click on the AI button, three Ctrl+K commands. Default is now the own window, also for people who had the split.
+- Checked: cargo check for Windows; all 35 Rust tests on Linux (5 new: links, signing in, last chat, missing monitor,
+  panel width); settings page and menu in Chromium with a stubbed Tauri. NOT built or run on Windows.
+- Merges cleanly with the permissions branch (claude/project-thread-uth92r).
+
 _Last updated: 2026-12-22 (customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
 ## Customisation overhaul (main, 2026-12-22, part of 2.0.0, not yet released)

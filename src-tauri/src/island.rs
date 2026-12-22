@@ -47,7 +47,7 @@ pub fn active() -> bool {
 fn window_logical<R: Runtime>(app: &AppHandle<R>, win: &str) -> Option<(f64, f64, f64)> {
     let w = app.get_window(win)?;
     let scale = w.scale_factor().ok()?;
-    let s = w.inner_size().ok()?.to_logical::<f64>(scale);
+    let s = browser::interface_size(app, win);
     Some((s.width, s.height, scale))
 }
 

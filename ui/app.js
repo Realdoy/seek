@@ -502,6 +502,7 @@ $("#t-address").addEventListener("click", (e) => {
 });
 $("#t-address").addEventListener("contextmenu", (e) => { e.preventDefault(); pageMenu(e.clientX, e.clientY); });
 $("#claude").addEventListener("click", () => invoke("open_claude"));
+$("#claude").addEventListener("contextmenu", (e) => { e.preventDefault(); Seek.aiMenu(e.clientX, e.clientY); });
 $("#music").addEventListener("click", () => invoke("open_music"));
 for (const to of ["back", "forward", "reload"]) $("#" + to).addEventListener("click", () => invoke("go", { to }));
 $("#open-settings").addEventListener("click", () => Seek.openPanel("settings"));
