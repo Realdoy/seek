@@ -1,0 +1,76 @@
+# Builds Seek for Linux and the Mac, starts each one, and tries it out
+# (tools/smoke). The files and pictures of the running app are under the run's
+# "Artifacts". Nothing is released from here: Windows' releases are release.yml.
+name: linux and mac
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main", "claude/project-thread-f34g1z"]
+    paths: ["src-tauri/**", "ui/**", "tools/smoke/**", ".github/workflows/desktop.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest Ubuntu GitHub still has: what is built there runs on newer ones too.
+          - { name: linux, os: ubuntu-22.04, args: "" }
+          - { name: mac, os: macos-15, args: "--target universal-apple-darwin" }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.name == 'mac' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: What Seek is built with
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev patchelf xvfb openbox imagemagick dbus-x11 bubblewrap xdg-dbus-proxy gstreamer1.0-plugins-good
+      - name: Tests
+        working-directory: src-tauri
+        run: cargo test --bin seek
+      - name: Build
+        working-directory: src-tauri
+        run: npx --yes @tauri-apps/cli@2 build ${{ matrix.args }}
+      - name: Try it (Linux)
+        if: matrix.name == 'linux'
+        run: |
+          cat > /tmp/try.sh <<'X'
+          openbox & sleep 1
+          python3 tools/smoke/smoke.py src-tauri/target/release/seek pictures
+          X
+          LIBGL_ALWAYS_SOFTWARE=1 dbus-run-session -- xvfb-run -a -s "-screen 0 1400x900x24" bash /tmp/try.sh
+      - name: Try it (Mac)
+        if: matrix.name == 'mac'
+        run: python3 tools/smoke/smoke.py src-tauri/target/universal-apple-darwin/release/bundle/macos/Seek.app/Contents/MacOS/seek pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.name }}
+          path: pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seek-${{ matrix.name }}
+          path: |
+            src-tauri/target/**/bundle/deb/*.deb
+            src-tauri/target/**/bundle/rpm/*.rpm
+            src-tauri/target/**/bundle/appimage/*.AppImage
+            src-tauri/target/**/bundle/dmg/*.dmg

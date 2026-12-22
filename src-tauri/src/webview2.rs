@@ -1916,6 +1916,88 @@ mod webkit {
         browser::emit_all(app, "permission-gone", serde_json::json!({ "ids": ids }));
     }
 
+    /// A page's request, and what it asks for that you haven't answered yet
+    /// (a video call wants the camera and the microphone at once).
+    pub struct Asking {
+        pub answer: Box<dyn FnOnce(bool)>,
+        pub left: Vec<&'static str>,
+        pub url: String,
+        pub tab: u64,
+    }
+
+    thread_local! {
+        /// Requests waiting for Allow / Block (main thread only).
+        static PERMS: std::cell::RefCell<HashMap<u64, Asking>> = Default::default();
+    }
+
+    /// Goes through what a request still needs, until one must be asked.
+    pub fn settle<R: Runtime>(app: &AppHandle<R>, mut a: Asking) {
+        while let Some(kind) = a.left.last().copied() {
+            match ask_permission(app, a.tab, &a.url, kind) {
+                Permission::Allow => {
+                    a.left.pop();
+                }
+                Permission::Deny => return (a.answer)(false),
+                Permission::Wait(rid) => {
+                    a.left.pop();
+                    PERMS.with(|m| m.borrow_mut().insert(rid, a));
+                    return;
+                }
+            }
+        }
+        (a.answer)(true);
+    }
+
+    pub fn answer_permissions<R: Runtime>(app: &AppHandle<R>, settled: Vec<(u64, bool, crate::permissions::Pending)>) {
+        if settled.is_empty() {
+            return;
+        }
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            let ids: Vec<u64> = settled.iter().map(|s| s.0).collect();
+            for (id, allow, p) in settled {
+                let Some(a) = PERMS.with(|m| m.borrow_mut().remove(&id)) else { continue };
+                if allow {
+                    media_in_use(&handle, p.tab, &crate::sites::host_of(&a.url), &p.kind);
+                    settle(&handle, a);
+                } else {
+                    (a.answer)(false);
+                }
+            }
+            permissions_done(&handle, ids);
+        });
+    }
+
+    /// Requests whose page or tab is gone.
+    pub fn drop_permissions<R: Runtime>(app: &AppHandle<R>, ids: Vec<u64>) {
+        if ids.is_empty() {
+            return;
+        }
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            for id in &ids {
+                if let Some(a) = PERMS.with(|m| m.borrow_mut().remove(id)) {
+                    (a.answer)(false);
+                }
+            }
+            permissions_done(&handle, ids);
+        });
+    }
+
+    // ---- links
+
+    pub const LINKS_JS: &str = include_str!("../scripts/links.js");
+
+    /// A link clicked with Ctrl or the middle button (links.js).
+    pub fn link_tab<R: Runtime>(app: &AppHandle<R>, from: u64, v: &serde_json::Value) {
+        let Some(url) = v["url"].as_str().filter(|u| u.starts_with("http") || u.starts_with("file:")).map(String::from) else { return };
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let (_, private) = browser::logins_of(&app, from);
+            browser::open_from_link(&app, from, url, private);
+        });
+    }
+
     // ---- "Runtime.evaluate" of Chromium's DevTools
 
     /// The body of an async function that gives back what `expression` gives.
@@ -1991,7 +2073,7 @@ mod webkit {
 #[cfg(not(windows))]
 use webkit::*;
 #[cfg(not(windows))]
-pub use webkit::{add_extension, enable_extension, list_extensions, remove_extension};
+pub use webkit::{add_extension, answer_permissions, drop_permissions, enable_extension, list_extensions, remove_extension};
 
 #[cfg(target_os = "linux")]
 #[path = "webkitgtk.rs"]

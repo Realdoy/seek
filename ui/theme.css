@@ -1288,3 +1288,11 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 @keyframes fade-away { to { opacity: 0; translate: 0 -4px; scale: .985; } }
 @media (prefers-reduced-motion: reduce) { .closing, #overlay.closing > * { animation: none !important; } }
 :root.battery .closing, :root.battery #overlay.closing > * { animation: none !important; }
+
+/* The Mac: the system's own three buttons sit in the top left corner, over the
+   interface, so Seek's are not needed and what is there moves aside. */
+:root.macos .win { display: none; }
+:root.macos #column .top { justify-content: flex-end; }
+:root.macos.right #column .top { justify-content: space-between; }
+:root.macos #topbar { padding-left: 80px; }
+:root.macos.arc-layout #topbar { padding-left: 8px; }

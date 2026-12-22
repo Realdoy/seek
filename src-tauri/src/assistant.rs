@@ -556,9 +556,7 @@ fn make_page<R: Runtime>(app: &AppHandle<R>, window: &Window<R>, area: (f64, f64
             }
             NewWindowResponse::Deny
         });
-    if let Some(dir) = crate::bench::webview_dir() {
-        b = b.data_directory(dir);
-    }
+    b = browser::own_storage(b);
     if let Some(p) = login {
         b = browser::separate_logins(app, b, p);
     }

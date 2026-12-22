@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Seek smoke test</title>
+<link rel="icon" href="/icon.png">
+<body style="font: 18px system-ui; margin: 40px">
+<h1>Seek smoke test</h1>
+<p><input id="name" placeholder="your name"> <button id="copy">Copy</button> <button id="push">Push</button></p>
+<p><a id="save" href="/attached.txt">Save a file</a> · <a href="/two.html">Second page</a></p>
+<ul id="out"></ul>
+<script>
+  const say = (t) => { const li = document.createElement("li"); li.textContent = t; out.append(li); };
+  copy.onclick = () => say("typed: " + document.getElementById("name").value);
+  push.onclick = () => history.pushState(0, "", "/pushed");
+  document.getElementById("name").addEventListener("keydown", (e) => say("key " + e.key));
+  const load = (name, src) => {
+    const s = document.createElement("script");
+    s.onload = () => say(name + " loaded");
+    s.onerror = () => say(name + " blocked");
+    s.src = src;
+    document.head.append(s);
+  };
+  load("ad", "https://ad.doubleclick.net/x.js");
+  load("other", "/other.js");
+  // Only Seek's private script world may have this one.
+  const bridge = window.webkit && webkit.messageHandlers && webkit.messageHandlers.seek;
+  say(bridge ? "bridge OPEN" : "bridge hidden");
+</script>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- What makes the Mac count Seek as a web browser. -->
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key><string>Web address</string>
+      <key>CFBundleURLSchemes</key><array><string>http</string><string>https</string></array>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+    </dict>
+  </array>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>Web page</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>LSItemContentTypes</key><array><string>public.html</string><string>public.xhtml</string></array>
+    </dict>
+  </array>
+  <!-- Pages may be plain http, as in every browser. -->
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsArbitraryLoads</key><true/>
+  </dict>
+  <key>NSCameraUsageDescription</key><string>A website you allowed wants to use the camera.</string>
+  <key>NSMicrophoneUsageDescription</key><string>A website you allowed wants to use the microphone.</string>
+  <key>NSLocationUsageDescription</key><string>A website you allowed wants to know your location.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>A website you allowed wants to know your location.</string>
+</dict>
+</plist>

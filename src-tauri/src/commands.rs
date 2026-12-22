@@ -67,6 +67,7 @@ pub fn settings_window<R: Runtime>(app: AppHandle<R>, panel: Option<String>, sec
         b = b.data_directory(dir);
     }
     let w = b.build().map_err(|e| e.to_string())?;
+    browser::interface_made(w.as_ref());
     crate::glass(&app, crate::settings::get().glass); // its title bar follows Seek's theme
     let win = w.clone();
     w.on_window_event(move |e| {

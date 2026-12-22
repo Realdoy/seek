@@ -17,7 +17,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 use javascriptcore::ValueExt;
 use webkit2gtk::{
-    DownloadExt, FaviconDatabaseExt, PermissionRequestExt, PolicyDecisionExt, PrintOperationExt, ResponsePolicyDecisionExt,
+    DownloadExt, FaviconDatabaseExt, PolicyDecisionExt, PrintOperationExt, ResponsePolicyDecisionExt,
     SettingsExt, URIRequestExt, URIResponseExt, UserContentManagerExt, WebContextExt, WebInspectorExt, WebViewExt,
 };
 use webkit2gtk::{gio, glib};
@@ -32,8 +32,6 @@ thread_local! {
     static DOC: RefCell<HashMap<String, UserScript>> = Default::default();
     /// Downloads in progress.
     static OPS: RefCell<HashMap<u64, webkit2gtk::Download>> = Default::default();
-    /// Permission requests waiting for Allow / Block, with what they still need after this one.
-    static PERMS: RefCell<HashMap<u64, Asking>> = Default::default();
     /// Web contexts (one per set of logins) whose downloads Seek already follows.
     static CONTEXTS: RefCell<Vec<glib::WeakRef<webkit2gtk::WebContext>>> = Default::default();
     /// The compiled ad-block list.
@@ -123,7 +121,9 @@ fn seek_scripts<R: Runtime>(view: &WebView, app: AppHandle<R>, id: u64) {
         let top = view.uri().map(|u| u.to_string()).unwrap_or_default();
         let Some(m) = Message::read(&outer, &top) else { return reply(None) };
         if !matches!(m.v["seek"].as_str(), Some("pw" | "pwuser" | "pwsave")) {
-            if m.top {
+            if m.v["seek"] == "newtab" {
+                link_tab(&app, id, &m.v);
+            } else if m.top {
                 page_message(&app, id, &m.v, &top);
             }
             return reply(None);
@@ -137,7 +137,7 @@ fn seek_scripts<R: Runtime>(view: &WebView, app: AppHandle<R>, id: u64) {
     });
     if let Some(m) = view.user_content_manager() {
         m.add_script(&UserScript::for_world(
-            &bridged(FILL_JS),
+            &(bridged(FILL_JS) + &bridged(LINKS_JS)),
             UserContentInjectedFrames::AllFrames,
             UserScriptInjectionTime::Start,
             WORLD,
@@ -212,8 +212,6 @@ pub fn set_doc_script<R: Runtime>(wv: &Webview<R>, label: String, script: String
 pub fn picture_in_picture<R: Runtime>(wv: &Webview<R>) {
     let _ = wv.eval(PIP_JS);
 }
-
-// ---------------------------------------------------------------- find on page
 
 // ---------------------------------------------------------------- keys
 
@@ -616,15 +614,6 @@ pub fn confirm_download<R: Runtime>(_: &AppHandle<R>, _: u64, _: bool) {}
 
 // ---------------------------------------------------------------- permissions
 
-/// A page's request, and what it asks for that you haven't answered yet
-/// (a video call wants the camera and the microphone at once).
-struct Asking {
-    request: webkit2gtk::PermissionRequest,
-    left: Vec<&'static str>,
-    url: String,
-    tab: u64,
-}
-
 fn asked<R: Runtime>(app: &AppHandle<R>, view: &WebView, tab: u64, request: &webkit2gtk::PermissionRequest) -> bool {
     use webkit2gtk::*;
     let left = if let Some(m) = request.downcast_ref::<UserMediaPermissionRequest>() {
@@ -648,62 +637,9 @@ fn asked<R: Runtime>(app: &AppHandle<R>, view: &WebView, tab: u64, request: &web
         return false;
     };
     let url = view.uri().map(|u| u.to_string()).unwrap_or_default();
-    settle(app, Asking { request: request.clone(), left, url, tab });
+    let r = request.clone();
+    settle(app, Asking { answer: Box::new(move |yes| if yes { r.allow() } else { r.deny() }), left, url, tab });
     true
-}
-
-/// Goes through what a request still needs, until one must be asked.
-fn settle<R: Runtime>(app: &AppHandle<R>, mut a: Asking) {
-    while let Some(kind) = a.left.last().copied() {
-        match ask_permission(app, a.tab, &a.url, kind) {
-            Permission::Allow => {
-                a.left.pop();
-            }
-            Permission::Deny => return a.request.deny(),
-            Permission::Wait(rid) => {
-                a.left.pop();
-                PERMS.with(|m| m.borrow_mut().insert(rid, a));
-                return;
-            }
-        }
-    }
-    a.request.allow();
-}
-
-pub fn answer_permissions<R: Runtime>(app: &AppHandle<R>, settled: Vec<(u64, bool, crate::permissions::Pending)>) {
-    if settled.is_empty() {
-        return;
-    }
-    let handle = app.clone();
-    let _ = app.run_on_main_thread(move || {
-        let ids: Vec<u64> = settled.iter().map(|s| s.0).collect();
-        for (id, allow, p) in settled {
-            let Some(a) = PERMS.with(|m| m.borrow_mut().remove(&id)) else { continue };
-            if allow {
-                media_in_use(&handle, p.tab, &crate::sites::host_of(&a.url), &p.kind);
-                settle(&handle, a);
-            } else {
-                a.request.deny();
-            }
-        }
-        permissions_done(&handle, ids);
-    });
-}
-
-/// Requests whose page or tab is gone.
-pub fn drop_permissions<R: Runtime>(app: &AppHandle<R>, ids: Vec<u64>) {
-    if ids.is_empty() {
-        return;
-    }
-    let handle = app.clone();
-    let _ = app.run_on_main_thread(move || {
-        for id in &ids {
-            if let Some(a) = PERMS.with(|m| m.borrow_mut().remove(id)) {
-                a.request.deny();
-            }
-        }
-        permissions_done(&handle, ids);
-    });
 }
 
 /// Only WebView2 keeps a list of its own.

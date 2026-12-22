@@ -1,0 +1,23 @@
+{
+  "bundle": {
+    "targets": [
+      "deb",
+      "rpm",
+      "appimage"
+    ],
+    "createUpdaterArtifacts": false,
+    "category": "WebBrowser",
+    "linux": {
+      "deb": {
+        "section": "web",
+        "desktopTemplate": "linux/seek.desktop",
+        "recommends": [
+          "gnome-keyring | kwalletmanager"
+        ]
+      },
+      "rpm": {
+        "desktopTemplate": "linux/seek.desktop"
+      }
+    }
+  }
+}

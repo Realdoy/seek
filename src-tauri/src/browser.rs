@@ -1352,10 +1352,7 @@ fn make_webview<R: Runtime>(
             NewWindowResponse::Deny
         });
 
-    let builder = match crate::bench::webview_dir() {
-        Some(dir) => builder.data_directory(dir),
-        None => builder,
-    };
+    let builder = own_storage(builder);
     // A space with separate logins: its own WebView2 profile (same browser
     // process, its own cookies and storage). Private tabs stay incognito.
     let builder = match profile.filter(|_| !private) {
@@ -1363,6 +1360,37 @@ fn make_webview<R: Runtime>(
         None => builder,
     };
     add_page(app, &window, builder, area, id)
+}
+
+/// A page's cookies and storage: a profile (or a test copy) has its own folder.
+/// The Mac keeps them by a name instead, so the folder's address becomes one.
+pub fn own_storage<R: Runtime>(builder: WebviewBuilder<R>) -> WebviewBuilder<R> {
+    let Some(dir) = crate::bench::webview_dir() else { return builder };
+    #[cfg(target_os = "macos")]
+    let builder = {
+        use sha2::Digest;
+        let hash = sha2::Sha256::digest(dir.to_string_lossy().as_bytes());
+        builder.profile_identifier(hash[..16].try_into().unwrap_or_default())
+    };
+    builder.data_directory(dir)
+}
+
+/// How Seek's own windows look: no title bar of the system's; the interface
+/// draws its buttons. On the Mac the system's three buttons stay, over the
+/// interface (os.js makes room), so its window is round and goes full screen
+/// like any other.
+pub fn frame<'a, R: Runtime, M: Manager<R>>(wb: tauri::window::WindowBuilder<'a, R, M>) -> tauri::window::WindowBuilder<'a, R, M> {
+    #[cfg(target_os = "macos")]
+    let wb = wb.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
+    #[cfg(not(target_os = "macos"))]
+    let wb = wb.decorations(false);
+    wb.transparent(true).shadow(true)
+}
+
+/// What Seek's interface needs from the engine, once per webview.
+pub fn interface_made<R: Runtime>(_wv: &Webview<R>) {
+    #[cfg(target_os = "macos")]
+    webview2::prepare_interface(_wv);
 }
 
 /// Puts a page's webview on its own cookies and storage.
@@ -1448,13 +1476,10 @@ pub fn new_window<R: Runtime>(app: &AppHandle<R>, at: Option<(f64, f64)>, space:
         .and_then(|w| w.inner_size().ok())
         .map(|s| s.to_logical::<f64>(scale))
         .unwrap_or(LogicalSize::new(1180.0, 780.0));
-    let mut wb = tauri::window::WindowBuilder::new(app, &label)
+    let mut wb = frame(tauri::window::WindowBuilder::new(app, &label))
         .title("Seek")
         .inner_size(size.width.max(800.0), size.height.max(560.0))
-        .min_inner_size(640.0, 420.0)
-        .decorations(false)
-        .transparent(true)
-        .shadow(true);
+        .min_inner_size(640.0, 420.0);
     wb = match (at, main.as_ref().and_then(|w| w.outer_position().ok())) {
         // Under the pointer, the way the tab was held.
         (Some((x, y)), _) => {
@@ -1492,9 +1517,10 @@ pub fn new_window<R: Runtime>(app: &AppHandle<R>, at: Option<(f64, f64)>, space:
     if let Some(dir) = crate::bench::webview_dir() {
         ui = ui.data_directory(dir);
     }
-    window
+    let ui = window
         .add_child(ui, LogicalPosition::new(0.0, 0.0), LogicalSize::new(inner.width, inner.height))
         .map_err(|e| e.to_string())?;
+    interface_made(&ui);
     let app2 = app.clone();
     let l2 = label.clone();
     window.on_window_event(move |e| match e {
