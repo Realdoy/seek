@@ -1,10 +1,10 @@
 # Status
 
-_Last updated: 2026-12-22 (2.0.1 and main joined with the memory and security work on branch claude/exciting-meitner-bqqynb, not released; music stays awake, on main, not released; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-22 (2.0.2 joined with the memory and security work on branch claude/exciting-meitner-bqqynb, not released; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
 ## Branch joined with main, checked again (2026-12-22, branch claude/exciting-meitner-bqqynb, NOT released)
 Owner: "fix everything, make tabs with sounds not go asleep, update it so it fits for newer stuff", "check for security issues and other bugs".
-- main (2.0.1, Linux, Mac, music stays awake) is merged in. The security fixes now hold in the Linux and Mac engines too.
+- main (2.0.2, Linux, Mac, music stays awake) is merged in. The security fixes now hold in the Linux and Mac engines too.
   `locker.rs` is the synced list of passwords and cards; `vault.rs` is the encrypting per system.
 - Sound: the early sleep counts from the last sound, skips a tab that plays (or a music site that says so) and one set to
   stay awake; those don't take one of the kept places either (lifecycle.rs `quiet`, `behind`).
@@ -22,7 +22,8 @@ Owner: "fix everything, make tabs with sounds not go asleep, update it so it fit
   until the new one is there; two Seeks starting together keep one password key; a private download on the Mac stays out of the
   list; the job with the signing key runs only GitHub's own steps.
 - Windows at GitHub (real app, this branch): everything passed. Six pages of 60 MB+ on "Sooner": 678 MB, after three minutes 487 MB;
-  the playing tab was never frozen, the one with typed text stayed. No real sites or the owner's PC measured yet.
+  again with the final code (673 to 484 MB): the playing tab was never frozen, the one with typed text stayed. Linux and Intel Mac
+  passed too; GitHub had no Apple-chip Mac free. No real sites or the owner's PC measured yet.
 - New: tools/smoke/sleep.py opens six real pages, plays a tone in one, types in another, waits three minutes and looks who sleeps.
   It runs in the `windows` workflow and prints the memory before and after.
 
@@ -58,7 +59,7 @@ Checked on Linux only: builds for Windows (cargo check, without import-history),
 - Small ones: the tour closes even if saving fails; one failed list no longer hides the start-up cards; Esc while dragging a
   tab outside the window doesn't tear it off; settings search with &; icons that don't load in the dock.
 
-## Music stays awake (2026-12-22, main, not released)
+## 2.0.2 (2026-12-22): released for Windows, Linux and the Mac (beta) on the owner's word ("push to release! now"). Music stays awake
 Owner: "my spotify should never go to sleep when musi is running". Cause (from the code, not seen on the PC): the wait before
 freezing and sleeping counted from when you left the tab, and only sound at that very moment protected it. So a tab left long
 ago could be frozen or closed in the silence between two songs. Now (lifecycle.rs `next_step`, Tab::plays_music):
@@ -817,7 +818,7 @@ Results go here when the owner reports back.
   Linux PC the Linux button comes first. app.js asks GitHub's API and takes each file from the newest of the last 30
   releases that has it ; tools/bake_downloads.py also writes direct links at
   every deploy (and daily), so a click downloads even when that API fails. Phones: the top button scrolls to the choice. After a release the backup links
-  follow at the next deploy; home/index.html has its own by hand (now 2.0.1). The mini home page (home/) has the same two buttons.
+  follow at the next deploy; home/index.html has its own by hand (now 2.0.2). The mini home page (home/) has the same two buttons.
   Since 2026-12-22 the Mac beta (.dmg,
   macOS 14+, blocked until "Open Anyway") is a real button too, first and black on a Mac. When it leaves beta or gets
   signed, change the buttons, the small line, the Linux/Mac question (page + JSON-LD + tools/de.json) and home/. The compare table is about Windows (Linux, Mac: WebKit, no extensions).
