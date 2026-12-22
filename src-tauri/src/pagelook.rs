@@ -66,6 +66,10 @@ fn items(list: &ICoreWebView2ContextMenuItemCollection) -> windows::core::Result
             it.IsChecked(&mut checked)?;
         }
         let mut label = plain(&read(|p| unsafe { it.Label(p) }));
+        // Edge's password import has no name to go by (Seek keeps passwords itself).
+        if ["Import passwords", "Kennwörter importieren"].iter().any(|l| label.starts_with(l)) {
+            continue;
+        }
         if name == "openLinkInNewWindow" {
             label = in_tab(&label);
         }

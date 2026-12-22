@@ -14,7 +14,9 @@ Tested: the scripts in Chromium (tools/ui-tests/pagelook.js), the error card, al
 copy with its own data folder, driven over DevTools, German Windows, screen at 100 %): start, Settings, popup, Island, menu, find,
 link address, error card, certificate warning, scroll bars. Fixed there: a click outside didn't close the menu; Esc and arrows did
 nothing after a right click in a frame; "More tools" opened nothing on links; "new window" wording only changed in English; F3,
-Ctrl+G and Ctrl+F inside the find box. Twice in that test a right click showed no menu; 54 tries after that all did. Cause unknown.
+Ctrl+G and Ctrl+F inside the find box. Twice in that test a right click showed no menu. Likely
+cause, found after and fixed: the link address going away counted as the page touching the menu, which closed it (test in pagelook.js; not
+yet repeated on the PC).
 Engine labels are in Windows' language, so go by an entry's name, not its label.
 Still the engine's: PDF viewer, print preview, alert/confirm boxes, the box for saved form entries, certificate warnings (on purpose),
 find in PDFs and pages that are mostly a frame, developer tools.

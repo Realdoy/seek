@@ -12,7 +12,8 @@
 - [x] Seek starts at all (every webview shares the scroll bar setting), Settings window, a popup, Island.
 - [ ] The AI window. Real keys and mouse (the test used DevTools input): Ctrl+F on a page, in the find box and in a PDF.
 - [x] Right click on: text, a link, a picture, a text box (paste), inside a frame, a PDF (engine's menu), a page at 150 %. Ask AI.
-- [ ] The menu at 125 % screen scaling, and the VirusTotal entry once it is in. "Kennwörter importieren" (Import passwords) in text boxes is Edge's, but has no name to go by.
+- [ ] The menu at 125 % screen scaling, and the VirusTotal entry once it is in.
+- [ ] Rest on a link until its address shows, then right-click: the menu stays. No "Kennwörter importieren" in text boxes.
 - [x] Link address on hover. A misspelled address, then Try again, back, a good address. The certificate warning still shows.
 - [ ] Ctrl+F in Google Docs. The error card in split view; Wi-Fi off and on.
 

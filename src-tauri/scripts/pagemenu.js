@@ -177,8 +177,9 @@
   root.addEventListener("wheel", (e) => { if (!e.composedPath().includes(box)) leave(); }, { passive: true });
   for (const t of ["mouseup", "click", "auxclick", "contextmenu"]) root.addEventListener(t, stop);
   const watch = [[window, "keydown", key], [window, "blur", leave], [window, "resize", leave], [document, "fullscreenchange", leave]];
-  // The page touched the menu's own element: it goes.
-  const guard = new MutationObserver(leave);
+  // The page touched the menu's own element, or took it out: it goes. Anything
+  // else coming or going beside it (Seek's link address does) is fine.
+  const guard = new MutationObserver((l) => { if (!host.isConnected || l.some((c) => c.type === "attributes")) leave(); });
   // A press on Seek itself or another program (a frame that has the keyboard sends no blur).
   const look = setInterval(() => { if (document.hasFocus()) focused = true; else if (focused || !host.isConnected) leave(); }, 250);
   function end(what) {

@@ -26,6 +26,9 @@ for (const dark of [0,1]) { const p=await b.newPage({viewport:{width:900,height:
  m=await open(120,150); await p.keyboard.press("ArrowDown");await p.keyboard.press("ArrowDown");await p.keyboard.press("ArrowDown");await p.keyboard.press("Enter"); ok(await m.wait===10,"keys pick",await m.wait);
  m=await open(120,150); await p.keyboard.press("Escape"); ok(await m.wait===-1,"Esc");
  m=await open(120,150); await p.mouse.click(800,600); ok(await m.wait===-1,"outside"); ok(p.url().endsWith("8123/"),"no click through");
+ // The link's address goes away once the menu covers the link: the menu stays.
+ const pill=x=>s.send("Runtime.evaluate",{expression:`(${fs.readFileSync(R+"linkpill.js","utf8").trim()})("${x}")`}); await pill("https://a.lu/"); await p.waitForTimeout(200); m=await open(120,150); await pill("");
+ ok(await Promise.race([m.wait,p.waitForTimeout(400).then(()=>"open")])==="open","menu stays when the link address goes"); await p.keyboard.press("Escape");
  m=await open(120,150); await p.evaluate(()=>{const h=document.documentElement.lastElementChild;h.setAttribute("style","opacity:0")}); ok(await m.wait===-1,"page tampering closes");
  m=await open(120,150); await p.evaluate(()=>{document.documentElement.lastElementChild.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowDown"}));dispatchEvent(new KeyboardEvent("keydown",{key:"Enter"}))}); 
  ok(await Promise.race([m.wait,p.waitForTimeout(300).then(()=>"open")])==="open","fake keys ignored"); 
