@@ -239,6 +239,13 @@ impl Browser {
         self.tabs.iter().filter(|t| t.space == space && self.here(t)).map(|t| t.id).collect()
     }
 
+    /// The other half, when `id` is on screen in a split: closing or moving
+    /// `id` away leaves that one with the whole space.
+    fn other_half(&self, id: u64) -> Option<u64> {
+        let (x, y, _) = self.partner(id).filter(|_| self.on_screen(id))?;
+        Some(if x == id { y } else { x })
+    }
+
     /// The tab shown beside `id` in a split, if any (both in one window).
     fn partner(&self, id: u64) -> Option<(u64, u64, f64)> {
         let t = self.get(id)?;
@@ -1541,6 +1548,7 @@ pub fn move_to_window<R: Runtime>(app: &AppHandle<R>, id: u64, target: &str) -> 
     let win = app.get_window(target).ok_or("That window is gone.")?;
     let next = with(app, |b| {
         let space = b.get(id)?.space;
+        let half = b.other_half(id);
         for s in b.spaces.iter_mut() {
             if s.split.map_or(false, |(x, y, _)| x == id || y == id) {
                 s.split = None;
@@ -1552,9 +1560,12 @@ pub fn move_to_window<R: Runtime>(app: &AppHandle<R>, id: u64, target: &str) -> 
         t.pinned = false;
         t.group = None;
         if !was_front {
-            return None;
+            return half.map(Some);
         }
         b.set_active_of(&src, None);
+        if half.is_some() {
+            return Some(half);
+        }
         Some(b.tabs.iter().find(|t| t.space == space && t.win() == src).map(|t| t.id))
     });
     if let Some(wv) = app.get_webview(&tab::label(id)) {
@@ -1625,6 +1636,7 @@ pub fn close<R: Runtime>(app: &AppHandle<R>, id: u64) {
     focus_tab_window(app, id);
     let next = with(app, |b| {
         let Some(i) = b.tabs.iter().position(|t| t.id == id) else { return None };
+        let half = b.other_half(id);
         let t = b.tabs.remove(i);
         b.prune_groups();
         if !t.private && !t.is_start() {
@@ -1642,9 +1654,12 @@ pub fn close<R: Runtime>(app: &AppHandle<R>, id: u64) {
             }
         }
         if b.active != Some(id) {
-            return None;
+            return half;
         }
         b.active = None;
+        if half.is_some() {
+            return half;
+        }
         // The neighbour below in the same space takes its place, or the one above.
         let same: Vec<usize> = (0..b.tabs.len()).filter(|&j| b.tabs[j].space == t.space && b.here(&b.tabs[j])).collect();
         same.iter().find(|&&j| j >= i).or_else(|| same.last()).map(|&j| b.tabs[j].id)
@@ -1912,12 +1927,17 @@ pub fn split<R: Runtime>(app: &AppHandle<R>, with_id: Option<u64>) {
             let i = ids.iter().position(|t| *t == a)?;
             ids.get(i + 1).or_else(|| i.checked_sub(1).and_then(|j| ids.get(j))).copied()
         })?;
+        // The page this one was split with makes room for the new one.
+        let old = b.partner(a).map(|(x, y, _)| if x == a { y } else { x }).filter(|o| *o != other);
         if let Some(s) = b.space_mut(space) {
             s.split = Some((a, other, 0.5));
         }
-        Some(a)
+        Some((a, old))
     });
-    if let Some(a) = front {
+    if let Some((a, old)) = front {
+        if let Some(old) = old {
+            put_away(app, old);
+        }
         select(app, a);
     }
 }
@@ -1933,18 +1953,23 @@ pub fn unsplit<R: Runtime>(app: &AppHandle<R>) {
         Some(if x == a { y } else { x })
     });
     if let Some(other) = hide {
-        if let Some(wv) = app.get_webview(&tab::label(other)) {
-            let _ = wv.hide();
-        }
-        with(app, |b| {
-            if let Some(t) = b.get_mut(other) {
-                t.state = State::Hidden;
-                t.hidden_since = Some(Instant::now());
-            }
-        });
+        put_away(app, other);
         layout(app);
         changed(app);
     }
+}
+
+/// A page leaves its half of a split: out of sight, like any tab behind.
+fn put_away<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    if let Some(wv) = app.get_webview(&tab::label(id)) {
+        let _ = wv.hide();
+    }
+    with(app, |b| {
+        if let Some(t) = b.get_mut(id) {
+            t.state = State::Hidden;
+            t.hidden_since = Some(Instant::now());
+        }
+    });
 }
 
 pub fn set_split_share<R: Runtime>(app: &AppHandle<R>, share: f64) {

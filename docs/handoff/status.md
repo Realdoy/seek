@@ -17,6 +17,8 @@ Final audit (same day, interface only; checked in Chromium: layouts x sizes x li
 - With more tabs than fit, the tab you switch to scrolls into sight and the wheel scrolls the top bar's tabs.
 - Island and a folded column never showed cards (permissions, passwords to save, an AI's questions): they get a line of
   their own beside the page now (#ask-bar, browser::set_asking). A top bar that hides itself comes out for them.
+- Split view: choosing another partner, closing or moving one half left the other page stuck on top (browser.rs,
+  other_half / put_away).
 - Settings > Music added a Spotify listener per opening (fixed; the test stand-in now keeps every listener).
 - Screen readers: every control has a name, switches and choices say their state (Seek.speak in panels.js).
 
