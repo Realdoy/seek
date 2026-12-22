@@ -511,6 +511,10 @@ fn main() {
                 tauri::RunEvent::Exit => {
                     browser::save_now(_app);
                     control::shutdown();
+                    assistant::shutdown(_app);
+                    if settings::get().clear_history_on_exit {
+                        history::clear();
+                    }
                 }
                 _ => {}
             }

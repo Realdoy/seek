@@ -673,6 +673,11 @@ mod imp {
     /// payment box) and returns what each gave back, as JSON, with the frame's
     /// number. `only`: just that frame. Never call on the main thread.
     pub fn eval_frames<R: Runtime>(wv: &Webview<R>, id: u64, script: String, only: Option<usize>, timeout: Duration) -> Vec<(usize, String)> {
+        ask_frames(wv, id, script, only, timeout).0
+    }
+
+    /// The same, and whether every frame answered.
+    fn ask_frames<R: Runtime>(wv: &Webview<R>, id: u64, script: String, only: Option<usize>, timeout: Duration) -> (Vec<(usize, String)>, bool) {
         let (count_tx, count_rx) = mpsc::channel::<usize>();
         let (tx, rx) = mpsc::channel::<(usize, String)>();
         let sent = wv.with_webview(move |_pw| {
@@ -699,9 +704,9 @@ mod imp {
             let _ = count_tx.send(n);
         });
         if sent.is_err() {
-            return vec![];
+            return (vec![], false);
         }
-        let Ok(n) = count_rx.recv_timeout(timeout) else { return vec![] };
+        let Ok(n) = count_rx.recv_timeout(timeout) else { return (vec![], false) };
         let until = std::time::Instant::now() + timeout;
         let mut out = vec![];
         while out.len() < n {
@@ -712,7 +717,8 @@ mod imp {
             }
         }
         out.sort_by_key(|r| r.0);
-        out
+        let all = out.len() == n;
+        (out, all)
     }
 
     fn kind_name(k: COREWEBVIEW2_PERMISSION_KIND) -> Option<&'static str> {
@@ -1181,7 +1187,8 @@ mod imp {
         if asked.is_err() || rx.recv_timeout(Duration::from_secs(2)).map_or(true, |a| a != "false") {
             return true;
         }
-        eval_frames(wv, id, DRAFT_JS.into(), None, Duration::from_secs(2)).iter().any(|(_, a)| a != "false")
+        let (answers, all) = ask_frames(wv, id, DRAFT_JS.into(), None, Duration::from_secs(2));
+        !all || answers.iter().any(|(_, a)| a != "false")
     }
 
     pub fn playing_audio<R: Runtime>(wv: &Webview<R>) -> bool {

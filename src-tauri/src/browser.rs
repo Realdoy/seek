@@ -1066,6 +1066,8 @@ fn hide_front<R: Runtime>(app: &AppHandle<R>) {
         }
         with(app, |b| {
             if let Some(t) = b.get_mut(id) {
+                // "Close old tabs" counts from when you left it.
+                t.last_seen = crate::history::now();
                 if t.state == State::Awake {
                     t.state = State::Hidden;
                     t.hidden_since = Some(Instant::now());
@@ -1336,10 +1338,15 @@ fn make_webview<R: Runtime>(
     area: (f64, f64, f64, f64),
     private: bool,
 ) -> Result<Webview<R>, String> {
-    let (win, profile) = with(app, |b| {
+    let (win, profile, muted) = with(app, |b| {
+        // A new page is silent, whatever the one before it was doing.
+        if let Some(t) = b.get_mut(id) {
+            t.audible = false;
+            t.media = Default::default();
+        }
         let t = b.get(id);
         let profile = t.and_then(|t| b.spaces.iter().find(|s| s.id == t.space)).and_then(|s| s.profile());
-        (t.map_or(MAIN.to_string(), |t| t.win().to_string()), profile)
+        (t.map_or(MAIN.to_string(), |t| t.win().to_string()), profile, t.is_some_and(|t| t.muted))
     });
     let window = app.get_window(&win).ok_or("no window")?;
     if let Some(old) = app.get_webview(&tab::label(id)) {
@@ -1436,7 +1443,11 @@ fn make_webview<R: Runtime>(
         Some(p) => separate_logins(app, builder, p),
         None => builder,
     };
-    add_page(app, &window, builder, area, id)
+    let wv = add_page(app, &window, builder, area, id)?;
+    if muted {
+        webview2::set_muted(&wv, true);
+    }
+    Ok(wv)
 }
 
 /// A page's cookies and storage: a profile (or a test copy) has its own folder.
@@ -2134,8 +2145,12 @@ fn put_away<R: Runtime>(app: &AppHandle<R>, id: u64) {
     }
     with(app, |b| {
         if let Some(t) = b.get_mut(id) {
-            t.state = State::Hidden;
-            t.hidden_since = Some(Instant::now());
+            t.last_seen = crate::history::now();
+            // One that crashed or sleeps has no page to hide.
+            if t.state == State::Awake {
+                t.state = State::Hidden;
+                t.hidden_since = Some(Instant::now());
+            }
         }
     });
 }

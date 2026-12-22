@@ -35,7 +35,10 @@ pub fn import(file: &[u8]) -> Result<Report, String> {
                 report.history += crate::history::import(visits(&v));
             } else if v["payment_cards"].is_array() {
                 known = true;
-                report.cards += crate::cards::add(cards(&v))?;
+                match crate::cards::add(cards(&v)) {
+                    Ok(n) => report.cards += n,
+                    Err(e) => report.errors.push(e),
+                }
             } else if v["extensions"].is_array() {
                 known = true; // Safari's extensions only work in Safari
             }
@@ -52,9 +55,9 @@ pub fn import(file: &[u8]) -> Result<Report, String> {
                 }
                 // Not a list of passwords, unless it's Seek that can't save them.
                 Err(e) => {
-                    crate::passwords::ready()?;
-                    if !crate::vault::ready() {
-                        return Err(e);
+                    if crate::passwords::ready().is_err() || !crate::vault::ready() {
+                        known = true;
+                        report.errors.push(e);
                     }
                 }
             }

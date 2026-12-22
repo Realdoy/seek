@@ -222,7 +222,8 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
                 return false;
             }
             let Some(t) = b.get_mut(id) else { return false };
-            if !matches!(t.state, State::Hidden | State::Suspended) {
+            // Asking took a moment: the next song may have started.
+            if !matches!(t.state, State::Hidden | State::Suspended) || t.keep_awake || t.plays_music() {
                 return false;
             }
             t.spare = false;

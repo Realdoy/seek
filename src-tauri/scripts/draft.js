@@ -20,5 +20,7 @@
     for (const e of root.querySelectorAll("*")) if (e.shadowRoot && look(e.shadowRoot)) return true;
     return false;
   };
+  // Frames inside a frame aren't asked themselves: one you were in counts.
+  if (window !== top && /^i?frame$/.test(document.activeElement?.localName || "")) return true;
   try { return document.designMode === "on" || look(document); } catch { return true; }
 })()
