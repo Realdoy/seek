@@ -220,3 +220,5 @@
 - **Welcome tour: Next does what's ticked** (owner, 2026-12-22): import, AI apps and default browser have no button of their
   own. A step sets `f.next` (async; returns a note for the next step, or false to stay). A failure stays once, then Next
   goes on. Every ticked thing says so ("Press Next to bring over Chrome."). tools/ui-tests/welcome.js guards it.
+- **VirusTotal** (2026-12-22): its website in a tab, no API key: a key in Seek would be public and shared by everyone (its free
+  limit is per key), and an own key means an account. Files are never uploaded; only the fingerprint goes out.

@@ -2,6 +2,17 @@
 
 _Last updated: 2026-12-22 (2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Check with VirusTotal (2026-12-22, not released)
+Owner: "add a virustotal checker with right click also for downloads". virustotal.rs; Seek only opens VirusTotal's own page in a tab.
+- Link: right-click > "Check link with VirusTotal". Not offered for local addresses. A link that looks private (token, code,
+  reset, invite...) opens the "Check a link" window first, because what VirusTotal checks is public.
+- Downloads: right-click a file, or the shield on it. Finished: only its SHA-256 is sent. Waiting for "Keep this file?" or
+  not finished: the address it comes from. A card explains VirusTotal's "Item not found".
+- Fixed: Ctrl+K > "Check link on VirusTotal" stopped at an address VirusTotal's page didn't open (it must be encoded twice).
+- Checked: Rust tests, cargo check for Windows, Downloads and the window in Chromium with a stubbed Tauri, VirusTotal's
+  addresses for a known link, an unknown link, a known file and an unknown file.
+- The Mac's page right-click menu has no entry yet (Downloads there does).
+
 ## 2.0.2 (2026-12-22): released for Windows, Linux and the Mac (beta) on the owner's word ("push to release! now"). Music stays awake
 Owner: "my spotify should never go to sleep when musi is running". Cause (from the code, not seen on the PC): the wait before
 freezing and sleeping counted from when you left the tab, and only sound at that very moment protected it. So a tab left long

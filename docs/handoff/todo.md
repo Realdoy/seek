@@ -13,6 +13,8 @@
 - [ ] Owner checks: Claude signed in and its microphone question, a profile picture from a file, a screen scaled above 100 %.
 - [ ] F11 for the whole window. A tab opened only for a download should close itself.
 - [ ] Dock: middle click on a space with tabs still uses confirm() and auxclick (dock.js).
+- [ ] VirusTotal (status.md top): on the PC right-click a link, a finished download and a program waiting for "Keep".
+- [ ] Mac: "Check link with VirusTotal" in the page's right-click menu (WKWebView needs willOpenMenu and the link from a script).
 
 ## Permissions: what to look at on the PC (most of it passed in the 2.0.0 tests)
 - [ ] Camera + microphone on one page: two cards, both work. Always allow, restart Seek: no card.
