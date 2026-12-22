@@ -1212,25 +1212,96 @@ pub fn is_sign_in(url: &tauri::Url) -> bool {
         && (url.path().contains("auth") || url.path().contains("login") || url.path().contains("signin") || url.path().contains("oauth") || host.starts_with("accounts.") || host.starts_with("login."))
 }
 
+/// Most popup windows open at once, and most windows and tabs one page may open
+/// in ten seconds: a page can't bury the screen.
+const MOST_POPUPS: usize = 8;
+const MOST_OPENS: usize = 20;
+
+/// May this page open one more window or tab now?
+pub fn may_open(opener: u64) -> bool {
+    static SEEN: Mutex<Vec<(u64, std::time::Instant)>> = Mutex::new(Vec::new());
+    let mut seen = SEEN.lock().unwrap();
+    seen.retain(|(_, at)| at.elapsed().as_secs() < 10);
+    if seen.iter().filter(|(id, _)| *id == opener).count() >= MOST_OPENS {
+        return false;
+    }
+    seen.push((opener, std::time::Instant::now()));
+    true
+}
+
+/// A popup's size and place as its page asked for them, kept usable: not tiny,
+/// not bigger than a screen, and wholly on one (None: centred). Screens are
+/// (x, y, width, height); all in the same units.
+fn popup_place(size: (f64, f64), at: Option<(f64, f64)>, screens: &[(f64, f64, f64, f64)]) -> ((f64, f64), Option<(f64, f64)>) {
+    let on = at.and_then(|(x, y)| screens.iter().find(|s| x >= s.0 && x < s.0 + s.2 && y >= s.1 && y < s.1 + s.3));
+    let (sw, sh) = on.or(screens.first()).map_or((1280.0, 720.0), |s| (s.2, s.3));
+    // Room for the title bar and the taskbar.
+    let w = size.0.min(sw - 20.0).max(260.0);
+    let h = size.1.min(sh - 90.0).max(180.0);
+    let place = on.zip(at).map(|(s, (x, y))| (x.min(s.0 + s.2 - w).max(s.0), y.min(s.1 + s.3 - h - 80.0).max(s.1)));
+    ((w, h), place)
+}
+
+/// The title a page gives itself, kept to a sane length.
+fn page_title(title: &str) -> String {
+    title.chars().take(300).collect()
+}
+
+/// A popup's title: its site first, which the page can't change, so it can't
+/// pass for another site or for a window of Windows.
+fn popup_title(url: &str, title: &str) -> String {
+    let url = tauri::Url::parse(url).ok();
+    let host = url.as_ref().and_then(|u| u.host_str()).unwrap_or("about:blank");
+    if title.trim().is_empty() { host.to_string() } else { format!("{host} - {}", page_title(title)) }
+}
+
 /// A popup window for window.open() that keeps its link to the page that
 /// opened it, closes when the page calls window.close(), and fills passwords.
 pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url, features: tauri::webview::NewWindowFeatures, private: bool, profile: Option<[u8; 16]>) -> Result<tauri::WebviewWindow<R>, String> {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
+    if app.webview_windows().keys().filter(|l| l.starts_with("popup-")).count() >= MOST_POPUPS {
+        return Err("too many popups open".into());
+    }
     let label = format!("popup-{}", N.fetch_add(1, Ordering::Relaxed));
-    let sized = features.size().is_some();
+    let sized = features.size().map(|s| {
+        let screens: Vec<_> = app
+            .available_monitors()
+            .unwrap_or_default()
+            .iter()
+            .map(|m| {
+                let k = m.scale_factor();
+                (m.position().x as f64 / k, m.position().y as f64 / k, m.size().width as f64 / k, m.size().height as f64 / k)
+            })
+            .collect();
+        popup_place((s.width, s.height), features.position().map(|p| (p.x, p.y)), &screens)
+    });
+    // Where it really is, for its title.
+    let page = std::sync::Arc::new(Mutex::new(url.to_string()));
+    let page_now = page.clone();
     let mut b = tauri::WebviewWindowBuilder::new(app, label, WebviewUrl::External("about:blank".parse().map_err(|e| format!("{e}"))?))
         .window_features(features)
-        .title(url.host_str().unwrap_or("Sign in"))
+        .title(popup_title(url.as_str(), ""))
+        .on_navigation(|url| !crate::omnibox::is_internal(url))
         .incognito(private)
         .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args())
         .initialization_script(webview2::FILL_JS)
-        .on_document_title_changed(|w, title| {
-            let _ = w.set_title(&title);
+        .on_page_load(move |w, load| {
+            if load.event() == PageLoadEvent::Started {
+                let url = load.url().to_string();
+                let _ = w.set_title(&popup_title(&url, ""));
+                *page_now.lock().unwrap() = url;
+            }
+        })
+        .on_document_title_changed(move |w, title| {
+            let url = page.lock().unwrap().clone();
+            let _ = w.set_title(&popup_title(&url, &title));
         });
-    if !sized {
-        b = b.inner_size(520.0, 680.0).center();
-    }
+    b = match sized {
+        Some(((w, h), Some((x, y)))) => b.inner_size(w, h).position(x, y),
+        Some(((w, h), None)) => b.inner_size(w, h).center(),
+        None => b.inner_size(520.0, 680.0).center(),
+    };
     // Same logins as the page that opened it (a space with separate logins).
     if let Some(p) = profile {
         b = b.profile_identifier(p);
@@ -1269,6 +1340,8 @@ fn make_webview<R: Runtime>(
     let on_new = app.clone();
     let builder = WebviewBuilder::new(tab::label(id), WebviewUrl::External(parsed))
         .incognito(private)
+        // Seek's own interface never opens in a tab.
+        .on_navigation(|url| !crate::omnibox::is_internal(url))
         // Set before the first page starts loading (prepare() below comes too
         // late for it), so passwords and cards work on a tab's first page too.
         .initialization_script(webview2::FILL_JS)
@@ -1278,6 +1351,7 @@ fn make_webview<R: Runtime>(
         .initialization_script(&webview2::doc_script())
         .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args())
         .on_document_title_changed(move |_wv, title| {
+            let title = page_title(&title);
             let url = with(&on_title, |b| {
                 b.get_mut(id).map(|t| {
                     t.title = title.clone();
@@ -1310,6 +1384,7 @@ fn make_webview<R: Runtime>(
             }
             webview2::page_css(&wv, &url);
             if started {
+                webview2::end_picker(id);
                 webview2::drop_permissions(&on_load, crate::permissions::left(id));
                 webview2::apply_zoom(&wv, &url);
             }
@@ -1326,6 +1401,9 @@ fn make_webview<R: Runtime>(
         // Google" ends on a blank white page.
         .on_new_window(move |url, features| {
             let app = on_new.clone();
+            if !may_open(id) {
+                return NewWindowResponse::Deny;
+            }
             if features.size().is_some() || is_sign_in(&url) {
                 match popup_window(&app, id, url.clone(), features, private, profile) {
                     Ok(window) => return NewWindowResponse::Create { window },
@@ -1441,6 +1519,7 @@ pub fn new_window<R: Runtime>(app: &AppHandle<R>, at: Option<(f64, f64)>, space:
     let inner = window.inner_size().map(|s| s.to_logical::<f64>(window.scale_factor().unwrap_or(1.0))).unwrap_or(size);
     let mut ui = WebviewBuilder::new(ui_of(&label), WebviewUrl::App("index.html".into()))
         .transparent(true)
+        .on_navigation(|url| crate::omnibox::is_interface(url))
         // Tabs are dragged with the page's own drag and drop (see main.rs).
         .disable_drag_drop_handler()
         .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args());
@@ -2334,4 +2413,32 @@ pub fn ui_open<R: Runtime>(app: &AppHandle<R>, what: &str, payload: serde_json::
 pub fn save_now<R: Runtime>(app: &AppHandle<R>) {
     let s = with(app, |b| b.session());
     crate::store::save("session.json", &s);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn popups_stay_on_screen_and_say_whose_they_are() {
+        let two = [(0.0, 0.0, 1920.0, 1080.0), (1920.0, 0.0, 1280.0, 720.0)];
+        // Asked for normally: left alone.
+        assert_eq!(popup_place((500.0, 600.0), Some((100.0, 100.0)), &two), ((500.0, 600.0), Some((100.0, 100.0))));
+        // Bigger than the screen, or a dot, or off to nowhere.
+        let ((w, h), at) = popup_place((9000.0, 9000.0), Some((2000.0, 50.0)), &two);
+        assert!(w <= 1280.0 && h <= 720.0 && at.unwrap().0 >= 1920.0);
+        assert_eq!(popup_place((1.0, 1.0), None, &two).0, (260.0, 180.0));
+        assert_eq!(popup_place((400.0, 400.0), Some((-9999.0, 5.0)), &two).1, None);
+        assert_eq!(popup_place((400.0, 400.0), Some((f64::NAN, 5.0)), &[]).1, None);
+
+        assert_eq!(popup_title("https://evil.example/x", "Sign in - Google"), "evil.example - Sign in - Google");
+        assert_eq!(popup_title("about:blank", ""), "about:blank");
+        assert_eq!(page_title(&"é".repeat(5000)).chars().count(), 300);
+    }
+
+    #[test]
+    fn one_page_cannot_open_windows_without_end() {
+        assert_eq!((0..100).filter(|_| may_open(987_654)).count(), MOST_OPENS);
+        assert!(may_open(987_655));
+    }
 }

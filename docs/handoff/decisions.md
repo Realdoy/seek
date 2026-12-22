@@ -215,3 +215,15 @@
   stays usable. The page is shown again only after the 120 ms fade (a native page would pop over it). `cover`
   has a `focus` flag (keyboard focus back to a Seek button), and covering an already covered page keeps the old
   picture instead of photographing a hidden one. The welcome tour is deliberately not a layer (Esc/Skip only).
+- **Who may call Seek's commands** (2026-12-22): without an app manifest Tauri lets every webview on `tauri.localhost` call
+  every command, whatever the capabilities say. `own_webview()` in main.rs checks the label (ui, ui-*, settings), and
+  every page webview needs `.on_navigation(|u| !omnibox::is_internal(u))`. New webviews for pages: add that line.
+- **Passwords go to the exact host only** (2026-12-22): blogs and customer pages share a parent domain with sign-in pages.
+  Related hosts are offered from the key button. A frame from another site gets none (iCloud's Apple sign-in included).
+- **Card frames are decided in Rust** from the frame's real address (webview2.rs `Framed`): a check in the page's own
+  world can be faked by the page.
+- **vault.rs for anything encrypted that syncs**: entries carry a time and deleted ones leave a mark, so newest wins. A file
+  that exists but can't be read is never saved over.
+- **The sync file's settings are not secret or signed**, so search engine, custom search, HTTPS first and ad blocking stay
+  per PC: someone who can write to the shared folder could redirect searches.
+- **Agents open http and https only**, and Gemini runs without --yolo (it may use Seek's tools, nothing else).

@@ -162,7 +162,9 @@ impl From<&Tab> for TabView {
             space: t.space,
             url: t.url.clone(),
             title: t.title.clone(),
-            favicon: t.favicon.clone(),
+            // The interface isn't private: a private page's icon or cover asked
+            // for from there would leave a trace (one inside the page's own data is fine).
+            favicon: if t.private && !t.favicon.starts_with("data:") { String::new() } else { t.favicon.clone() },
             pinned: t.pinned,
             private: t.private,
             state: t.state,
@@ -172,7 +174,7 @@ impl From<&Tab> for TabView {
             reader: t.reader,
             keep_awake: t.keep_awake,
             bookmarked: crate::bookmarks::has(&t.url),
-            media: t.media.clone(),
+            media: Media { art: if t.private { String::new() } else { t.media.art.clone() }, ..t.media.clone() },
             group: t.group,
             zoom: t.zoom,
             crashed: t.crashed,

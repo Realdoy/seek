@@ -29,6 +29,13 @@ pub const PAYMENT_HOSTS: &[&str] = &[
     "cybersource.com", "chargebee.com", "paddle.com", "klarna.com", "shopifycs.com", "shopify.com",
 ];
 
+/// Is this the address of a payment company's page?
+pub fn is_payment_page(url: &str) -> bool {
+    let Ok(u) = url.parse::<tauri::Url>() else { return false };
+    let host = u.host_str().unwrap_or("");
+    u.scheme() == "https" && PAYMENT_HOSTS.iter().any(|d| host == *d || host.strip_suffix(d).is_some_and(|h| h.ends_with('.')))
+}
+
 /// The script that fills a card into the payment frames of a page.
 pub fn card_frame_script(card: &serde_json::Value) -> String {
     let hosts = serde_json::to_string(PAYMENT_HOSTS).unwrap_or_else(|_| "[]".into());
@@ -48,7 +55,19 @@ fn picker_keys() -> &'static Mutex<HashMap<u64, u64>> {
     KEYS.get_or_init(Default::default)
 }
 
+/// Is this a private tab? (Nothing about those is written down.)
+fn is_private<R: Runtime>(app: &AppHandle<R>, id: u64) -> bool {
+    crate::browser::with(app, |b| b.get(id).map_or(false, |t| t.private))
+}
+
+/// The tab moves to another page: a "hide this" round ends with the page it was on.
+pub fn end_picker(id: u64) {
+    picker_keys().lock().unwrap().remove(&id);
+}
+
 /// The script every page gets before it draws, with today's site styles.
+/// Only for scripts that run before the page's own: it carries every site's
+/// styles, and a page that is already running could look into it.
 pub fn doc_script() -> String {
     let map = serde_json::to_string(&crate::sites::css_by_host()).unwrap_or_else(|_| "{}".into());
     let dark = crate::settings::get().dark_pages;
@@ -75,7 +94,8 @@ pub fn page_css<R: Runtime>(wv: &Webview<R>, url: &str) {
 /// Starts "hide anything" on the page in front.
 pub fn start_picker<R: Runtime>(app: &AppHandle<R>) {
     let Some((id, wv)) = browser::active_webview(app) else { return };
-    let key = crate::history::now() ^ (id << 20) ^ 0x5eed_0000_0000;
+    // Random, and small enough for JavaScript to hold exactly.
+    let key = u64::from_le_bytes(crate::sync::rand_bytes()) >> 11;
     picker_keys().lock().unwrap().insert(id, key);
     let _ = wv.eval(format!("({PICKER_JS})({key})"));
     let _ = wv.set_focus();
@@ -100,17 +120,20 @@ pub fn toggle_reader<R: Runtime>(app: &AppHandle<R>) {
 /// tab: for the next pages through the before-draw script, and now.
 pub fn refresh_site_styles<R: Runtime>(app: &AppHandle<R>) {
     let script = doc_script();
+    let (all, dark_sites) = (crate::sites::css_by_host(), crate::sites::dark_hosts());
     for (label, wv) in app.webviews() {
         if !label.starts_with("tab-") {
             continue;
         }
         set_doc_script(&wv, label.clone(), script.clone());
-        // Dark switched on or off for a site: the open page follows now.
-        let _ = wv.eval(script.clone());
-        let _ = wv.eval(format!(
-            "(()=>{{const m={};const c=m[location.hostname.replace(/^www\\./,'')]||'';let s=document.getElementById('seek-site');if(!s){{s=document.createElement('style');s.id='seek-site';(document.head||document.documentElement).appendChild(s)}}s.textContent=c}})()",
-            serde_json::to_string(&crate::sites::css_by_host()).unwrap_or_else(|_| "{}".into())
-        ));
+        // The open page follows now. It gets only what is its own: this runs
+        // among the page's scripts, which could look at what passes by.
+        let Some(id) = label.strip_prefix("tab-").and_then(|n| n.parse::<u64>().ok()) else { continue };
+        let url = browser::with(app, |b| b.get(id).map(|t| t.url.clone())).unwrap_or_default();
+        let host = crate::sites::host_of(&url);
+        let own: HashMap<_, _> = all.get(&host).map(|css| (host.clone(), css.clone())).into_iter().collect();
+        let dark = crate::settings::get().dark_pages || dark_sites.contains(&host);
+        let _ = wv.eval(format!("({DOC_JS})({}, {dark}, []);", serde_json::to_string(&own).unwrap_or_else(|_| "{}".into())));
     }
 }
 
@@ -158,22 +181,66 @@ mod imp {
         /// Permission requests waiting for Allow / Block.
         static PERMS: std::cell::RefCell<HashMap<u64, (ICoreWebView2PermissionRequestedEventArgs, ICoreWebView2Deferral)>> = Default::default();
         /// Each tab's frames (iframes), for card boxes from payment companies.
-        static FRAMES: std::cell::RefCell<HashMap<u64, Vec<ICoreWebView2Frame>>> = Default::default();
+        static FRAMES: std::cell::RefCell<HashMap<u64, Vec<Framed>>> = Default::default();
     }
 
-    /// Runs a script in every frame of a tab that is still there. The script
-    /// itself decides whether a frame is one it may touch (cardframe.js).
-    pub fn run_in_frames<R: Runtime>(wv: &Webview<R>, id: u64, script: String) {
+    /// A frame, and the address of the page in it as WebView2 reported it
+    /// ("" while it is on its way to another one).
+    struct Framed {
+        frame: ICoreWebView2Frame,
+        page: std::rc::Rc<std::cell::RefCell<String>>,
+    }
+
+    impl Framed {
+        fn gone(&self) -> bool {
+            let mut gone = BOOL(0);
+            unsafe { self.frame.IsDestroyed(&mut gone) }.is_err() || gone.as_bool()
+        }
+
+        fn new(frame: ICoreWebView2Frame) -> Self {
+            let page = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
+            if let Ok(f2) = frame.cast::<ICoreWebView2Frame2>() {
+                let next = std::rc::Rc::new(std::cell::RefCell::new((0u64, String::new())));
+                let (page1, next1) = (page.clone(), next.clone());
+                let starting = FrameNavigationStartingEventHandler::create(Box::new(move |_, args| {
+                    let Some(args) = args else { return Ok(()) };
+                    let mut nav = 0u64;
+                    unsafe { args.NavigationId(&mut nav) }?;
+                    *next1.borrow_mut() = (nav, read(|p| unsafe { args.Uri(p) }));
+                    page1.borrow_mut().clear();
+                    Ok(())
+                }));
+                let page2 = page.clone();
+                let loading = FrameContentLoadingEventHandler::create(Box::new(move |_, args| {
+                    let Some(args) = args else { return Ok(()) };
+                    let (mut nav, mut error) = (0u64, BOOL(0));
+                    unsafe { args.NavigationId(&mut nav) }?;
+                    unsafe { args.IsErrorPage(&mut error) }?;
+                    let next = next.borrow();
+                    *page2.borrow_mut() = if next.0 == nav && !error.as_bool() { next.1.clone() } else { String::new() };
+                    Ok(())
+                }));
+                let mut token = 0i64;
+                unsafe {
+                    let _ = f2.add_NavigationStarting(&starting, &mut token);
+                    let _ = f2.add_ContentLoading(&loading, &mut token);
+                }
+            }
+            Framed { frame, page }
+        }
+    }
+
+    /// Runs the card script in a tab's frames that show a payment company's
+    /// page. Decided here, by the frame's real address: what the script finds
+    /// inside a frame is up to that frame, so a hostile one could pass itself off.
+    pub fn card_frames<R: Runtime>(wv: &Webview<R>, id: u64, script: String) {
         let _ = wv.with_webview(move |_pw| {
             FRAMES.with(|f| {
                 let mut f = f.borrow_mut();
                 let Some(list) = f.get_mut(&id) else { return };
-                list.retain(|fr| {
-                    let mut gone = BOOL(0);
-                    unsafe { fr.IsDestroyed(&mut gone) }.is_ok() && !gone.as_bool()
-                });
-                for fr in list.iter() {
-                    if let Ok(f2) = fr.cast::<ICoreWebView2Frame2>() {
+                list.retain(|fr| !fr.gone());
+                for fr in list.iter().filter(|fr| is_payment_page(&fr.page.borrow())) {
+                    if let Ok(f2) = fr.frame.cast::<ICoreWebView2Frame2>() {
                         let done = ExecuteScriptCompletedHandler::create(Box::new(|_, _| Ok(())));
                         let _ = unsafe { f2.ExecuteScript(&HSTRING::from(script.as_str()), &done) };
                     }
@@ -202,17 +269,19 @@ mod imp {
                 if !settings.fill_passwords {
                     return Some(None);
                 }
+                // A frame of another site gets nothing: passwords only go to
+                // the site you see in the address bar.
+                let top_host = crate::sites::host_of(top);
+                if crate::passwords::site_of(&host) != crate::passwords::site_of(&top_host) {
+                    return Some(None);
+                }
                 let logins = crate::passwords::for_page(&host);
                 if logins.is_empty() {
                     return Some(None);
                 }
                 let list: Vec<_> = logins.iter().map(|l| serde_json::json!({"user": l.user, "pass": l.pass})).collect();
-                // Filled by itself only on the tab's own site; in someone
-                // else's frame you pick it from the list.
-                let top_host = crate::sites::host_of(top);
-                let auto = crate::passwords::site_of(&host) == crate::passwords::site_of(&top_host);
                 let hint = crate::passwords::user_hint(id, &host);
-                Some(Some(serde_json::json!({ "seekPw": list, "auto": auto, "user": hint }).to_string()))
+                Some(Some(serde_json::json!({ "seekPw": list, "auto": true, "user": hint }).to_string()))
             }
             "pwuser" => {
                 crate::passwords::note_user(id, &host, v["user"].as_str().unwrap_or(""));
@@ -229,6 +298,14 @@ mod imp {
                 Some(None)
             }
         }
+    }
+
+    /// The address of the page a message came from, if that is the page showing.
+    /// (Frames can be heard here too: they don't speak for the page.)
+    fn sender_page(sender: &ICoreWebView2, args: &ICoreWebView2WebMessageReceivedEventArgs) -> Option<String> {
+        let page = read(|p| unsafe { args.Source(p) });
+        let shown = read(|p| unsafe { sender.Source(p) });
+        (crate::permissions::origin_of(&page)? == crate::permissions::origin_of(&shown)?).then_some(page)
     }
 
     /// A message from a page script, as the JSON value it meant to send.
@@ -283,7 +360,7 @@ mod imp {
                 if !fresh(&seen_msg, &v) {
                     return Ok(());
                 }
-                let page = read(|p| unsafe { sender.Source(p) });
+                let Some(page) = sender_page(&sender, &args) else { return Ok(()) };
                 if let Some(Some(reply)) = password_message(&app_msg, opener, &v, &page, &page) {
                     let _ = unsafe { sender.PostWebMessageAsJson(&HSTRING::from(reply)) };
                 }
@@ -422,11 +499,12 @@ mod imp {
                 let _ = unsafe { c2.ExecuteScript(&HSTRING::from(FILL_JS), &none) };
                 return Ok(());
             }
-            let serde_json::Value::Array(list) = v else { return Ok(()) };
+            let Some(list) = v["m"].as_array().cloned() else { return Ok(()) };
             if list.is_empty() {
                 return Ok(());
             }
-            let page = read(|p| unsafe { c2.Source(p) });
+            // The page they were taken from: the popup may be elsewhere by now.
+            let page = v["at"].as_str().unwrap_or("").to_string();
             for m in list {
                 let Some(v) = m.as_str().and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()) else { continue };
                 if v["seek"] == "pwdraft" {
@@ -448,7 +526,7 @@ mod imp {
             }
             Ok(())
         }));
-        const DRAIN: &str = "location.protocol!=='https:'&&location.hostname!=='localhost'?null:window.__seekDrain?__seekDrain():'missing'";
+        const DRAIN: &str = "location.protocol!=='https:'&&location.hostname!=='localhost'?null:window.__seekDrain?{at:location.href,m:__seekDrain()}:'missing'";
         let _ = unsafe { c.ExecuteScript(&HSTRING::from(DRAIN), &done) };
     }
 
@@ -463,15 +541,12 @@ mod imp {
             FRAMES.with(|f| {
                 let mut f = f.borrow_mut();
                 let Some(list) = f.get_mut(&id) else { return };
-                list.retain(|fr| {
-                    let mut gone = BOOL(0);
-                    unsafe { fr.IsDestroyed(&mut gone) }.is_ok() && !gone.as_bool()
-                });
+                list.retain(|fr| !fr.gone());
                 for (i, fr) in list.iter().enumerate() {
                     if only.map_or(false, |o| o != i + 1) {
                         continue;
                     }
-                    let Ok(f2) = fr.cast::<ICoreWebView2Frame2>() else { continue };
+                    let Ok(f2) = fr.frame.cast::<ICoreWebView2Frame2>() else { continue };
                     let tx = tx.clone();
                     let done = ExecuteScriptCompletedHandler::create(Box::new(move |res, json| {
                         let _ = tx.send((i + 1, if res.is_ok() { json } else { "null".into() }));
@@ -1315,7 +1390,8 @@ mod imp {
                     let app = app.clone();
                     let handler = FaviconChangedEventHandler::create(Box::new(move |sender, _| {
                         let Some(s15) = sender.and_then(|s| s.cast::<ICoreWebView2_15>().ok()) else { return Ok(()) };
-                        let icon = read(|p| s15.FaviconUri(p));
+                        // An icon inside the address itself can be any size.
+                        let icon = Some(read(|p| s15.FaviconUri(p))).filter(|i| i.len() <= 32_768).unwrap_or_default();
                         let app = app.clone();
                         tauri::async_runtime::spawn(async move { browser::update_tab(&app, id, |t| t.favicon = icon) });
                         Ok(())
@@ -1440,7 +1516,7 @@ mod imp {
                         let url = read(|p| op.Uri(p));
                         let mut total = 0i64;
                         let _ = op.TotalBytesToReceive(&mut total);
-                        let did = crate::downloads::add(url, path.clone(), total.max(0) as u64);
+                        let did = crate::downloads::add(url, path.clone(), total.max(0) as u64, is_private(&app, id));
                         take_early(&app, did, &path);
                         OPS.with(|m| m.borrow_mut().insert(did, (op.clone(), c9.clone())));
                         let mut tok = 0i64;
@@ -1530,7 +1606,7 @@ mod imp {
                     if let Some(inner) = v.as_str().and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()) {
                         v = inner;
                     }
-                    let page = read(|p| sender.Source(p));
+                    let Some(page) = sender_page(&sender, &args) else { return Ok(()) };
                     let host = crate::sites::host_of(&page);
                     let secure = page.starts_with("https://") || host == "localhost";
                     // Saved passwords, for the site really showing (the tab's own
@@ -1592,12 +1668,18 @@ mod imp {
                         return Ok(());
                     }
                     let app = app_msg.clone();
+                    // Nothing about a private tab's sites is written down: what you
+                    // hide there comes back when the page loads again.
+                    let private = is_private(&app, id);
                     if kind == "hide-end" {
                         picker_keys().lock().unwrap().remove(&id);
-                        let count = v["count"].as_u64().unwrap_or(0);
+                        let count = if private { 0 } else { v["count"].as_u64().unwrap_or(0) };
                         tauri::async_runtime::spawn(async move {
                             browser::emit_tab(&app, id, "sites", serde_json::json!({ "host": host, "count": count }));
                         });
+                        return Ok(());
+                    }
+                    if private {
                         return Ok(());
                     }
                     let Some(sel) = v["selector"].as_str().map(str::trim).map(String::from) else { return Ok(()) };
@@ -1630,14 +1712,12 @@ mod imp {
                         if let Ok(f2) = frame.cast::<ICoreWebView2Frame2>() {
                             frame_passwords(&f2, app_frames.clone(), id);
                         }
+                        let framed = Framed::new(frame);
                         FRAMES.with(|f| {
                             let mut f = f.borrow_mut();
                             let list = f.entry(id).or_default();
-                            list.retain(|fr| {
-                                let mut gone = BOOL(0);
-                                fr.IsDestroyed(&mut gone).is_ok() && !gone.as_bool()
-                            });
-                            list.push(frame);
+                            list.retain(|fr| !fr.gone());
+                            list.push(framed);
                         });
                         Ok(())
                     }));
@@ -1689,7 +1769,7 @@ mod imp {
                         let host = crate::sites::host_of(&page);
                         let app = app.clone();
                         tauri::async_runtime::spawn(async move {
-                            if !host.is_empty() && !page.starts_with("tauri:") {
+                            if !host.is_empty() && !page.starts_with("tauri:") && !is_private(&app, id) {
                                 let default = crate::settings::get().page_zoom / 100.0;
                                 let keep = if (z - default).abs() < 0.01 { 0.0 } else { (z * 100.0).round() / 100.0 };
                                 if crate::sites::zoom(&host).unwrap_or(0.0) != keep {
@@ -1755,7 +1835,7 @@ mod imp {
     pub fn process_memory(_: u32) -> u64 { 0 }
     pub fn apply_zoom<R: Runtime>(_: &Webview<R>, _: &str) {}
     pub fn float_on_top<R: Runtime>(_: &Webview<R>, _: (i32, i32), _: i32) {}
-    pub fn run_in_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String) {}
+    pub fn card_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String) {}
     pub fn eval_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String, _: Option<usize>, _: std::time::Duration) -> Vec<(usize, String)> { vec![] }
     pub fn cancel_download(_: u64) {}
     pub fn confirm_download<R: Runtime>(_: &AppHandle<R>, _: u64, _: bool) {}
@@ -1811,3 +1891,16 @@ mod imp {
 }
 
 pub use imp::*;
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn cards_only_go_to_payment_companies() {
+        for u in ["https://js.stripe.com/v3/x.html", "https://stripe.com/", "https://checkoutshopper-live.adyen.com/a?b"] {
+            assert!(super::is_payment_page(u), "{u}");
+        }
+        for u in ["", "about:blank", "http://js.stripe.com/", "https://evilstripe.com/", "https://stripe.com.evil.com/", "https://evil.com/?stripe.com", "https://stripe.com@evil.com/"] {
+            assert!(!super::is_payment_page(u), "{u}");
+        }
+    }
+}

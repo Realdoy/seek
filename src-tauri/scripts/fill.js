@@ -8,8 +8,10 @@
 //   filled on the first step and remembered by Seek for the second.
 // - After a sign-in is sent (form, button, Enter, or the form just going away
 //   after a script signed you in), Seek is told, so it can offer to save it.
-// - Sign-in forms inside a frame work too. There a login is only filled by
-//   itself when the frame belongs to the same site as the tab.
+// - Sign-in forms inside a frame work too, when the frame belongs to the same
+//   site as the tab. Another site's frame gets nothing.
+// - Only logins of this very host arrive here; ones saved for another host of
+//   the site are picked from Seek's key button.
 // - A page with card fields tells Seek; the card itself only arrives when you
 //   pick it in Seek's own interface, never because a page asked.
 // Messages go as JSON text: Tauri's page script only passes strings.

@@ -199,7 +199,8 @@ fn write(root: &Path, s: &Saved) -> Result<(), String> {
 /// Which profile to start: the one asked for, else the one used last (so a
 /// link clicked in another app lands where you are, like Chrome).
 fn choose(args: &[String], saved: &Saved, last: &str) -> String {
-    let asked = args.iter().position(|a| a == "--profile").and_then(|i| args.get(i + 1)).map(String::as_str);
+    // Only as the first word: a link clicked elsewhere can't carry it along.
+    let asked = args.get(1).filter(|a| *a == "--profile").and_then(|_| args.get(2)).map(String::as_str);
     [asked, Some(last.trim())]
         .into_iter()
         .flatten()

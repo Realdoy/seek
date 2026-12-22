@@ -356,7 +356,12 @@ impl State {
     fn answer_agent(&mut self, id: u64, choice: &str, everywhere: bool) -> Vec<u64> {
         let Some(i) = self.asks.iter().position(|a| a.id == id) else { return vec![] };
         let (agent, origin, cap) = (self.asks[i].agent.clone(), self.asks[i].origin.clone(), self.asks[i].cap.clone());
-        let place = if everywhere || origin.is_empty() { ANYWHERE.to_string() } else { origin };
+        // Never "every site" by accident: only when you chose it.
+        if origin.is_empty() && !everywhere {
+            self.asks.remove(i);
+            return vec![id];
+        }
+        let place = if everywhere { ANYWHERE.to_string() } else { origin };
         let allow = matches!(choice, "session" | "always");
         match choice {
             "session" | "block" => self.set_agent(&agent, &place, &cap, Some(allow), false),

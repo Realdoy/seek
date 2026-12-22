@@ -4,9 +4,7 @@
 // a page can never ask for one by itself.
 
 use serde::{Deserialize, Serialize};
-use std::sync::{Mutex, OnceLock};
-
-const FILE: &str = "cards.bin";
+use crate::vault::{Gone, Item, Vault};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -17,6 +15,26 @@ pub struct Card {
     pub number: String,
     pub exp_month: u8,
     pub exp_year: u16,
+    /// When it last changed (seconds since 1970); 0 = before Seek kept this.
+    pub modified: u64,
+}
+
+impl Item for Card {
+    /// The same number is the same card on every PC (ids differ). Hashed: the
+    /// note about a deleted card must not hold its number.
+    fn key(&self) -> String {
+        use sha2::Digest;
+        sha2::Sha256::digest(self.number.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+    }
+    fn modified(&self) -> u64 {
+        self.modified
+    }
+    fn set_modified(&mut self, at: u64) {
+        self.modified = at;
+    }
+    fn same(&self, o: &Self) -> bool {
+        (&self.nickname, &self.name, self.exp_month, self.exp_year) == (&o.nickname, &o.name, o.exp_month, o.exp_year)
+    }
 }
 
 /// What lists and menus show: never the full number.
@@ -31,25 +49,7 @@ pub struct CardView {
     pub exp: String,
 }
 
-static VAULT: OnceLock<Mutex<Vec<Card>>> = OnceLock::new();
-
-fn cell() -> &'static Mutex<Vec<Card>> {
-    VAULT.get_or_init(|| {
-        let v = std::fs::read(crate::store::path(FILE))
-            .ok()
-            .and_then(|b| crate::passwords::unprotect(&b))
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default();
-        Mutex::new(v)
-    })
-}
-
-fn save(list: &[Card]) {
-    let Ok(json) = serde_json::to_vec(list) else { return };
-    if let Some(sealed) = crate::passwords::protect(&json) {
-        crate::store::write(&crate::store::path(FILE), &sealed);
-    }
-}
+static VAULT: Vault<Card> = Vault::new("cards.bin", "cards-gone.bin", "cards");
 
 fn digits(s: &str) -> String {
     s.chars().filter(|c| c.is_ascii_digit()).collect()
@@ -100,11 +100,11 @@ fn view(c: &Card) -> CardView {
 }
 
 pub fn list() -> Vec<CardView> {
-    cell().lock().unwrap().iter().map(view).collect()
+    VAULT.open().items().iter().map(view).collect()
 }
 
 pub fn get(id: u64) -> Option<Card> {
-    cell().lock().unwrap().iter().find(|c| c.id == id).cloned()
+    VAULT.open().items().iter().find(|c| c.id == id).cloned()
 }
 
 /// Adds (id 0) or changes a card. Returns its id.
@@ -119,46 +119,64 @@ pub fn upsert(mut card: Card) -> Result<u64, String> {
     if card.exp_year < 100 {
         card.exp_year += 2000;
     }
-    let mut v = cell().lock().unwrap();
-    if card.id == 0 {
-        card.id = v.iter().map(|c| c.id).max().unwrap_or(0) + 1;
-        v.push(card.clone());
-    } else if let Some(c) = v.iter_mut().find(|c| c.id == card.id) {
-        *c = card.clone();
-    } else {
-        return Err("That card is gone.".into());
-    }
-    save(&v);
-    Ok(card.id)
-}
-
-/// Every saved card (for sync, encrypted there with your passphrase).
-pub fn all_cards() -> Vec<Card> {
-    cell().lock().unwrap().clone()
-}
-
-/// Cards from another PC: ones with a new number are added. Returns how many.
-pub fn merge(list: Vec<Card>) -> usize {
-    let mut v = cell().lock().unwrap();
-    let mut n = 0;
-    for mut c in list {
-        if v.iter().any(|x| x.number == c.number) {
-            continue;
+    VAULT.change(|v| {
+        if card.id != 0 {
+            let old = v.items().iter().find(|c| c.id == card.id).ok_or("That card is gone.")?.key();
+            // Another number: another card, in its place.
+            if old != card.key() {
+                v.delete(|c| c.key() == old);
+            }
         }
-        c.id = v.iter().map(|x| x.id).max().unwrap_or(0) + 1;
-        v.push(c);
-        n += 1;
-    }
-    if n > 0 {
-        save(&v);
-    }
-    n
+        // A number that's already there is that card.
+        let key = card.key();
+        card.id = match v.items().iter().find(|c| c.key() == key) {
+            Some(c) => c.id,
+            None if card.id != 0 => card.id,
+            None => next_id(v.items()),
+        };
+        let id = card.id;
+        v.put(card);
+        Ok(id)
+    })?
 }
 
-pub fn delete(id: u64) {
-    let mut v = cell().lock().unwrap();
-    v.retain(|c| c.id != id);
-    save(&v);
+fn next_id(v: &[Card]) -> u64 {
+    v.iter().map(|c| c.id).max().unwrap_or(0) + 1
+}
+
+/// Every saved card and what was deleted (for sync, encrypted there with your passphrase).
+pub fn for_sync() -> (Vec<Card>, Vec<Gone>) {
+    VAULT.all()
+}
+
+/// Another PC's cards: whichever side changed last counts. Returns how many
+/// changed here.
+pub fn merge(list: Vec<Card>, gone: Vec<Gone>) -> Result<usize, String> {
+    VAULT.change(|v| {
+        // Ids are this PC's own: a card it has keeps its id, a new one gets the next.
+        let mut next = next_id(v.items());
+        let list = list
+            .into_iter()
+            .map(|mut c| {
+                let key = c.key();
+                c.id = v.items().iter().find(|x| x.key() == key).map(|x| x.id).unwrap_or_else(|| {
+                    next += 1;
+                    next - 1
+                });
+                c
+            })
+            .collect();
+        v.merge(list, gone)
+    })
+}
+
+/// Err: the file is there but Windows can't open it.
+pub fn ready() -> Result<(), String> {
+    VAULT.ready()
+}
+
+pub fn delete(id: u64) -> Result<(), String> {
+    VAULT.change(|v| v.delete(|c| c.id == id))
 }
 
 #[cfg(test)]

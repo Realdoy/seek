@@ -164,7 +164,8 @@
     });
     clear.addEventListener("click", async () => {
       if (!confirm("Remove every password saved in Seek? This can't be undone.")) return;
-      await invoke("passwords_clear"); result.textContent = "Removed."; show();
+      try { await invoke("passwords_clear"); result.textContent = "Removed."; } catch (e) { result.textContent = String(e); }
+      show();
       if (Seek.refreshPw) Seek.refreshPw();
       if (after) after();
     });
@@ -678,9 +679,10 @@
     box.spellcheck = false;
     nav.insertBefore(box, nav.children[1]);
     const mark = (text, words) => {
-      let h = esc(text);
-      for (const w of words) if (w.length > 1) h = h.replace(new RegExp(`(${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "ig"), "<mark>$1</mark>");
-      return h;
+      const find = words.filter((w) => w.length > 1).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      if (!find.length) return esc(text);
+      // Every second piece is a match; each is escaped on its own.
+      return text.split(new RegExp(`(${find.join("|")})`, "ig")).map((s, i) => (i % 2 ? `<mark>${esc(s)}</mark>` : esc(s))).join("");
     };
     let shown = [], sel = 0;
     async function run() {

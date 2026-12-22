@@ -154,7 +154,12 @@ pub fn import(ids: &[String]) -> Report {
             Ok((b, h, p)) => {
                 report.bookmarks += crate::bookmarks::import(b);
                 report.history += crate::history::import(h);
-                report.passwords += crate::passwords::add(p.logins);
+                if !p.logins.is_empty() {
+                    match crate::passwords::add(p.logins) {
+                        Ok(n) => report.passwords += n,
+                        Err(e) => report.errors.push(format!("{label}: {e}")),
+                    }
+                }
                 report.locked += p.locked;
             }
             Err(e) => report.errors.push(format!("{label}: {e}")),
@@ -212,7 +217,7 @@ fn chromium(src: &Source, label: &str) -> Result<Found, String> {
                     title: r.get::<_, Option<String>>(1)?.unwrap_or_default(),
                     count: r.get::<_, i64>(2)?.max(1) as u32,
                     // Microseconds since 1601 -> seconds since 1970.
-                    last: (t / 1_000_000 - 11_644_473_600).max(0) as u64,
+                    last: (t / 1_000_000 - 11_644_473_600).max(0) as u64, retitled: 0,
                 })
             })
             .map_err(|e| e.to_string())?;
@@ -345,7 +350,7 @@ fn firefox(src: &Source, label: &str) -> Result<Found, String> {
                     url: r.get(0)?,
                     title: r.get::<_, Option<String>>(1)?.unwrap_or_default(),
                     count: r.get::<_, i64>(2)?.max(1) as u32,
-                    last: (r.get::<_, i64>(3)? / 1_000_000).max(0) as u64,
+                    last: (r.get::<_, i64>(3)? / 1_000_000).max(0) as u64, retitled: 0,
                 })
             })
             .map_err(|e| e.to_string())?;

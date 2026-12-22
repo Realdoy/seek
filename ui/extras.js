@@ -188,6 +188,12 @@
   }
   function promptCard(p, top) {
     const c = el("div", "prompt");
+    // A card that gives something away takes no click in its first moment: a
+    // page could make it pop up right where you were about to click.
+    if (["perm", "agentperm", "pw"].includes(p.kind)) {
+      const born = performance.now();
+      c.addEventListener("click", (e) => { if (e.isTrusted && performance.now() - born < 500) { e.stopPropagation(); e.preventDefault(); } }, true);
+    }
     const actions = el("div", "acts");
     const btn = (text, cls, run) => { const b = el("button", "btn " + cls, esc(text)); b.addEventListener("click", run); actions.append(b); };
     const x = el("button", "ib x", icon("close", 13));
@@ -195,8 +201,14 @@
     if (p.kind === "pw") {
       c.append(el("div", "pt", `${icon("key", 15)}<span>${p.update ? "Update" : "Save"} password for <b>${esc(p.host)}</b>?</span>`));
       if (p.user) c.append(el("div", "ps", esc(p.user)));
-      btn(p.update ? "Update" : "Save", "primary", async () => { await invoke("password_answer", { tabId: p.tabId, action: "save" }); dropPrompt(p); Seek.refreshPw(); Seek.toast("Password saved in Seek"); });
-      btn("Never here", "", async () => { await invoke("password_answer", { tabId: p.tabId, action: "never" }); dropPrompt(p); });
+      btn(p.update ? "Update" : "Save", "primary", async () => {
+        try { await invoke("password_answer", { tabId: p.tabId, action: "save" }); } catch (e) { return Seek.toast(String(e)); }
+        dropPrompt(p); Seek.refreshPw(); Seek.toast("Password saved in Seek");
+      });
+      btn("Never here", "", async () => {
+        try { await invoke("password_answer", { tabId: p.tabId, action: "never" }); } catch (e) { return Seek.toast(String(e)); }
+        dropPrompt(p);
+      });
       x.addEventListener("click", () => { invoke("password_answer", { tabId: p.tabId, action: "dismiss" }); dropPrompt(p); });
     } else if (p.kind === "perm" || p.kind === "agentperm") {
       // A website (camera, location...) or an AI app wants to do something: permissions.rs.
@@ -272,7 +284,7 @@
       c.classList.add("agent", "ask");
       if (p.color) c.style.setProperty("--agent", p.color);
       c.append(el("div", "pt", `${icon("reload", 15)}<span>Save as a routine</span>`));
-      c.append(el("div", "ps ask-q", `${p.steps} step${p.steps === 1 ? "" : "s"}. Run it again any time from Ctrl+K, without the AI.`));
+      c.append(el("div", "ps ask-q", `${esc(p.steps)} step${p.steps === 1 ? "" : "s"}. Run it again any time from Ctrl+K, without the AI.`));
       const input = el("input", "text-in ask-in");
       input.placeholder = "Name, e.g. Upload episode";
       input.value = p.task ? p.task.slice(0, 40) : "";
@@ -317,12 +329,12 @@
       const nm = `\u201c${esc(p.name)}\u201d`;
       if (p.state === "running") {
         c.append(el("div", "pt", `<span class="pulse"></span><span>Routine ${nm} is running</span>`));
-        c.append(el("div", "ps", `${p.steps} steps, in the Routines space`));
+        c.append(el("div", "ps", `${esc(p.steps)} steps, in the Routines space`));
         btn("Stop", "", () => invoke("agent_stop", { takeOver: false, tabId: null }));
       } else if (p.state === "done") {
         c.append(el("div", "pt", `${icon("reload", 15)}<span>Routine ${nm} done</span>`));
       } else {
-        c.append(el("div", "pt", `${icon("reload", 15)}<span>Routine ${nm} stopped at step ${p.step}</span>`));
+        c.append(el("div", "pt", `${icon("reload", 15)}<span>Routine ${nm} stopped at step ${esc(p.step)}</span>`));
         c.append(el("div", "ps ask-q", esc(p.error)));
         if (p.canAskAi) btn("Let your AI finish", "primary", async () => {
           dropPrompt(p);
@@ -389,19 +401,22 @@
     const here = prompts.filter((p) => p.tabId == null || p.tabId === active);
     // A question waits for an answer, so it always stays in view.
     const waits = (p) => ["ask", "perm", "agentperm"].includes(p.kind);
-    const shown = [...here.filter((p) => !waits(p)), ...here.filter(waits)].slice(-2);
+    // The oldest first: a new one never takes the place of the one you're reading.
+    const waiting = here.filter(waits).slice(0, 2);
+    const shown = [...here.filter((p) => !waits(p)).slice(waiting.length - 2), ...waiting].slice(-2);
+    const first = waiting[0] || shown[shown.length - 1];
     // Where neither the column nor the top bar is in sight (Island, a folded
     // column) what needs you gets a line of its own by the page. A top bar that
     // hides itself comes out instead.
     const s = Seek.settings;
     const out = !Seek.windowed && (s.layout === "island" || (s.layout === "top" ? s.barAutohide : s.folded));
-    const line = out ? here.filter((p) => waits(p) || p.kind === "pw" || (p.kind === "agent" && p.state !== "done")).sort((a, b) => waits(a) - waits(b)).slice(-1) : [];
+    const line = !out ? [] : waiting.length ? waiting.slice(0, 1) : here.filter((p) => p.kind === "pw" || (p.kind === "agent" && p.state !== "done")).slice(-1);
     const key = JSON.stringify([shown, line]) + "|" + active;
     if (key === promptsKey && $("#prompts").childElementCount === shown.length) return;
     promptsKey = key;
     $("#prompts").replaceChildren(...shown.map((p) => promptCard(p)));
     // The bar on top has room for one; the next comes when it's answered.
-    $("#t-prompts").replaceChildren(...shown.slice(-1).map((p) => promptCard(p, true)));
+    $("#t-prompts").replaceChildren(...(first ? [promptCard(first, true)] : []));
     $("#ask-bar").replaceChildren(...(s.layout === "top" ? [] : line).map((p) => promptCard(p, true)));
     const bar = line.length ? (s.layout === "top" ? "top" : "own") : "";
     if (bar === asking) return;
@@ -1496,7 +1511,7 @@
     body.append(
       head("Passwords", "Kept on this PC, encrypted with your Windows account. Seek fills them in on sign-in pages: look for the key in the address field."),
       group("",
-        opt("Fill in passwords", "On a sign-in page, a saved login goes in by itself; with several, pick one from the list.", toggle("fillPasswords")),
+        opt("Fill in passwords", "On the site it was saved for, a login goes in by itself; with several, pick one from the list. On a related address (like accounts.example.com), pick it from the key in the address field.", toggle("fillPasswords")),
         opt("Offer to save passwords", "After you sign in somewhere new, a card in the column asks.", toggle("savePasswords")),
       ),
     );
@@ -1562,7 +1577,7 @@
       const rm = el("button", "ib", icon("trash", 14)); rm.title = "Delete";
       rm.addEventListener("click", async () => {
         if (!confirm(`Delete the password for ${entry.user || "(no username)"} on ${entry.host}?`)) return;
-        await invoke("password_delete", { host: entry.host, user: entry.user });
+        try { await invoke("password_delete", { host: entry.host, user: entry.user }); } catch (e) { Seek.toast(String(e)); }
         load();
       });
       const open = el("button", "ib", icon("arrowright", 14)); open.title = "Open the site";
@@ -1641,7 +1656,7 @@
         const ed = el("button", "ib", icon("edit", 14)); ed.title = "Edit";
         ed.addEventListener("click", async () => r.replaceWith(editor(await invoke("card_get", { id: c.id }))));
         const rm = el("button", "ib", icon("trash", 14)); rm.title = "Delete";
-        rm.addEventListener("click", async () => { if (confirm(`Delete ${c.label}?`)) { await invoke("card_delete", { id: c.id }); load(); } });
+        rm.addEventListener("click", async () => { if (confirm(`Delete ${c.label}?`)) { try { await invoke("card_delete", { id: c.id }); } catch (e) { Seek.toast(String(e)); } load(); } });
         r.append(ed, rm);
         r.querySelectorAll(".ib").forEach((b) => (b.style.visibility = "visible"));
         return r;
@@ -1796,7 +1811,7 @@
       try { list = await invoke("routines_list"); } catch (e) {}
       if (!list.length) return routinesBox.replaceChildren(el("p", "lead", "None yet. When an AI has done something in Seek, press \u201cSave as routine\u201d on its card (or ask it to save it), and it runs again with one click, without the AI."));
       routinesBox.replaceChildren(...list.map((r) => {
-        const row = el("div", "lrow", `<span class="fav">${icon("reload", 16)}</span><span class="t">${esc(r.name)}</span><span class="when">${r.steps.length} steps${r.runs ? ` · ran ${r.runs}×` : ""}</span>`);
+        const row = el("div", "lrow", `<span class="fav">${icon("reload", 16)}</span><span class="t">${esc(r.name)}</span><span class="when">${esc(r.steps.length)} steps${r.runs ? ` · ran ${esc(r.runs)}×` : ""}</span>`);
         row.title = r.steps.map((x, i) => `${i + 1}. ${x}`).join("\n");
         const run = el("button", "btn primary", "Run");
         run.addEventListener("click", () => { invoke("routine_run", { id: r.id }); Seek.toast(`Running \u201c${r.name}\u201d`); });
@@ -1832,9 +1847,10 @@
   (async function start() {
     // Wait for app.js to have the settings.
     for (let i = 0; i < 50 && !Object.keys(Seek.settings).length; i++) await new Promise((r) => setTimeout(r, 40));
-    await Promise.all([loadTiles(), Seek.refreshPw(), refreshCards(), refreshExts()]);
+    // One of these failing must not keep the others, or the cards below, away.
+    await Promise.allSettled([loadTiles, Seek.refreshPw, refreshCards, refreshExts].map(async (f) => f()));
     if (!Seek.windowed) {
-      const st = await invoke("update_status");
+      const st = await invoke("update_status").catch(() => ({}));
       if (st.ready) addPrompt({ kind: "update", tabId: null, version: st.ready });
     }
     // The welcome tour asks about the default browser itself.

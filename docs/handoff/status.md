@@ -1,6 +1,26 @@
 # Status
 
-_Last updated: 2026-12-22 (2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-22 (security and bug check on a branch, untested on Windows; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+
+## Security and bug check (2026-12-22, branch claude/exciting-meitner-bqqynb, NOT on main, NOT released)
+Owner: "Debug check for security breaches or any other problems". All the code was read; what was found is fixed below.
+Checked on Linux only: builds for Windows (cargo check, without import-history), 58 Rust tests, all interface tests
+(new: tools/ui-tests/guards.js). **Nothing was run on Windows**: do the PC list at the top of todo.md before a release.
+- Seek's own interface (`http://tauri.localhost`) could be opened in a tab, where every command worked: a page could aim
+  clicks at it and an AI agent could read saved passwords through it. No tab or popup opens it now, and main.rs refuses
+  commands from any webview that isn't Seek's own.
+- AI agents: could open `file:///C:/...` and read files; now web pages only. A malformed call crashed all of Seek. Values of
+  card, code and password fields are left out of what they read. Gemini ran with --yolo (any command on the PC); not any more.
+  Stop now ends the whole program. Their config files are backed up once, and never overwritten when they can't be read.
+- Passwords: a page got the logins of its parent site too, and a frame from another site got its own. Now only the exact
+  site; related ones from the key button. Cards: Rust decides which frames are a payment company's, not the frame.
+- Lost data: a changed or deleted password came back at the next sync; a missing sync file emptied bookmarks and the reading
+  list; a vault that couldn't be read was replaced by an empty one (vault.rs, sync.rs, store.rs).
+- Pages: at most 8 popups and 20 new windows or tabs per 10 s; popups stay on screen and carry their site in the title; long
+  titles, icons and addresses are capped; permission cards take no click in their first half second and wait in order; a
+  long address loses its beginning, not its end. Private tabs no longer leave zoom, hidden elements or downloads on disk.
+- Small ones: the tour closes even if saving fails; one failed list no longer hides the start-up cards; Esc while dragging a
+  tab outside the window doesn't tear it off; settings search with &; icons that don't load in the dock.
 
 ## 2.0.0 (2026-12-22): released, with permissions, Claude's own window and the final audit in it
 The sections below that say "not on main" or "not released" for those parts are from before this release.

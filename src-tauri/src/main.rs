@@ -44,6 +44,7 @@ mod suggest;
 mod tab;
 mod updater;
 mod upload;
+mod vault;
 mod webview2;
 
 use tauri::{
@@ -75,31 +76,47 @@ pub fn glass<R: Runtime>(app: &AppHandle<R>, on: bool) {
     }
 }
 
+/// The webviews that show Seek's own interface: the column of each window, the
+/// Island's dock and buttons, and the Settings window. Never a page.
+fn own_webview(label: &str) -> bool {
+    label == "ui" || label.starts_with("ui-") || label == "settings"
+}
+
 /// An address handed to Seek by Windows (a link clicked in another app).
 fn link_in(args: &[String]) -> Option<String> {
     args.iter().skip(1).find_map(|a| {
         let l = a.to_ascii_lowercase();
         if l.starts_with("http://") || l.starts_with("https://") || l.starts_with("file://") {
-            Some(a.clone())
-        } else if (l.ends_with(".html") || l.ends_with(".htm") || l.ends_with(".pdf")) && std::path::Path::new(a).exists() {
-            Some(format!("file:///{}", a.replace('\\', "/")))
+            (!omnibox::is_internal_str(a)).then(|| a.clone())
+        } else if [".html", ".htm", ".pdf", ".shtml", ".xhtml", ".svg", ".webp"].iter().any(|e| l.ends_with(e)) {
+            // As a proper address: a # or % in a file's name stays part of the name.
+            let path = std::path::Path::new(a).canonicalize().ok()?;
+            let path = path.to_string_lossy();
+            tauri::Url::from_file_path(path.strip_prefix(r"\\?\").filter(|p| !p.starts_with("UNC")).unwrap_or(&path)).ok().map(String::from)
         } else {
             None
         }
     })
 }
 
+/// Seek's own switches (the installer's) only count as the first word: a link
+/// clicked elsewhere could carry one further on.
+fn switch(args: &[String], name: &str) -> bool {
+    args.get(1).is_some_and(|a| a == name)
+}
+
 fn main() {
     bench::mark("process start");
     // `seek.exe --register-browser`: tell Windows about Seek (for Default apps) and stop.
-    if std::env::args().any(|a| a == "--register-browser") {
+    // (Not args(): that stops Seek dead on a file name that isn't valid text.)
+    let args: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
+    if switch(&args, "--register-browser") {
         std::process::exit(if defaultbrowser::register().is_ok() { 0 } else { 1 });
     }
-    if std::env::args().any(|a| a == "--unregister-browser") {
+    if switch(&args, "--unregister-browser") {
         defaultbrowser::unregister();
         std::process::exit(0);
     }
-    let args: Vec<String> = std::env::args().collect();
     // Which profile this Seek is decides every folder it uses.
     profiles::init(&args);
     let mut context = tauri::generate_context!();
@@ -299,6 +316,12 @@ fn main() {
             // "the tab in front" means that window's. Not for things that
             // happen without you acting there (hover, reads).
             move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
+                // Only Seek's own webviews. Tauri goes by the address alone, so
+                // the interface loaded in a tab could otherwise do all of this.
+                if !own_webview(invoke.message.webview_ref().label()) {
+                    invoke.resolver.reject("Not allowed here.");
+                    return true;
+                }
                 const PASSIVE: &[&str] = &["peek", "snapshot", "page_area", "get_settings", "tab_preview", "tab_memory", "sync_status", "power_saving", "picture_front", "downloads_list", "update_status", "profiles", "profile_look"];
                 if !PASSIVE.contains(&invoke.message.command()) {
                     let wv = invoke.message.webview();
@@ -343,6 +366,7 @@ fn main() {
             // drag and drop, and tabs are dragged with it (reorder, drag out).
             let mut ui = WebviewBuilder::new("ui", WebviewUrl::App("index.html".into()))
                 .transparent(true)
+                .on_navigation(|url| omnibox::is_interface(url))
                 .disable_drag_drop_handler()
                 .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args());
             if let Some(dir) = bench::webview_dir() {
@@ -411,4 +435,24 @@ fn main() {
         })
         .run(context)
         .expect("Seek could not start");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn who_may_call_and_what_opens() {
+        for l in ["ui", "ui-win-1", "ui-dock-main", "ui-ctl-win-2", "settings"] {
+            assert!(own_webview(l), "{l}");
+        }
+        for l in ["tab-1", "tab-0", "popup-3", "ext-abc", "uix", "settings2", ""] {
+            assert!(!own_webview(l), "{l}");
+        }
+        let args = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(link_in(&args(&["seek", "https://a.b/c"])).as_deref(), Some("https://a.b/c"));
+        assert_eq!(link_in(&args(&["seek", "http://tauri.localhost/index.html"])), None);
+        assert!(!switch(&args(&["seek", "https://x/", "--unregister-browser"]), "--unregister-browser"));
+        assert!(switch(&args(&["seek", "--unregister-browser"]), "--unregister-browser"));
+    }
 }
