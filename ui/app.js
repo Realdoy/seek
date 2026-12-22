@@ -581,7 +581,7 @@ $("#topbar").addEventListener("mouseleave", () => {
 // asleep. In the top bar the card hangs over the page, so the page is swapped
 // for its still picture while the card shows (as menus do).
 (function hoverPreview() {
-  let timer = 0, shown = null, covered = false;
+  let timer = 0, shown = null, covered = false, clicked = null;
   const card = el("div", "peek-card");
   card.hidden = true;
   document.body.appendChild(card);
@@ -601,6 +601,12 @@ $("#topbar").addEventListener("mouseleave", () => {
     const id = Number(row.dataset.id);
     const t = Seek.state.tabs.find((x) => x.id === id);
     if (!t || t.start || Seek.dragging || Seek.menuOpen || Seek.overlayOpen) return;
+    // In the top bar the page has to stand still under the card: not for the
+    // page you're on, and never while it plays something.
+    if (row.closest("#strip-tabs")) {
+      const front = activeTab();
+      if (id === Seek.state.active || (front && (front.audible || front.muted))) return;
+    }
     shown = id;
     const awake = ["awake", "hidden", "suspended"].includes(t.state);
     const [pic, mem] = await Promise.all([
@@ -629,13 +635,16 @@ $("#topbar").addEventListener("mouseleave", () => {
     l.addEventListener("mouseover", (e) => {
       const row = e.target.closest("[data-id]");
       if (!row || Seek.settings.tabPreviews === false) return;
+      if (clicked === row.dataset.id) return;
+      clicked = null;
       if (shown === Number(row.dataset.id) && !card.hidden) return;
       clearTimeout(timer);
       card.hidden = true;
       timer = setTimeout(() => show(row), Seek.settings.previewDelay || 400);
     });
-    l.addEventListener("mouseleave", hide);
-    l.addEventListener("mousedown", hide);
+    l.addEventListener("mouseleave", () => { clicked = null; hide(); });
+    // A click is not a rest: no card until the pointer moves to another tab.
+    l.addEventListener("mousedown", (e) => { hide(); const row = e.target.closest("[data-id]"); clicked = row ? row.dataset.id : null; });
     l.addEventListener("scroll", hide, { passive: true });
   }
   document.addEventListener("dragstart", hide, true);

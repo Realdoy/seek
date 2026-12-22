@@ -2,6 +2,14 @@
 
 _Last updated: 2026-12-22 (permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## 2.0.0 test build: first PC results (branch claude/project-thread-0lp50v, 2026-12-22, NOT released)
+Everything in one build: main, permissions, Claude's own window. On hold: Numa has one last test and must say "release".
+Worked on Windows: 48 Rust tests, installer, data from 1.9.1, profiles, permissions, side panel in 6 layouts.
+Found and fixed (not yet re-tested on the PC): Slim bar's hidden toolbar flickered at the edge; the top bar's hover card
+froze the page (now not for the tab you're on, a tab just clicked, or while the page plays sound); no room for tabs in a
+narrow window; Island's dock hid at once and stayed hidden after turning "Hide it when not used" off.
+Test copies can have profiles: SEEK_DATA_DIR + SEEK_TEST_PROFILES=1.
+
 ## Permissions that are remembered (branch claude/project-thread-uth92r, 2026-12-22, for 2.0.0, not on main yet)
 Owner: "Remember permissions and eliminate repeated Allow prompts", to be in before 2.0.0 is released. permissions.rs is
 rewritten and is the one place that decides; permissions.json in each Seek profile's folder.

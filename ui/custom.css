@@ -108,6 +108,9 @@
 :root.bar-tucks:not(.peek) #topbar { display: none; }
 :root.bar-tucks:not(.peek) #bar-strip { display: block; }
 :root.bar-tucks.peek #topbar { z-index: 6; background: var(--frame-bg); }
+/* Slim bar sits a little below the window's edge: the gap above it counts as
+   the bar, or pointing at the edge would bring it out and hide it in turns. */
+:root.bar-tucks.peek.arc-layout #topbar::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 12px; }
 :root.bar-tucks.sidetop-layout:not(.peek) :is(#column, #fold-strip) { top: 8px; }
 
 /* ---- minimalist: only tabs, the address and Settings */
@@ -145,3 +148,5 @@
 .panel nav { overflow-y: auto; }
 
 #t-tools { gap: 6px; flex: none; }
+/* Tabs on top, narrow window: the address gives up room so tabs stay in reach. */
+@media (max-width: 940px) { :root.top-layout #t-address { width: clamp(120px, calc(50vw - 190px), 280px); } }

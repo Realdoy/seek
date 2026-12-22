@@ -79,6 +79,8 @@ pub fn sync<R: Runtime>(app: &AppHandle<R>, win: &str) {
                 let _ = wv.close();
             }
         }
+        // Coming back to Island starts with the dock out.
+        AWAY.lock().unwrap().retain(|(w, _, _)| w != win);
         return;
     }
     let Some((w, h, scale)) = window_logical(app, win) else { return };
@@ -88,7 +90,7 @@ pub fn sync<R: Runtime>(app: &AppHandle<R>, win: &str) {
     let dw = (w - room).min(DOCK_MAX_W).max(320.0);
     let dock_pos = (((w - dw) / 2.0).round(), if top { 10.0 } else { (h - DOCK_H - 14.0).round() });
     let ctl_pos = ((w - CTL_W - 10.0).round(), 10.0);
-    let hide_dock = full || minimized || is_away(win);
+    let hide_dock = full || minimized || (is_away(win) && crate::settings::get().island_autohide);
     let hide_ctl = full || minimized;
     if let Some(d) = build(app, win, &dock_label(win), "dock.html", dock_pos, (dw, DOCK_H)) {
         if hide_dock {
@@ -147,14 +149,19 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
                 (above(dock_zone), above(strip))
             };
             let away = is_away(&win);
-            if away && edge {
+            // Reached the edge, or "Hide it when not used" was just turned off.
+            if away && (edge || !crate::settings::get().island_autohide) {
                 set_away(&win, false);
                 sync(&app, &win);
             } else if !away && near {
                 touched(&win);
             } else if !away && crate::settings::get().island_autohide {
-                let idle = AWAY.lock().unwrap().iter().find(|(x, _, _)| *x == win).map_or(true, |(_, _, t)| t.elapsed() > Duration::from_secs(3));
-                if idle && !browser::with(&app, |b| b.state_of_overlay(&win)) {
+                let used = AWAY.lock().unwrap().iter().find(|(x, _, _)| *x == win).map(|(_, _, t)| t.elapsed());
+                let Some(since) = used else {
+                    touched(&win); // just switched to Island: show the dock a while first
+                    continue;
+                };
+                if since > Duration::from_secs(3) && !browser::with(&app, |b| b.state_of_overlay(&win)) {
                     set_away(&win, true);
                     sync(&app, &win);
                 }
