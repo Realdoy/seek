@@ -68,6 +68,12 @@ fn items(list: &ICoreWebView2ContextMenuItemCollection) -> windows::core::Result
             "id": id, "name": name, "label": label, "on": on.as_bool(), "checked": checked.as_bool(),
             "key": read(|p| unsafe { it.ShortcutKeyDescription(p) }),
         });
+        // Seek's own entries (webview2::page_menu) have no name to go by.
+        if label.starts_with("Ask AI") {
+            v["icon"] = "sparkle".into();
+        } else if label.contains("VirusTotal") {
+            v["icon"] = "shield".into();
+        }
         if kind == COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SUBMENU {
             v["items"] = items(&unsafe { it.Children()? })?.into();
         }

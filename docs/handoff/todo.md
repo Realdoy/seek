@@ -15,6 +15,11 @@
 - [ ] Ctrl+F on a normal page, Google Docs, a PDF. Link address on hover. A misspelled address, then Try again, back, a good address,
       split view; Wi-Fi off and on. A certificate warning (expired.badssl.com) still shows.
 
+## Right-click items (status.md top, main, not released)
+- [ ] On the PC: select text, right-click, "Ask AI about selected text" sits under Copy; the card shows the text and takes typing
+      at once; also in a text box, a frame, a split and a second window; not in a private tab or password box.
+- [ ] The Mac has no Seek items in its right-click menu yet.
+
 ## After 2.0.0
 - [ ] Music stays awake (status.md top): Spotify in the back for 20+ minutes over several songs: never stops. Paused: it sleeps after 15 min.
 - [ ] Owner checks: Claude signed in and its microphone question, a profile picture from a file, a screen scaled above 100 %.
