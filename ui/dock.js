@@ -10,8 +10,8 @@
   const part = new URLSearchParams(location.search).get("part") || "dock";
   let state = { tabs: [], spaces: [], active: null, activeSpace: 0 };
   let settings = {};
-  let profile = null; // shown only once there's more than one
-  const setProfile = (v) => { profile = v.list.length > 1 ? v.list.find((p) => p.id === v.current) : null; };
+  let profile = null; // this Seek's
+  const setProfile = (v) => { profile = v.list.find((p) => p.id === v.current) || null; };
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
@@ -99,8 +99,8 @@
     }
     items.push(btn("ib", icon("settings", 16), "Settings (Ctrl+,)", () => invoke("shortcut", { name: "settings" })));
     if (profile) {
-      const face = btn("face-btn", `<span class="face">${profile.icon ? `<span class="emoji">${esc(profile.icon)}</span>` : esc([...profile.name][0].toUpperCase())}</span>`, `Profile: ${profile.name}`, () => invoke("shortcut", { name: "profiles" }));
-      face.firstChild.style.setProperty("--c", profile.color);
+      const face = btn("face-btn", "", `Profile: ${profile.name}`, () => invoke("shortcut", { name: "profiles" }));
+      face.append(Seek.face(profile));
       items.push(face);
     }
     dock.className = "dock";

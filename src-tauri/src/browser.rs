@@ -688,6 +688,15 @@ pub fn edit_space<R: Runtime>(app: &AppHandle<R>, id: u64, name: Option<String>,
     changed(app);
 }
 
+/// A profile's new accent: spaces still wearing the old one take it, the ones
+/// coloured by hand keep theirs.
+pub fn recolor_spaces<R: Runtime>(app: &AppHandle<R>, old: &str, new: &str) {
+    let ids: Vec<u64> = with(app, |b| b.spaces.iter().filter(|s| s.color.eq_ignore_ascii_case(old)).map(|s| s.id).collect());
+    for id in ids {
+        edit_space(app, id, None, Some(new.to_string()), None, None);
+    }
+}
+
 pub fn delete_space<R: Runtime>(app: &AppHandle<R>, id: u64) {
     let (closing, fallback) = with(app, |b| {
         if b.spaces.len() < 2 {
@@ -1377,6 +1386,8 @@ pub fn new_window<R: Runtime>(app: &AppHandle<R>, at: Option<(f64, f64)>, space:
         tauri::WindowEvent::Focused(true) => {
             crate::profiles::used();
             focus_window(&app2, &l2);
+            let app = app2.clone();
+            tauri::async_runtime::spawn(async move { crate::commands::profile_catch_up(&app) });
         }
         tauri::WindowEvent::CloseRequested { api, .. } => {
             // Its tabs close first (Ctrl+Shift+T brings them back), then the window.

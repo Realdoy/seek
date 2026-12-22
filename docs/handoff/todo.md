@@ -1,8 +1,18 @@
 # To do
 
 ## Now
-- Try the Ctrl+K old-page fix on the PC (PR from claude/project-thread-0lp50v): Ctrl+K, pick a tab, switch tabs a few
-  times, Ctrl+K again; the old page must not come back. Merge, then release with the next version when Numa says.
+- [ ] Release the Ctrl+K old-page fix in 1.9.2 (tried on the PC, merged; candidate commit 0398c02 = without the profiles redesign).
+- [ ] Promo videos (YouTube "Seek Browser" + the owner's TikTok): 22 to 29 Dec 2026 are planned on both, one a day.
+      A Saturday task checks the stats and makes the next week's videos. Tools: `tools/promo/`; clips, music and
+      the FilmCraft pipeline are on the PC in `Videos\Seek YouTube\`.
+- [ ] Profiles redesign (status.md top, main, not released): build on the PC and
+      check: existing profile looks unchanged; pick a photo (file dialog, and drag one onto the editor in the panel
+      and in the Settings window); two profiles open, edit one from the other then click its window (name, picture,
+      theme, colour, wallpaper follow); sign-ins stay separate; pictures in every layout; drag to reorder;
+      bench/measure.ps1. Then release.
+- [ ] Profile button fix (status.md top): on the PC look at it in Slim bar and compact, open/close its menu in every
+      layout. In Island: menu sits above the dock over a real page, and clicking the dock's face again closes it
+      (depends on WebView2 focus, only reasoned about, not tried). Then release.
 - [ ] New tab -> Start page (status.md, main, not released): on the PC build, then Ctrl+T on a page
       and type at once (does the first letter arrive? keyboard focus is the untested part); Ctrl+T twice; open a site
       from it (same row); Ctrl+W; switch spaces; split; a second window; restart. Then release.
