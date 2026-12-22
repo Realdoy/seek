@@ -320,7 +320,7 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 
 /* ------------------------------------------------ menu and toast */
 .menu {
-  position: fixed; z-index: 30; min-width: 220px; padding: 5px;
+  position: fixed; z-index: 32; min-width: 220px; padding: 5px;
   background: var(--raise); border: 1px solid var(--line); border-radius: calc(10px * var(--rs, 1)); box-shadow: var(--pop);
 }
 .menu button { width: 100%; display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: calc(6px * var(--rs, 1)); text-align: left; }
@@ -378,6 +378,7 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 @keyframes agent-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--agent, #d97757) 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
 .prompt.agent.stopped .ps { white-space: normal; }
 .prompt.agent.ask .ask-q { white-space: normal; color: var(--ink); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.4; }
+.prompt .ps.note { white-space: normal; }
 .prompt.agent.ask .ask-in { display: block; min-width: 0; width: calc(100% - 23px); margin: 6px 0 0 23px; box-sizing: border-box; }
 .prompt.agent.ask .btn.primary { background: var(--agent, #d97757); border-color: transparent; color: #fff; }
 .prompt.agent.ask { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--agent, #d97757) 55%, transparent); }
@@ -434,6 +435,7 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .dlrow:hover .acts { opacity: 1; }
 .dlrow:hover .when { visibility: hidden; }
 .dlrow:not(.in_progress):hover .m { padding-right: 64px; }
+.dlrow.done:hover .m { padding-right: 94px; }
 .dlrow.cancelled .ftile, .dlrow.failed .ftile { filter: grayscale(1); opacity: .55; }
 .dlrow.cancelled .n, .dlrow.failed .n { color: var(--quiet); font-weight: 500; }
 .dlrow.failed .s { color: #e5484d; }

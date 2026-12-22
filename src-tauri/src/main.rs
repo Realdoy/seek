@@ -47,6 +47,7 @@ mod tab;
 mod updater;
 mod upload;
 mod vault;
+mod virustotal;
 mod webview2;
 
 use tauri::{
@@ -313,6 +314,8 @@ fn main() {
             commands::download_show,
             commands::downloads_clear,
             commands::download_remove,
+            commands::download_virustotal,
+            commands::link_virustotal,
             commands::permission_answer,
             commands::permission_set,
             commands::permissions_list,
