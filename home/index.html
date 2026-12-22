@@ -49,8 +49,8 @@ a:focus-visible { outline: 2px solid #111; outline-offset: 3px; }
 <h1>Seek Browser</h1>
 <p>A small, quiet web browser for Windows, Linux and Mac. Free and open source, made by Realdoy.</p>
 <div class="dls">
-<a class="go" id="win" href="https://github.com/Realdoy/seek/releases/download/v2.0.1/Seek_2.0.1_x64-setup.exe">Download for Windows</a>
-<a class="go alt" id="linux" href="https://github.com/Realdoy/seek/releases/download/v2.0.1/Seek_2.0.1_amd64.deb">Download for Linux</a>
+<a class="go" id="win" href="https://github.com/Realdoy/seek/releases/download/v2.0.2/Seek_2.0.2_x64-setup.exe">Download for Windows</a>
+<a class="go alt" id="linux" href="https://github.com/Realdoy/seek/releases/download/v2.0.2/Seek_2.0.2_amd64.deb">Download for Linux</a>
 <a class="go alt" id="mac" href="https://github.com/Realdoy/seek/releases/download/v2.0.1/Seek_2.0.1_mac_beta.dmg">Download for Mac (beta)</a>
 </div>
 <p class="note">Windows 10 and 11. Linux: Ubuntu 22.04 or newer (.deb).<br>Mac beta: macOS 14 or newer. Your Mac blocks it the first time: choose Open Anyway in System Settings › Privacy &amp; Security.</p>
@@ -63,7 +63,7 @@ a:focus-visible { outline: 2px solid #111; outline-offset: 3px; }
 </ul>
 </main>
 <script>
-// Point the buttons at the newest files; without this they download 2.0.1.
+// Point the buttons at the newest files; without this they download 2.0.2.
 fetch("https://api.github.com/repos/Realdoy/seek/releases?per_page=30").then(r => r.ok ? r.json() : []).then(list => {
   const files = list.filter(r => !r.draft && !r.prerelease).flatMap(r => r.assets);
   for (const [id, re] of [["win", /-setup\.exe$/i], ["linux", /_amd64\.deb$/i], ["mac", /\.dmg$/i]]) {
