@@ -10,6 +10,10 @@ use sha2::{Digest, Sha256};
 use std::net::IpAddr;
 use tauri::{AppHandle, Runtime, Url};
 
+/// The entry in a page's right-click menu, on a link.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub const CHECK_LINK: &str = "Check link with VirusTotal";
+
 /// The address to check: only what is on the internet, and without the part
 /// after "#", which a site doesn't get to see either.
 fn address(link: &str) -> Option<Url> {
@@ -74,6 +78,18 @@ pub fn check_link<R: Runtime>(app: &AppHandle<R>, opener: Option<u64>, link: &st
         None => browser::open(app, link_page(&url), false, false),
     };
     Ok(())
+}
+
+/// Picked in a page's right-click menu. Not from inside the menu's own event:
+/// a new tab makes a webview, and WebView2 can't do that there.
+#[cfg_attr(target_os = "macos", allow(dead_code))] // no entry in the Mac's menu yet
+pub fn picked<R: Runtime>(app: &AppHandle<R>, tab: u64, link: &str) {
+    let (app, link) = (app.clone(), link.to_string());
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Err(e) = check_link(&app, Some(tab), &link, false) {
+            eprintln!("virustotal: {e}");
+        }
+    });
 }
 
 /// A download: a finished file by its fingerprint. One that isn't there yet

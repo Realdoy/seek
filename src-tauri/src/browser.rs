@@ -2290,6 +2290,22 @@ pub enum Shortcut {
     SaveForLater,
 }
 
+/// Whether a tab's selected text may go to your AI: not from private tabs, nor from the AI's own chat.
+pub fn can_ask_selection<R: Runtime>(app: &AppHandle<R>, id: u64) -> bool {
+    with(app, |b| b.get(id).is_some_and(|t| !t.private))
+}
+
+/// "Ask AI about selected text" from a page's right-click menu: the same card
+/// as the shortcut. Without `text` the interface asks the page for it.
+pub fn ask_selection<R: Runtime>(app: &AppHandle<R>, id: u64, text: Option<String>) {
+    let text = text.map(|t| t.trim().chars().take(4000).collect::<String>()).filter(|t| !t.is_empty());
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        focus_tab_window(&app, id);
+        ui_open(&app, "ask-selection", serde_json::json!(text));
+    });
+}
+
 /// The tab in front's address and title, for "Save for later".
 pub fn save_for_later_info<R: Runtime>(app: &AppHandle<R>) -> Option<(String, String)> {
     with(app, |b| b.active.and_then(|id| b.get(id)).filter(|t| !t.private && !t.is_start()).map(|t| (t.url.clone(), t.title.clone())))
@@ -2320,7 +2336,7 @@ pub fn shortcut<R: Runtime>(app: &AppHandle<R>, key: Shortcut) {
         NewTab => open_start(app),
         NewPrivateTab => ui_open(app, "palette", serde_json::json!({ "mode": "private" })),
         Field => ui_open(app, "palette", serde_json::json!({ "mode": "edit" })),
-        AskSelection => emit_here(app, "ask-selection", ()),
+        AskSelection => ui_open(app, "ask-selection", serde_json::Value::Null),
         Profiles => ui_open(app, "profile-menu", serde_json::json!({})),
         Switcher => ui_open(app, "palette", serde_json::json!({ "mode": "tabs" })),
         History => ui_open(app, "panel", serde_json::json!({ "panel": "history" })),

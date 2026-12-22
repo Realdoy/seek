@@ -36,6 +36,9 @@ pub fn card_frame_script(card: &serde_json::Value) -> String {
     format!("({CARDFRAME_JS})({card}, {hosts});")
 }
 
+/// The right-click menu's entry for selected text (each engine adds it itself).
+const ASK_SELECTION: &str = "Ask AI about selected text";
+
 #[derive(Debug, Clone, Copy)]
 pub enum Nav {
     Back,
@@ -1361,6 +1364,65 @@ mod imp {
     }
 
     /// Everything a page's webview needs once, right after it is made.
+    /// The built-in right-click item with this name (names don't change with the
+    /// language): its place, and whether it can be picked.
+    fn built_in(items: &ICoreWebView2ContextMenuItemCollection, name: &str) -> windows::core::Result<Option<(u32, bool)>> {
+        let mut n = 0u32;
+        unsafe { items.Count(&mut n)? };
+        for i in 0..n {
+            let item = unsafe { items.GetValueAtIndex(i)? };
+            if read(|p| unsafe { item.Name(p) }) == name {
+                let mut on = BOOL(0);
+                unsafe { item.IsEnabled(&mut on)? };
+                return Ok(Some((i, on.as_bool())));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Adds an item to the right-click menu that is about to open.
+    fn add_item(env: &ICoreWebView2Environment, items: &ICoreWebView2ContextMenuItemCollection, at: u32, label: &str, run: impl Fn() + 'static) -> windows::core::Result<()> {
+        unsafe {
+            let item = env.cast::<ICoreWebView2Environment9>()?.CreateContextMenuItem(&HSTRING::from(label), None, COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND)?;
+            let picked = CustomItemSelectedEventHandler::create(Box::new(move |_, _| {
+                run();
+                Ok(())
+            }));
+            let mut token = 0i64;
+            item.add_CustomItemSelected(&picked, &mut token)?;
+            items.InsertValueAtIndex(at, &item)
+        }
+    }
+
+    /// Seek's own items in a page's right-click menu, among WebView2's.
+    fn page_menu<R: Runtime>(app: &AppHandle<R>, env: &ICoreWebView2Environment, id: u64, args: &ICoreWebView2ContextMenuRequestedEventArgs) -> windows::core::Result<()> {
+        let (target, items) = unsafe { (args.ContextMenuTarget()?, args.MenuItems()?) };
+        let mut has = BOOL(0);
+        unsafe { target.HasSelection(&mut has)? };
+        let copy = built_in(&items, "copy")?;
+        // Copy is grey in a password field: nothing to ask about there either.
+        if has.as_bool() && copy.is_none_or(|c| c.1) && browser::can_ask_selection(app, id) {
+            // In a text box the page is asked instead (commands::selected_text),
+            // because that never reads a password field.
+            let mut editable = BOOL(0);
+            unsafe { target.IsEditable(&mut editable)? };
+            let text = (!editable.as_bool()).then(|| read(|p| unsafe { target.SelectionText(p) }));
+            let app = app.clone();
+            add_item(env, &items, copy.map_or(0, |c| c.0 + 1), ASK_SELECTION, move || browser::ask_selection(&app, id, text.clone()))?;
+        }
+        let mut has = BOOL(0);
+        unsafe { target.HasLinkUri(&mut has)? };
+        let link = if has.as_bool() { read(|p| unsafe { target.LinkUri(p) }) } else { String::new() };
+        if crate::virustotal::can_check(&link) {
+            // The name follows Edge's English label, which has changed before.
+            let copy = built_in(&items, "copyLink")?.or(built_in(&items, "copyLinkLocation")?);
+            let at = copy.map_or(0, |c| c.0 + 1);
+            let app = app.clone();
+            add_item(env, &items, at, crate::virustotal::CHECK_LINK, move || crate::virustotal::picked(&app, id, &link))?;
+        }
+        Ok(())
+    }
+
     pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
         apply_settings(wv);
         if let (space, false) = browser::logins_of(&app, id) {
@@ -1719,6 +1781,19 @@ mod imp {
                         Ok(())
                     }));
                     let _ = controller.add_ZoomFactorChanged(&handler, &mut token);
+                }
+
+                // The right-click menu.
+                if let Ok(c11) = c.cast::<ICoreWebView2_11>() {
+                    let app = app.clone();
+                    let env = pw.environment();
+                    let handler = ContextMenuRequestedEventHandler::create(Box::new(move |_sender, args| {
+                        if let Some(Err(e)) = args.map(|a| page_menu(&app, &env, id, &a)) {
+                            eprintln!("right-click menu: {e}"); // the usual menu still opens
+                        }
+                        Ok(())
+                    }));
+                    let _ = c11.add_ContextMenuRequested(&handler, &mut token);
                 }
 
                 // Keys.

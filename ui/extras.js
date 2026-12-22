@@ -472,11 +472,12 @@
   function button(label,fn,primary=false){
     const b=el("button",primary?"btn primary":"btn",esc(label));b.onclick=fn;return b;
   }
-  listen("ask-selection",()=>Seek.askSelection());
+  // The right-click menu sends the text along; the shortcut leaves it to be read from the page.
+  listen("ask-selection",e=>Seek.askSelection(e.payload));
   // Cancelling it by a stray click or Esc asks first once a question is typed.
-  Seek.askSelection=async()=>{
+  Seek.askSelection=async(text)=>{
     try{
-      const quote=await invoke("selected_text");
+      const quote=text||await invoke("selected_text");
       const card=utility("Ask about selection","Your selected AI receives the text below when you press Ask AI.");
       const excerpt=el("blockquote");excerpt.textContent=quote;
       const q=el("input","text-in");q.placeholder="What would you like to know?";q.maxLength=1000;
@@ -490,7 +491,7 @@
       row.append(button("Ask AI",send,true));card.append(excerpt,q,row);q.focus();
       card.classList.add("guarded");card._unsaved=()=>!!q.value.trim();
       q.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)send();};
-    }catch(e){Seek.toast(String(e));}
+    }catch(e){Seek.toast(String(e));if(!Seek.overlayOpen)invoke("focus_page");} // nothing to ask: keep typing in the page
   };
   // `link`: one from a page or a download that looks private, shown before it's sent.
   listen("check-link",(e)=>Seek.checkLink(e.payload));
