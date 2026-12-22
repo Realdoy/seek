@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Permissions test</title>
+<!-- Serve it (camera etc. need http://localhost, not file://):
+     python -m http.server 8123 -d tools/test-pages   then open http://localhost:8123/permissions.html
+     A second origin for the same page: http://localhost:8124 -->
+<style>body{font:15px system-ui;margin:30px}button{margin:4px}pre{background:#eee;padding:10px;min-height:120px}</style>
+<h1>Permissions test</h1>
+<button id="cam">Camera</button><button id="mic">Microphone</button><button id="both">Camera + microphone</button>
+<button id="loc">Location</button><button id="note">Notifications</button><button id="clip">Read clipboard</button>
+<pre id="log"></pre>
+<script>
+const log = (t) => { document.getElementById("log").textContent += t + "\n"; };
+log("Notification.permission on load: " + Notification.permission);
+const run = (id, f) => document.getElementById(id).addEventListener("click", async () => {
+  try { log(id + ": allowed " + (await f() ?? "")); } catch (e) { log(id + ": " + e.name); }
+});
+// NotAllowedError = blocked. NotFoundError = allowed, but there's no camera or microphone.
+const media = async (c) => { const s = await navigator.mediaDevices.getUserMedia(c); s.getTracks().forEach((t) => t.stop()); };
+run("cam", () => media({ video: true }));
+run("mic", () => media({ audio: true }));
+run("both", () => media({ video: true, audio: true }));
+run("loc", () => new Promise((ok, no) => navigator.geolocation.getCurrentPosition(() => ok(), (e) => no({ name: e.code === 1 ? "blocked" : "allowed, no position (" + e.message + ")" }))));
+run("note", async () => { const p = await Notification.requestPermission(); if (p !== "granted") throw { name: p }; });
+run("clip", async () => { await navigator.clipboard.readText(); });
+</script>
