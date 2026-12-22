@@ -1,6 +1,11 @@
 # To do
 
 ## Now
+- [ ] Customisation overhaul (status.md top, main, not released): on the PC build and check: first start looks as
+      before; each layout; theme By time (title bar, glass, pages flip too); toolbar hide-and-peek in Top, Side+bar
+      and Slim bar (does the bar stay until the pointer leaves it? moving fast into the page may leave it out);
+      tab preview in the top bar (page swaps to its picture: flicker?); dock at the top; drag toolbar buttons;
+      glass + see-through; bench/measure.ps1. Then release.
 - [ ] Profiles redesign (status.md top, main, not released): build on the PC and
       check: existing profile looks unchanged; pick a photo (file dialog, and drag one onto the editor in the panel
       and in the Settings window); two profiles open, edit one from the other then click its window (name, picture,

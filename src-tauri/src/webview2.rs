@@ -90,7 +90,7 @@ pub fn toggle_reader<R: Runtime>(app: &AppHandle<R>) {
         browser::update_tab(app, id, |t| t.reader = false);
     } else {
         let s = crate::settings::get();
-        let dark = s.theme == "dark";
+        let dark = s.effective_theme() == "dark";
         let _ = wv.eval(format!("{READABILITY_JS}\n;({READER_JS})({dark});"));
         browser::update_tab(app, id, |t| t.reader = true);
     }
@@ -1079,7 +1079,7 @@ mod imp {
                 }
                 let _ = pw.controller().SetZoomFactor(zoom);
                 if let Ok(profile) = c.cast::<ICoreWebView2_13>().and_then(|c| c.Profile()) {
-                    let scheme = match s.theme.as_str() {
+                    let scheme = match s.effective_theme() {
                         "dark" => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK,
                         "light" => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT,
                         _ => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_AUTO,

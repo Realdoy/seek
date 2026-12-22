@@ -56,7 +56,7 @@ use tauri::{
 /// or the column stays dark behind light-mode text.
 pub fn glass<R: Runtime>(app: &AppHandle<R>, on: bool) {
     let s = settings::get();
-    let theme = match s.theme.as_str() {
+    let theme = match s.effective_theme() {
         "light" => Some(tauri::Theme::Light),
         "dark" => Some(tauri::Theme::Dark),
         _ => None,

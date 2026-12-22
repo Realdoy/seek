@@ -1,0 +1,147 @@
+/* Your own choices on top of theme.css (look.js sets the classes and
+   variables). Nothing here does anything until a setting is changed. */
+
+/* ---- colours */
+:root.tinted { --frame-bg: color-mix(in srgb, var(--space) calc(6% * var(--tint-k)), var(--base)); }
+:root.tinted.dark { --frame-bg: color-mix(in srgb, var(--space) calc(9% * var(--tint-k)), var(--base)); }
+:root.tinted.glass:not(.dark) { --frame-bg: color-mix(in srgb, var(--space) calc(5% * var(--tint-k)), rgba(250, 250, 252, .42)); }
+:root.tinted.glass.dark { --frame-bg: color-mix(in srgb, var(--space) calc(8% * var(--tint-k)), rgba(18, 18, 20, .46)); }
+:root.veiled.glass:not(.dark) { --frame-bg: color-mix(in srgb, var(--space) calc(5% * var(--tint-k, 1)), color-mix(in srgb, #fafafc var(--veil), transparent)); }
+:root.veiled.glass.dark { --frame-bg: color-mix(in srgb, var(--space) calc(8% * var(--tint-k, 1)), color-mix(in srgb, #121214 var(--veil), transparent)); }
+:root.own-bg.glass, :root.own-bg.glass.dark { --frame-bg: color-mix(in srgb, var(--space) calc(6% * var(--tint-k, 1)), color-mix(in srgb, var(--base) var(--veil, 46%), transparent)); }
+:root.gradient:not(.settings-window) body {
+  background-image: linear-gradient(var(--g-angle),
+    color-mix(in srgb, var(--g-from) calc(26% * var(--tint-k, 1)), transparent),
+    color-mix(in srgb, var(--g-to) calc(26% * var(--tint-k, 1)), transparent));
+}
+:root.gradient:not(.dark) { --faint: #6e6e73; }
+:root.gradient.dark { --faint: #a0a0a6; }
+:root.gradient body.dock-body { background-image: none; }
+:root.gradient .dock { background-image: linear-gradient(90deg, color-mix(in srgb, var(--g-from) 18%, transparent), color-mix(in srgb, var(--g-to) 18%, transparent)); }
+:root.own-icons :is(#column, #topbar, .dock) .ib:not(.close:hover, .on) { color: var(--icon); }
+:root.own-icons :is(.row.new .fav, .address .lock, .big-field .icon) { color: var(--icon); }
+
+/* blur behind Seek's own floating surfaces (costs a little graphics work) */
+:root.blurry :is(.menu, .palette, .dlpop, .peek-card, .seek-utility, .toast) { backdrop-filter: blur(var(--blur)) saturate(1.3); }
+:root.blurry :is(.menu, .palette, .dlpop, .peek-card, .seek-utility) { background: color-mix(in srgb, var(--raise) 72%, transparent); }
+
+/* ---- density */
+:root.roomy { --row: 40px; }
+:root.roomy #column { gap: 6px; }
+:root.roomy .pin { height: 48px; }
+:root.roomy .address { height: 40px; }
+
+/* ---- tab height, width and shape */
+:root.own-height .strip-tabs :is(.row, .pin) { height: min(var(--row), calc(var(--bar-h, 46px) - 6px)); }
+.strip-tabs .row { flex-basis: var(--tab-w, 200px); max-width: var(--tab-w, 220px); }
+:root.shape-pill :is(.row, .pin) { border-radius: 999px; }
+:root.shape-square :is(.row, .pin) { border-radius: 2px; }
+:root.shape-underline :is(.row, .pin) { border-radius: 0; }
+:root.shape-underline :is(.row, .pin).active { background: transparent; box-shadow: inset 0 -2px 0 var(--space); }
+:root.shape-underline .row.active::before { content: none; }
+:root.shape-classic .tabs .row { border-radius: calc(10px * var(--rs, 1)) 0 0 calc(10px * var(--rs, 1)); }
+:root.shape-classic.right .tabs .row { border-radius: 0 calc(10px * var(--rs, 1)) calc(10px * var(--rs, 1)) 0; }
+:root.shape-classic .tabs .row.active::before { content: none; }
+:root.shape-classic.top-layout .strip-tabs { align-self: stretch; align-items: flex-end; gap: 1px; }
+:root.shape-classic.top-layout .strip-tabs :is(.row, .pin) { height: calc(var(--bar-h, 46px) - 8px); border-radius: calc(11px * var(--rs, 1)) calc(11px * var(--rs, 1)) 0 0; }
+:root.shape-classic.top-layout .strip-tabs .row.active::before { content: none; }
+:root.still-tabs :is(.row, .pin, .row .x) { transition: none !important; animation: none !important; transform: none !important; }
+
+/* ---- the active tab */
+:root.act-fill .row.active, :root.act-fill .pin.active { background: color-mix(in srgb, var(--space) 24%, var(--chosen)); }
+:root.act-flat :is(.row, .pin).active { background: var(--press); box-shadow: none; }
+:root.act-outline :is(.row, .pin).active { background: transparent; box-shadow: inset 0 0 0 1.5px var(--space); }
+:root.act-underline :is(.row, .pin).active { background: transparent; box-shadow: inset 0 -2px 0 var(--space); }
+:root:is(.act-flat, .act-outline, .act-underline) .row.active::before { content: none; }
+
+/* ---- close buttons */
+:root.close-always .row .x { opacity: 1; visibility: visible; }
+:root.close-always .strip-tabs .row .x { display: grid; }
+:root.close-never .row .x, :root.close-never .strip-tabs .row .x { display: none; }
+
+/* ---- pinned tabs */
+.pin .pt { display: none; }
+:root.pins-icons .pins { grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); gap: 2px; }
+:root.pins-icons .pin { height: 32px; background: transparent; box-shadow: none; }
+:root.pins-icons .pin:hover { background: var(--hover); }
+:root.pins-icons .pin.active { background: var(--chosen); box-shadow: var(--lift); }
+:root.pins-icons .pin .fav, :root.pins-icons .pin .fav img, :root.pins-icons .pin .letter { width: 17px; height: 17px; }
+:root.pins-rows .pins { display: flex; flex-direction: column; gap: 2px; }
+:root.pins-rows .pins:empty { display: none; }
+:root.pins-rows .pin { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 0 10px; height: var(--row); flex: none; }
+:root.pins-rows .pin .fav, :root.pins-rows .pin .fav img, :root.pins-rows .pin .letter { width: 16px; height: 16px; }
+:root.pins-rows .pin .pt { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:root.pins-rows .strip-tabs .pin { width: auto; max-width: 150px; height: 32px; }
+
+/* ---- icon-only tabs */
+:root.icon-tabs .tabs { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; }
+:root.icon-tabs .tabs .group-head { flex: 0 0 100%; }
+:root.icon-tabs .tabs .row { width: 38px; justify-content: center; padding: 0; gap: 0; flex: none; }
+:root.icon-tabs .tabs .row.active::before { left: 9px; right: 9px; top: auto; bottom: 2px; width: auto; height: 3px; }
+:root.icon-tabs :is(.tabs, .strip-tabs) .row :is(.title, .badge, .zz), :root.icon-tabs :is(.tabs, .strip-tabs) .row.private .title { display: none; }
+:root.icon-tabs :is(.tabs, .strip-tabs) .row .end { position: absolute; top: -2px; right: -2px; gap: 0; }
+:root.icon-tabs .row .end :is(.x, .snd) { width: 15px; height: 15px; border-radius: 50%; }
+:root.icon-tabs .row .end .x { display: none; background: var(--raise); box-shadow: var(--shadow); }
+:root.icon-tabs:not(.close-never) .row:hover .end .x { display: grid; opacity: 1; }
+:root.icon-tabs .strip-tabs .row { width: 40px; min-width: 0; flex: none; }
+
+/* ---- where the New Tab button is */
+:root.newtab-after .tabs { flex: 0 1 auto; }
+:root.newtab-after #new-tab { margin-bottom: auto; }
+:root.newtab-after .strip-tabs { flex: 0 1 auto; }
+:root.newtab-after #t-new { margin-right: auto; }
+:root.newtab-bottom #t-new { order: -1; }
+:root.newtab-hidden :is(#new-tab, #t-new) { display: none; }
+
+/* ---- tab groups filled with their colour */
+:root.groups-fill .group-head { background: color-mix(in srgb, var(--g) 22%, transparent); }
+:root.groups-fill .row.in-group:not(.active) { background: color-mix(in srgb, var(--g) 11%, transparent); }
+:root.groups-fill .row.in-group:not(.active):hover { background: color-mix(in srgb, var(--g) 18%, transparent); }
+
+/* ---- address in the middle */
+:root.center-address .address { justify-content: center; }
+:root.center-address .address .host { flex: 0 1 auto; }
+:root.center-address:is(.sidetop-layout, .pagebar-layout) #t-address { flex: 0 1 640px; margin: 0 auto; }
+
+/* ---- a top bar that hides until you point at the edge */
+#bar-strip { position: fixed; top: 0; left: 0; right: 0; height: 8px; display: none; z-index: 4; }
+:root.bar-tucks:not(.peek) #topbar { display: none; }
+:root.bar-tucks:not(.peek) #bar-strip { display: block; }
+:root.bar-tucks.peek #topbar { z-index: 6; background: var(--frame-bg); }
+:root.bar-tucks.sidetop-layout:not(.peek) :is(#column, #fold-strip) { top: 8px; }
+
+/* ---- minimalist: only tabs, the address and Settings */
+:root.minimalist :is(#column .top .nav, #topbar .nav, .space-title, #new-tab, #t-new, #nowplaying, .hint, .clock, .np-mark) { display: none !important; }
+:root.minimalist :is(.foot, #t-tools) .ib:not(#open-settings), :root.minimalist #t-profile { display: none !important; }
+:root.minimalist .foot { border-top: 0; }
+
+/* ---- parts you've hidden */
+:root.no-address :is(#address, #t-address) { display: none; }
+:root.no-spacename #space-name, :root.no-spacename .space-title::before { display: none; }
+:root.no-spaces :is(#spaces, #t-spaces) { visibility: hidden; }
+:root.no-profile :is(#profile, #t-profile) { display: none; }
+:root.no-pins :is(.pins, .strip-tabs .pin) { display: none; }
+:root.no-nowplaying #nowplaying { display: none; }
+:root.no-clock .clock { display: none; }
+:root.no-hint #empty .hint { display: none; }
+
+/* ---- Settings pages for all of this */
+.cz-color { width: 30px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; }
+.cz-color::-webkit-color-swatch-wrapper { padding: 0; }
+.cz-color::-webkit-color-swatch { border: 1px solid var(--line); border-radius: 7px; }
+.cz-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.cz-range { display: flex; align-items: center; gap: 10px; }
+.cz-range input { width: 170px; accent-color: var(--space); }
+.cz-range output { min-width: 48px; text-align: right; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.cz-time { width: 110px; min-width: 0 !important; }
+.cz-warn { color: #e5484d; font-size: 12px; }
+.cz-zones { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 16px; }
+.cz-zone b { display: block; font-size: 12px; color: var(--quiet); margin-bottom: 5px; font-weight: 600; }
+.cz-drop { display: flex; flex-wrap: wrap; gap: 6px; min-height: 44px; padding: 6px; border-radius: var(--r-s); border: 1px dashed var(--faint); }
+.cz-drop.over { border-color: var(--space); background: var(--tint); }
+.cz-chip { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border-radius: var(--r-s); background: var(--base); box-shadow: var(--shadow); cursor: grab; touch-action: none; }
+.cz-chip.lifted { opacity: .5; cursor: grabbing; }
+.cz-chip:focus-visible { outline: 2px solid var(--space); }
+.panel nav { overflow-y: auto; }
+
+#t-tools { gap: 6px; flex: none; }

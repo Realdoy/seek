@@ -30,6 +30,11 @@ const SETTINGS: &[&str] = &[
     "showControls", "layout", "columnWidth", "columnRight", "searchEngine", "customSearch", "httpsFirst", "adblock",
     "darkPages", "sleepPace", "newTabPosition", "showShortcuts", "doubleClickTabs", "tabPreviews", "batterySaver",
     "pageZoom", "showClaudeButton", "claudeBeside",
+    "darkFrom", "lightFrom", "accentMode", "bgLight", "bgDark", "fgLight", "fgDark", "iconColor", "gradient", "gradientFrom",
+    "gradientTo", "gradientAngle", "tint", "seeThrough", "blur", "cornerRadius", "fontName", "fontSize", "pageInset",
+    "minimalist", "barAutohide", "barHeight", "centerAddress", "islandTop", "toolbarTop", "toolbarBottom", "hiddenParts",
+    "tabWidth", "tabHeight", "tabShape", "tabAnimations", "previewDelay", "previewPicture", "closeButton", "pinStyle",
+    "activeStyle", "iconTabs", "newTabButton", "groupStyle",
 ];
 
 #[derive(Debug, Default, Serialize, Deserialize)]

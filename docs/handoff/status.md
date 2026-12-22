@@ -1,6 +1,21 @@
 # Status
 
-_Last updated: 2026-12-21 (profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-22 (customisation overhaul on main, not released; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+
+## Customisation overhaul (main, 2026-12-22, not released)
+Owner asked for Opera GX / Vivaldi / Arc depth in Appearance, Browser layout and Tabs, all in one go, straight to main.
+- Settings > Appearance (was Look): theme by time, one accent or per space, own background/text per theme with a
+  "hard to read" warning, icon colour, tint, gradient, glass see-through, blur behind menus, corner slider,
+  compact/roomy, own font, text size.
+- Settings > Layout: compact, minimalist, sidebar, auto-hide/height for the top bar, centred address, dock top/bottom.
+- Settings > Toolbar (new): drag buttons between Top, Bottom, Hidden; hide parts.
+- Settings > Tab looks (new): width, height, shape, active style, icons only, animations, close button, pinned
+  style, New Tab place, group fill, hover preview (now also in the top bar), delay, picture.
+- Checked: cargo check for Windows; 4 settings tests in a small Linux crate; UI in Chromium with a stubbed Tauri.
+  Defaults are pixel-identical to before (side, side+bar, slim, top, dark, compact+square: the last one checked
+  after keeping favicon corners as they were). NOT built or run on Windows.
+- Not possible: Windows has no setting for how strongly glass blurs the desktop. The toolbar arrangement doesn't
+  apply to the Island dock.
 
 ## Profiles that feel personal (main, 2026-12-21, not released)
 Owner asked for personal, premium profiles. Owner's choices: built-in avatars are a mix of animals/nature and abstract

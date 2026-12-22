@@ -31,7 +31,7 @@ const NEXT: &str = "look-next.json";
 /// A photo is cropped to 256 px by the interface, so this is generous.
 const MAX_PHOTO: usize = 200_000;
 const MAX_WALLPAPER: usize = 4_000_000;
-const THEMES: &[&str] = &["system", "light", "dark"];
+const THEMES: &[&str] = &["system", "light", "dark", "time"];
 const LOOKS: &[&str] = &["plain", "gradient", "dots", "aurora", "sunset", "paper", "image"];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

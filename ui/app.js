@@ -89,21 +89,17 @@ Seek.toast = toast;
 // ------------------------------------------------------------ settings -> look
 function applyLook() {
   const s = Seek.settings;
-  const dark = s.theme === "dark" || (s.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
-  root.classList.toggle("dark", dark);
-  root.classList.toggle("glass", !!s.glass);
-  root.classList.toggle("compact", s.density === "compact");
-  root.classList.toggle("square", s.corners === "square");
-  root.classList.toggle("serif", s.font === "serif");
-  root.classList.toggle("mono", s.font === "mono");
+  SeekLook.apply(s, currentSpace());
   root.classList.toggle("top-layout", s.layout === "top");
   root.classList.toggle("island-layout", s.layout === "island");
   for (const l of ["sidetop", "pagebar", "arc"]) root.classList.toggle(l + "-layout", s.layout === l);
+  const bar = ["top", "sidetop", "pagebar", "arc"].includes(s.layout);
+  root.classList.toggle("bar-tucks", !!s.barAutohide && bar);
+  SeekToolbar.apply(s);
   placeBar();
   root.classList.toggle("folded", !!s.folded && s.layout !== "top");
   root.classList.toggle("right", !!s.columnRight);
   root.classList.toggle("no-inset", !s.pageInset);
-  root.classList.toggle("no-close", !s.showCloseButtons);
   for (const look of ["plain", "gradient", "dots", "aurora", "sunset", "paper", "image"]) root.classList.toggle("look-" + look, s.newTabLook === look);
   // Your own picture: read once from Seek's folder, then kept.
   if (s.newTabLook === "image" && !Seek.ntImage) {
@@ -113,9 +109,15 @@ function applyLook() {
   // Compact: the default column is narrower (small screens); a set width stays.
   const col = s.columnWidth || 260;
   root.style.setProperty("--column", (s.density === "compact" && col === 260 ? 224 : col) + "px");
-  $(".top .nav").style.visibility = s.showControls === false ? "hidden" : "";
-  const space = currentSpace();
-  root.style.setProperty("--space", (space && space.color) || s.accent || "#5b6cff");
+  for (const id of ["#back", "#forward", "#reload"]) $(id).style.visibility = s.showControls === false && s.layout === "side" ? "hidden" : "";
+  placeNewTab();
+}
+// The New Tab row: above the tabs, or below them.
+function placeNewTab() {
+  const row = $("#new-tab"), tabs = $("#tabs");
+  const below = Seek.settings.newTabButton === "after" || Seek.settings.newTabButton === "bottom";
+  if (below && row.previousElementSibling !== tabs) tabs.after(row);
+  else if (!below && row.nextElementSibling !== tabs) tabs.before(row);
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyLook);
 
@@ -129,12 +131,15 @@ function placeStage([x, y, w, h]) {
   if (panel) Object.assign(panel.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
 }
 // "Bar above the page" and Slim bar (layout "arc"): the bar sits exactly over the page.
-var ARC_BAR = 36; // keep in step with browser.rs ARC_BAR
 function placeBar() {
   const tb = $("#topbar"), a = Seek.area;
   const pagebar = root.classList.contains("pagebar-layout"), arc = root.classList.contains("arc-layout");
+  // Where only the page's part has a bar, so does the strip that brings it back.
+  Object.assign($("#bar-strip").style, a && (pagebar || arc) ? { left: a[0] + "px", width: a[2] + "px", right: "auto" } : { left: "", width: "", right: "" });
   if (!a || !(pagebar || arc)) { Object.assign(tb.style, { left: "", width: "", right: "", top: "", height: "" }); return; }
-  Object.assign(tb.style, { left: a[0] + "px", width: a[2] + "px", right: "auto", top: (arc ? a[1] - ARC_BAR : 0) + "px", height: (arc ? ARC_BAR : 46) + "px" });
+  // As browser.rs lays the page out: Slim bar's strip is 10 px less than the bar.
+  const h = Seek.settings.barHeight || 46, slim = h - 10;
+  Object.assign(tb.style, { left: a[0] + "px", width: a[2] + "px", right: "auto", top: (arc ? Math.max(0, a[1] - slim) : 0) + "px", height: (arc ? slim : h) + "px" });
 }
 
 // ------------------------------------------------------------ drawing
@@ -204,6 +209,12 @@ function groupMenu(id, x, y) {
     s.addEventListener("click", () => { invoke("group_edit", { id, color: c }); closeMenu(); });
     colors.append(s);
   }
+  const any = el("input", "color-pick");
+  any.type = "color";
+  any.value = /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : "#5b6cff";
+  any.title = "Any colour";
+  any.addEventListener("change", () => invoke("group_edit", { id, color: any.value }));
+  colors.append(any);
   Seek.openMenu([
     { custom: name }, { custom: colors }, "-",
     { label: g.collapsed ? "Show tabs" : "Fold group", icon: "forward", run: () => invoke("group_edit", { id, collapsed: !g.collapsed }) },
@@ -227,7 +238,7 @@ function pinTile(tab) {
   if (tab.id === Seek.state.active) b.classList.add("active");
   if (tab.loading) b.classList.add("loading");
   const badge = badgeOf(tab);
-  b.innerHTML = favicon(tab, 20) + (badge ? `<span class="badge">${esc(badge)}</span>` : "");
+  b.innerHTML = favicon(tab, 20) + `<span class="pt">${esc(nameOf(tab))}</span>` + (badge ? `<span class="badge">${esc(badge)}</span>` : "");
   b.title = `${nameOf(tab)}\n${tab.url}`;
   return b;
 }
@@ -253,7 +264,7 @@ function draw() {
   // first/last/invert/play with transforms only, and new rows fade in.
   const before = new Map([...document.querySelectorAll("#tabs [data-id], #tabs [data-group-head]")].map((r) => [r.dataset.id || "g" + r.dataset.groupHead, r.getBoundingClientRect().top]));
   $("#tabs").replaceChildren(...rowsWithGroups(loose));
-  if (before.size && !root.classList.contains("battery") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (before.size && !root.classList.contains("battery") && !root.classList.contains("still-tabs") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     for (const r of document.querySelectorAll("#tabs [data-id], #tabs [data-group-head]")) {
       const key = r.dataset.id || "g" + r.dataset.groupHead;
       const was = before.get(key);
@@ -328,9 +339,8 @@ function drawSplitHandle() {
 function paintIcons() {
   for (const [sel, name] of [
     ["#back", "back"], ["#forward", "forward"], ["#reload", "reload"],
-    ["#t-back", "back"], ["#t-forward", "forward"], ["#t-reload", "reload"],
-    ["#open-settings", "settings"], ["#t-settings", "settings"], ["#add-space", "plus"], ["#t-new", "plus"],
-    ["#claude", "claude"], ["#t-claude", "claude"], ["#exts", "puzzle"], ["#music", "music"],
+    ["#open-settings", "settings"], ["#add-space", "plus"], ["#t-new", "plus"],
+    ["#claude", "claude"], ["#exts", "puzzle"], ["#music", "music"],
   ]) $(sel).innerHTML = icon(name, 16);
   document.querySelectorAll("[data-win]").forEach((b) => {
     b.innerHTML = icon(b.dataset.win === "close" ? "close" : b.dataset.win, b.dataset.win === "maximize" ? 12 : 14);
@@ -491,14 +501,10 @@ $("#t-address").addEventListener("click", (e) => {
   Seek.openPalette(activeTab() ? "edit" : "new");
 });
 $("#t-address").addEventListener("contextmenu", (e) => { e.preventDefault(); pageMenu(e.clientX, e.clientY); });
-for (const b of ["#claude", "#t-claude"]) $(b).addEventListener("click", () => invoke("open_claude"));
+$("#claude").addEventListener("click", () => invoke("open_claude"));
 $("#music").addEventListener("click", () => invoke("open_music"));
-for (const [a, b, to] of [["#back", "#t-back", "back"], ["#forward", "#t-forward", "forward"], ["#reload", "#t-reload", "reload"]]) {
-  $(a).addEventListener("click", () => invoke("go", { to }));
-  $(b).addEventListener("click", () => invoke("go", { to }));
-}
+for (const to of ["back", "forward", "reload"]) $("#" + to).addEventListener("click", () => invoke("go", { to }));
 $("#open-settings").addEventListener("click", () => Seek.openPanel("settings"));
-$("#t-settings").addEventListener("click", () => Seek.openPanel("settings"));
 $("#add-space").addEventListener("click", () => invoke("add_space", { name: "", color: "" }));
 // An overlay can cover the title bar and consume the first click.
 document.addEventListener("mousedown", e=>{
@@ -520,7 +526,7 @@ document.querySelectorAll("[data-win]").forEach(b=>b.addEventListener("click",()
 // Every empty bit of Seek's own chrome moves the window (and a double-click
 // there maximizes: Tauri does that itself, so no handler of ours, or it would
 // toggle twice). Only the element itself counts, never the buttons in it.
-for (const sel of ["body", "#column", "#pins", "#tabs", ".foot", "#spaces", "#topbar", "#strip-tabs", "#t-spaces", "#t-prompts", "#fold-strip", ".top", ".top .nav", ".top .win"]) {
+for (const sel of ["body", "#column", "#pins", "#tabs", ".foot", "#spaces", "#topbar", "#strip-tabs", "#t-spaces", "#t-prompts", "#fold-strip", ".top", ".top .nav", ".top .win", "#topbar .nav"]) {
   document.querySelectorAll(sel).forEach((d) => d.setAttribute("data-tauri-drag-region", ""));
 }
 
@@ -532,6 +538,16 @@ $("#fold-strip").addEventListener("mouseenter", () => {
 $("#fold-strip").addEventListener("mouseleave", () => clearTimeout(peekTimer));
 $("#column").addEventListener("mouseleave", () => {
   if (root.classList.contains("peek") && !Seek.menuOpen) { root.classList.remove("peek"); invoke("peek", { on: false }); }
+});
+
+// A top bar that tucks itself away: the strip at the edge brings it out.
+let barTimer;
+$("#bar-strip").addEventListener("mouseenter", () => {
+  barTimer = setTimeout(() => { root.classList.add("peek"); invoke("peek", { on: true }); }, 120);
+});
+$("#bar-strip").addEventListener("mouseleave", () => clearTimeout(barTimer));
+$("#topbar").addEventListener("mouseleave", () => {
+  if (root.classList.contains("bar-tucks") && root.classList.contains("peek") && !Seek.menuOpen) { root.classList.remove("peek"); invoke("peek", { on: false }); }
 });
 
 // Split view divider.
@@ -551,11 +567,12 @@ $("#column").addEventListener("mouseleave", () => {
 })();
 
 // ------------------------------------------------------------ hover preview
-// Resting the pointer on a tab in the column shows a card: a picture of the
-// page (taken when it last left the screen), its name, site and whether it's
-// awake or asleep. Only in the column: anywhere else the page would cover it.
+// Resting the pointer on a tab shows a card: a picture of the page (taken
+// when it last left the screen), its name, site and whether it's awake or
+// asleep. In the top bar the card hangs over the page, so the page is swapped
+// for its still picture while the card shows (as menus do).
 (function hoverPreview() {
-  let timer = 0, shown = null;
+  let timer = 0, shown = null, covered = false;
   const card = el("div", "peek-card");
   card.hidden = true;
   document.body.appendChild(card);
@@ -563,7 +580,13 @@ $("#column").addEventListener("mouseleave", () => {
     awake: "On screen", hidden: "Open in the background", suspended: "Paused to save memory",
     asleep: "Asleep: uses no memory, reloads when opened", unloaded: "Not loaded yet: uses no memory",
   };
-  function hide() { clearTimeout(timer); shown = null; card.hidden = true; }
+  function hide() {
+    clearTimeout(timer);
+    shown = null;
+    card.hidden = true;
+    if (covered && !Seek.overlayOpen && !Seek.menuOpen) invoke("cover", { on: false });
+    covered = false;
+  }
   async function show(row) {
     const id = Number(row.dataset.id);
     const t = Seek.state.tabs.find((x) => x.id === id);
@@ -571,7 +594,7 @@ $("#column").addEventListener("mouseleave", () => {
     shown = id;
     const awake = ["awake", "hidden", "suspended"].includes(t.state);
     const [pic, mem] = await Promise.all([
-      id === Seek.state.active ? null : invoke("tab_preview", { id }).catch(() => null),
+      id === Seek.state.active || Seek.settings.previewPicture === false ? null : invoke("tab_preview", { id }).catch(() => null),
       awake ? invoke("tab_memory", { id }).catch(() => null) : null,
     ]);
     if (shown !== id) return;
@@ -581,22 +604,25 @@ $("#column").addEventListener("mouseleave", () => {
       <div class="site">${esc(hostOf(t.url) || t.url)}</div></div></div>
       <div class="st">${esc(t.muted ? "Muted" : t.audible ? "Playing sound" : stateText[t.state] || "")}${memText ? `<br>Memory: ${esc(memText)}` : ""}</div>`;
     const col = $("#column").getBoundingClientRect(), r = row.getBoundingClientRect();
-    card.style.left = col.left + 8 + "px";
-    card.style.width = Math.max(180, col.width - 16) + "px";
+    const strip = !!row.closest("#strip-tabs");
+    const width = strip ? 260 : Math.max(180, col.width - 16);
+    card.style.left = (strip ? Math.max(8, Math.min(r.left, innerWidth - width - 8)) : col.left + 8) + "px";
+    card.style.width = width + "px";
     card.hidden = false;
     const h = card.offsetHeight;
     const below = r.bottom + 6 + h < innerHeight - 8;
     card.style.top = (below ? r.bottom + 6 : Math.max(8, r.top - 6 - h)) + "px";
+    if (strip && !covered && activeTab() && !Seek.overlayOpen) { covered = true; invoke("cover", { on: true }); }
   }
-  for (const list of ["#tabs", "#pins"]) {
+  for (const list of ["#tabs", "#pins", "#strip-tabs"]) {
     const l = $(list);
     l.addEventListener("mouseover", (e) => {
       const row = e.target.closest("[data-id]");
-      if (!row || Seek.settings.tabPreviews === false || root.classList.contains("top-layout")) return;
+      if (!row || Seek.settings.tabPreviews === false) return;
       if (shown === Number(row.dataset.id) && !card.hidden) return;
       clearTimeout(timer);
       card.hidden = true;
-      timer = setTimeout(() => show(row), 400);
+      timer = setTimeout(() => show(row), Seek.settings.previewDelay || 400);
     });
     l.addEventListener("mouseleave", hide);
     l.addEventListener("mousedown", hide);

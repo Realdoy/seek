@@ -32,11 +32,7 @@
   }
 
   function applyLook() {
-    const s = settings;
-    const dark = s.theme === "dark" || (s.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
-    root.classList.toggle("dark", dark);
-    const space = state.spaces.find((x) => x.id === state.activeSpace);
-    root.style.setProperty("--space", (space && space.color) || s.accent || "#5b6cff");
+    SeekLook.apply(settings, state.spaces.find((x) => x.id === state.activeSpace));
   }
 
   function drawControls() {
@@ -79,7 +75,7 @@
       items.push(btn("np", `${fav(playing)}${icon(isOn ? "pause" : "play", 12)}`, `${nameOf(playing)}: ${isOn ? "pause" : "play"}`,
         () => invoke("media_action", { id: playing.id, action: isOn ? "pause" : "play" })));
     }
-    if (state.spaces.length > 1) {
+    if (state.spaces.length > 1 && !(settings.hiddenParts || []).includes("spaces")) {
       const sp = document.createElement("div");
       sp.className = "spaces";
       for (const s of state.spaces) {
@@ -98,7 +94,7 @@
       items.push(sp);
     }
     items.push(btn("ib", icon("settings", 16), "Settings (Ctrl+,)", () => invoke("shortcut", { name: "settings" })));
-    if (profile) {
+    if (profile && !(settings.hiddenParts || []).includes("profile")) {
       const face = btn("face-btn", "", `Profile: ${profile.name}`, () => invoke("shortcut", { name: "profiles" }));
       face.append(Seek.face(profile));
       items.push(face);

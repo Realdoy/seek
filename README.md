@@ -133,6 +133,8 @@ src-tauri/src/
   commands.rs    what the interface may call
   bench.rs       opens bench/sites.txt in turn, for measuring
 ui/              the interface: index.html, theme.css, app.js, palette.js, panels.js, icons.js
+                 customisation: look.js (settings -> colours, sizes, shapes), toolbar.js (button places),
+                 customise.js (the Appearance, Layout, Toolbar and Tab looks pages), custom.css
 bench/           measure.ps1, sites.txt
 ```
 

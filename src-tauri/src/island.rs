@@ -82,8 +82,11 @@ pub fn sync<R: Runtime>(app: &AppHandle<R>, win: &str) {
         return;
     }
     let Some((w, h, scale)) = window_logical(app, win) else { return };
-    let dw = (w - 48.0).min(DOCK_MAX_W).max(320.0);
-    let dock_pos = (((w - dw) / 2.0).round(), (h - DOCK_H - 14.0).round());
+    let top = crate::settings::get().island_top;
+    // At the top the dock stays clear of the window buttons in the corner.
+    let room = if top { 2.0 * (CTL_W + 20.0) } else { 48.0 };
+    let dw = (w - room).min(DOCK_MAX_W).max(320.0);
+    let dock_pos = (((w - dw) / 2.0).round(), if top { 10.0 } else { (h - DOCK_H - 14.0).round() });
     let ctl_pos = ((w - CTL_W - 10.0).round(), 10.0);
     let hide_dock = full || minimized || is_away(win);
     let hide_ctl = full || minimized;
@@ -135,8 +138,14 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
             let inside_x = cx >= p.x && cx < p.x + s.width as i32;
             let bottom = p.y + s.height as i32;
             let dock_zone = ((DOCK_H + 28.0) * scale) as i32;
-            let near = inside_x && cy <= bottom && cy >= bottom - dock_zone;
-            let edge = inside_x && cy <= bottom && cy >= bottom - (6.0 * scale) as i32;
+            let strip = (6.0 * scale) as i32;
+            let (near, edge) = if crate::settings::get().island_top {
+                let below = |reach: i32| inside_x && cy >= p.y && cy <= p.y + reach;
+                (below(dock_zone), below(strip))
+            } else {
+                let above = |reach: i32| inside_x && cy <= bottom && cy >= bottom - reach;
+                (above(dock_zone), above(strip))
+            };
             let away = is_away(&win);
             if away && edge {
                 set_away(&win, false);

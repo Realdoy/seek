@@ -89,6 +89,16 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
         Some((a, b)) if saving_battery() => Some((a.min(30), b.min(300))),
         p => p,
     };
+    // Theme "By time": the window, its glass and the pages follow the clock.
+    if s.theme == "time" {
+        use std::sync::atomic::{AtomicU8, Ordering};
+        static LAST: AtomicU8 = AtomicU8::new(2);
+        let now = (s.effective_theme() == "dark") as u8;
+        let was = LAST.swap(now, Ordering::Relaxed);
+        if was != 2 && was != now {
+            crate::commands::apply_settings(app, serde_json::json!({}));
+        }
+    }
     // The interfaces stop their animations while saving battery.
     {
         use std::sync::atomic::{AtomicU8, Ordering};

@@ -7,7 +7,7 @@
   const $ = (s) => document.querySelector(s);
   const COLORS = ["#5b6cff", "#e5484d", "#30a46c", "#f76b15", "#8e4ec6", "#0091ff", "#d6409f", "#12a594", "#978365", "#6e6e73"];
   const EMOJI = ["🦊", "🐼", "🐸", "🐧", "🐙", "🦉", "🐢", "🦄", "🐝", "🐱", "🐶", "🐻", "💼", "🎮", "📚", "🎵", "🎨", "⚽", "✈️", "🏠", "🌿", "🚀", "☕", "⭐"];
-  const THEMES = [["system", "Windows"], ["light", "Light"], ["dark", "Dark"]];
+  const THEMES = [["system", "Windows"], ["light", "Light"], ["dark", "Dark"], ["time", "By time"]];
   const LOOKS = [["plain", "Plain"], ["gradient", "Gradient"], ["dots", "Dots"], ["aurora", "Aurora"], ["sunset", "Sunset"], ["paper", "Paper"], ["image", "Your picture"]];
   const MAX_ABOUT = 80;
 
@@ -116,7 +116,7 @@
 
   // A little Seek window in the chosen theme, colour and wallpaper.
   function miniWindow(d, p, wallpaper) {
-    const dark = d.theme === "dark" || (d.theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+    const dark = SeekLook.themeDark({ ...Seek.settings, theme: d.theme });
     const m = el("div", "pf-mini" + (dark ? " dark" : ""));
     m.style.setProperty("--space", d.color);
     const side = el("div", "pm-side");

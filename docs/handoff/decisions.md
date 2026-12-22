@@ -180,6 +180,12 @@
   The search box opens only once you type (owner's choice). Private tabs still open the search box straight away.
 - **Style named elements, not bare `span`, in rows that hold controls** (2026-12-21): the avatar is made of spans, and a
   `.space-title span` rule meant for the name broke it. Menus belonging to a button pass its rectangle to `openMenu`.
+- **Customisation** (2026-12-22): every look setting is a field in settings.json with today's value as default;
+  ui/look.js is the only place that turns them into CSS (column, bars, Settings window, Island dock), and
+  custom.css only acts when a setting changes. Toolbar buttons are moved in the page, not duplicated, so their
+  click handlers go with them (empty lists = Seek's arrangement; Settings can't be hidden). Sizes and corners in
+  theme.css go through --fs and --rs: write new ones as calc(Npx * var(--fs, 1)). Gradient goes on body, not into
+  --frame-bg (other rules mix that colour). No new libraries, webviews or fonts.
 - **Profile looks across processes** (2026-12-21): theme, accent and wallpaper live in each profile's own
   settings, which a running profile would overwrite. Editing another profile leaves `look-next.json` (only those
   keys) in its folder; it applies it at start or when its window next gets focus. Spaces still wearing the old

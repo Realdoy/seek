@@ -27,6 +27,7 @@
   };
   // The new-tab screen's look: built-in backgrounds, or your own picture
   // (made small first and kept in Seek's folder, so it costs little memory).
+  Seek.newTabGallery = newTabGallery;
   function newTabGallery() {
     const looks = [["plain", "Plain"], ["gradient", "Gradient"], ["dots", "Dots"], ["aurora", "Aurora"], ["sunset", "Sunset"], ["paper", "Paper"], ["image", "Your picture"]];
     const box = el("div", "looks");
@@ -61,8 +62,8 @@
   // The layouts, as little pictures (Settings › Layout and the welcome tour).
   Seek.LAYOUTS = [
     // "pagebar" still works for anyone who picked it in 1.8.0, but isn't offered.
-    ["side", "Side"], ["sidetop", "Side + top bar"], ["arc", "Slim bar"],
-    ["top", "Top"], ["island", "Island"],
+    ["side", "Vertical tabs"], ["sidetop", "Side + top bar"], ["arc", "Slim bar"],
+    ["top", "Classic top"], ["island", "Floating"],
   ];
   Seek.layoutCards = function (after) {
     const row = el("div", "wl-cards wrap lay-cards");
@@ -171,10 +172,12 @@
 
   // ------------------------------------------------------------ settings sections
   const SECTIONS = {
-    look: { t: "Look", i: "palette" },
+    look: { t: "Appearance", i: "palette" },
     profiles: { t: "Profiles", i: "user" },
     layout: { t: "Layout", i: "layout" },
-    tabs: { t: "Tabs and memory", i: "tab" },
+    toolbar: { t: "Toolbar", i: "grid" },
+    tablook: { t: "Tab looks", i: "tab" },
+    tabs: { t: "Tabs and memory", i: "zzz" },
     browsing: { t: "Browsing", i: "globe" },
     newtab: { t: "New tab and shortcuts", i: "grid" },
     passwords: { t: "Passwords", i: "key" },
@@ -193,63 +196,10 @@
   };
 
   const draw = {
-    look(body) {
-      const accents = el("div", "swatches");
-      const space = Seek.currentSpace();
-      for (const c of ["#5b6cff", "#e5484d", "#30a46c", "#f76b15", "#8e4ec6", "#0091ff", "#d6409f", "#978365", "#12a594", "#6e6e73"]) {
-        const b = el("button", "swatch" + (space && space.color === c ? " on" : ""));
-        b.style.setProperty("--c", c);
-        b.addEventListener("click", () => {
-          invoke("edit_space", { id: space.id, color: c });
-          accents.querySelectorAll(".swatch").forEach((x) => x.classList.toggle("on", x === b));
-        });
-        accents.append(b);
-      }
-      const custom = el("input");
-      custom.type = "color";
-      custom.value = (space && space.color) || "#5b6cff";
-      custom.style.cssText = "width:28px;height:24px;border:0;background:none;padding:0";
-      custom.addEventListener("input", () => invoke("edit_space", { id: space.id, color: custom.value }));
-      accents.append(custom);
-      body.append(
-        head("Look", "How Seek looks. Pages follow the theme when they have a dark look of their own."),
-        group("",
-          opt("Theme", "", seg("theme", [["system", "Windows"], ["light", "Light"], ["dark", "Dark"]])),
-          opt("Colour", `The colour of this space (${space ? space.name : ""}). Each space can have its own.`, accents),
-          opt("Glass", "See-through column (Windows 11). Uses a little more GPU.", toggle("glass")),
-          opt("Glass style", "Frosted shows what's behind the window, blurred; Subtle is Windows' calm Mica tint.", seg("glassStyle", [["acrylic", "Frosted"], ["mica", "Subtle"]])),
-          opt("Corners", "", seg("corners", [["rounded", "Rounded"], ["square", "Square"]])),
-          opt("Density", "", seg("density", [["comfortable", "Comfortable"], ["compact", "Compact"]])),
-          opt("Font", "", seg("font", [["system", "Segoe"], ["serif", "Serif"], ["mono", "Mono"]])),
-          opt("New tab screen", "", newTabGallery()),
-        ),
-        group("",
-          opt("Close buttons on tabs", "Off: they show only when you point at a tab.", toggle("showCloseButtons")),
-          opt("Back, forward and reload buttons", "", toggle("showControls")),
-        ),
-      );
-    },
-    layout(body) {
-      const width = el("input");
-      width.type = "range"; width.min = 180; width.max = 420; width.step = 10;
-      width.value = Seek.settings.columnWidth;
-      width.addEventListener("change", () => set({ columnWidth: Number(width.value) }));
-      // Only the options that do something in the chosen layout.
-      const l = Seek.settings.layout, column = !["top", "island"].includes(l);
-      body.append(
-        head("Layout", "Where the tabs go. Ctrl+Shift+S switches between the side and the top."),
-        Seek.layoutCards(() => draw.layout((body.replaceChildren(), body))),
-        group("",
-          ...(l === "island" ? [opt("Hide the dock when not used", "Point at the bottom edge to bring it back.", toggle("islandAutohide"))] : []),
-          ...(column ? [
-            opt("Column side", "", seg("columnRight", [[false, "Left"], [true, "Right"]])),
-            opt("Column width", "", width),
-            opt("Fold the column away", "Ctrl+S. Point at the window's edge to bring it back for a moment.", toggle("folded")),
-          ] : []),
-          opt("Page as a card", "A small margin and rounded frame around the page.", toggle("pageInset")),
-        ),
-      );
-    },
+    look: (body) => Seek.pages.look(body),
+    layout: (body) => Seek.pages.layout(body),
+    toolbar: (body) => Seek.pages.toolbar(body),
+    tablook: (body) => Seek.pages.tablook(body),
     tabs(body) {
       body.append(
         head("Tabs and memory", "Tabs you aren't looking at give their memory back. Coming back to a frozen tab is instant; a sleeping tab reloads."),
@@ -262,7 +212,6 @@
           opt("Double-click to switch tabs", "Off: one click switches. Middle-click (the mouse wheel) closes a tab.", toggle("doubleClickTabs")),
           opt("Switch to new tabs opened from links", "Off: a link you open in a new tab (middle-click, Ctrl+click, a link that opens a new tab) waits in the background next to the page you're on. Tabs you open yourself (Ctrl+T) always come to the front.", toggle("switchToLinkTabs")),
           opt("Battery saver", "On battery: background tabs freeze after 30 s and sleep after 5 min, and Seek stops its animations.", toggle("batterySaver")),
-          opt("Preview tabs on hover", "Rest the pointer on a tab in the column to see a picture of it and whether it's asleep.", toggle("tabPreviews")),
           opt("Reopen last session's tabs", "Restored tabs cost nothing until you click them.", toggle("restoreSession")),
         ),
       );
@@ -651,9 +600,11 @@
   // by its name, its help text or a few extra words ("dark" finds Theme and
   // Dark pages), across every section.
   const KEYWORDS = {
-    look: "appearance theme dark light colour color accent glass mica acrylic font corners rounded square density compact new tab background wallpaper picture",
+    look: "appearance theme dark light colour color accent glass mica acrylic blur transparency gradient tint background text icon font size corners rounded square density compact new tab wallpaper picture time schedule",
     profiles: "profile profiles person people account user users work school switch guest",
-    layout: "column sidebar side top tabs island dock fold width right toolbar bar address arc page",
+    layout: "column sidebar side top tabs island floating dock fold hide width right toolbar bar height address centred arc page compact minimalist vertical",
+    toolbar: "toolbar buttons drag arrange order hide show elements back forward reload customise",
+    tablook: "tab width height shape animation hover preview close button pinned group colour active new tab favicon icons only",
     tabs: "sleep memory ram freeze suspend battery close old tabs new tab position preview hover double click switch links background restore session",
     browsing: "default browser search engine region country language luxembourg google duckduckgo bing https zoom dark pages history clear",
     newtab: "new tab shortcuts tiles speed dial snow christmas fun easter eggs",
@@ -672,10 +623,11 @@
   };
   // Extra words for single rows (the section words above only find the section).
   const ROW_KEYS = {
-    "Theme": "dark light mode night appearance", "Colour": "color accent", "Glass": "transparent blur mica acrylic",
+    "Theme": "dark light mode night appearance schedule time", "Colour": "color accent", "Glass": "transparent blur mica acrylic",
     "Density": "compact small screen", "Dark pages": "night mode invert", "Search engine": "google duckduckgo bing",
     "Page zoom": "size bigger smaller", "Sleep": "memory ram freeze", "Battery saver": "laptop power",
-    "Block ads and trackers": "adblock ublock", "Tabs": "layout column top island", "Always dark": "night",
+    "Block ads and trackers": "adblock ublock", "Always dark": "night",
+    "Icons only": "favicon", "Current tab": "active highlight", "Hide the sidebar": "auto fold", "Hide the toolbar": "auto",
   };
   let searchIndex = null;
   async function buildIndex() {

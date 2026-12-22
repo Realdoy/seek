@@ -733,7 +733,7 @@
     // In the side column the card fits the column; elsewhere it sits by the button.
     const col = $("#column").getBoundingClientRect();
     const br = b && !b.hidden ? b.getBoundingClientRect() : { left: col.left + 8, top: innerHeight - 8, bottom: innerHeight - 8, width: 0 };
-    const inColumn = col.height > col.width && col.width - 16 >= 236;
+    const inColumn = col.height > col.width && col.width - 16 >= 236 && (!b || $("#column").contains(b));
     const w = inColumn ? Math.min(360, col.width - 16) : 340;
     p.style.width = w + "px";
     const h = p.getBoundingClientRect().height;
@@ -1256,7 +1256,6 @@
     }
     const claude = Seek.settings.showClaudeButton !== false;
     $("#claude").style.display = claude ? "" : "none";
-    $("#t-claude").style.display = claude ? "" : "none";
     if (!tab) drawEmptyTiles();
     drawPrompts();
   };

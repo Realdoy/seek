@@ -8,16 +8,37 @@ use std::sync::{Mutex, OnceLock};
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     // Look
-    pub theme: String,        // system | light | dark
+    pub theme: String,        // system | light | dark | time
     pub accent: String,       // any CSS colour; spaces may override it
     pub glass: bool,          // glass behind the column (Windows 11)
     pub glass_style: String,  // acrylic (frosted) | mica (subtle)
-    pub density: String,      // comfortable | compact
-    pub corners: String,      // rounded | square
-    pub font: String,         // system | serif | mono
+    pub density: String,      // comfortable | compact | roomy
+    pub corners: String,      // rounded | square | custom
+    pub font: String,         // system | serif | mono | custom
     pub new_tab_look: String, // plain | gradient | dots
     pub show_close_buttons: bool,
     pub show_controls: bool, // back / forward / reload above the field
+
+    // Appearance (ui/look.js turns these into the interface's colours and sizes).
+    // An empty string means "Seek's own".
+    pub dark_from: String,   // theme "time": dark from this time, "19:00"
+    pub light_from: String,  // ...and light again from this one
+    pub accent_mode: String, // space (each space its colour) | one (accent everywhere)
+    pub bg_light: String,
+    pub bg_dark: String,
+    pub fg_light: String,
+    pub fg_dark: String,
+    pub icon_color: String,
+    pub gradient: bool,
+    pub gradient_from: String,
+    pub gradient_to: String,
+    pub gradient_angle: f64,
+    pub tint: f64,        // percent of Seek's usual tint, 0..400
+    pub see_through: f64, // glass: 0..100
+    pub blur: f64,        // behind menus and the command bar, px
+    pub corner_radius: f64,
+    pub font_name: String, // font "custom": an installed font
+    pub font_size: f64,
 
     // Layout
     pub layout: String, // side | sidetop | pagebar | arc | top | island
@@ -25,6 +46,28 @@ pub struct Settings {
     pub column_right: bool,
     pub folded: bool,
     pub page_inset: bool,
+    pub minimalist: bool,
+    pub bar_autohide: bool, // the top bar tucks away, like the folded column
+    pub bar_height: f64,
+    pub center_address: bool,
+    pub island_top: bool,
+    pub toolbar_top: Vec<String>, // button names; both empty = Seek's own arrangement
+    pub toolbar_bottom: Vec<String>,
+    pub hidden_parts: Vec<String>,
+
+    // Tab looks
+    pub tab_width: f64,  // top bar: the widest a tab gets
+    pub tab_height: f64, // 0 = follows density
+    pub tab_shape: String, // rounded | pill | square | underline | classic
+    pub tab_animations: bool,
+    pub preview_delay: f64, // ms
+    pub preview_picture: bool,
+    pub close_button: String, // always | hover | active | never ("" = show_close_buttons)
+    pub pin_style: String,    // tiles | icons | rows
+    pub active_style: String, // card | fill | flat | outline | underline
+    pub icon_tabs: bool,
+    pub new_tab_button: String, // default | after | bottom | hidden
+    pub group_style: String,    // dot | fill
 
     // Browsing
     pub search_engine: String, // duckduckgo | google | bing | brave | startpage | ecosia | kagi | custom
@@ -100,11 +143,49 @@ impl Default for Settings {
             new_tab_look: "gradient".into(),
             show_close_buttons: true,
             show_controls: true,
+            dark_from: "19:00".into(),
+            light_from: "07:00".into(),
+            accent_mode: "space".into(),
+            bg_light: String::new(),
+            bg_dark: String::new(),
+            fg_light: String::new(),
+            fg_dark: String::new(),
+            icon_color: String::new(),
+            gradient: false,
+            gradient_from: String::new(),
+            gradient_to: String::new(),
+            gradient_angle: 160.0,
+            tint: 100.0,
+            see_through: 55.0,
+            blur: 0.0,
+            corner_radius: 10.0,
+            font_name: String::new(),
+            font_size: 13.0,
             layout: "side".into(),
             column_width: 260.0,
             column_right: false,
             folded: false,
             page_inset: true,
+            minimalist: false,
+            bar_autohide: false,
+            bar_height: 46.0,
+            center_address: false,
+            island_top: false,
+            toolbar_top: vec![],
+            toolbar_bottom: vec![],
+            hidden_parts: vec![],
+            tab_width: 220.0,
+            tab_height: 0.0,
+            tab_shape: "rounded".into(),
+            tab_animations: true,
+            preview_delay: 400.0,
+            preview_picture: true,
+            close_button: String::new(),
+            pin_style: "tiles".into(),
+            active_style: "card".into(),
+            icon_tabs: false,
+            new_tab_button: "default".into(),
+            group_style: "dot".into(),
             search_engine: "google".into(),
             custom_search: String::new(),
             region: "auto".into(),
@@ -182,6 +263,42 @@ impl Settings {
         if self.density == "compact" && (self.column_width - 260.0).abs() < 0.5 { 224.0 } else { self.column_width }
     }
 
+    /// "light", "dark" or "system" (follow Windows) right now: "time" is
+    /// turned into light or dark by the clock.
+    pub fn effective_theme(&self) -> &str {
+        match self.theme.as_str() {
+            "time" if dark_at(local_minutes(), &self.dark_from, &self.light_from) => "dark",
+            "time" => "light",
+            t => t,
+        }
+    }
+
+    /// Height of the bar across the top, and of Slim bar's strip.
+    pub fn top_bar(&self) -> f64 {
+        self.bar_height
+    }
+    pub fn slim_bar(&self) -> f64 {
+        self.bar_height - 10.0
+    }
+
+    /// Numbers from a file or a sync stay within what the interface can draw.
+    fn tidy(&mut self) {
+        self.column_width = self.column_width.clamp(180.0, 420.0);
+        self.page_zoom = self.page_zoom.clamp(50.0, 200.0);
+        self.gradient_angle = self.gradient_angle.clamp(0.0, 360.0);
+        self.tint = self.tint.clamp(0.0, 400.0);
+        self.see_through = self.see_through.clamp(0.0, 100.0);
+        self.blur = self.blur.clamp(0.0, 30.0);
+        self.corner_radius = self.corner_radius.clamp(0.0, 18.0);
+        self.font_size = self.font_size.clamp(11.0, 17.0);
+        self.bar_height = self.bar_height.clamp(40.0, 64.0);
+        self.tab_width = self.tab_width.clamp(100.0, 320.0);
+        if self.tab_height != 0.0 {
+            self.tab_height = self.tab_height.clamp(24.0, 48.0);
+        }
+        self.preview_delay = self.preview_delay.clamp(100.0, 1500.0);
+    }
+
     /// (suspend after, sleep after) in seconds; None means never.
     pub fn pace(&self) -> Option<(u64, u64)> {
         match self.sleep_pace.as_str() {
@@ -205,11 +322,44 @@ impl Settings {
     }
 }
 
+/// "19:30" as minutes after midnight.
+fn minutes(time: &str) -> Option<u32> {
+    let (h, m) = time.split_once(':')?;
+    let (h, m): (u32, u32) = (h.parse().ok()?, m.parse().ok()?);
+    (h < 24 && m < 60).then_some(h * 60 + m)
+}
+
+/// Is `now` in the dark part of the day? The dark part may cross midnight.
+fn dark_at(now: u32, dark_from: &str, light_from: &str) -> bool {
+    let (dark, light) = (minutes(dark_from).unwrap_or(19 * 60), minutes(light_from).unwrap_or(7 * 60));
+    if dark <= light {
+        now >= dark && now < light
+    } else {
+        now >= dark || now < light
+    }
+}
+
+fn local_minutes() -> u32 {
+    #[cfg(windows)]
+    {
+        let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+        u32::from(t.wHour) * 60 + u32::from(t.wMinute)
+    }
+    #[cfg(not(windows))]
+    {
+        12 * 60
+    }
+}
+
 static SETTINGS: OnceLock<Mutex<Settings>> = OnceLock::new();
 const FILE: &str = "settings.json";
 
 fn cell() -> &'static Mutex<Settings> {
-    SETTINGS.get_or_init(|| Mutex::new(crate::store::load(FILE)))
+    SETTINGS.get_or_init(|| {
+        let mut s: Settings = crate::store::load(FILE);
+        s.tidy();
+        Mutex::new(s)
+    })
 }
 
 pub fn get() -> Settings {
@@ -228,8 +378,7 @@ pub fn update(patch: serde_json::Value) -> Settings {
     if let Ok(next) = serde_json::from_value::<Settings>(value) {
         *s = next;
     }
-    s.column_width = s.column_width.clamp(180.0, 420.0);
-    s.page_zoom = s.page_zoom.clamp(50.0, 200.0);
+    s.tidy();
     crate::store::save(FILE, &*s);
     s.clone()
 }

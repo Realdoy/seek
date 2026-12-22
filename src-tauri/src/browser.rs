@@ -16,11 +16,8 @@ use tauri::{
     WebviewUrl,
 };
 
-/// Height of the bar when tabs are across the top.
-pub const TOP_BAR: f64 = 46.0;
-/// Arc style: the slim back/forward/reload strip on top of the page card.
-pub const ARC_BAR: f64 = 36.0;
-/// The strip left showing when the column is folded away; hover it to peek.
+/// The strip left showing when the column (or the top bar) is tucked away;
+/// hover it to peek.
 pub const FOLD_STRIP: f64 = 6.0;
 
 pub const SPACE_COLORS: &[&str] =
@@ -377,16 +374,19 @@ pub fn page_area_of<R: Runtime>(app: &AppHandle<R>, win: &str) -> (f64, f64, f64
     if s.layout == "island" {
         return (inset, inset, (size.width - 2.0 * inset).max(1.0), (size.height - 2.0 * inset).max(1.0));
     }
+    // A top bar that hides itself leaves only a strip to point at.
+    let tucked = s.bar_autohide && !peek;
     if s.layout == "top" {
-        let (x, y) = (inset, TOP_BAR);
+        let (x, y) = (inset, if tucked { FOLD_STRIP.max(inset) } else { s.top_bar() });
         return (x, y, (size.width - 2.0 * inset).max(1.0), (size.height - y - inset).max(1.0));
     }
     let column = if s.folded && !peek { FOLD_STRIP.max(inset) } else { s.column() };
     // Tabs down the side, with a bar: across the whole top (sidetop), above the
     // page only (pagebar), or a slim strip on the page card (arc).
     let y = match s.layout.as_str() {
-        "sidetop" | "pagebar" => TOP_BAR,
-        "arc" => inset + ARC_BAR,
+        "sidetop" | "pagebar" | "arc" if tucked => FOLD_STRIP.max(inset),
+        "sidetop" | "pagebar" => s.top_bar(),
+        "arc" => inset + s.slim_bar(),
         _ => inset,
     };
     let w = (size.width - column - inset).max(1.0);
