@@ -2,6 +2,10 @@
 
 _Last updated: 2026-12-21 (profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## 2.0.0: everything on main (version bumped 2026-12-22, release in progress)
+Numa: "build them and publish everything in Version 2". 2.0.0 replaces 1.9.2 (never released): profiles redesign, Slim bar
+profile button, New tab -> Start page, Now playing order, Ctrl+K old-page fix. Tried in a test window on the PC first.
+
 ## Profiles that feel personal (main, 2026-12-21, not released)
 Owner asked for personal, premium profiles. Owner's choices: built-in avatars are a mix of animals/nature and abstract
 plus own photos; wallpaper on the new tab only; "custom profile icons" = the profile pictures (no taskbar badge).
