@@ -339,7 +339,7 @@ fn show_window<R: Runtime>(app: &AppHandle<R>, compact: bool, on_top: bool) -> R
     let wv = match view(app) {
         Some(wv) => {
             if before.is_some() {
-                wv.reparent(&w).map_err(|e| e.to_string())?;
+                browser::reparent(app, &wv, &w)?;
             }
             wv
         }
@@ -387,7 +387,7 @@ fn show_docked<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     let wv = match view(app) {
         Some(wv) => {
             if before.as_deref() != Some(win.as_str()) {
-                wv.reparent(&host).map_err(|e| e.to_string())?;
+                browser::reparent(app, &wv, &host)?;
             }
             wv
         }

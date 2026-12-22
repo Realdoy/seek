@@ -1537,6 +1537,20 @@ fn window_at<R: Runtime>(app: &AppHandle<R>, x: f64, y: f64) -> Option<String> {
     })
 }
 
+/// Moves a webview to another window, on the main thread. Tauri's own call
+/// holds a lock of that webview while it waits for the main thread; from any
+/// other thread, a window event that places the same webview at that moment
+/// (Resized) waits for the lock, and all of Seek stands still for good.
+pub fn reparent<R: Runtime>(app: &AppHandle<R>, wv: &Webview<R>, to: &tauri::Window<R>) -> Result<(), String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (wv, to) = (wv.clone(), to.clone());
+    app.run_on_main_thread(move || {
+        let _ = tx.send(wv.reparent(&to).map_err(|e| e.to_string()));
+    })
+    .map_err(|e| e.to_string())?;
+    rx.recv().map_err(|e| e.to_string())?
+}
+
 /// Moves a tab, page and all (no reload), into another Seek window, where it
 /// comes to the front. The window it left shows its next tab.
 pub fn move_to_window<R: Runtime>(app: &AppHandle<R>, id: u64, target: &str) -> Result<(), String> {
@@ -1570,7 +1584,7 @@ pub fn move_to_window<R: Runtime>(app: &AppHandle<R>, id: u64, target: &str) -> 
     });
     if let Some(wv) = app.get_webview(&tab::label(id)) {
         let _ = wv.hide();
-        let _ = wv.reparent(&win);
+        let _ = reparent(app, &wv, &win);
     }
     // The window it left.
     if let Some(next) = next {

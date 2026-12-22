@@ -19,6 +19,8 @@ Final audit (same day, interface only; checked in Chromium: layouts x sizes x li
   their own beside the page now (#ask-bar, browser::set_asking). A top bar that hides itself comes out for them.
 - Split view: choosing another partner, closing or moving one half left the other page stuck on top (browser.rs,
   other_half / put_away).
+- Seek could freeze for good while the AI chat went from side panel to window (seen on the PC with 28 tabs). Cause, from
+  the code: Webview::reparent off the main thread. Always use browser::reparent; tabs moved to another window too.
 - Settings > Music added a Spotify listener per opening (fixed; the test stand-in now keeps every listener).
 - Screen readers: every control has a name, switches and choices say their state (Seek.speak in panels.js).
 
