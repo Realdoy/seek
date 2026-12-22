@@ -180,6 +180,7 @@
     actions.lastChild.append(clear, pick, file);
     body.append(group("Passwords", row, actions), result);
     show();
+    return show;
   }
 
   // The building blocks, for the pages in extras.js.
@@ -414,13 +415,14 @@
     async import(body) {
       body.append(head("Import", "Bring bookmarks, history and saved passwords from another browser on this PC: Chrome, Edge, Opera, Opera GX, Brave, Vivaldi, Firefox or Safari. It works while that browser is open, and nothing leaves your PC."));
       const sources = (await invoke("import_sources")).filter((s) => !s.file);
+      let count = null; // refreshes the number of saved passwords below
       const safari = () => {
         const g = group("Safari");
         const said = el("p", "lead");
-        g.append(Seek.safariImport((r) => { said.textContent = importSummary(r); }));
+        g.append(Seek.safariImport((r) => { said.textContent = importSummary(r); if (count) count(); }));
         body.append(g, said);
       };
-      if (!sources.length) { if (!SeekOS.mac) body.append(el("p", "lead", "No other browser found on this PC.")); safari(); await passwords(body); return; }
+      if (!sources.length) { if (!SeekOS.mac) body.append(el("p", "lead", "No other browser found on this PC.")); safari(); count = await passwords(body); return; }
       const g = group("Found on this PC");
       const boxes = [];
       for (const s of sources) {
@@ -446,7 +448,7 @@
       });
       body.append(g, go, result);
       safari();
-      await passwords(body);
+      count = await passwords(body);
     },
     async keys(body) {
       let data = await invoke("keys_get");
@@ -541,7 +543,10 @@
 
   // What an import brought in, in one sentence.
   function importSummary(r) {
-    let t = `Brought in ${r.bookmarks} bookmarks, ${r.history} history entries and ${r.passwords} passwords${r.cards ? `, and ${r.cards} card${r.cards === 1 ? "" : "s"}` : ""}.`;
+const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+    const what = [some(r.bookmarks, "bookmark"), some(r.history, "history entry", "history entries"), some(r.passwords, "password")];
+    if (r.cards) what.push(some(r.cards, "card"));
+    let t = `Brought in ${what.slice(0, -1).join(", ")} and ${what[what.length - 1]}.`;
     if (r.locked) t += ` ${r.locked} passwords are locked by that browser (new Chrome and Edge do this): export them there as a file and add it under Passwords below.`;
     if (r.file) t += ` Now delete "${r.file}": anyone who opens it can read your passwords.`;
     if (r.errors.length) t += " Problems: " + r.errors.join("; ");
@@ -574,7 +579,13 @@
       file.value = "";
       pick.disabled = true; pick.textContent = "Importing…";
       try {
-        const r = await invoke("import_safari", new Uint8Array(await f.arrayBuffer()));
+        const data = await new Promise((ok, no) => {
+          const reader = new FileReader();
+          reader.onload = () => ok(reader.result.slice(reader.result.indexOf(",") + 1));
+          reader.onerror = () => no("This file can't be read.");
+          reader.readAsDataURL(f);
+        });
+        const r = await invoke("import_safari", { file: data });
         msg.textContent = "";
         if (Seek.refreshPw) Seek.refreshPw();
         after({ ...r, file: f.name });

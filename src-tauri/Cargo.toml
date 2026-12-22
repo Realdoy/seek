@@ -1,6 +1,6 @@
 [package]
 name = "seek"
-version = "2.0.0"
+version = "2.0.1"
 description = "A small, quiet browser"
 edition = "2021"
 default-run = "seek"

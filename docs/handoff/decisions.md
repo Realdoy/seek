@@ -217,3 +217,6 @@
   picture instead of photographing a hidden one. The welcome tour is deliberately not a layer (Esc/Skip only).
 - **Linux and Mac use the system's WebKit** (2026-12-22), not a bundled Chromium: same idea as WebView2 on Windows (small,
   low RAM). The price is no Chrome extensions there. Engine code stays behind `webview2.rs`'s `imp`, so Windows is unchanged.
+- **Welcome tour: Next does what's ticked** (owner, 2026-12-22): import, AI apps and default browser have no button of their
+  own. A step sets `f.next` (async; returns a note for the next step, or false to stay). A failure stays once, then Next
+  goes on. Every ticked thing says so ("Press Next to bring over Chrome."). tools/ui-tests/welcome.js guards it.

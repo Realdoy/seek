@@ -926,12 +926,10 @@ pub async fn import_run(app: AppHandle, ids: Vec<String>) -> crate::import::Repo
     report
 }
 
-/// The file Safari exported (its bytes are the message itself, not JSON).
+/// The file Safari exported, as base64.
 #[tauri::command]
-pub async fn import_safari(app: AppHandle, request: tauri::ipc::Request<'_>) -> Res<crate::import::Report> {
-    let tauri::ipc::InvokeBody::Raw(file) = request.body() else { return Err("No file.".into()) };
-    let file = file.clone();
-    let report = tauri::async_runtime::spawn_blocking(move || crate::safari::import(&file)).await.map_err(|e| e.to_string())?;
+pub async fn import_safari(app: AppHandle, file: String) -> Res<crate::import::Report> {
+    let report = tauri::async_runtime::spawn_blocking(move || crate::safari::import(&crate::import::base64(&file).unwrap_or_default())).await.map_err(|e| e.to_string())?;
     browser::changed(&app);
     report
 }

@@ -631,7 +631,8 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .wl-msg { min-height: 20px; }
 .wl-step .wl-note { margin-top: auto; padding: 9px 12px; border-radius: calc(10px * var(--rs, 1)); background: var(--hover); color: var(--ink); font-size: calc(13px * var(--fs, 1)); }
 .safari-in .steps { margin: 0; }
-.group .safari-in { padding: 12px 14px; }
+.group .safari-in { padding: 6px 16px 14px; }
+.safari-in .wl-msg:empty { display: none; }
 .wl-step > .btn { align-self: flex-start; margin-top: 6px; }
 .wl-opt { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .wl-opt > div { flex: 1; display: flex; flex-direction: column; gap: 2px; }

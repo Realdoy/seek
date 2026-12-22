@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Starts a built Seek on Linux or a Mac with an empty test profile, opens
+"""Starts a built Seek (any system) with an empty test profile, opens
 pages in it and checks what depends on the system's web engine.
 
     python3 tools/smoke/smoke.py <the seek program> <folder for pictures>
@@ -11,7 +11,7 @@ import base64, functools, http.server, json, os, subprocess, sys, tempfile, thre
 import urllib.error, urllib.request
 
 PROGRAM, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
-MAC = sys.platform == "darwin"
+MAC, WIN = sys.platform == "darwin", sys.platform == "win32"
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "www")
 os.makedirs(OUT, exist_ok=True)
 asked, failed = [], []
@@ -68,6 +68,10 @@ def call(tool, **args):
 
 
 def screen(name):
+    if WIN:
+        shot = "Add-Type -A System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('%s')" % f"{OUT}/{name}.png"
+        subprocess.run(["powershell", "-NoProfile", "-Command", shot], check=False, timeout=40)
+        return
     cmd = ["screencapture", "-x", f"{OUT}/{name}.png"] if MAC else ["import", "-window", "root", f"{OUT}/{name}.png"]
     subprocess.run(cmd, check=False, timeout=20)
 
@@ -104,7 +108,7 @@ tab = None
 
 @check("the ad list is there")
 def _():
-    return until(lambda: any(os.scandir(f"{data}/shield-webkit")) and os.path.getsize(f"{data}/shield.dat"), 45)
+    return until(lambda: (WIN or any(os.scandir(f"{data}/shield-webkit"))) and os.path.getsize(f"{data}/shield.dat"), 45)
 
 
 @check("a tab can be read, and typed in")
@@ -124,7 +128,7 @@ def _():
 
 @check("a page can't use the way Seek's own scripts talk")
 def _():
-    return "bridge hidden" in text(tab)
+    return WIN or "bridge hidden" in text(tab)  # WebView2 has no such bridge
 
 
 @check("the site's icon")

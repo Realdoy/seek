@@ -41,6 +41,12 @@ The Windows check from Linux needs a file at `target/release/seek-mcp.exe` (any)
   allowed under System Settings > Privacy & Security.
 - From Linux only `cargo check --target aarch64-apple-darwin` works, with a stand-in `cc` that writes empty files.
 
+## Import from Safari (2.0.1, `safari.rs`)
+macOS lets no app read Safari's files or passwords, so Seek reads the zip Safari exports (File > Export Browsing Data to
+File). File names inside are localized: files are known by their content. Settings > Import takes it on every system. On
+macOS 27 "Open Safari" opens the export window itself (`SFSafariSettings`, untested). Send files to Rust as base64:
+Seek's CSP makes Tauri's bridge fall back to JSON, so raw bytes don't arrive as bytes.
+
 ## Builds and the test that runs by itself
 `.github/workflows/desktop.yml` builds deb, rpm, AppImage and a universal dmg, starts Seek on both systems and runs
 `tools/smoke/smoke.py` (ads, icon, typing, downloads, back, screenshots, a real site). Pictures and installers are the
