@@ -1,0 +1,39 @@
+# Tries a Mac build that desktop.yml made (.github/try-mac.json says which) on
+# Macs with an Apple chip: the kind most people have, and often not free at
+# GitHub, so this doesn't hold up the build itself.
+name: try on apple chip
+on:
+  push:
+    branches: ["main", "claude/project-thread-f34g1z"]
+    paths: [".github/try-mac.json", ".github/workflows/try-mac.yml"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install it from the disk image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$(jq -r .run .github/try-mac.json)" -n "$(jq -r .artifact .github/try-mac.json)" -D built
+          hdiutil attach -nobrowse -mountpoint /tmp/seek-dmg "$(find built -name '*.dmg')"
+          ls -la /tmp/seek-dmg
+          cp -R /tmp/seek-dmg/Seek.app /Applications/
+          codesign --verify --deep --strict --verbose=2 /Applications/Seek.app
+          file /Applications/Seek.app/Contents/MacOS/*
+      - run: python3 tools/smoke/smoke.py /Applications/Seek.app/Contents/MacOS/seek pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.os }}
+          path: pictures
