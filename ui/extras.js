@@ -108,6 +108,7 @@
     const box = $("#tiles");
     box.style.display = Seek.settings.showShortcuts === false ? "none" : "";
     Seek.tilesInto(box, (url) => invoke("open_url", { input: url }));
+    SeekGlass.newTab();
   }
 
   // Closing over a form you've typed in asks first (dismiss.js).
@@ -784,6 +785,7 @@
     const all = el("button", "dlpop-all", `<span>See all downloads</span><kbd>Ctrl Shift J</kbd>`);
     all.addEventListener("click", () => { closeDlPop(); Seek.openPanel("downloads"); });
     p.replaceChildren(head, list, all);
+    SeekGlass.put(p);
     dlDrawPop = () => {
       const show = [...dlList.filter((d) => d.state === "in_progress"), ...dlList.filter((d) => d.state !== "in_progress")].slice(0, 6);
       list.replaceChildren(...show.map((d) => dlRow(d, false)));
@@ -1150,11 +1152,16 @@
     tour.addEventListener("click", () => { invoke("close_settings_window"); invoke("open_welcome"); });
     const logo = el("img", "about-logo");
     logo.src = "logo.png";
+    // The friends behind parts of Seek.
+    const collab = el("button", "collab", `<span class="collab-card"><b>Seek × BitBoxBusiness</b><small>The liquid glass in Seek is Liquid Glass by BitBoxBusiness. See it on GitHub.</small></span>`);
+    collab.addEventListener("click", () => { invoke("close_settings_window"); invoke("open_url", { input: SeekGlass.BY }); });
+    SeekGlass.put(collab.firstChild);
     body.append(
       logo,
       head(`Seek ${st.current}`, `A small, quiet browser. It uses ${SeekOS.win ? "the WebView2 engine already on your PC" : SeekOS.mac ? "Safari's engine, already on your Mac" : "the WebKitGTK engine of your system"}, so the app itself stays tiny.`),
       group("Updates", row, opt("Update Seek by itself", "New versions download in the background; you choose when to restart.", toggle("autoUpdate"))),
       group("", opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour)),
+      group("Made together", collab),
       el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy, and Mozilla's Readability."),
     );
   };

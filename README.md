@@ -20,6 +20,10 @@ Inspired by [Search](https://github.com/driceroland/Search) for the Mac (MIT) an
 [Arc](https://arc.net/) from The Browser Company (the Arc style layout, spaces and pinned tiles).
 No code is shared with either; they're design inspiration only.
 
+**Seek × BitBoxBusiness:** the liquid glass on Seek's menus, search and new tab is
+[Liquid Glass](https://github.com/BitBoxBusiness/liquid-glass) by [BitBoxBusiness](https://github.com/BitBoxBusiness).
+Its files in `ui/liquid-glass/` are theirs and not part of Seek's MIT licence.
+
 **Status:** in daily use, new versions often, updates itself. See the [releases](https://github.com/Realdoy/seek/releases).
 
 ## Features
@@ -47,6 +51,7 @@ No code is shared with either; they're design inspiration only.
 - **Settings** (`Ctrl+,`): light/dark/system theme, accent colour, Mica glass,
   density, corners, font, layout, search engine (or your own), HTTPS first,
   dark pages, password saving, session restore, how fast tabs sleep, closing old tabs.
+- **Liquid glass**: menus, the command bar and the new tab bend the page behind them (Settings › Appearance).
 - **Low memory**: tabs not on screen are lowered, then frozen, then put to
   sleep (sooner / normal / later / never). Audible, pinned and "keep awake"
   tabs are spared.

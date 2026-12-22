@@ -8,6 +8,11 @@
 - [ ] Measure memory on both. Updates by themselves need release.yml to publish these files too.
 - [ ] Mac: an Apple Developer account (paid, yearly) if people should open it without the warning.
 
+## Liquid Glass (status.md top, branch claude/project-thread-8dvagb)
+- [ ] BitBoxBusiness adds a licence to his repo (MIT, say), then note it in ui/liquid-glass/README.md.
+- [ ] On the PC: menus and Ctrl+T over a light, a dark and a busy page; first opening smooth? New tab with a wallpaper and
+      snow: GPU use in Task Manager; battery; bench/measure.ps1 with it on and off. Then merge and release on the owner's word.
+
 ## After 2.0.0
 - [ ] Music stays awake (status.md top): Spotify in the back for 20+ minutes over several songs: never stops. Paused: it sleeps after 15 min.
 - [ ] Owner checks: Claude signed in and its microphone question, a profile picture from a file, a screen scaled above 100 %.

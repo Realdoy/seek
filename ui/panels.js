@@ -701,11 +701,11 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
     import: "import chrome edge brave firefox bookmarks history",
     sync: "sync onedrive dropbox other pc passphrase backup",
     keys: "shortcuts keyboard keys hotkeys keybinds key binds rebind change keys",
-    about: "about version update updates check welcome tour",
+    about: "about version update updates check welcome tour credits liquid glass bitboxbusiness",
   };
   // Extra words for single rows (the section words above only find the section).
   const ROW_KEYS = {
-    "Theme": "dark light mode night appearance schedule time", "Colour": "color accent", "Glass": "transparent blur mica acrylic",
+    "Theme": "dark light mode night appearance schedule time", "Liquid Glass": "apple refraction bend bitboxbusiness frosted transparent blur", "Colour": "color accent", "Glass": "transparent blur mica acrylic",
     "Density": "compact small screen", "Dark pages": "night mode invert", "Search engine": "google duckduckgo bing",
     "Page zoom": "size bigger smaller", "Sleep": "memory ram freeze", "Battery saver": "laptop power",
     "Block ads and trackers": "adblock ublock", "Always dark": "night",

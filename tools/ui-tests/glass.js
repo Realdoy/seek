@@ -1,0 +1,96 @@
+// Liquid Glass on Seek's floating surfaces, over a stand-in page. Served with Seek's own CSP.
+// SHOTS=<folder> also saves pictures of it.
+const { chromium, check, done, settle } = require("./lib.js");
+const fs = require("fs"), path = require("path"), http = require("http");
+const ui = path.join(__dirname, "../../ui");
+const csp = JSON.parse(fs.readFileSync(path.join(__dirname, "../../src-tauri/tauri.conf.json"))).app.security.csp;
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml" };
+const server = http.createServer((q, r) => {
+  const f = path.join(ui, decodeURIComponent(new URL(q.url, "http://x").pathname));
+  if (!f.startsWith(ui) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.writeHead(404).end();
+  r.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream", "content-security-policy": csp });
+  fs.createReadStream(f).pipe(r);
+});
+const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:#1a1a1a"><div style="height:250px;background:linear-gradient(120deg,#0b3d6b,#2b8ccf 45%,#ffb36b 80%,#f2643d)"></div>
+  <div style="padding:22px 60px"><h1 style="font-size:38px;margin:0 0 10px">Glaciers in the Alps are shrinking faster</h1><div style="columns:2;gap:40px">${"<p>Measurements from this summer show that the ice lost more of its depth than in any year on record, and the villages below are changing their plans. </p>".repeat(6)}</div>
+  <div style="display:flex;gap:14px">${["#e5484d", "#30a46c", "#f5a524", "#5b6cff"].map((c) => `<div style="flex:1;height:120px;border-radius:12px;background:${c}"></div>`).join("")}</div></div>`;
+
+(async () => {
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const at = `http://127.0.0.1:${server.address().port}/index.html`;
+  const b = await chromium.launch();
+  const shots = process.env.SHOTS;
+  const p0 = await b.newPage({ viewport: { width: 1012, height: 784 } });
+  await p0.setContent(PAGE);
+  const pic = "data:image/jpeg;base64," + (await p0.screenshot({ type: "jpeg", quality: 85 })).toString("base64");
+  // WALL=<jpg>: a wallpaper for the new tab pictures.
+  const wall = process.env.WALL ? "data:image/jpeg;base64," + fs.readFileSync(process.env.WALL).toString("base64") : "";
+  const errors = [];
+  async function open(settings, noTab) {
+    const page = await b.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: shots ? 2 : 1 });
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => m.type() === "error" && !/ERR_|404/.test(m.text()) && errors.push(m.text()));
+    await page.addInitScript({ path: path.join(__dirname, "stub.js") });
+    await page.addInitScript(([s, pic, noTab, wall]) => {
+      window.chrome ||= {}; // WebView2 has it, headless Chromium doesn't: the glass looks for it
+      Object.assign(window.__settings, s);
+      if (noTab) window.__state.active = null;
+      __answers.shortcuts_get = () => ({ list: ["Mail", "Maps", "News", "Music"].map((t) => ({ title: t, url: `https://${t.toLowerCase()}.example/` })) });
+      __answers.update_status = () => ({ current: "2.1.0" });
+      __answers.newtab_image_get = () => wall || pic;
+      __answers.cover = ({ on }) => __emit("cover-picture", on ? { src: pic, tab: 1, gen: 1 } : null);
+    }, [settings, pic, noTab, wall]);
+    await page.goto(at);
+    await page.waitForTimeout(700);
+    return page;
+  }
+  const bent = (page, sel) => page.evaluate((s) => {
+    const p = document.querySelector(s + " > .glass-pane > .lg");
+    return p ? getComputedStyle(p, "::before").backdropFilter : "";
+  }, sel);
+  const snap = (page, name) => shots && page.screenshot({ path: path.join(shots, name + ".png") });
+
+  for (const theme of ["light", "dark"]) {
+    const page = await open({ theme, liquidGlass: true });
+    await page.evaluate(() => Seek.openPalette("new"));
+    await page.keyboard.type("se");
+    await page.waitForTimeout(500);
+    check(/url\(/.test(await bent(page, ".palette")), `${theme}: the command bar bends the page (${await bent(page, ".palette")})`);
+    await snap(page, `search-${theme}`);
+    await page.keyboard.press("Escape");
+    await settle(page);
+    await page.evaluate(() => Seek.openMenu([{ label: "Pin", icon: "pin", run() {} }, { label: "Duplicate", icon: "copy", key: "Ctrl+Shift+D", run() {} }, { label: "Copy link", icon: "copy", run() {} }, "-", { label: "Mute", icon: "close", run() {} }, { label: "Close", icon: "close", danger: true, run() {} }], 470, 150));
+    await page.waitForTimeout(400);
+    check(/url\(/.test(await bent(page, "#menu")), `${theme}: a menu bends the page`);
+    await snap(page, `menu-${theme}`);
+    // Off again: nothing of it is left, and the plain look is back.
+    await page.evaluate(() => { Seek.closeMenu(); __settings.liquidGlass = false; __emit("settings", { ...__settings }); });
+    await settle(page);
+    check(await page.evaluate(() => !document.querySelector(".glass-pane, .glassed")), `${theme}: switching off removes every pane`);
+    await page.close();
+
+    const start = await open({ theme, liquidGlass: true, newTabLook: "image" }, true);
+    check(/url\(/.test(await bent(start, "#big-field")), `${theme}: the new tab's field bends the wallpaper`);
+    check(await start.evaluate(() => document.querySelectorAll("#tiles .ti.glassed").length === document.querySelectorAll("#tiles .ti").length), "every shortcut is glass");
+    await snap(start, `new-tab-${theme}`);
+    await start.evaluate(() => Seek.openPanel("settings", "about"));
+    await start.waitForTimeout(500);
+    check(await start.evaluate(() => /BitBoxBusiness/.test(document.querySelector(".collab").textContent)), "About names BitBoxBusiness");
+    await snap(start, `about-${theme}`);
+    await start.evaluate(() => Seek.openPanel("settings", "look"));
+    await start.waitForTimeout(300);
+    check(await start.evaluate(() => !!document.querySelector(".cz-by")), "Appearance names BitBoxBusiness");
+    await start.evaluate(() => document.querySelector(".cz-by").scrollIntoView({ block: "center" }));
+    await snap(start, `settings-${theme}`);
+    await start.close();
+  }
+
+  const off = await open({ liquidGlass: false });
+  await off.evaluate(() => Seek.openPalette("new"));
+  await settle(off);
+  check(await off.evaluate(() => !window.LiquidGlass && !document.querySelector('link[href*="liquid"]')), "off: nothing of it is loaded");
+  check(!errors.length, [...new Set(errors)].join(" | "));
+  await b.close();
+  server.close();
+  done();
+})();

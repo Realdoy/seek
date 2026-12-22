@@ -2,6 +2,16 @@
 
 _Last updated: 2026-12-22 (2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Liquid Glass by BitBoxBusiness (branch claude/project-thread-8dvagb, 2026-12-22, not on main, not released)
+Owner: "My friend made this github repo add it to the browser so we have real liquid glass. Let the Users know we also use his
+plugin!" His two files are in ui/liquid-glass/, unchanged; ui/liquid.js and liquid.css put them on the command bar, menus, the
+downloads card, the tab preview, and the new tab's field and shortcuts. Setting: Appearance > Glass > Liquid Glass (on for
+Windows, off on Linux/Mac, where WebKit can't bend what's behind). Credit: that row, About ("Made together"), the
+"credits" easter egg, README, website footer.
+- Checked: tools/ui-tests/glass.js (with Seek's CSP), all other UI tests with it off and on. Chromium, no GPU here: opening the
+  command bar costs one 75-120 ms step, a menu up to 60 ms, typing nothing measurable. NOT built or run on Windows, RAM/GPU not measured.
+- His repo has no licence file: ask him to add one (todo.md). BridgeOne (his Claude <-> ChatGPT app) isn't needed for this.
+
 ## 2.0.2 (2026-12-22): released for Windows, Linux and the Mac (beta) on the owner's word ("push to release! now"). Music stays awake
 Owner: "my spotify should never go to sleep when musi is running". Cause (from the code, not seen on the PC): the wait before
 freezing and sleeping counted from when you left the tab, and only sound at that very moment protected it. So a tab left long

@@ -1,0 +1,249 @@
+/* Liquid Glass – nur das Material. Werte und Begruendung: DESIGN-LANGUAGE.md
+   Aufbau: .lg = Schatten, .lg::before = Glas (backdrop-filter), Innenlicht, Druck-Leuchten; darueber der Inhalt; .lg::after = Glanzkante.
+   .lg selbst traegt nie backdrop-filter/opacity/filter/mask, sonst sieht eine Linse darin die Seite nicht mehr. */
+:root {
+  --lg-spring: linear(0,.101,.322,.568,.783,.941,1.038,1.085,1.095,1.083,1.061,1.038,1.018,1.004,.995,.992,.991,.992,.995,.997,.999,1,1);
+  --lg-settle: linear(0,.094,.284,.483,.653,.783,.875,.934,.971,.991,1.001,1.005,1.006,1.006,1.004,1.003,1.002,1.001,1);
+  --lg-press: 180ms; --lg-lift: 320ms; --lg-move: 460ms; --lg-morph: 480ms; --lg-tone: 280ms;
+  --lg-strength: 1;               /* Staerke der Brechung: 0 = plane Scheibe, 1 = Standard, hoechstens 2. Rand, Licht und Schatten bleiben gleich */
+  --lg-accent: #0a69e6; --lg-font: system-ui, sans-serif;
+}
+
+.lg {
+  /* Regular, hell */
+  --lg-blur: .6px; --lg-sat: 1.6; --lg-bright: 1.02;
+  --lg-fill: rgb(250 250 253 / .2);
+  --lg-halo: rgb(255 255 255 / .55);   /* Hof um Schrift und Zeichen: traegt die Lesbarkeit, damit die Flaeche klar bleiben kann */
+  --lg-ink: #0b0b0d; --lg-ink-2: rgb(11 11 13 / .66);
+  --lg-active: #003a94;           /* Auswahlfarbe, passend zum Ton */
+  --lg-rim: rgb(255 255 255 / .18); --lg-rim-2: rgb(255 255 255 / .12); --lg-flank: transparent;   /* Bogen, Gegenbogen, Flanken: so duenn, dass die Farbe des Grunds ueberwiegt */
+  --lg-glow: rgb(255 255 255 / .1); --lg-line: rgb(30 36 56 / .16);
+  --lg-depth: rgb(38 50 86 / .17);   /* Dicke: weicher Schatten innen an der Kante. Macht das Glas auch ueber Weiss sichtbar, wo nichts zu brechen ist */
+  --lg-sel: rgb(232 234 240 / .5);   /* ueber Weiss grau, ueber Buntem hell: traegt die Auswahlfarbe ueberall */
+  --lg-shade: .12; --lg-touch: rgb(255 255 255 / .55);
+  --lg-ref: ;                     /* setzt liquid-glass.js: url(#…) */
+  --lg-inner: inset 2px 6px 9px -6px var(--lg-glow), inset -2px -6px 9px -6px var(--lg-glow), inset 0 -7px 10px -6px var(--lg-depth), inset 0 0 8px var(--lg-depth);   /* folgt der Glanzkante, Seiten frei */
+  --lg-shadow: 0 1px 3px rgb(0 0 0 / calc(var(--lg-shade) * .6)), 0 8px 24px rgb(0 0 0 / var(--lg-shade));
+  box-shadow: 0 0 0 .5px var(--lg-line), var(--lg-shadow); transition: box-shadow var(--lg-tone) ease;
+  position: relative; isolation: isolate; box-sizing: border-box;
+  border: 0; border-radius: 999px; background: none; color: var(--lg-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.lg[data-lg-size=l] { --lg-blur: 1px; --lg-shadow: 0 2px 6px rgb(0 0 0 / calc(var(--lg-shade) * .6)), 0 18px 50px rgb(0 0 0 / calc(var(--lg-shade) * 1.5)); }
+.lg[data-lg-over~=busy] { --lg-shade: .22; }
+.lg[data-lg-over~=plain] { --lg-shade: .07; }
+
+.lg::before, .lg::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.lg::before {
+  z-index: -1;
+  background: radial-gradient(circle 110px at var(--lg-x, 50%) var(--lg-y, 50%), var(--lg-touch), transparent) 0 0 / 0 0 no-repeat var(--lg-fill);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(var(--lg-bright));
+  backdrop-filter: blur(var(--lg-blur)) var(--lg-ref) saturate(var(--lg-sat)) brightness(var(--lg-bright));
+  box-shadow: var(--lg-inner);
+  transition: background-color var(--lg-tone) ease, box-shadow var(--lg-tone) ease, opacity var(--lg-lift) ease;
+}
+/* Glanzkante: Verlauf von Ecke zu Ecke, bis auf 1 px ausgestanzt. Zwei helle Boegen, schwache Flanken. */
+.lg::after {
+  padding: 1px;
+  background: linear-gradient(158deg, var(--lg-rim) 4%, var(--lg-flank) 34% 68%, var(--lg-rim-2) 97%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* ---- dunkel ---- */
+.lg[data-tone=dark] {
+  --lg-sat: 1.6; --lg-bright: .88;
+  --lg-fill: rgb(28 28 33 / .16); --lg-halo: rgb(0 0 0 / .5);
+  --lg-ink: #fff; --lg-ink-2: rgb(255 255 255 / .66);
+  --lg-active: #a5deff;
+  --lg-rim: rgb(255 255 255 / .26); --lg-rim-2: rgb(255 255 255 / .18); --lg-flank: rgb(255 255 255 / .04); --lg-glow: rgb(255 255 255 / .05); --lg-depth: rgb(255 255 255 / .05);
+  --lg-line: rgb(0 0 0 / .28); --lg-sel: rgb(104 104 114 / .5); --lg-shade: .3; --lg-touch: rgb(255 255 255 / .28);
+}
+/* ---- clear: nur ueber Fotos/Video, helle fette Zeichen ---- */
+.lg[data-lg=clear] {
+  --lg-blur: .5px; --lg-halo: transparent; --lg-sat: 1.4; --lg-bright: 1; --lg-depth: transparent;
+  --lg-fill: rgb(255 255 255 / .1); --lg-ink: #fff; --lg-ink-2: rgb(255 255 255 / .8);
+  --lg-rim: rgb(255 255 255 / .36); --lg-rim-2: rgb(255 255 255 / .28); --lg-flank: rgb(255 255 255 / .06); --lg-glow: rgb(255 255 255 / .08);
+  --lg-line: rgb(0 0 0 / .12); --lg-sel: rgb(255 255 255 / .2); --lg-touch: rgb(255 255 255 / .22);
+}
+.lg[data-lg=clear][data-lg-dim] { --lg-blur: 1.5px; --lg-fill: rgb(0 0 0 / .35); --lg-rim: rgb(255 255 255 / .45); --lg-rim-2: rgb(255 255 255 / .36); --lg-glow: rgb(255 255 255 / .06); }
+.lg[data-lg=clear][data-lg-dim=soft] { --lg-blur: .35px; --lg-sat: 1.7; --lg-bright: .91; --lg-fill: rgb(0 0 0 / .15); --lg-touch: rgb(255 255 255 / .05); }   /* Zeichen auf hellem Himmel >= 3:1, auch gedrueckt */
+/* ---- getoent: genau eine Hauptaktion ---- */
+.lg[data-lg=tint] {
+  --lg-tint: var(--lg-accent); --lg-sat: 1.4; --lg-bright: .5;   /* dunkelt den Grund statt ihn zuzudecken */
+  --lg-fill: color-mix(in srgb, var(--lg-tint) 66%, transparent); --lg-halo: transparent; --lg-ink: #fff; --lg-ink-2: rgb(255 255 255 / .8);
+  --lg-rim: rgb(255 255 255 / .42); --lg-rim-2: rgb(255 255 255 / .3); --lg-flank: rgb(255 255 255 / .05); --lg-glow: rgb(255 255 255 / .1); --lg-touch: rgb(255 255 255 / .06);
+}
+.lg[data-lg=tint][data-tone=dark] { --lg-bright: .9; }
+.lg[data-lg=tint][data-pressed] { --lg-fill: color-mix(in srgb, var(--lg-tint) 80%, transparent); }
+/* Mit Script (data-lg-hue) faerbt das Glas wie Farbglas: Der Filter MULTIPLIZIERT den Grund mit der Farbe statt ihn zuzudecken. Ueber Weiss steht die reine Farbe,
+   alles Dunklere bleibt darin sichtbar, und nie wird es heller als die Farbe selbst: Weisse Schrift behaelt ihren Kontrast. An der duennen Kante kommt mehr Licht durch. */
+.lg[data-lg=tint][data-lg-hue] { --lg-bright: 1; --lg-sat: 1; --lg-fill: transparent;
+  --lg-inner: inset 0 -7px 10px -6px color-mix(in srgb, var(--lg-tint) 72%, #fff), inset 0 5px 8px -6px color-mix(in srgb, var(--lg-tint) 78%, #fff); }
+/* ---- Linse ---- */
+.lg[data-lg=lens] {
+  --lg-blur: 0px; --lg-sat: 1.05; --lg-bright: 1; --lg-fill: rgb(255 255 255 / .06);
+  --lg-rim: rgb(255 255 255 / .4); --lg-rim-2: rgb(255 255 255 / .6); --lg-dusk: rgb(0 0 0 / .08); --lg-line: rgb(0 0 0 / .14); --lg-seam: rgb(0 0 0 / .14);
+  --lg-inner: inset 0 1px 1px -.5px var(--lg-rim), inset 0 -1.5px 1.5px -.5px var(--lg-rim-2), inset 0 3px 4px -3px var(--lg-dusk), inset 0 -4px 5px -4px var(--lg-dusk);
+  --lg-shadow: 0 1px 2px rgb(0 0 0 / .08), 0 4px 10px rgb(0 0 0 / .1);
+}
+.lg[data-lg=lens][data-tone=dark] { --lg-fill: rgb(255 255 255 / .08); --lg-rim: rgb(255 255 255 / .12); --lg-rim-2: rgb(255 255 255 / .2); --lg-dusk: rgb(0 0 0 / .2); --lg-line: rgb(0 0 0 / .6); --lg-seam: rgb(255 255 255 / .34); }
+.lg[data-lg=lens]::before { box-shadow: none; }
+.lg[data-lg=lens]::after { padding: 0; background: none; -webkit-mask: none; mask: none; box-shadow: var(--lg-inner); }
+
+/* ---- Bedienung ---- */
+button.lg, a.lg, .lg-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-width: 44px; min-height: 44px; padding: 0 18px; font: 600 16px/1.2 var(--lg-font);
+  text-decoration: none; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  transition: transform var(--lg-move) var(--lg-spring), box-shadow var(--lg-tone) ease;
+}
+.lg-icon { padding: 0 !important; aspect-ratio: 1; }
+/* Hof in Gegenfarbe statt milchiger Flaeche */
+.lg:not([data-lg=lens]) { text-shadow: 0 0 2px var(--lg-halo), 0 0 6px var(--lg-halo); }
+.lg > svg, .lg > button > svg { filter: drop-shadow(0 0 2px var(--lg-halo)); }
+/* Druck: waechst immer, nie kleiner. --lg-grow setzt das Script: 1.08 bei 44 px bis 1.04 bei breiten Knoepfen */
+.lg { transition: transform var(--lg-move) var(--lg-spring), box-shadow var(--lg-tone) ease; }
+.lg[data-pressed] { transform: scale(var(--lg-grow, 1.06)); }
+.lg[data-pressed]::before { background-size: 100% 100%; }
+.lg:focus-visible, .lg :focus-visible { outline: 3px solid var(--lg-focus, var(--lg-accent)); outline-offset: 3px; }
+.lg[data-tone=dark] { --lg-focus: #7ab8ff; }
+.lg-off { visibility: hidden; transform: scale(.9); box-shadow: none; transition: transform var(--lg-lift) ease, visibility 0s var(--lg-lift), box-shadow var(--lg-lift) ease; }
+.lg.lg-off::before, .lg.lg-off::after, .lg.lg-off > * { opacity: 0; }
+.lg::after { transition: opacity var(--lg-lift) ease; }
+
+/* ---- Menue: der Koerper des Ausloesers wird das Menue. --lg-m laeuft 0 -> 1 (Feder im Script), bei 0 liegt das Glas genau auf dem Ausloeser.
+   --lg-t/r/b/l = Abstand des Ausloesers zu den Menuekanten (an der stehenden Ecke 0), --lg-…0 = Material des Ausloesers. ---- */
+.lg-menu { --lg-m: 0; --lg-mix: 0%; --lg-in: 0; --lg-out: 1; --lg-rad: 26px; --lg-gap: 10px; visibility: hidden; z-index: 1000; left: 0; top: 0; width: max-content; min-width: 200px; max-width: min(320px, 100vw - 16px); padding: var(--lg-gap); border-radius: var(--lg-rad); font: 600 16px/1.3 var(--lg-font); }
+.lg.lg-menu { position: absolute; --lg-blur: 1px; --lg-fill: rgb(255 255 255 / .38); --lg-halo: transparent; --lg-ink: #000; --lg-sat: .95; --lg-bright: 1; --lg-shade: .16; box-shadow: none; transition: none; }
+.lg.lg-menu[data-tone=dark] { --lg-fill: rgb(16 16 22 / .27); --lg-ink: #fff; --lg-sat: 1.15; --lg-bright: .67; --lg-shade: .36; }
+.lg.lg-menu:not([data-lg-ready]) { display: none !important; }   /* zu = nicht im Layout: kein Ueberlauf, egal wo es im Dokument steht */
+.lg-menu[data-open] { visibility: visible; }
+.lg-menu::before, .lg-menu::after {
+  inset: calc((1 - var(--lg-m)) * var(--lg-t, 0px)) calc((1 - var(--lg-m)) * var(--lg-r, 0px)) calc((1 - var(--lg-m)) * var(--lg-b, 0px)) calc((1 - var(--lg-m)) * var(--lg-l, 0px));
+  border-radius: calc(var(--lg-rad) + (1 - var(--lg-m)) * (var(--lg-rad0, 22px) - var(--lg-rad)));
+}
+.lg.lg-menu::before {
+  --q: clamp(0, var(--lg-m), 1); --k: calc(1 - var(--q)); --shade: calc(var(--lg-shade0, 0) * var(--k) + var(--lg-shade) * var(--q)); --g: calc(var(--lg-glass0, 1) * var(--k) + var(--q));
+  --edge: color-mix(in srgb, var(--lg-depth) calc(100% * var(--g)), transparent);
+  background: color-mix(in srgb, var(--lg-fill) var(--lg-mix), var(--lg-fill0, transparent)); transition: none;
+  -webkit-backdrop-filter: blur(calc(var(--lg-blur0, 0px) * var(--k) + var(--lg-blur) * var(--q))) saturate(var(--lg-sat));
+  backdrop-filter: blur(calc(var(--lg-blur0, 0px) * var(--k) + var(--lg-blur) * var(--q))) var(--lg-ref) saturate(calc(var(--lg-sat0, 1) * var(--k) + var(--lg-sat) * var(--q))) brightness(calc(var(--lg-bright0, 1) * var(--k) + var(--lg-bright) * var(--q)));
+  box-shadow: inset 2px 6px 9px -6px color-mix(in srgb, var(--lg-glow) calc(100% * var(--g)), transparent), inset -2px -6px 9px -6px color-mix(in srgb, var(--lg-glow) calc(100% * var(--g)), transparent), inset 0 -7px 10px -6px var(--edge), inset 0 0 8px var(--edge), 0 0 0 .5px color-mix(in srgb, var(--lg-line) calc(100% * var(--g)), transparent),
+    0 calc(1px + 1px * var(--q)) calc(3px + 3px * var(--q)) rgb(0 0 0 / calc(var(--shade) * .6)), 0 calc(8px + 10px * var(--q)) calc(24px + 26px * var(--q)) rgb(0 0 0 / var(--shade));
+}
+.lg.lg-menu::after { opacity: calc(var(--lg-glass0, 1) * (1 - clamp(0, var(--lg-m), 1)) + clamp(0, var(--lg-m), 1)); transition: none; }
+.lg.lg-menu > :not(.lg-ghost) { opacity: var(--lg-in); }
+.lg.lg-menu > .lg-mirror { opacity: 1; } .lg.lg-menu[data-closing] > .lg-mirror { display: none; }   /* Abbild nur, solange das Menue steht: in der Bewegung waere es zu teuer */
+.lg-menu[data-closing] > :not(.lg-ghost) { pointer-events: none; }
+.lg-menu > .lg-ghost { opacity: var(--lg-out) !important; pointer-events: none; transform: none !important; background: none !important; box-shadow: none !important; }
+.lg-menu > .lg-ghost::before, .lg-menu > .lg-ghost::after { display: none !important; }
+[data-lg-gone] { opacity: 0 !important; transition: none !important; }   /* sein Glas ist gerade das Menue */
+.lg-menu [role^=menuitem] { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 14px; border-radius: calc(var(--lg-rad) - var(--lg-gap)); cursor: pointer; }
+.lg-menu [role^=menuitem]:is(:hover, :focus-visible, :active) { background: var(--lg-sel); }
+.lg-menu [role^=menuitem]:focus-visible { outline: 3px solid var(--lg-focus, var(--lg-accent)); outline-offset: -3px; }
+.lg-menu [aria-disabled=true] { color: var(--lg-ink-2); cursor: default; }
+
+/* ---- Leiste und Segment: <nav class="lg lg-tabs"><button aria-current="true">…  ---- */
+/* Konzentrisch: innen = aussen - Abstand. Alle Radien folgen aus Hoehe --lg-h und Abstand --lg-gap; --lg-over = Ueberstand der Linse */
+.lg-tabs { --lg-h: 62px; --lg-gap: 4px; --lg-over: 7px; height: var(--lg-h); border-radius: calc(var(--lg-h) / 2); display: inline-flex; padding: var(--lg-gap); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+/* Leisten schweben immer ueber laufendem Inhalt: etwas weicher, sonst gleich klar */
+.lg:where(.lg-tabs:not(.lg-seg), .lg-tabs ~ .lg-icon) { --lg-blur: 2px; --lg-sat: 1.7; --lg-fill: rgb(248 248 252 / .24); }
+.lg[data-lg-over~=busy]:not([data-tone=dark]):where(.lg-tabs:not(.lg-seg), .lg-tabs ~ .lg-icon) { --lg-bright: 1.25; --lg-sat: 1.45; --lg-fill: rgb(248 248 252 / .34); }   /* Buntes darunter wird Licht, nicht Milch */
+.lg[data-tone=dark]:where(.lg-tabs:not(.lg-seg), .lg-tabs ~ .lg-icon) { --lg-fill: rgb(28 28 33 / .28); --lg-bright: .62; }   /* dunkelt helle Stellen ab statt sie zuzudecken */
+.lg-tabs > button {
+  all: unset; box-sizing: border-box; flex: 1 0 auto; min-width: 76px; height: 100%; padding: 0 12px; border-radius: calc(var(--lg-h) / 2 - var(--lg-gap));
+  display: grid; place-content: center; justify-items: center; gap: 2px; cursor: pointer;
+  font: 600 11px/1.2 var(--lg-font); color: var(--lg-ink); transition: color var(--lg-tone) ease, scale var(--lg-press) ease;
+  position: relative; z-index: 2;   /* Zeichen liegen auf der Linse: sie bricht nur Leiste und Hintergrund */
+}
+.lg-tabs > button[aria-current=true] { color: var(--lg-active); }
+.lg-tabs > button:focus-visible { outline: 3px solid var(--lg-focus, var(--lg-accent)); outline-offset: calc(var(--lg-gap) - 3px); }   /* Ring fuellt genau den Abstand */
+.lg-tabs.lg-seg { --lg-h: 44px; --lg-over: 9px; --lg-rim: transparent; --lg-rim-2: transparent; --lg-flank: transparent; --lg-line: transparent; --lg-inner: 0 0 #0000; --lg-fill: rgb(120 120 128 / .16); --lg-shade: 0; }
+.lg-tabs.lg-seg > button { min-width: 88px; font-size: 14px; }
+.lg-tabs.lg-seg > button[aria-current=true] { color: inherit; }
+.lg-tabs[data-tone=dark] { --lg-deep: 100%; }
+.lg-tabs:not(.lg-seg):has(> .lg-knob[data-live]) > button { color: var(--lg-ink); }
+.lg-tabs:not(.lg-seg, [data-lg-echo]):has(> .lg-knob[data-live]) > button[data-near] { color: color-mix(in srgb, var(--lg-active) var(--lg-deep, 84%), #000); }   /* gefaerbt ist immer genau das Zeichen unter der Linsenmitte */
+
+/* Echo: Kopie der Zeichen (oder der Spur) IN der Linse, durch filter: url() gebrochen und in Auswahlfarbe; das Original ist darunter ausgeschnitten (clip-path vom Script).
+   Farbe wechselt so genau an der Linsenkante, mitten im Buchstaben */
+.lg-tabs[data-lg-echo] > button { transition: none; }
+.lg-echo { display: none; position: absolute; inset: 0; pointer-events: none; clip-path: inset(calc((1 - var(--lg-live)) * var(--lg-dy)) calc((1 - var(--lg-live)) * var(--lg-dx)) round 999px); }
+.lg-knob[data-lg-echo][data-live] > .lg-echo { display: block; }
+.lg-echo > span { all: initial; position: absolute; inset: 0; color: color-mix(in srgb, color-mix(in srgb, var(--lg-active) var(--lg-deep, 84%), #000) calc(100% * var(--lens)), var(--lg-ink)); }
+[data-lg-refracts=false] .lg-tabs[data-lg-echo]:not(.lg-seg)::after { clip-path: var(--lg-cut); }
+[data-lg-refracts=false] .lg-knob[data-lg-echo]::before { -webkit-backdrop-filter: none; backdrop-filter: none; }   /* WebKit zeigte sonst den ungefilterten Grund statt der Leiste */
+.lg-bed { position: absolute; }
+:is(.lg-slider, .lg-switch) .lg-echo { opacity: var(--lens); }
+
+/* ---- Daumen und Linse: EIN Koerper. --lg-live 0 = fest, 1 = klare Linse (Feder im Script). Er waechst um --lg-dx/--lg-dy ueber seine Ruhegroesse
+   und klart dabei auf: Fuellung faellt mit 1 - live², also erst Groesse, dann Klarheit; Rand, Schatten und Brechung kommen im selben Takt. ---- */
+.lg.lg-knob { --lg-live: 0; --lg-dx: 7px; --lg-dy: 9px; --lg-rest: var(--lg-sel); --lg-core: var(--lg-fill); --body: calc(100% * clamp(0, 1 - var(--lg-live) * var(--lg-live), 1)); --lens: clamp(0, var(--lg-live), 1); --cast: var(--lens);
+  position: absolute; pointer-events: none; box-shadow: none; transition: none; }
+.lg-knob::before, .lg-knob::after { inset: calc((1 - var(--lg-live)) * var(--lg-dy)) calc((1 - var(--lg-live)) * var(--lg-dx)); border-radius: 999px; }
+@supports (inset: round(1px, 1px)) { .lg-knob::before, .lg-knob::after { inset: round((1 - var(--lg-live)) * var(--lg-dy), 1px) round((1 - var(--lg-live)) * var(--lg-dx), 1px); } }   /* ganze Pixel, sonst zeichnet Chromium den gebrochenen Grund neben den Rand */
+.lg.lg-knob::before {
+  background: linear-gradient(color-mix(in srgb, var(--lg-rest) var(--body), transparent) 0 0), radial-gradient(closest-side, color-mix(in srgb, var(--lg-core) calc(100% * var(--lens)), transparent) 70%, color-mix(in srgb, var(--lg-core) calc(40% * var(--lens)), transparent));
+  box-shadow: 0 0 0 .5px color-mix(in srgb, var(--lg-line) calc(100% * var(--cast)), transparent), 0 1px 3px rgb(0 0 0 / calc(.12 * var(--cast))), 0 5px 14px rgb(0 0 0 / calc(.14 * var(--cast)));
+  transition: none;
+}
+.lg.lg-knob::after { opacity: var(--lens); transition: none; }
+.lg.lg-tabs > .lg-knob { --lg-dx: calc(var(--lg-over) + var(--lg-gap)); --lg-dy: var(--lg-dx); z-index: 1; left: 0; top: calc(-1 * var(--lg-over)); bottom: calc(-1 * var(--lg-over)); --lg-core: rgb(255 255 255 / .58); }
+.lg.lg-tabs > .lg-knob[data-tone=dark] { --lg-sel: rgb(74 74 86 / .58); --lg-core: rgb(70 73 84 / .5); }
+/* Leiste und Segment haben dieselbe Linse: ruhiger Koerper, dessen Fuellung genau an der gebrochenen Leistenkante endet (--lg-band, vom Script); darueber und darunter ein scharfes Band Grund */
+.lg.lg-tabs > .lg-knob::before { --e: max(0px, var(--lg-band, var(--lg-over)) - (1 - var(--lg-live)) * var(--lg-dy)); --c: color-mix(in srgb, var(--lg-core) calc(100% * var(--lens)), transparent);
+  background: linear-gradient(color-mix(in srgb, var(--lg-rest) var(--body), transparent) 0 0), linear-gradient(transparent calc(var(--e) - .5px), var(--c) calc(var(--e) + .5px) calc(100% - var(--e) - .5px), transparent calc(100% - var(--e) + .5px)); }
+.lg.lg-seg > .lg-knob { --lg-rest: #fff; --cast: 1; --lg-active: var(--lg-ink); --lg-deep: 100%; } .lg.lg-seg > .lg-knob[data-tone=dark] { --lg-rest: rgb(106 106 114); }
+:is(.lg-slider, .lg-switch) { --lg-h: 28px; --lg-gap: 2px; --w: 38px; }   /* Daumen: Breite --w, Hoehe = Schalterspur - 2 Abstaende */
+:is(.lg-slider, .lg-switch) > .lg-knob { --lg-rest: #fff; --lg-dx: 10px; --lg-dy: 7px; --cast: calc(1.5 - .5 * var(--lens)); width: calc(var(--w) + 2 * var(--lg-dx)); height: calc(var(--lg-h) - 2 * var(--lg-gap) + 2 * var(--lg-dy)); top: calc(22px + var(--lg-gap) - var(--lg-h) / 2 - var(--lg-dy)); }
+
+/* ---- Regler: <label class="lg-slider"><input type="range"></label> ---- */
+.lg-slider { position: relative; display: block; height: 44px; min-width: 140px; --p: .5; touch-action: pan-y; }
+.lg-slider input, .lg-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 3; }
+/* unsichtbarer Systemdaumen so breit wie der sichtbare: Zeiger, Wert und Bild stimmen ueberall ueberein */
+.lg-slider input { appearance: none; -webkit-appearance: none; } .lg-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 38px; height: 44px; } .lg-slider input::-moz-range-thumb { width: 38px; height: 44px; border: 0; }
+.lg-track { position: absolute; left: 0; right: 0; top: 19px; height: 6px; border-radius: 3px; overflow: clip; background: rgb(120 120 128 / .34); }
+.lg-slider .lg-track::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(100% * var(--p)); border-radius: 3px; background: var(--lg-accent); }
+.lg-slider > .lg-knob { left: calc((100% - var(--w)) * var(--p) - var(--lg-dx)); }   /* Daumen buendig mit den Spurenden; die Fuellung endet immer unter ihm: 0 am linken, 1 am rechten Rand */
+.lg-slider:has(:focus-visible) > .lg-knob::before, .lg-switch:has(:focus-visible) > .lg-track { outline: 3px solid var(--lg-accent); outline-offset: 2px; }
+
+/* ---- Schalter: <label class="lg-switch"><input type="checkbox"></label> ---- */
+.lg-switch { position: relative; display: inline-block; width: 64px; height: 44px; touch-action: pan-y; }
+.lg-switch .lg-track { top: calc(22px - var(--lg-h) / 2); height: var(--lg-h); border-radius: calc(var(--lg-h) / 2); background: rgb(128 128 136 / .4); transition: background-color var(--lg-lift) ease; }
+.lg-switch:is([data-side=on], :not([data-side]):has(> input:checked)) .lg-track { background: #30c158; }   /* data-side: Seite, auf der der Daumen beim Ziehen gerade ist */
+.lg-switch > .lg.lg-knob { left: calc(var(--lg-gap) - var(--lg-dx)); transition: left var(--lg-lift) var(--lg-settle); }
+.lg-switch > input:checked ~ .lg.lg-knob { left: calc(100% - var(--lg-gap) - var(--w) - var(--lg-dx)); }
+.lg-switch > .lg.lg-knob[data-drag] { transition: none; }
+
+/* ---- Verschmolzene Form (data-lg-blob): JS liefert Maske und Randbild ---- */
+.lg[data-lg-blob] { border-radius: 0; box-shadow: none; }
+.lg[data-lg-blob]::before { box-shadow: none; -webkit-mask: var(--lg-mask, none) 0 0 / 100% 100%; mask: var(--lg-mask, none) 0 0 / 100% 100%; }
+.lg[data-lg-blob]::after { inset: -32px; padding: 0; background: var(--lg-rimimg, none) 0 0 / 100% 100% no-repeat; -webkit-mask: none; mask: none; }
+
+/* Abbild des Grunds (Safari ab 26.4, Glas ueber [data-lg-mirror]): liegt unter Fuellung und backdrop-filter; seinen filter: url() setzt das Script */
+.lg > .lg-mirror { all: initial; position: absolute; inset: 0; z-index: -2; overflow: hidden; border-radius: inherit; pointer-events: none; user-select: none; -webkit-user-select: none; }
+
+/* ---- Bedienungshilfen ---- */
+@media (prefers-reduced-transparency: reduce) {
+  .lg:not(.lg-knob) { --lg-ref: !important; --lg-blur: 24px; --lg-fill: rgb(246 246 248 / .94); }
+  .lg[data-tone=dark]:not(.lg-knob) { --lg-fill: rgb(30 30 34 / .94); }
+  .lg.lg-menu:not([data-tone=dark]) { --lg-fill: rgb(246 246 248 / .97); } .lg.lg-menu[data-tone=dark] { --lg-fill: rgb(30 30 34 / .97); }
+  .lg.lg[data-lg=clear] { --lg-blur: 24px; --lg-fill: rgb(30 30 34 / .86); }
+  .lg.lg.lg[data-lg=tint] { --lg-fill: var(--lg-tint); }
+  .lg.lg.lg.lg:is(.lg-tabs:not(.lg-seg), .lg-tabs ~ .lg-icon) { --lg-blur: 24px; --lg-bright: 1; --lg-fill: rgb(246 246 248 / .94); } .lg.lg.lg.lg[data-tone=dark]:is(.lg-tabs:not(.lg-seg), .lg-tabs ~ .lg-icon) { --lg-fill: rgb(30 30 34 / .94); }
+}
+@media (prefers-contrast: more) {
+  .lg:not(.lg-knob) { --lg-fill: rgb(255 255 255 / .96); --lg-ink: #000; --lg-ink-2: #222; }
+  .lg[data-tone=dark]:not(.lg-knob), .lg.lg[data-lg=clear] { --lg-fill: rgb(0 0 0 / .92); --lg-ink: #fff; --lg-ink-2: #ddd; }
+  .lg.lg-menu:not([data-tone=dark]) { --lg-fill: rgb(255 255 255 / .98); } .lg.lg-menu[data-tone=dark] { --lg-fill: rgb(0 0 0 / .95); }
+  .lg.lg.lg[data-lg=tint] { --lg-fill: color-mix(in srgb, var(--lg-tint) 80%, #000); --lg-ink: #fff; }
+  .lg.lg.lg.lg:is(.lg-tabs:not(.lg-seg), .lg-tabs ~ .lg-icon) { --lg-bright: 1; --lg-fill: rgb(255 255 255 / .96); } .lg.lg.lg.lg[data-tone=dark]:is(.lg-tabs:not(.lg-seg), .lg-tabs ~ .lg-icon) { --lg-fill: rgb(0 0 0 / .92); }
+  .lg::after { padding: 1.5px; background: currentColor; }
+  .lg.lg-knob { --lg-ref: !important; }
+  .lg[data-lg=lens]::after { background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg, .lg::before, .lg::after, .lg > * { transition-duration: 1ms !important; transition-delay: 0s !important; }
+  .lg[data-pressed] { transform: none; }   /* Licht und Farbe melden den Druck */
+}

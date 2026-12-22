@@ -283,6 +283,7 @@
     box.style.width = Math.min(640, Math.max(300, w - 24)) + "px";
     box.style.transform = `translateX(${Math.round(x + w / 2 - innerWidth / 2)}px)`;
     ov.append(box);
+    SeekGlass.put(box);
     const input = $("input", box);
     query = mode === "edit" ? tab.url : text || "";
     input.value = query;

@@ -99,6 +99,7 @@ function applyLook() {
   for (const l of ["sidetop", "pagebar", "arc"]) root.classList.toggle(l + "-layout", s.layout === l);
   const bar = ["top", "sidetop", "pagebar", "arc"].includes(s.layout);
   root.classList.toggle("bar-tucks", !!s.barAutohide && bar);
+  SeekGlass.apply(s.liquidGlass);
   SeekToolbar.apply(s);
   placeBar();
   root.classList.toggle("folded", !!s.folded && s.layout !== "top");
@@ -641,6 +642,7 @@ $("#topbar").addEventListener("mouseleave", () => {
       <div class="meta">${favicon(t)}<div class="txt"><div class="name">${esc(nameOf(t))}</div>
       <div class="site">${esc(hostOf(t.url) || t.url)}</div></div></div>
       <div class="st">${esc(t.muted ? "Muted" : t.audible ? "Playing sound" : stateText[t.state] || "")}${memText ? `<br>Memory: ${esc(memText)}` : ""}</div>`;
+    SeekGlass.put(card);
     const col = $("#column").getBoundingClientRect(), r = row.getBoundingClientRect();
     const strip = !!row.closest("#strip-tabs");
     const width = strip ? 260 : Math.max(180, col.width - 16);
@@ -790,6 +792,7 @@ function openMenu(items, x, y, anchor) {
     b.addEventListener("click", () => { closeMenu(); it.run(); });
     m.append(b);
   }
+  SeekGlass.put(m);
   m.hidden = false;
   Seek.menuOpen = true;
   menuLayer = SeekLayers.open({
