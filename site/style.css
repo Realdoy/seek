@@ -370,3 +370,6 @@ footer .brand { color: var(--ink); font-size: 13.5px; } footer a:hover { color: 
 
 /* long release lines must not push the card wider than a phone */
 .open > * { min-width: 0; }
+
+.fine a { text-decoration: underline; text-underline-offset: 3px; } .fine a:hover { color: var(--ink); }
+.fine.sys { margin-top: 4px; }
