@@ -167,6 +167,15 @@ const { check, info, calls, clear, settle } = t;
   await answer("Discard");
   check((await info(page)).overlay === null, "and discard closes it");
 
+  await clear(page);
+  await page.evaluate(() => __emit("ask-selection", "words from the right-click menu")); await settle(page);
+  check((await page.locator(".seek-utility blockquote").textContent()) === "words from the right-click menu" && (await calls(page, "selected_text")).length === 0, "right-click: the card shows the text it was given");
+  check(await page.evaluate(() => document.activeElement === document.querySelector(".seek-utility input")), "and you can type the question at once");
+  await out();
+  await page.evaluate(() => __emit("ask-selection", null)); await settle(page);
+  check((await page.locator(".seek-utility blockquote").textContent()) === "some selected words", "without a text it reads the page");
+  await out();
+
   console.log("== downloads card");
   await page.locator("#exts").click(); await settle(page);
   check((await info(page)).menu, "puzzle opens its menu");

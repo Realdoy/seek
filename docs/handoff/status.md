@@ -12,6 +12,16 @@ Windows, off on Linux/Mac, where WebKit can't bend what's behind). Credit: that 
   command bar costs one 75-120 ms step, a menu up to 60 ms, typing nothing measurable. NOT built or run on Windows, RAM/GPU not measured.
 - His repo has no licence file: ask him to add one (todo.md). BridgeOne (his Claude <-> ChatGPT app) isn't needed for this.
 
+## Right-click selected text: "Ask AI about selected text" (2026-12-22, main, NOT released)
+Owner: select text, right-click, a button that takes the text to my AI. It opens the same card as Ctrl+Shift+A.
+- `page_menu` in webview2.rs (the one ContextMenuRequested handler) and in webkitgtk.rs adds Seek's items to the engine's own
+  menu. New right-click items go there, with `add_item`. Nothing on the Mac yet.
+- Not in private tabs, the AI's own chat, or password boxes (seen by the engine's own Copy being grey).
+- Windows gets the text from the menu, so text inside frames works too. Text boxes, and all of Linux, ask the page
+  (`selected_text`), which doesn't see frames.
+- Fixed with it: after Ctrl+Shift+A the keyboard stayed in the page, so the question couldn't be typed without a click.
+Tested in the real app on Linux (entry, card, typing, Esc, password box). Windows: compiles only, see todo.md.
+
 ## 2.0.2 (2026-12-22): released for Windows, Linux and the Mac (beta) on the owner's word ("push to release! now"). Music stays awake
 Owner: "my spotify should never go to sleep when musi is running". Cause (from the code, not seen on the PC): the wait before
 freezing and sleeping counted from when you left the tab, and only sound at that very moment protected it. So a tab left long
