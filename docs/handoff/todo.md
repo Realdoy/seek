@@ -6,6 +6,10 @@
       and Slim bar (does the bar stay until the pointer leaves it? moving fast into the page may leave it out);
       tab preview in the top bar (page swaps to its picture: flicker?); dock at the top; drag toolbar buttons;
       glass + see-through; bench/measure.ps1. Then release.
+- [ ] Release the Ctrl+K old-page fix in 1.9.2 (tried on the PC, merged; candidate commit 0398c02 = without the profiles redesign).
+- [ ] Promo videos (YouTube "Seek Browser" + the owner's TikTok): 22 to 29 Dec 2026 are planned on both, one a day.
+      A Saturday task checks the stats and makes the next week's videos. Tools: `tools/promo/`; clips, music and
+      the FilmCraft pipeline are on the PC in `Videos\Seek YouTube\`.
 - [ ] Profiles redesign (status.md top, main, not released): build on the PC and
       check: existing profile looks unchanged; pick a photo (file dialog, and drag one onto the editor in the panel
       and in the Settings window); two profiles open, edit one from the other then click its window (name, picture,

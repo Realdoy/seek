@@ -249,7 +249,9 @@
       Promise.resolve(it.run()).finally(() => setTimeout(() => { if (!Seek.overlayOpen) invoke("cover", { on: false }); }, 60));
       return;
     }
-    Seek.closeOverlay(it.kind === "tab");
+    // A tab: select_tab ends the cover itself. Sending "cover off" as well
+    // raced it and could leave the old page showing over the chosen tab.
+    Seek.closeOverlay(false);
     if (it.kind === "tab") return invoke("select_tab", { id: it.tabId });
     const input = it.kind === "search" ? it.title : it.url;
     if (mode === "edit" && !background) invoke("navigate", { input });
