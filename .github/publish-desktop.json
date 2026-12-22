@@ -1,6 +1,13 @@
 {
   "release": "v2.0.0",
-  "run": 51038090928,
-  "artifact": "seek-linux",
-  "files": ["Seek_2.0.0_amd64.deb", "Seek-2.0.0-1.x86_64.rpm"]
+  "builds": [
+    {
+      "run": 51044060754,
+      "artifact": "seek-linux",
+      "files": {
+        "Seek_2.0.0_amd64.deb": "Seek_2.0.0_amd64.deb",
+        "Seek-2.0.0-1.x86_64.rpm": "Seek-2.0.0-1.x86_64.rpm"
+      }
+    }
+  ]
 }

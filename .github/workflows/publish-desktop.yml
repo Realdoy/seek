@@ -1,6 +1,7 @@
 # Adds Linux and Mac files, built and tried by desktop.yml, to a release that
 # exists. Which ones: .github/publish-desktop.json (changing it starts this).
-# Never replaces a file, so Windows' installer and latest.json stay as they are.
+# Adds publish-desktop.md to its text. Windows' installer and latest.json are never touched.
+# The owner said yes to publishing this way (2026-12-22).
 name: publish linux and mac
 on:
   push:
@@ -22,11 +23,19 @@ jobs:
           set -euo pipefail
           want() { jq -r "$1" .github/publish-desktop.json; }
           tag=$(want .release)
-          gh run download "$(want .run)" -n "$(want .artifact)" -D built
-          there=$(gh release view "$tag" --json assets --jq '.assets[].name')
-          want '.files[]' | while read -r name; do
-            if grep -qxF "$name" <<<"$there"; then echo "$name is already there"; continue; fi
-            file=$(find built -type f -name "$name")
-            sha256sum "$file"
-            gh release upload "$tag" "$file"
+          jq -c '.builds[]' .github/publish-desktop.json | while read -r b; do
+            of() { jq -r "$1" <<<"$b"; }
+            rm -rf built; gh run download "$(of .run)" -n "$(of .artifact)" -D built </dev/null
+            jq -r '.files|to_entries[]|[.key,.value]|@tsv' <<<"$b" | while IFS=$'\t' read -r name as; do
+              # Only Linux and Mac files: Windows' installer and latest.json are release.ps1's.
+              case "$as" in *.deb|*.rpm|*.dmg|*.AppImage) ;; *) echo "not for here: $as"; exit 1;; esac
+              mkdir -p out; cp "$(find built -type f -name "$name")" "out/$as"
+              sha256sum "out/$as"
+              gh release upload "$tag" "out/$as" --clobber </dev/null
+            done
           done
+          # The note goes under the text that's there, in place of an earlier note.
+          head=$(head -1 .github/publish-desktop.md)
+          gh release view "$tag" --json body --jq .body | tr -d '\r' | awk -v h="$head" '$0 == h { exit } { print }' > body.md
+          { echo; cat .github/publish-desktop.md; } >> body.md
+          gh release edit "$tag" --notes-file body.md
