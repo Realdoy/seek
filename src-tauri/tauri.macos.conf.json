@@ -5,7 +5,7 @@
       "dmg"
     ],
     "createUpdaterArtifacts": false,
-    "category": "WebBrowser",
+    "category": "Utility",
     "macOS": {
       "minimumSystemVersion": "14.0",
       "signingIdentity": "-",

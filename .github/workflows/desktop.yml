@@ -23,7 +23,9 @@ jobs:
         include:
           # The oldest Ubuntu GitHub still has: what is built there runs on newer ones too.
           - { name: linux, os: ubuntu-22.04, args: "" }
+          # One app for both kinds of Mac, built and tried on both: Apple silicon and Intel.
           - { name: mac, os: macos-15, args: "--target universal-apple-darwin" }
+          - { name: mac-intel, os: macos-15-intel, args: "--target universal-apple-darwin" }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -31,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.name == 'mac' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.name != 'linux' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
@@ -58,7 +60,7 @@ jobs:
           X
           LIBGL_ALWAYS_SOFTWARE=1 dbus-run-session -- xvfb-run -a -s "-screen 0 1400x900x24" bash /tmp/try.sh
       - name: Try it (Mac)
-        if: matrix.name == 'mac'
+        if: matrix.name != 'linux'
         run: python3 tools/smoke/smoke.py src-tauri/target/universal-apple-darwin/release/bundle/macos/Seek.app/Contents/MacOS/seek pictures
       - uses: actions/upload-artifact@v4
         if: always()

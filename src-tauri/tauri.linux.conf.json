@@ -6,7 +6,7 @@
       "appimage"
     ],
     "createUpdaterArtifacts": false,
-    "category": "WebBrowser",
+    "category": "Utility",
     "linux": {
       "deb": {
         "section": "web",
