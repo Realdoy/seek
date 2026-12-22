@@ -111,7 +111,7 @@ fn main() {
         std::thread::spawn(defaultbrowser::repair);
     }
     let mut builder = tauri::Builder::default();
-    if !benching {
+    if !benching || bench::test_profiles() {
         // A link clicked elsewhere while Seek is open becomes a tab here,
         // not a second Seek.
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
@@ -308,7 +308,7 @@ fn main() {
         })
         .setup(move |app| {
             bench::mark("setup start");
-            store::init(match bench::data_dir().or_else(profiles::data_dir) {
+            store::init(match profiles::data_dir().or_else(bench::data_dir) {
                 Some(d) => d,
                 None => app.path().app_data_dir()?,
             });

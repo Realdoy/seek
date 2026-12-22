@@ -11,6 +11,13 @@ pub fn data_dir() -> Option<std::path::PathBuf> {
     std::env::var_os("SEEK_DATA_DIR").map(std::path::PathBuf::from)
 }
 
+/// SEEK_TEST_PROFILES=1 beside SEEK_DATA_DIR: the test copy also has profiles,
+/// all inside that folder, with their own single-instance names. For trying
+/// profiles without going near the real ones.
+pub fn test_profiles() -> bool {
+    data_dir().is_some() && std::env::var_os("SEEK_TEST_PROFILES").is_some()
+}
+
 /// SEEK_TIMING=1: prints how long start-up steps take (ms since launch).
 pub fn mark(step: &str) {
     use std::sync::OnceLock;
@@ -23,7 +30,7 @@ pub fn mark(step: &str) {
 
 /// The WebView2 folder every webview must share (None: Tauri's usual one).
 pub fn webview_dir() -> Option<std::path::PathBuf> {
-    data_dir().map(|d| d.join("EBWebView")).or_else(crate::profiles::webview_dir)
+    crate::profiles::webview_dir().or_else(|| data_dir().map(|d| d.join("EBWebView")))
 }
 
 pub fn start<R: Runtime>(app: AppHandle<R>) {

@@ -211,8 +211,11 @@ fn choose(args: &[String], saved: &Saved, last: &str) -> String {
 /// Settles which profile this Seek is. First thing in main(), before any file is read.
 pub fn init(args: &[String]) {
     let dir = |var: &str| std::env::var_os(var).map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join(APP);
-    let (roaming, local) = (dir("APPDATA"), dir("LOCALAPPDATA"));
-    // Test copies (SEEK_DATA_DIR) are always just "main".
+    let (roaming, local) = match crate::bench::data_dir() {
+        Some(d) => (d.clone(), d.join("local")),
+        None => (dir("APPDATA"), dir("LOCALAPPDATA")),
+    };
+    // Test copies (SEEK_DATA_DIR) are just "main", unless SEEK_TEST_PROFILES is set.
     let id = if off() {
         MAIN.to_string()
     } else {
@@ -223,7 +226,7 @@ pub fn init(args: &[String]) {
 
 /// A test copy must never touch the real list.
 fn off() -> bool {
-    crate::bench::data_dir().is_some()
+    crate::bench::data_dir().is_some() && !crate::bench::test_profiles()
 }
 
 pub fn current() -> &'static str {
@@ -250,6 +253,9 @@ pub fn webview_dir() -> Option<PathBuf> {
 
 /// The name single-instance goes by, so each profile can have its own Seek open.
 pub fn instance_name() -> Option<String> {
+    if crate::bench::test_profiles() {
+        return Some(format!("{APP}.test.{}", current()));
+    }
     (current() != MAIN).then(|| format!("{APP}.{}", current()))
 }
 
