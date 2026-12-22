@@ -778,6 +778,7 @@ Seek.closeMenu = closeMenu;
 
 // anchor (optional): the rectangle of the button the menu belongs to. It then
 // opens under it, right edges lined up, or above it when there's no room.
+// No x, no y and no anchor: over the middle of the page, where the command bar was.
 function openMenu(items, x, y, anchor) {
   const m = $("#menu");
   closeMenu();
@@ -799,20 +800,22 @@ function openMenu(items, x, y, anchor) {
   });
   // Sidebar menus can stay entirely outside the page webview.
   const [sx,sy,sw,sh] = Seek.area;
-  const rail = x <= sx ? [0,sx] : x >= sx + sw ? [sx+sw,innerWidth] : null;
+  const centred = x == null && !anchor;
+  const rail = centred ? null : x <= sx ? [0,sx] : x >= sx + sw ? [sx+sw,innerWidth] : null;
   const fit = rail && rail[1]-rail[0] >= 175 && !Seek.overlayOpen && !items.some(it => it.custom && !it.custom.classList?.contains("menu-title"));
   m.classList.toggle("in-rail", !!fit);
   m.style.width = fit ? (rail[1]-rail[0]-12)+"px" : "";
   if (anchor) m.style.left = m.style.top = "0px"; // measure it unsqueezed
   // Anchored: the layout size (the pop-in animation shrinks what the rect says).
-  const r = anchor ? { width: m.offsetWidth, height: m.offsetHeight } : m.getBoundingClientRect();
+  const r = anchor || centred ? { width: m.offsetWidth, height: m.offsetHeight } : m.getBoundingClientRect();
   const up = !!anchor && anchor.bottom + 4 + r.height > innerHeight - 8 && anchor.top - 4 - r.height >= 8;
   if (anchor) { x = anchor.right - r.width; y = up ? anchor.top - 4 - r.height : anchor.bottom + 4; }
+  if (centred) { x = sx + (sw - r.width) / 2; y = sy + sh * 0.12; }
   const left = Math.max(8, fit ? rail[0]+6 : Math.min(x, innerWidth - r.width - 8));
   const top = Math.max(8, Math.min(y, innerHeight - r.height - 8));
   m.style.left = left + "px";
   m.style.top = top + "px";
-  m.style.transformOrigin = anchor ? (up ? "bottom right" : "top right") : "";
+  m.style.transformOrigin = anchor ? (up ? "bottom right" : "top right") : centred ? "top" : "";
   // A menu reaching over the page needs the page out of the way.
   const [ax, ay, aw, ah] = Seek.area;
   const overlaps = !fit && !(left + r.width < ax || left > ax + aw || top + r.height < ay || top > ay + ah);
@@ -946,7 +949,8 @@ function translateMenu(t, x, y) {
 Seek.translateActive = () => { const t = activeTab(); if (t && /^https?:/.test(t.url)) invoke("navigate", { input: translateUrl(t) }); };
 
 const phoneSizes = new Map();
-Seek.phoneMenu = function(id, x = 14, y = 90) {
+// Without a place (from the command bar) it opens over the middle of the page.
+Seek.phoneMenu = function(id, x, y) {
   const size = phoneSizes.get(id);
   async function apply(width, height) {
     try {

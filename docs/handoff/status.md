@@ -11,7 +11,16 @@ Owner: "add a virustotal checker with right click also for downloads". virustota
 - Fixed: Ctrl+K > "Check link on VirusTotal" stopped at an address VirusTotal's page didn't open (it must be encoded twice).
 - Checked: Rust tests, cargo check for Windows, Downloads and the window in Chromium with a stubbed Tauri, VirusTotal's
   addresses for a known link, an unknown link, a known file and an unknown file.
+- Tried in the real app: on Linux a link and a download, menu to VirusTotal's result. On a Windows machine at GitHub the
+  entry shows below "Copy link". Not tried on the owner's PC.
 - The Mac's page right-click menu has no entry yet (Downloads there does).
+
+## Phone preview's list of sizes (2026-12-22): fixed, not released
+Owner: "fix the Action - phone preview", its pop-up at the top left sometimes doesn't work. Cause: after a Ctrl+K action
+the page got the keyboard back 60 ms later; a menu closes when Seek loses the keyboard, so with a side column the list
+vanished as it appeared (with tabs on top it stayed). Now the page only gets the keyboard if the action opened nothing
+(palette.js choose), and the list opens over the middle of the page (openMenu without x, y). The action is only offered
+with a page open. Tested: UI tests in Chromium (children.js, failed before). Not tried on the PC.
 
 ## Right-click selected text: "Ask AI about selected text" (2026-12-22, main, NOT released)
 Owner: select text, right-click, a button that takes the text to my AI. It opens the same card as Ctrl+Shift+A.
