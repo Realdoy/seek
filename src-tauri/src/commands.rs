@@ -403,11 +403,15 @@ pub async fn download_remove(app: AppHandle, id: u64) {
 /// session, always, block, never, or dismiss (the X: not now).
 #[tauri::command]
 pub async fn permission_answer(app: AppHandle, id: u64, choice: String) {
-    let settled = crate::permissions::answer(id, &choice);
+    settle_permission(&app, id, &choice);
+}
+
+pub fn settle_permission<R: Runtime>(app: &AppHandle<R>, id: u64, choice: &str) {
+    let settled = crate::permissions::answer(id, choice);
     let space = settled.first().map(|s| s.2.space.clone());
-    webview2::answer_permissions(&app, settled);
-    if let (Some(space), "always" | "never") = (space, choice.as_str()) {
-        webview2::mirror_permissions(&app, &space);
+    webview2::answer_permissions(app, settled);
+    if let (Some(space), "always" | "never") = (space, choice) {
+        webview2::mirror_permissions(app, &space);
     }
 }
 

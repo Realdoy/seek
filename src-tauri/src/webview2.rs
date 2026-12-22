@@ -682,9 +682,13 @@ mod imp {
                     media_in_use(app, tab, &host, k);
                 }
                 Some(false) => args.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY)?,
-                // The AI chat's window has no column for Seek's card: WebView2
-                // asks there itself.
-                None if tab == crate::assistant::ID && crate::assistant::standalone() => {}
+                // The AI chat's window has no column for Seek's card.
+                None if tab == crate::assistant::ID && crate::assistant::standalone() => {
+                    let deferral = args.GetDeferral()?;
+                    let rid = crate::permissions::wait(p.clone());
+                    PERMS.with(|m| m.borrow_mut().insert(rid, (args.clone(), deferral)));
+                    crate::assistant::ask_permission(app, rid, p);
+                }
                 None => {
                     let deferral = args.GetDeferral()?;
                     let choices = crate::permissions::choices(&p);
@@ -748,7 +752,7 @@ mod imp {
     /// that space is open, else when the next one opens.
     pub fn mirror_permissions<R: Runtime>(app: &AppHandle<R>, space: &str) {
         MIRRORED.lock().unwrap().retain(|s| s != space);
-        let open = browser::with(app, |b| b.tabs.iter().map(|t| t.id).collect::<Vec<_>>());
+        let open = browser::with(app, |b| b.tabs.iter().map(|t| t.id).chain([crate::assistant::ID]).collect::<Vec<_>>());
         for id in open {
             let (s, private) = browser::logins_of(app, id);
             if private || s != space {

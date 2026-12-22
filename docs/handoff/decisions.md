@@ -46,7 +46,8 @@
   shortcut it closes after the tab sleep time. Links leave for a Seek tab unless they're part of signing in (`stays`).
   Extra choices sit in the title bar's right-click menu (Windows' system menu), so no toolbar was added. In its own
   window only Ctrl+J, Ctrl+W, Ctrl+T, Ctrl+N, Ctrl+Shift+J and Ctrl+, are Seek's; Ctrl+K stays Claude's search.
-  Camera/mic questions and normal downloads show WebView2's own box there, as there's no column for Seek's cards.
+  Normal downloads show WebView2's own box there (no column for Seek's card). Camera/mic questions show a Windows
+  dialog with the same choices as the card, answered through permissions.rs, so Settings › Permissions has them.
 - **Claude control** = local HTTP endpoint inside Seek + a separate stdio MCP binary
   (`seek-mcp`), rather than an MCP server inside seek.exe: Claude starts its own process,
   Seek stays the only thing touching webviews. Page access goes through WebView2's

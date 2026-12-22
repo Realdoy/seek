@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{
-    webview::NewWindowResponse, window::Color, AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, Runtime, Url, Webview,
+    webview::{NewWindowResponse, PageLoadEvent}, window::Color, AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, Runtime, Url, Webview,
     WebviewBuilder, WebviewUrl, Window, WindowEvent,
 };
 
@@ -78,6 +78,48 @@ fn login_key(login: Login) -> String {
 
 fn view<R: Runtime>(app: &AppHandle<R>) -> Option<Webview<R>> {
     app.get_webview(&tab::label(ID))
+}
+
+/// The space whose sign-ins the chat uses, as permissions.rs names it ("" = shared).
+pub fn space<R: Runtime>(app: &AppHandle<R>) -> String {
+    let login = STATE.lock().unwrap().login;
+    let own = login.and_then(|_| browser::with(app, |b| b.spaces.iter().find(|s| s.profile() == login).map(|s| s.id)));
+    own.map(|id| id.to_string()).unwrap_or_default()
+}
+
+/// Is the chat's page there (shown or not)?
+pub fn is_open<R: Runtime>(app: &AppHandle<R>) -> bool {
+    view(app).is_some()
+}
+
+/// The chat's window asks for the microphone, camera...: there is no column for
+/// Seek's card, so Windows shows the same choices over the chat. The answer
+/// goes where the card's goes, so Settings › Permissions has it too.
+pub fn ask_permission<R: Runtime>(app: &AppHandle<R>, id: u64, p: crate::permissions::Pending) {
+    static ONE: Mutex<()> = Mutex::new(());
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let _one = ONE.lock().unwrap();
+        // The dialog before this one may have settled it.
+        if crate::permissions::check(&p).is_some() {
+            return;
+        }
+        let who = p.origin.strip_prefix("https://").unwrap_or(&p.origin);
+        let question = format!("{who} wants to {}", crate::permissions::wording(&p.kind));
+        let choices: Vec<_> = crate::permissions::choices(&p).into_iter().filter(|c| *c != "dismiss").map(|c| (c, choice_text(c))).collect();
+        let choice = app.get_window(WINDOW).and_then(|w| choose(&w, &title(), &question, &choices)).unwrap_or("dismiss");
+        crate::commands::settle_permission(&app, id, choice);
+    });
+}
+
+fn choice_text(choice: &str) -> &'static str {
+    match choice {
+        "once" => "Allow once",
+        "session" => "Allow until Seek closes",
+        "always" => "Always allow",
+        "block" => "Block until Seek closes",
+        _ => "Always block",
+    }
 }
 
 /// The chat has its own window (not the side panel).
@@ -257,9 +299,7 @@ fn show<R: Runtime>(app: &AppHandle<R>) {
     // This space signs in separately: its own chat, never the other login's.
     if view(app).is_some() && STATE.lock().unwrap().login != login {
         remember(app);
-        if let Some(wv) = view(app) {
-            let _ = wv.close();
-        }
+        end_page(app);
     }
     {
         let mut st = STATE.lock().unwrap();
@@ -420,13 +460,19 @@ fn close_later<R: Runtime>(app: &AppHandle<R>) {
     });
 }
 
+/// Closes the page, and what it was still asking for.
+fn end_page<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(wv) = view(app) {
+        let _ = wv.close();
+    }
+    webview2::drop_permissions(app, crate::permissions::left(ID));
+}
+
 /// Really closed: its page's memory comes back. The chat itself is kept by the
 /// site, and the address is remembered for next time.
 fn close_now<R: Runtime>(app: &AppHandle<R>) {
     remember(app);
-    if let Some(wv) = view(app) {
-        let _ = wv.close();
-    }
+    end_page(app);
     if let Some(w) = app.get_window(WINDOW) {
         let _ = w.destroy();
     }
@@ -452,17 +498,14 @@ pub fn window_closing<R: Runtime>(app: &AppHandle<R>, win: &str) {
     }
     remember(app);
     STATE.lock().unwrap().docked = None;
-    if let Some(wv) = view(app) {
-        let _ = wv.close();
-    }
+    end_page(app);
 }
 
 /// The page's process died: start it again on the same chat.
 pub fn crashed<R: Runtime>(app: &AppHandle<R>) {
     run(app, |app| {
         remember(app);
-        let Some(wv) = view(app) else { return };
-        let _ = wv.close();
+        end_page(app);
         // Hidden: it starts again when it is next asked for.
         if on_show(app) {
             show(app);
@@ -475,7 +518,7 @@ pub fn crashed<R: Runtime>(app: &AppHandle<R>) {
 fn make_page<R: Runtime>(app: &AppHandle<R>, window: &Window<R>, area: (f64, f64, f64, f64)) -> Result<Webview<R>, String> {
     let login = STATE.lock().unwrap().login;
     let start = start_page(&crate::store::load::<Saved>(FILE), login, &home(), crate::settings::get().ai_resume);
-    let (on_nav, on_new) = (app.clone(), app.clone());
+    let (on_nav, on_new, on_load) = (app.clone(), app.clone(), app.clone());
     let mut b = WebviewBuilder::new(tab::label(ID), WebviewUrl::External(start.parse().map_err(|e| format!("{e}"))?))
         .background_color(paper(app))
         .initialization_script(webview2::FILL_JS)
@@ -488,6 +531,12 @@ fn make_page<R: Runtime>(app: &AppHandle<R>, window: &Window<R>, area: (f64, f64
                 to_seek(&on_nav, url.to_string());
             }
             ok
+        })
+        .on_page_load(move |_, load| {
+            if load.event() == PageLoadEvent::Started {
+                // "Allow once" was for the page before.
+                webview2::drop_permissions(&on_load, crate::permissions::left(ID));
+            }
         })
         .on_new_window(move |url, features| {
             // Sign-ins and real popups stay tied to the page that opened them.
@@ -812,7 +861,7 @@ fn menu_pick<R: Runtime>(app: &AppHandle<R>, item: Item) {
 }
 
 #[cfg(windows)]
-use win::{in_front, title_menu};
+use win::{choose, in_front, title_menu};
 
 #[cfg(windows)]
 mod win {
@@ -834,6 +883,34 @@ mod win {
 
     pub fn in_front<R: Runtime>(w: &Window<R>) -> bool {
         hwnd(w).map_or(false, |h| unsafe { GetForegroundWindow() } == h)
+    }
+
+    /// One question, a button for each choice, over the chat's window. None:
+    /// closed without choosing. Waits for the answer: not on the main thread.
+    pub fn choose<R: Runtime>(w: &Window<R>, title: &str, question: &str, choices: &[(&'static str, &str)]) -> Option<&'static str> {
+        use windows::core::PCWSTR;
+        use windows::Win32::UI::Controls::*;
+        let owner = hwnd(w)?;
+        let (title, question) = (HSTRING::from(title), HSTRING::from(question));
+        let texts: Vec<HSTRING> = choices.iter().map(|(_, t)| HSTRING::from(*t)).collect();
+        let buttons: Vec<TASKDIALOG_BUTTON> =
+            texts.iter().enumerate().map(|(i, t)| TASKDIALOG_BUTTON { nButtonID: 100 + i as i32, pszButtonText: PCWSTR(t.as_ptr()) }).collect();
+        let config = TASKDIALOGCONFIG {
+            cbSize: std::mem::size_of::<TASKDIALOGCONFIG>() as u32,
+            hwndParent: owner,
+            dwFlags: TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW,
+            dwCommonButtons: TDCBF_CANCEL_BUTTON,
+            pszWindowTitle: PCWSTR(title.as_ptr()),
+            pszMainInstruction: PCWSTR(question.as_ptr()),
+            cButtons: buttons.len() as u32,
+            pButtons: buttons.as_ptr(),
+            // Enter alone never allows anything.
+            nDefaultButton: IDCANCEL.0,
+            ..Default::default()
+        };
+        let mut picked = 0i32;
+        unsafe { TaskDialogIndirect(&config, Some(&mut picked), None, None) }.ok()?;
+        usize::try_from(picked - 100).ok().and_then(|i| choices.get(i)).map(|c| c.0)
     }
 
     pub fn title_menu<R: Runtime>(w: &Window<R>, pick: impl Fn(Item) + Send + Sync + 'static) {
@@ -881,6 +958,10 @@ mod win {
 #[cfg(not(windows))]
 fn in_front<R: Runtime>(w: &Window<R>) -> bool {
     w.is_focused().unwrap_or(false)
+}
+#[cfg(not(windows))]
+fn choose<R: Runtime>(_: &Window<R>, _: &str, _: &str, _: &[(&'static str, &str)]) -> Option<&'static str> {
+    None
 }
 #[cfg(not(windows))]
 fn title_menu<R: Runtime>(_: &Window<R>, _: impl Fn(Item) + Send + Sync + 'static) {}

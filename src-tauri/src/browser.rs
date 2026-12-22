@@ -288,7 +288,13 @@ pub fn snapshot_for<R: Runtime>(app: &AppHandle<R>, win: &str) -> Snapshot {
 /// Tells the interfaces what changed and saves the session soon.
 pub fn changed<R: Runtime>(app: &AppHandle<R>) {
     // What was allowed "once", or in private tabs, goes with its tabs.
-    let gone = crate::permissions::keep_tabs(|| with(app, |b| b.tabs.iter().map(|t| (t.id, t.private)).collect()));
+    let gone = crate::permissions::keep_tabs(|| {
+        let mut open: Vec<_> = with(app, |b| b.tabs.iter().map(|t| (t.id, t.private)).collect());
+        if crate::assistant::is_open(app) {
+            open.push((crate::assistant::ID, false));
+        }
+        open
+    });
     webview2::drop_permissions(app, gone);
     let (cur, all): (Snapshot, Vec<Snapshot>) = with(app, |b| (b.snapshot(), b.windows().iter().map(|w| b.snapshot_for(w)).collect()));
     let _ = app.emit_to("settings", "tabs", cur);
@@ -335,6 +341,9 @@ pub fn emit_here<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, event: &s
 /// Whose logins a tab uses: "" for the shared ones, or its space's id when the
 /// space has separate logins; and whether it's private.
 pub fn logins_of<R: Runtime>(app: &AppHandle<R>, id: u64) -> (String, bool) {
+    if id == crate::assistant::ID {
+        return (crate::assistant::space(app), false);
+    }
     with(app, |b| {
         let Some(t) = b.get(id) else { return (String::new(), false) };
         let own = b.spaces.iter().find(|s| s.id == t.space).filter(|s| s.separate && !t.private);

@@ -16,7 +16,8 @@
 - [ ] Claude's own window (status.md top, branch claude/project-thread-ju1gil): build on the PC when Numa gives a time,
       then: Ctrl+J opens it signed in; again = focus, minimized = restored, never two; close, reopen (same chat);
       restart Seek; size and place kept, second monitor, monitor unplugged, maximized; a space with separate logins and
-      a second profile; a link in a chat -> Seek tab; Google sign-in popup; upload, download, microphone; small window,
+      a second profile; a link in a chat -> Seek tab; Google sign-in popup; upload, download; microphone (Windows dialog
+      over the chat; Always allow sticks after a restart and is in Settings › Permissions); small window,
       side panel (all layouts, full-screen video, minimize, two Seek windows), always on top; the title bar's menu;
       closing Seek closes it (no process left); memory with bench/measure.ps1. Then merge to main.
       At release: site/index.html still says Ctrl+J opens the AI beside the page.
