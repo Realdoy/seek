@@ -178,6 +178,59 @@ def _():
     return until(lambda: "Seek smoke" in text(tab), 8)
 
 
+
+def ps(code):
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", code], capture_output=True, text=True, timeout=60)
+    print("ps:", r.stdout.strip()[-1500:], r.stderr.strip()[-500:], flush=True)
+    return r.stdout.strip()
+
+def mouse(x, y, right=False):
+    if WIN:
+        import ctypes
+        u = ctypes.windll.user32
+        u.SetCursorPos(int(x), int(y)); time.sleep(.3)
+        a, b = (8, 16) if right else (2, 4)
+        u.mouse_event(a, 0, 0, 0, 0); time.sleep(.05); u.mouse_event(b, 0, 0, 0, 0)
+    else:
+        subprocess.run(["xdotool", "mousemove", str(int(x)), str(int(y)), "click", "3" if right else "1"])
+
+def on_screen():
+    """Middle of the link, in screen pixels."""
+    if WIN:
+        ps("Add-Type -A UIAutomationClient,UIAutomationTypes; 1")
+        return find("a link to check")
+    v = subprocess.run(["bash", "-c", "xdotool search --name Seek getwindowgeometry"], capture_output=True, text=True).stdout
+    print(v)
+    return None
+
+UIA = "Add-Type -A UIAutomationClient,UIAutomationTypes; $c=New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty,'%s'); $e=[Windows.Automation.AutomationElement]::RootElement.FindFirst('Descendants',$c); if($e){$r=$e.Current.BoundingRectangle; \"$([int]($r.X+$r.Width/2)) $([int]($r.Y+$r.Height/2))\"}"
+def find(name):
+    for _ in range(6):
+        o = ps(UIA % name)
+        if o: return tuple(map(int, o.split()))
+        time.sleep(1)
+
+@check("a link's right-click menu checks it with VirusTotal")
+def _():
+    t = call("navigate", tabId=tab, url=f"{BASE}/link.html")
+    until(lambda: "link to check" in text(tab))
+    time.sleep(2)
+    at = find("a link to check") if WIN else tuple(map(int, os.environ["LINK_AT"].split()))
+    print("link at", at)
+    mouse(*at, right=True); time.sleep(2)
+    screen("5-menu")
+    if WIN:
+        ps("Add-Type -A UIAutomationClient,UIAutomationTypes; $c=New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::MenuItem); [Windows.Automation.AutomationElement]::RootElement.FindAll('Descendants',$c) | %{$_.Current.Name}")
+        item = find("Check link with VirusTotal")
+    else:
+        item = tuple(map(int, os.environ["ITEM_AT"].split()))
+    print("item at", item)
+    mouse(*item); ok = until(lambda: any("virustotal.com/gui/" in x["url"] for x in call("list_tabs")["tabs"]), 20)
+    time.sleep(12)
+    print([x["url"] for x in call("list_tabs")["tabs"]])
+    screen("6-virustotal")
+    return ok
+
 screen("3-end")
 
 
