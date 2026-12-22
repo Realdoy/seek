@@ -46,12 +46,12 @@ def until(what, seconds=20):
     while time.time() < end:
         try:
             r = what()
-        except (OSError, KeyError, ValueError):
+        except (OSError, KeyError, IndexError, ValueError, RuntimeError):
             r = None
         if r:
             return r
         time.sleep(0.25)
-    return None
+    return False
 
 
 def call(tool, **args):
@@ -75,8 +75,7 @@ def screen(name):
 def check(name):
     def run(f):
         try:
-            r = f()
-            ok = r is None or bool(r)
+            ok = bool(f())
         except Exception:
             traceback.print_exc()
             ok = False
@@ -96,6 +95,10 @@ def _():
 
 
 screen("1-start")
+if failed:
+    print(open(f"{OUT}/seek.log").read()[-3000:])
+    app.kill()
+    sys.exit("Seek didn't start")
 tab = None
 
 
