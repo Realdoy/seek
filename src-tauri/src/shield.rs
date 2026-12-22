@@ -2,8 +2,11 @@
 // checked in this process for every request a page makes, before it is sent.
 // The compiled engine is cached on disk, so start-up just reads one file;
 // the lists are fetched again once a week.
+// On Linux and the Mac, WebKit stops the requests itself with the same lists,
+// compiled once to its own form; the engine here then only hides the leftovers.
 
 use adblock::lists::{FilterSet, ParseOptions};
+#[cfg(windows)]
 use adblock::request::Request;
 use adblock::Engine;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -34,9 +37,10 @@ pub fn blocked_count() -> u64 {
 
 /// Reads the cached engine, and refreshes the lists in the background when
 /// there is no cache or it is a week old.
-pub fn start() {
+pub fn start<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     set_enabled(crate::settings::get().adblock);
-    std::thread::spawn(|| {
+    let app = app.clone();
+    std::thread::spawn(move || {
         let path = crate::store::path(CACHE);
         let age = std::fs::metadata(&path)
             .and_then(|m| m.modified())
@@ -49,8 +53,12 @@ pub fn start() {
                 *cell().write().unwrap() = Some(engine);
             }
         }
-        if age.map_or(true, |a| a > WEEK) || cell().read().unwrap().is_none() {
-            if let Err(e) = refresh() {
+        #[cfg(not(windows))]
+        let compiled = use_compiled(&app, None);
+        #[cfg(windows)]
+        let compiled = true;
+        if age.map_or(true, |a| a > WEEK) || cell().read().unwrap().is_none() || !compiled {
+            if let Err(e) = refresh(&app) {
                 eprintln!("shield: could not fetch filter lists: {e}");
             }
         }
@@ -58,11 +66,16 @@ pub fn start() {
 }
 
 /// Fetches the lists, builds the engine, caches it. Returns the number of lists used.
-pub fn refresh() -> Result<usize, String> {
-    let mut set = FilterSet::new(false);
+pub fn refresh<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<usize, String> {
+    #[cfg(windows)]
+    let (mut set, options) = (FilterSet::new(false), ParseOptions::default());
+    #[cfg(not(windows))]
+    let (mut set, options) = (FilterSet::new(false), only(adblock::lists::RuleTypes::CosmeticOnly));
+    #[cfg(not(windows))]
+    let mut requests = FilterSet::new(true); // it must remember the rules' own text
     let mut got = 0;
     // ureq defaults to Rustls even when only `native-tls` is compiled in,
-    // and panics on https; pick Windows' TLS and Windows' root store explicitly.
+    // and panics on https; pick the system's TLS and root store explicitly.
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .tls_config(
             ureq::tls::TlsConfig::builder()
@@ -81,7 +94,9 @@ pub fn refresh() -> Result<usize, String> {
                     .limit(20 * 1024 * 1024)
                     .read_to_string()
                     .map_err(|e| e.to_string())?;
-                set.add_filter_list(text, ParseOptions::default());
+                #[cfg(not(windows))]
+                requests.add_filter_list(text.clone(), only(adblock::lists::RuleTypes::NetworkOnly));
+                set.add_filter_list(text, options);
                 got += 1;
             }
             Err(e) => eprintln!("shield: {url}: {e}"),
@@ -90,19 +105,51 @@ pub fn refresh() -> Result<usize, String> {
     if got == 0 {
         return Err("no list could be fetched".into());
     }
+    #[cfg(not(windows))]
+    if !use_compiled(app, Some(webkit_rules(requests)?)) {
+        return Err("WebKit couldn't use the filter lists".into());
+    }
+    #[cfg(windows)]
+    let _ = app;
     let engine = Engine::new_with_filter_set(set);
     crate::store::write(&crate::store::path(CACHE), &engine.serialize());
     *cell().write().unwrap() = Some(engine);
     Ok(got)
 }
 
+#[cfg(not(windows))]
+fn only(rule_types: adblock::lists::RuleTypes) -> ParseOptions {
+    ParseOptions { rule_types, ..Default::default() }
+}
+
+/// The lists as WebKit's "content blocker" rules (JSON).
+#[cfg(not(windows))]
+fn webkit_rules(set: FilterSet) -> Result<Vec<u8>, String> {
+    let (rules, _) = set.into_content_blocking().map_err(|_| "the filter lists couldn't be converted")?;
+    serde_json::to_vec(&rules).map_err(|e| e.to_string())
+}
+
+/// Hands WebKit new rules (None: the ones it compiled before) and waits until
+/// it has them. Not on the main thread.
+#[cfg(not(windows))]
+fn use_compiled<R: tauri::Runtime>(app: &tauri::AppHandle<R>, rules: Option<Vec<u8>>) -> bool {
+    let (tx, rx) = std::sync::mpsc::channel();
+    crate::webview2::load_filter(app, rules, move |ok| {
+        let _ = tx.send(ok);
+    });
+    rx.recv_timeout(std::time::Duration::from_secs(180)).unwrap_or(false)
+}
+
+/// Is the blocker on for this page's site?
+pub fn on_for(page: &str) -> bool {
+    ON.load(Ordering::Relaxed) && !crate::sites::adblock_off(&crate::sites::host_of(page))
+}
+
 /// Should this request be stopped? `kind` is the adblock request type
 /// (script, image, xmlhttprequest, ...). Pages themselves are never blocked.
+#[cfg(windows)]
 pub fn should_block(url: &str, page: &str, kind: &str) -> bool {
-    if !ON.load(Ordering::Relaxed) || kind == "document" {
-        return false;
-    }
-    if crate::sites::adblock_off(&crate::sites::host_of(page)) {
+    if kind == "document" || !on_for(page) {
         return false;
     }
     let guard = cell().read().unwrap();
@@ -115,7 +162,7 @@ pub fn should_block(url: &str, page: &str, kind: &str) -> bool {
     block
 }
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
 mod tests {
     use super::*;
 
@@ -140,7 +187,7 @@ mod tests {
 
 /// Element-hiding rules the lists have for this page, as one stylesheet.
 pub fn cosmetic_css(url: &str) -> String {
-    if !ON.load(Ordering::Relaxed) || crate::sites::adblock_off(&crate::sites::host_of(url)) {
+    if !on_for(url) {
         return String::new();
     }
     let guard = cell().read().unwrap();

@@ -39,8 +39,32 @@ pub struct Report {
     pub errors: Vec<String>,
 }
 
-fn env_dir(var: &str) -> Option<PathBuf> {
-    std::env::var_os(var).map(PathBuf::from)
+/// The folder a Chromium browser keeps its profiles in, on this system.
+/// The names are its folder on Windows, on the Mac and on Linux.
+fn chromium_folder(win: &str, mac: &str, linux: &str) -> Option<PathBuf> {
+    if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join(win).join("User Data"))
+    } else if cfg!(target_os = "macos") {
+        crate::os::config().map(|d| d.join(mac))
+    } else {
+        crate::os::config().map(|d| d.join(linux))
+    }
+}
+
+pub fn chrome_folder() -> Option<PathBuf> {
+    chromium_folder("Google/Chrome", "Google/Chrome", "google-chrome")
+}
+
+/// Where Firefox keeps its profiles (on Linux also the Snap and Flatpak ones).
+fn firefox_folders() -> Vec<PathBuf> {
+    if cfg!(windows) {
+        crate::os::config().map(|d| d.join("Mozilla/Firefox/Profiles")).into_iter().collect()
+    } else if cfg!(target_os = "macos") {
+        crate::os::config().map(|d| d.join("Firefox/Profiles")).into_iter().collect()
+    } else {
+        let places = [".mozilla/firefox", "snap/firefox/common/.mozilla/firefox", ".var/app/org.mozilla.firefox/.mozilla/firefox"];
+        crate::os::home().map(|h| places.iter().map(|p| h.join(p)).collect()).unwrap_or_default()
+    }
 }
 
 fn is_profile(dir: &Path) -> bool {
@@ -50,13 +74,12 @@ fn is_profile(dir: &Path) -> bool {
 /// Every browser profile found on this PC.
 pub fn sources() -> Vec<Source> {
     let mut out = Vec::new();
-    let local = env_dir("LOCALAPPDATA");
-    let roaming = env_dir("APPDATA");
-    let chromium: [(&str, Option<PathBuf>); 4] = [
-        ("Chrome", local.as_ref().map(|d| d.join("Google/Chrome/User Data"))),
-        ("Edge", local.as_ref().map(|d| d.join("Microsoft/Edge/User Data"))),
-        ("Brave", local.as_ref().map(|d| d.join("BraveSoftware/Brave-Browser/User Data"))),
-        ("Vivaldi", local.as_ref().map(|d| d.join("Vivaldi/User Data"))),
+    let chromium: [(&str, Option<PathBuf>); 5] = [
+        ("Chrome", chrome_folder()),
+        ("Edge", chromium_folder("Microsoft/Edge", "Microsoft Edge", "microsoft-edge")),
+        ("Brave", chromium_folder("BraveSoftware/Brave-Browser", "BraveSoftware/Brave-Browser", "BraveSoftware/Brave-Browser")),
+        ("Vivaldi", chromium_folder("Vivaldi", "Vivaldi", "vivaldi")),
+        ("Chromium", chromium_folder("Chromium", "Chromium", "chromium")),
     ];
     for (browser, root) in chromium {
         if let Some(root) = root {
@@ -66,7 +89,14 @@ pub fn sources() -> Vec<Source> {
     // Opera keeps one folder per edition: "Opera Stable", "Opera GX Stable",
     // "Opera Air Stable"... The main profile is that folder itself; extra
     // profiles sit inside it (in "_side_profiles", or "Default"/"Profile 1").
-    for base in [roaming.as_ref(), local.as_ref()].into_iter().flatten() {
+    // (Elsewhere it is one ordinary folder of profiles.)
+    if !cfg!(windows) {
+        if let Some(root) = chromium_folder("", "com.operasoftware.Opera", "opera") {
+            profiles_in("Opera", &root, &mut out);
+        }
+    }
+    let bases = if cfg!(windows) { [crate::os::data(), crate::os::local()] } else { [None, None] };
+    for base in bases.into_iter().flatten() {
         let Ok(entries) = std::fs::read_dir(base.join("Opera Software")) else { continue };
         let mut editions: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
         editions.sort();
@@ -98,7 +128,7 @@ pub fn sources() -> Vec<Source> {
             }
         }
     }
-    if let Some(root) = roaming.map(|d| d.join("Mozilla/Firefox/Profiles")) {
+    for root in firefox_folders() {
         if let Ok(entries) = std::fs::read_dir(&root) {
             for e in entries.flatten() {
                 let dir = e.path();
@@ -248,7 +278,7 @@ fn chromium_passwords(src: &Source) -> Option<Passwords> {
         let text = std::fs::read_to_string(src.root.join("Local State")).ok()?;
         let v: serde_json::Value = serde_json::from_str(&text).ok()?;
         let sealed = base64(v["os_crypt"]["encrypted_key"].as_str()?)?;
-        let key = crate::passwords::unprotect(sealed.strip_prefix(b"DPAPI")?)?;
+        let key = crate::vault::unprotect(sealed.strip_prefix(b"DPAPI")?)?;
         aes_gcm::Aes256Gcm::new_from_slice(&key).ok()
     })();
     let copy = copy_db(&db).ok()?;
@@ -268,7 +298,7 @@ fn chromium_passwords(src: &Source) -> Option<Passwords> {
                     // v20: app-bound, only that browser can open it.
                     Some(b"v20") => None,
                     // Very old Chromium: sealed with DPAPI directly.
-                    _ => crate::passwords::unprotect(&blob),
+                    _ => crate::vault::unprotect(&blob),
                 };
                 match plain.and_then(|p| String::from_utf8(p).ok()) {
                     Some(pass) => out.logins.push(Login { host: crate::sites::host_of(&url), user, pass }),

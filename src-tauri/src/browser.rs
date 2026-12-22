@@ -1212,13 +1212,21 @@ pub fn is_sign_in(url: &tauri::Url) -> bool {
         && (url.path().contains("auth") || url.path().contains("login") || url.path().contains("signin") || url.path().contains("oauth") || host.starts_with("accounts.") || host.starts_with("login."))
 }
 
+/// The size a page gave the window it opens: then it's a popup, not a tab.
+pub fn popup_size(_opener: u64, features: &tauri::webview::NewWindowFeatures) -> Option<(f64, f64)> {
+    #[cfg(target_os = "linux")]
+    if let Some(size) = webview2::popup_size(_opener) {
+        return Some(size);
+    }
+    features.size().map(|s| (s.width, s.height))
+}
+
 /// A popup window for window.open() that keeps its link to the page that
 /// opened it, closes when the page calls window.close(), and fills passwords.
-pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url, features: tauri::webview::NewWindowFeatures, private: bool, profile: Option<[u8; 16]>) -> Result<tauri::WebviewWindow<R>, String> {
+pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url, features: tauri::webview::NewWindowFeatures, size: Option<(f64, f64)>, private: bool, profile: Option<[u8; 16]>) -> Result<tauri::WebviewWindow<R>, String> {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
     let label = format!("popup-{}", N.fetch_add(1, Ordering::Relaxed));
-    let sized = features.size().is_some();
     let mut b = tauri::WebviewWindowBuilder::new(app, label, WebviewUrl::External("about:blank".parse().map_err(|e| format!("{e}"))?))
         .window_features(features)
         .title(url.host_str().unwrap_or("Sign in"))
@@ -1228,8 +1236,13 @@ pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url
         .on_document_title_changed(|w, title| {
             let _ = w.set_title(&title);
         });
-    if !sized {
-        b = b.inner_size(520.0, 680.0).center();
+    match size {
+        None => b = b.inner_size(520.0, 680.0).center(),
+        // Only Linux: elsewhere window_features() has set it.
+        Some((w, h)) if cfg!(target_os = "linux") => {
+            b = b.inner_size(if w < 100.0 { 520.0 } else { w }, if h < 100.0 { 680.0 } else { h }).center();
+        }
+        Some(_) => {}
     }
     // Same logins as the page that opened it (a space with separate logins).
     if let Some(p) = profile {
@@ -1326,8 +1339,9 @@ fn make_webview<R: Runtime>(
         // Google" ends on a blank white page.
         .on_new_window(move |url, features| {
             let app = on_new.clone();
-            if features.size().is_some() || is_sign_in(&url) {
-                match popup_window(&app, id, url.clone(), features, private, profile) {
+            let size = popup_size(id, &features);
+            if size.is_some() || is_sign_in(&url) {
+                match popup_window(&app, id, url.clone(), features, size, private, profile) {
                     Ok(window) => return NewWindowResponse::Create { window },
                     Err(e) => eprintln!("popup: {e}"),
                 }
@@ -1345,15 +1359,46 @@ fn make_webview<R: Runtime>(
     // A space with separate logins: its own WebView2 profile (same browser
     // process, its own cookies and storage). Private tabs stay incognito.
     let builder = match profile.filter(|_| !private) {
-        Some(p) => builder.profile_identifier(p),
+        Some(p) => separate_logins(app, builder, p),
         None => builder,
     };
-    let (x, y, w, h) = area;
-    let wv = window
-        .add_child(builder, LogicalPosition::new(x, y), LogicalSize::new(w, h))
-        .map_err(|e| e.to_string())?;
-    webview2::prepare(&wv, app.clone(), id);
-    Ok(wv)
+    add_page(app, &window, builder, area, id)
+}
+
+/// Puts a page's webview on its own cookies and storage.
+pub fn separate_logins<R: Runtime>(app: &AppHandle<R>, builder: WebviewBuilder<R>, id: [u8; 16]) -> WebviewBuilder<R> {
+    // WebKitGTK has no profiles inside one folder: another folder is the same thing.
+    if cfg!(target_os = "linux") {
+        let base = crate::bench::webview_dir().or_else(|| app.path().app_local_data_dir().ok());
+        if let Some(base) = base {
+            let name: String = id.iter().map(|b| format!("{b:02x}")).collect();
+            return builder.data_directory(base.join("logins").join(name));
+        }
+    }
+    builder.profile_identifier(id)
+}
+
+/// Adds a page's webview to a window and gives it all of Seek's own parts.
+pub fn add_page<R: Runtime>(app: &AppHandle<R>, window: &tauri::Window<R>, builder: WebviewBuilder<R>, area: (f64, f64, f64, f64), id: u64) -> Result<Webview<R>, String> {
+    let (at, size) = (LogicalPosition::new(area.0, area.1), LogicalSize::new(area.2, area.3));
+    if cfg!(windows) {
+        let wv = window.add_child(builder, at, size).map_err(|e| e.to_string())?;
+        webview2::prepare(&wv, app.clone(), id);
+        return Ok(wv);
+    }
+    // In one go on the main thread: WebKit starts loading right away, and the
+    // ad blocker and Seek's scripts must be there before the first answer is.
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (handle, window) = (app.clone(), window.clone());
+    app.run_on_main_thread(move || {
+        let made = window.add_child(builder, at, size).map_err(|e| e.to_string());
+        if let Ok(wv) = &made {
+            webview2::prepare(wv, handle, id);
+        }
+        let _ = tx.send(made);
+    })
+    .map_err(|e| e.to_string())?;
+    rx.recv().map_err(|e| e.to_string())?
 }
 
 pub fn navigate<R: Runtime>(app: &AppHandle<R>, input: &str) {

@@ -36,9 +36,27 @@ fn from_windows() -> (String, String) {
     combine(&locale, &country)
 }
 
+/// "de_LU.UTF-8" from the environment; the Mac keeps it in its settings
+/// (apps opened from the Dock get no LANG).
 #[cfg(not(windows))]
 fn from_windows() -> (String, String) {
-    combine(&std::env::var("LANG").unwrap_or_default().replace('.', "-"), "")
+    static ONCE: OnceLock<(String, String)> = OnceLock::new();
+    ONCE.get_or_init(|| {
+        let set = |v: &str| std::env::var(v).ok().filter(|s| !s.is_empty());
+        let locale = if cfg!(target_os = "macos") {
+            std::process::Command::new("defaults")
+                .args(["read", "-g", "AppleLocale"])
+                .output()
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+                .unwrap_or_default()
+        } else {
+            set("LC_ALL").or_else(|| set("LC_MESSAGES")).or_else(|| set("LANG")).unwrap_or_default()
+        };
+        // Only "de_LU": what comes after (.UTF-8, @euro) isn't about the place.
+        let locale = locale.split(['.', '@']).next().unwrap_or("");
+        combine(if matches!(locale, "C" | "POSIX") { "" } else { locale }, "")
+    })
+    .clone()
 }
 
 fn combine(locale: &str, country: &str) -> (String, String) {

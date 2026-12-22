@@ -15,7 +15,7 @@ In their words (paraphrased from chat):
   tab page like Chrome's, set as default browser easily, a shortcut to Claude, and a
   Claude plugin for Seek (both a Claude panel inside Seek and a plugin that lets the
   Claude app control Seek).
-- Mobile was dropped: Windows only.
+- Mobile was dropped. Windows first; Linux and the Mac since 2026-12-22 (linux-mac.md).
 
 ## Priorities
 1. Low RAM and disk (targets: installer < 10 MB, < 100 MB at rest, < 600 MB with 19 of 20

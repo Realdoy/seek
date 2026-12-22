@@ -15,23 +15,18 @@
   },
   "bundle": {
     "active": true,
-    "targets": [
-      "nsis"
-    ],
     "createUpdaterArtifacts": true,
     "icon": [
       "icons/icon.png",
       "icons/icon.ico"
     ],
-    "resources": {
-      "target/release/seek-mcp.exe": "seek-mcp.exe"
-    },
     "windows": {
       "nsis": {
         "installMode": "currentUser",
         "installerHooks": "installer-hooks.nsh"
       }
-    }
+    },
+    "targets": "all"
   },
   "plugins": {
     "updater": {

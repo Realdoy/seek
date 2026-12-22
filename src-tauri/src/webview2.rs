@@ -2,7 +2,8 @@
 // the ad blocker's request check, scripts that run before a page draws,
 // icons, sound, password saving, keys, and messages from Seek's own page
 // scripts. Each call runs on the main thread through `with_webview`.
-// On other systems most of these do nothing, so the app still builds there.
+// Linux and the Mac have another engine (WebKit) and do the same jobs in
+// webkitgtk.rs and wkwebview.rs; what all share is in this file.
 
 use crate::browser;
 use std::collections::HashMap;
@@ -77,7 +78,7 @@ pub fn start_picker<R: Runtime>(app: &AppHandle<R>) {
     let Some((id, wv)) = browser::active_webview(app) else { return };
     let key = crate::history::now() ^ (id << 20) ^ 0x5eed_0000_0000;
     picker_keys().lock().unwrap().insert(id, key);
-    let _ = wv.eval(format!("({PICKER_JS})({key})"));
+    run_script(&wv, format!("({PICKER_JS})({key})"));
     let _ = wv.set_focus();
 }
 
@@ -121,7 +122,177 @@ pub fn refresh_settings<R: Runtime>(app: &AppHandle<R>) {
             apply_settings(&wv);
         }
     }
+    #[cfg(not(windows))]
+    refresh_guards(app);
     refresh_site_styles(app);
+}
+
+/// Seek's password messages from a page, one of its frames or a sign-in
+/// popup: "pw" (which logins are saved here?), "pwuser" (the name typed on
+/// the first step of a two-step sign-in) and "pwsave" (a sign-in was sent).
+/// `page` is the address of the document that sent it, `top` the tab's.
+/// None if it isn't one of these; otherwise what to answer, if anything.
+fn password_message<R: Runtime>(app: &AppHandle<R>, id: u64, v: &serde_json::Value, page: &str, top: &str) -> Option<Option<String>> {
+    let kind = v["seek"].as_str()?;
+    if !matches!(kind, "pw" | "pwuser" | "pwsave") {
+        return None;
+    }
+    let host = crate::sites::host_of(page);
+    if !(page.starts_with("https://") || host == "localhost") {
+        return Some(None);
+    }
+    let settings = crate::settings::get();
+    match kind {
+        "pw" => {
+            if !settings.fill_passwords {
+                return Some(None);
+            }
+            let logins = crate::passwords::for_page(&host);
+            if logins.is_empty() {
+                return Some(None);
+            }
+            let list: Vec<_> = logins.iter().map(|l| serde_json::json!({"user": l.user, "pass": l.pass})).collect();
+            // Filled by itself only on the tab's own site; in someone
+            // else's frame you pick it from the list.
+            let top_host = crate::sites::host_of(top);
+            let auto = crate::passwords::site_of(&host) == crate::passwords::site_of(&top_host);
+            let hint = crate::passwords::user_hint(id, &host);
+            Some(Some(serde_json::json!({ "seekPw": list, "auto": auto, "user": hint }).to_string()))
+        }
+        "pwuser" => {
+            crate::passwords::note_user(id, &host, v["user"].as_str().unwrap_or(""));
+            Some(None)
+        }
+        _ => {
+            if settings.save_passwords {
+                let (user, pass) = (v["user"].as_str().unwrap_or(""), v["pass"].as_str().unwrap_or(""));
+                if let Some(update) = crate::passwords::offer(id, &host, user, pass) {
+                    let user = crate::passwords::pending_user(id).unwrap_or_default();
+                    browser::emit_tab(app, id, "pwsave", serde_json::json!({ "tabId": id, "host": host, "user": user, "update": update }));
+                }
+            }
+            Some(None)
+        }
+    }
+}
+
+/// The other messages from Seek's page scripts: "now playing" (media.js), card
+/// fields (fill.js) and "hide anything" (picker.js). `page`: the address the
+/// tab really shows.
+fn page_message<R: Runtime>(app: &AppHandle<R>, id: u64, v: &serde_json::Value, page: &str) {
+    let host = crate::sites::host_of(page);
+    let secure = page.starts_with("https://") || host == "localhost";
+    // "Now playing": what the page plays, for the card in the column.
+    if v["seek"] == "media" {
+        let s = |k: &str| v[k].as_str().unwrap_or("").chars().take(200).collect::<String>();
+        let media = crate::tab::Media {
+            title: s("title"),
+            artist: s("artist"),
+            actions: v["actions"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).take(12).collect()).unwrap_or_default(),
+            state: match v["state"].as_str() { Some("playing") => "playing", Some("paused") => "paused", _ => "" }.to_string(),
+            art: v["art"].as_str().filter(|a| a.starts_with("https://") && a.len() < 1000).unwrap_or("").to_string(),
+            duration: v["duration"].as_f64().filter(|d| d.is_finite() && *d > 0.0).unwrap_or(0.0),
+            position: v["position"].as_f64().filter(|d| d.is_finite() && *d >= 0.0).unwrap_or(0.0),
+            position_at: v["positionAt"].as_f64().unwrap_or(0.0),
+        };
+        let app = app.clone();
+        let spotify = host.ends_with("spotify.com");
+        tauri::async_runtime::spawn(async move {
+            // Unchanged (a page re-reporting the same song): no redraw.
+            let before = browser::with(&app, |b| b.get(id).map(|t| t.media.clone()));
+            if before.as_ref().map_or(true, |m| *m == media) {
+                return;
+            }
+            if spotify && before.map_or(true, |m| m.title != media.title) && !media.title.is_empty() {
+                crate::spotify::song_changed(&app, "Spotify", &media.title);
+            }
+            browser::update_tab(&app, id, |t| t.media = media)
+        });
+        return;
+    }
+    // The page has card fields: Seek's interface offers saved cards.
+    // The page itself never gets a card unless you pick one there.
+    if v["seek"] == "cardfields" {
+        if secure && crate::settings::get().offer_cards {
+            browser::emit_tab(app, id, "cardfields", serde_json::json!({ "tabId": id, "host": host }));
+        }
+        return;
+    }
+    // "Hide anything" (picker.js): each thing hidden or shown
+    // again is saved at once; the round's key holds until Done.
+    let kind = v["seek"].as_str().unwrap_or("");
+    if !matches!(kind, "hide" | "unhide" | "hide-end") {
+        return;
+    }
+    let expected = picker_keys().lock().unwrap().get(&id).copied();
+    if expected.is_none() || v["nonce"].as_u64() != expected {
+        return;
+    }
+    // The site really showing, never one the page names.
+    if host.is_empty() {
+        return;
+    }
+    let app = app.clone();
+    if kind == "hide-end" {
+        picker_keys().lock().unwrap().remove(&id);
+        let count = v["count"].as_u64().unwrap_or(0);
+        tauri::async_runtime::spawn(async move {
+            browser::emit_tab(&app, id, "sites", serde_json::json!({ "host": host, "count": count }));
+        });
+        return;
+    }
+    let Some(sel) = v["selector"].as_str().map(str::trim).map(String::from) else { return };
+    let label = v["label"].as_str().unwrap_or("").to_string();
+    let hide = kind == "hide";
+    tauri::async_runtime::spawn(async move {
+        if hide {
+            let Some(entry) = crate::sites::hidden_entry(&label, &sel) else { return };
+            crate::sites::edit(&host, |s| {
+                if !s.hidden.iter().any(|h| crate::sites::hidden_selector(h) == sel) {
+                    s.hidden.push(entry)
+                }
+            });
+        } else {
+            crate::sites::edit(&host, |s| s.hidden.retain(|h| crate::sites::hidden_selector(h) != sel));
+        }
+        refresh_site_styles(&app);
+    });
+}
+
+/// Tells the tab its zoom (WebView2 only reports changes the person makes).
+fn note_zoom<R: Runtime>(wv: &Webview<R>, z: f64) {
+    let Some(id) = wv.label().strip_prefix("tab-").and_then(|n| n.parse::<u64>().ok()) else { return };
+    let app = wv.app_handle().clone();
+    tauri::async_runtime::spawn(async move {
+        if browser::with(&app, |b| b.get(id).map_or(false, |t| (t.zoom - z).abs() > 0.001)) {
+            browser::update_tab(&app, id, |t| t.zoom = z);
+        }
+    });
+}
+
+/// The zoom a page gets: its site's remembered zoom, or Seek's default.
+pub fn zoom_for(url: &str) -> f64 {
+    crate::sites::zoom(&crate::sites::host_of(url)).unwrap_or(crate::settings::get().page_zoom / 100.0)
+}
+
+/// The person changed a page's zoom: it is remembered for the site.
+fn zoom_changed<R: Runtime>(app: &AppHandle<R>, id: u64, page: &str, z: f64) {
+    let host = crate::sites::host_of(page);
+    if !host.is_empty() && !page.starts_with("tauri:") {
+        let default = crate::settings::get().page_zoom / 100.0;
+        let keep = if (z - default).abs() < 0.01 { 0.0 } else { (z * 100.0).round() / 100.0 };
+        if crate::sites::zoom(&host).unwrap_or(0.0) != keep {
+            crate::sites::edit(&host, |s| s.zoom = keep);
+        }
+    }
+    browser::update_tab(app, id, |t| t.zoom = z);
+}
+
+/// Camera or microphone allowed for a tab: the field shows an icon.
+fn media_in_use<R: Runtime>(app: &AppHandle<R>, tab: u64, host: &str, kind: &str) {
+    if kind == "camera" || kind == "microphone" {
+        browser::emit_tab(app, tab, "media", serde_json::json!({ "tabId": tab, "host": host, "kind": kind }));
+    }
 }
 
 #[cfg(windows)]
@@ -161,6 +332,11 @@ mod imp {
         static FRAMES: std::cell::RefCell<HashMap<u64, Vec<ICoreWebView2Frame>>> = Default::default();
     }
 
+    /// Runs one of Seek's own scripts in a page.
+    pub fn run_script<R: Runtime>(wv: &Webview<R>, script: String) {
+        let _ = wv.eval(script);
+    }
+
     /// Runs a script in every frame of a tab that is still there. The script
     /// itself decides whether a frame is one it may touch (cardframe.js).
     pub fn run_in_frames<R: Runtime>(wv: &Webview<R>, id: u64, script: String) {
@@ -180,55 +356,6 @@ mod imp {
                 }
             });
         });
-    }
-
-    /// Seek's password messages from a page, one of its frames or a sign-in
-    /// popup: "pw" (which logins are saved here?), "pwuser" (the name typed on
-    /// the first step of a two-step sign-in) and "pwsave" (a sign-in was sent).
-    /// `page` is the address of the document that sent it, `top` the tab's.
-    /// None if it isn't one of these; otherwise what to answer, if anything.
-    fn password_message<R: Runtime>(app: &AppHandle<R>, id: u64, v: &serde_json::Value, page: &str, top: &str) -> Option<Option<String>> {
-        let kind = v["seek"].as_str()?;
-        if !matches!(kind, "pw" | "pwuser" | "pwsave") {
-            return None;
-        }
-        let host = crate::sites::host_of(page);
-        if !(page.starts_with("https://") || host == "localhost") {
-            return Some(None);
-        }
-        let settings = crate::settings::get();
-        match kind {
-            "pw" => {
-                if !settings.fill_passwords {
-                    return Some(None);
-                }
-                let logins = crate::passwords::for_page(&host);
-                if logins.is_empty() {
-                    return Some(None);
-                }
-                let list: Vec<_> = logins.iter().map(|l| serde_json::json!({"user": l.user, "pass": l.pass})).collect();
-                // Filled by itself only on the tab's own site; in someone
-                // else's frame you pick it from the list.
-                let top_host = crate::sites::host_of(top);
-                let auto = crate::passwords::site_of(&host) == crate::passwords::site_of(&top_host);
-                let hint = crate::passwords::user_hint(id, &host);
-                Some(Some(serde_json::json!({ "seekPw": list, "auto": auto, "user": hint }).to_string()))
-            }
-            "pwuser" => {
-                crate::passwords::note_user(id, &host, v["user"].as_str().unwrap_or(""));
-                Some(None)
-            }
-            _ => {
-                if settings.save_passwords {
-                    let (user, pass) = (v["user"].as_str().unwrap_or(""), v["pass"].as_str().unwrap_or(""));
-                    if let Some(update) = crate::passwords::offer(id, &host, user, pass) {
-                        let user = crate::passwords::pending_user(id).unwrap_or_default();
-                        browser::emit_tab(app, id, "pwsave", serde_json::json!({ "tabId": id, "host": host, "user": user, "update": update }));
-                    }
-                }
-                Some(None)
-            }
-        }
     }
 
     /// A message from a page script, as the JSON value it meant to send.
@@ -516,13 +643,6 @@ mod imp {
             COREWEBVIEW2_PERMISSION_KIND_WINDOW_MANAGEMENT => "windows",
             _ => return None,
         })
-    }
-
-    /// Camera or microphone allowed for a tab: the field shows an icon.
-    fn media_in_use<R: Runtime>(app: &AppHandle<R>, tab: u64, host: &str, kind: &str) {
-        if kind == "camera" || kind == "microphone" {
-            browser::emit_tab(app, tab, "media", serde_json::json!({ "tabId": tab, "host": host, "kind": kind }));
-        }
     }
 
     /// Windows' own "Save as" box. None if you cancel.
@@ -1181,22 +1301,6 @@ mod imp {
         });
     }
 
-    /// Tells the tab its zoom (WebView2 only reports changes the person makes).
-    fn note_zoom<R: Runtime>(wv: &Webview<R>, z: f64) {
-        let Some(id) = wv.label().strip_prefix("tab-").and_then(|n| n.parse::<u64>().ok()) else { return };
-        let app = wv.app_handle().clone();
-        tauri::async_runtime::spawn(async move {
-            if browser::with(&app, |b| b.get(id).map_or(false, |t| (t.zoom - z).abs() > 0.001)) {
-                browser::update_tab(&app, id, |t| t.zoom = z);
-            }
-        });
-    }
-
-    /// The zoom a page gets: its site's remembered zoom, or Seek's default.
-    pub fn zoom_for(url: &str) -> f64 {
-        crate::sites::zoom(&crate::sites::host_of(url)).unwrap_or(crate::settings::get().page_zoom / 100.0)
-    }
-
     /// Sets a tab's zoom for the site it's on (after it moved to another site).
     pub fn apply_zoom<R: Runtime>(wv: &Webview<R>, url: &str) {
         let z = zoom_for(url);
@@ -1531,8 +1635,6 @@ mod imp {
                         v = inner;
                     }
                     let page = read(|p| sender.Source(p));
-                    let host = crate::sites::host_of(&page);
-                    let secure = page.starts_with("https://") || host == "localhost";
                     // Saved passwords, for the site really showing (the tab's own
                     // address, never one the page names), and only over https.
                     if let Some(reply) = password_message(&app_msg, id, &v, &page, &page) {
@@ -1541,81 +1643,7 @@ mod imp {
                         }
                         return Ok(());
                     }
-                    // "Now playing": what the page plays, for the card in the column.
-                    if v["seek"] == "media" {
-                        let s = |k: &str| v[k].as_str().unwrap_or("").chars().take(200).collect::<String>();
-                        let media = crate::tab::Media {
-                            title: s("title"),
-                            artist: s("artist"),
-                            actions: v["actions"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).take(12).collect()).unwrap_or_default(),
-                            state: match v["state"].as_str() { Some("playing") => "playing", Some("paused") => "paused", _ => "" }.to_string(),
-                            art: v["art"].as_str().filter(|a| a.starts_with("https://") && a.len() < 1000).unwrap_or("").to_string(),
-                            duration: v["duration"].as_f64().filter(|d| d.is_finite() && *d > 0.0).unwrap_or(0.0),
-                            position: v["position"].as_f64().filter(|d| d.is_finite() && *d >= 0.0).unwrap_or(0.0),
-                            position_at: v["positionAt"].as_f64().unwrap_or(0.0),
-                        };
-                        let app = app_msg.clone();
-                        let spotify = host.ends_with("spotify.com");
-                        tauri::async_runtime::spawn(async move {
-                            // Unchanged (a page re-reporting the same song): no redraw.
-                            let before = browser::with(&app, |b| b.get(id).map(|t| t.media.clone()));
-                            if before.as_ref().map_or(true, |m| *m == media) {
-                                return;
-                            }
-                            if spotify && before.map_or(true, |m| m.title != media.title) && !media.title.is_empty() {
-                                crate::spotify::song_changed(&app, "Spotify", &media.title);
-                            }
-                            browser::update_tab(&app, id, |t| t.media = media)
-                        });
-                        return Ok(());
-                    }
-                    // The page has card fields: Seek's interface offers saved cards.
-                    // The page itself never gets a card unless you pick one there.
-                    if v["seek"] == "cardfields" {
-                        if secure && crate::settings::get().offer_cards {
-                            browser::emit_tab(&app_msg, id, "cardfields", serde_json::json!({ "tabId": id, "host": host }));
-                        }
-                        return Ok(());
-                    }
-                    // "Hide anything" (picker.js): each thing hidden or shown
-                    // again is saved at once; the round's key holds until Done.
-                    let kind = v["seek"].as_str().unwrap_or("");
-                    if !matches!(kind, "hide" | "unhide" | "hide-end") {
-                        return Ok(());
-                    }
-                    let expected = picker_keys().lock().unwrap().get(&id).copied();
-                    if expected.is_none() || v["nonce"].as_u64() != expected {
-                        return Ok(());
-                    }
-                    // The site really showing, never one the page names.
-                    if host.is_empty() {
-                        return Ok(());
-                    }
-                    let app = app_msg.clone();
-                    if kind == "hide-end" {
-                        picker_keys().lock().unwrap().remove(&id);
-                        let count = v["count"].as_u64().unwrap_or(0);
-                        tauri::async_runtime::spawn(async move {
-                            browser::emit_tab(&app, id, "sites", serde_json::json!({ "host": host, "count": count }));
-                        });
-                        return Ok(());
-                    }
-                    let Some(sel) = v["selector"].as_str().map(str::trim).map(String::from) else { return Ok(()) };
-                    let label = v["label"].as_str().unwrap_or("").to_string();
-                    let hide = kind == "hide";
-                    tauri::async_runtime::spawn(async move {
-                        if hide {
-                            let Some(entry) = crate::sites::hidden_entry(&label, &sel) else { return };
-                            crate::sites::edit(&host, |s| {
-                                if !s.hidden.iter().any(|h| crate::sites::hidden_selector(h) == sel) {
-                                    s.hidden.push(entry)
-                                }
-                            });
-                        } else {
-                            crate::sites::edit(&host, |s| s.hidden.retain(|h| crate::sites::hidden_selector(h) != sel));
-                        }
-                        refresh_site_styles(&app);
-                    });
+                    page_message(&app_msg, id, &v, &page);
                     Ok(())
                 }));
                 let _ = c.add_WebMessageReceived(&messages, &mut token);
@@ -1686,18 +1714,8 @@ mod imp {
                         let mut z = 1.0f64;
                         ctl.ZoomFactor(&mut z)?;
                         let page = ctl.CoreWebView2().map(|c| read(|p| c.Source(p))).unwrap_or_default();
-                        let host = crate::sites::host_of(&page);
                         let app = app.clone();
-                        tauri::async_runtime::spawn(async move {
-                            if !host.is_empty() && !page.starts_with("tauri:") {
-                                let default = crate::settings::get().page_zoom / 100.0;
-                                let keep = if (z - default).abs() < 0.01 { 0.0 } else { (z * 100.0).round() / 100.0 };
-                                if crate::sites::zoom(&host).unwrap_or(0.0) != keep {
-                                    crate::sites::edit(&host, |s| s.zoom = keep);
-                                }
-                            }
-                            browser::update_tab(&app, id, |t| t.zoom = z);
-                        });
+                        tauri::async_runtime::spawn(async move { zoom_changed(&app, id, &page, z) });
                         Ok(())
                     }));
                     let _ = controller.add_ZoomFactorChanged(&handler, &mut token);
@@ -1744,70 +1762,243 @@ mod imp {
 
 }
 
+// ---------------------------------------------------------------- shared by Linux and the Mac (WebKit)
+
+/// What webkitgtk.rs and wkwebview.rs both need: how Seek's page scripts talk
+/// to it there, and the few engine features WebKit leaves to the browser.
 #[cfg(not(windows))]
-mod imp {
+mod webkit {
     use super::*;
-    pub fn lower<R: Runtime>(_: &Webview<R>) {}
-    pub fn post_json<R: Runtime>(_: &Webview<R>, _: String) {}
-    pub fn thumbnail<R: Runtime>(_: &Webview<R>, _: u64, _: f64, _: f64) {}
-    pub fn capture<R: Runtime>(_: &Webview<R>, done: impl FnOnce(Option<String>) + Send + 'static) { done(None) }
-    pub fn page_processes<R: Runtime>(_: &AppHandle<R>) -> HashMap<u64, u32> { HashMap::new() }
-    pub fn process_memory(_: u32) -> u64 { 0 }
-    pub fn apply_zoom<R: Runtime>(_: &Webview<R>, _: &str) {}
-    pub fn float_on_top<R: Runtime>(_: &Webview<R>, _: (i32, i32), _: i32) {}
-    pub fn run_in_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String) {}
-    pub fn eval_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String, _: Option<usize>, _: std::time::Duration) -> Vec<(usize, String)> { vec![] }
-    pub fn cancel_download(_: u64) {}
-    pub fn confirm_download<R: Runtime>(_: &AppHandle<R>, _: u64, _: bool) {}
-    pub fn close_with_page<R: Runtime>(_: &tauri::WebviewWindow<R>) {}
-    pub fn popup_passwords<R: Runtime>(_: &tauri::WebviewWindow<R>, _: u64) {}
-    pub fn answer_permissions<R: Runtime>(_: &AppHandle<R>, _: Vec<(u64, bool, crate::permissions::Pending)>) {}
-    pub fn drop_permissions<R: Runtime>(_: &AppHandle<R>, _: Vec<u64>) {}
-    pub fn mirror_permissions<R: Runtime>(_: &AppHandle<R>, _: &str) {}
+
+    /// The names Seek's scripts send their messages under: from Seek's own
+    /// script world, and from among the page's scripts. Never one name for
+    /// both: WebKitGTK tells a listener the name and not the world, and a page
+    /// must not be able to ask for passwords as if it were Seek's script.
+    pub const BRIDGE: &str = "seek";
+    pub const PAGE_BRIDGE: &str = "seekPage";
+
+    /// WebKit has no `chrome.webview`, which Seek's scripts are written for:
+    /// this is the same thing on top of WebKit's messages, handed to a script
+    /// as its own `chrome`, so the page never sees one. A message brings the
+    /// address of the frame it came from, and the answer goes back to that
+    /// frame alone.
+    const CHROME: &str = r#"(() => {
+  if (window.__seekBridge) return window.__seekBridge;
+  const heard = [];
+  const get = (data) => heard.forEach((f) => { try { f({ data }); } catch (e) {} });
+  const bridge = { webview: {
+    postMessage(m) {
+      const to = window.webkit.messageHandlers;
+      (to.seek || to.seekPage).postMessage(JSON.stringify({ m, page: location.href, top: window.top === window }))
+        .then((r) => { if (r) get(JSON.parse(r)); }, () => {});
+    },
+    addEventListener(_, f) { heard.push(f); },
+  } };
+  Object.defineProperty(window, "__seekBridge", { value: bridge });
+  Object.defineProperty(window, "__seekGet", { value: get });
+  return bridge;
+})()"#;
+
+    /// One of Seek's scripts, with that bridge as its `chrome`.
+    pub fn bridged(script: &str) -> String {
+        format!("(function(chrome){{{}\n}})({CHROME});", script.replace("window.chrome", "chrome"))
+    }
+
+    pub struct Message {
+        pub v: serde_json::Value,
+        /// The address of the document that sent it (the tab's own for its main page).
+        pub page: String,
+        pub top: bool,
+    }
+
+    impl Message {
+        pub fn read(outer: &serde_json::Value, top_url: &str) -> Option<Message> {
+            let top = outer["top"] == true;
+            let page = if top { top_url } else { outer["page"].as_str()? };
+            Some(Message { v: serde_json::from_str(outer["m"].as_str()?).ok()?, page: page.to_string(), top })
+        }
+    }
+
+    pub fn id_of(label: &str) -> Option<u64> {
+        label.strip_prefix("tab-")?.parse().ok()
+    }
+
+    // ---- keys WebView2 handles by itself
+
+    #[derive(Debug, PartialEq)]
+    pub enum EngineKey {
+        Reload,
+        ReloadAll,
+        Back,
+        Forward,
+        Print,
+        Tools,
+        Find,
+        FindNext,
+        FindBack,
+        Zoom(i32),
+    }
+
+    pub fn engine_key(vk: u32, mods: u32) -> Option<EngineKey> {
+        use crate::keys::{ALT, CTRL, SHIFT};
+        const BOTH: u32 = CTRL | SHIFT;
+        Some(match (mods, vk) {
+            (CTRL, 0x52) | (0, 0x74) => EngineKey::Reload,
+            (CTRL | SHIFT, 0x74) => EngineKey::ReloadAll,
+            (ALT, 0x25) => EngineKey::Back,
+            (ALT, 0x27) => EngineKey::Forward,
+            (CTRL, 0x50) => EngineKey::Print,
+            (0, 0x7B) | (BOTH, 0x49) => EngineKey::Tools,
+            (CTRL, 0x46) => EngineKey::Find,
+            (CTRL, 0x47) | (0, 0x72) => EngineKey::FindNext,
+            (BOTH, 0x47) | (SHIFT, 0x72) => EngineKey::FindBack,
+            (CTRL | BOTH, 0xBB | 0x6B) => EngineKey::Zoom(1),
+            (CTRL, 0xBD | 0x6D) => EngineKey::Zoom(-1),
+            (CTRL, 0x30 | 0x60) => EngineKey::Zoom(0),
+            _ => return None,
+        })
+    }
+
+    /// The same steps as Chrome. `by` 0: back to Seek's default.
+    pub fn next_zoom(now: f64, by: i32) -> f64 {
+        const STEPS: [f64; 16] = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 3.0, 4.0, 5.0];
+        match by {
+            0 => crate::settings::get().page_zoom / 100.0,
+            1 => STEPS.into_iter().find(|s| *s > now + 0.005).unwrap_or(5.0),
+            _ => STEPS.into_iter().rev().find(|s| *s < now - 0.005).unwrap_or(0.25),
+        }
+    }
+
+    /// Opens the find box (find.js), or with "next" / "back" goes on in it.
+    pub fn find_script(go: &str) -> String {
+        format!("({})({});", include_str!("../scripts/find.js").trim_end(), js_string(go))
+    }
+
+    // ---- permissions
+
+    pub enum Permission {
+        Allow,
+        Deny,
+        /// Seek's card is up; the answer comes under this number.
+        Wait(u64),
+    }
+
+    /// A page asks for the camera, location...: your saved answer, or a card.
+    pub fn ask_permission<R: Runtime>(app: &AppHandle<R>, tab: u64, url: &str, kind: &str) -> Permission {
+        let (space, private) = browser::logins_of(app, tab);
+        let p = crate::permissions::Pending { origin: crate::permissions::origin_of(url).unwrap_or_default(), kind: kind.into(), space, private, tab };
+        match crate::permissions::check(&p) {
+            Some(true) => {
+                media_in_use(app, tab, &crate::sites::host_of(url), kind);
+                Permission::Allow
+            }
+            Some(false) => Permission::Deny,
+            // The AI chat's window has no column for Seek's card.
+            None if tab == crate::assistant::ID && crate::assistant::standalone() => {
+                let rid = crate::permissions::wait(p.clone());
+                crate::assistant::ask_permission(app, rid, p);
+                Permission::Wait(rid)
+            }
+            None => {
+                let choices = crate::permissions::choices(&p);
+                let shown = p.origin.strip_prefix("https://").unwrap_or(&p.origin).to_string();
+                let rid = crate::permissions::wait(p);
+                browser::emit_tab(app, tab, "permission", serde_json::json!({
+                    "id": rid, "tabId": tab, "host": shown, "kind": kind, "what": crate::permissions::wording(kind), "choices": choices, "private": private
+                }));
+                Permission::Wait(rid)
+            }
+        }
+    }
+
+    /// The cards of these requests go away.
+    pub fn permissions_done<R: Runtime>(app: &AppHandle<R>, ids: Vec<u64>) {
+        browser::emit_all(app, "permission-gone", serde_json::json!({ "ids": ids }));
+    }
+
+    // ---- "Runtime.evaluate" of Chromium's DevTools
+
+    /// The body of an async function that gives back what `expression` gives.
+    pub fn evaluate_body(expression: &str) -> String {
+        format!("return await ({}\n);", expression.trim().trim_end_matches(';'))
+    }
+
+    pub fn evaluated(json: Option<&str>) -> String {
+        let value: serde_json::Value = json.and_then(|j| serde_json::from_str(j).ok()).unwrap_or_default();
+        serde_json::json!({ "result": { "value": value } }).to_string()
+    }
+
+    pub fn failed_script(message: &str) -> String {
+        serde_json::json!({ "result": {}, "exceptionDetails": { "text": message } }).to_string()
+    }
+
+    // ---- Chrome extensions: only WebView2 has them
+
     #[derive(Debug, Clone, serde::Serialize)]
     pub struct ExtensionInfo {
         pub id: String,
         pub name: String,
         pub enabled: bool,
     }
+    const NO_EXTENSIONS: &str = "Extensions only work in Seek for Windows.";
     pub fn add_extension<R: Runtime>(_: &Webview<R>, _: String) -> Result<ExtensionInfo, String> {
-        Err("Only on Windows.".into())
+        Err(NO_EXTENSIONS.into())
     }
     pub fn list_extensions<R: Runtime>(_: &Webview<R>) -> Result<Vec<ExtensionInfo>, String> {
         Ok(vec![])
     }
     pub fn remove_extension<R: Runtime>(_: &Webview<R>, _: String) -> Result<(), String> {
-        Ok(())
+        Err(NO_EXTENSIONS.into())
     }
     pub fn enable_extension<R: Runtime>(_: &Webview<R>, _: String, _: bool) -> Result<(), String> {
-        Ok(())
+        Err(NO_EXTENSIONS.into())
     }
-    pub fn cdp<R: Runtime>(_: &Webview<R>, _: &str, _: String, _: std::time::Duration) -> Result<String, String> {
-        Err("Only on Windows.".into())
-    }
-    pub fn wake<R: Runtime>(_: &Webview<R>) {}
-    pub fn suspend<R: Runtime>(_: &Webview<R>) {}
-    pub fn playing_audio<R: Runtime>(_: &Webview<R>) -> bool {
-        false
-    }
-    pub fn set_muted<R: Runtime>(_: &Webview<R>, _: bool) {}
-    pub fn picture_in_picture<R: Runtime>(wv: &Webview<R>) {
-        let _ = wv.eval(PIP_JS);
-    }
-    pub fn go<R: Runtime>(wv: &Webview<R>, nav: Nav) {
-        let _ = wv.eval(match nav {
-            Nav::Back => "history.back()",
-            Nav::Forward => "history.forward()",
-            Nav::Reload => "location.reload()",
-        });
-    }
-    pub fn set_doc_script<R: Runtime>(wv: &Webview<R>, _: String, script: String) {
-        let _ = wv.eval(script);
-    }
-    pub fn apply_settings<R: Runtime>(_: &Webview<R>) {}
-    pub fn prepare<R: Runtime>(wv: &Webview<R>, _: AppHandle<R>, _: u64) {
-        let _ = wv.eval(doc_script());
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn messages_know_their_frame() {
+            let m = |s: &str| Message::read(&serde_json::from_str(s).unwrap(), "https://top.example/");
+            // The main page can't claim to be somewhere else.
+            let a = m(r#"{"m":"{\"seek\":\"pw\"}","page":"https://bank.example/","top":true}"#).unwrap();
+            assert_eq!((a.page.as_str(), a.v["seek"].as_str()), ("https://top.example/", Some("pw")));
+            assert_eq!(m(r#"{"m":"{}","page":"https://frame.example/","top":false}"#).unwrap().page, "https://frame.example/");
+            assert!(m(r#"{"page":"x"}"#).is_none());
+        }
+
+        #[test]
+        fn built_in_keys_and_zoom() {
+            use crate::keys::{ALT, CTRL, SHIFT};
+            assert_eq!(engine_key(0x46, CTRL), Some(EngineKey::Find));
+            assert_eq!(engine_key(0x52, CTRL | SHIFT), None); // reading mode
+            assert_eq!(engine_key(0xBB, CTRL | SHIFT), Some(EngineKey::Zoom(1)));
+            assert_eq!(engine_key(0x25, ALT), Some(EngineKey::Back));
+            assert_eq!(next_zoom(1.0, 1), 1.1);
+            assert_eq!(next_zoom(1.0, -1), 0.9);
+            assert_eq!(next_zoom(5.0, 1), 5.0);
+        }
+
+        #[test]
+        fn expressions_become_bodies() {
+            assert_eq!(evaluate_body(" (()=>1)(); "), "return await ((()=>1)()\n);");
+            assert_eq!(evaluated(Some("[1]")), r#"{"result":{"value":[1]}}"#);
+            assert_eq!(evaluated(None), r#"{"result":{"value":null}}"#);
+        }
     }
 }
+#[cfg(not(windows))]
+use webkit::*;
+#[cfg(not(windows))]
+pub use webkit::{add_extension, enable_extension, list_extensions, remove_extension};
+
+#[cfg(target_os = "linux")]
+#[path = "webkitgtk.rs"]
+mod imp;
+
+#[cfg(target_os = "macos")]
+#[path = "wkwebview.rs"]
+mod imp;
 
 pub use imp::*;

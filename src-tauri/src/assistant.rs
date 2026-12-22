@@ -540,8 +540,9 @@ fn make_page<R: Runtime>(app: &AppHandle<R>, window: &Window<R>, area: (f64, f64
         })
         .on_new_window(move |url, features| {
             // Sign-ins and real popups stay tied to the page that opened them.
-            if features.size().is_some() || !matches!(url.scheme(), "http" | "https") || sign_in_host(&url) {
-                match browser::popup_window(&on_new, ID, url.clone(), features, false, login) {
+            let size = browser::popup_size(ID, &features);
+            if size.is_some() || !matches!(url.scheme(), "http" | "https") || sign_in_host(&url) {
+                match browser::popup_window(&on_new, ID, url.clone(), features, size, false, login) {
                     Ok(window) => {
                         // Or it would open underneath.
                         let _ = window.set_always_on_top(standalone() && crate::settings::get().ai_on_top);
@@ -559,13 +560,9 @@ fn make_page<R: Runtime>(app: &AppHandle<R>, window: &Window<R>, area: (f64, f64
         b = b.data_directory(dir);
     }
     if let Some(p) = login {
-        b = b.profile_identifier(p);
+        b = browser::separate_logins(app, b, p);
     }
-    let wv = window
-        .add_child(b, LogicalPosition::new(area.0, area.1), LogicalSize::new(area.2, area.3))
-        .map_err(|e| e.to_string())?;
-    webview2::prepare(&wv, app.clone(), ID);
-    Ok(wv)
+    browser::add_page(app, window, b, area, ID)
 }
 
 /// The last chat with this login, if it is still the same chat site.

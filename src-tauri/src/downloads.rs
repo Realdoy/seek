@@ -41,6 +41,59 @@ fn name_of(path: &str) -> String {
     path.rsplit(['\\', '/']).next().unwrap_or(path).to_string()
 }
 
+/// A file name a site suggests, made safe: no folders, no hidden files.
+#[cfg(not(windows))]
+pub fn safe_name(suggested: &str) -> String {
+    let name: String = suggested.rsplit(['/', '\\']).next().unwrap_or("").chars().filter(|c| !c.is_control()).collect();
+    let mut name = name.trim().trim_start_matches('.').to_string();
+    // Linux and the Mac allow 255 bytes; the ending matters more than the middle.
+    if name.len() > 200 {
+        let ext = name.rfind('.').map(|i| name[i..].to_string()).filter(|e| e.len() <= 20).unwrap_or_default();
+        let mut cut = 200 - ext.len();
+        while !name.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        name = format!("{}{ext}", &name[..cut]);
+    }
+    if name.is_empty() { "download".into() } else { name }
+}
+
+/// "file.zip", or "file (1).zip" when there is one already.
+#[cfg(not(windows))]
+pub fn free_name(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
+    let (stem, ext) = match name.rfind('.') {
+        // "x.tar.gz" stays together.
+        Some(i) if i > 0 => name.split_at(name[..i].strip_suffix(".tar").map_or(i, str::len)),
+        _ => (name, ""),
+    };
+    let running: Vec<String> = list().into_iter().filter(|d| d.state == "in_progress").map(|d| d.file).collect();
+    let taken = |p: &std::path::Path| p.exists() || running.iter().any(|r| std::path::Path::new(r) == p);
+    let first = dir.join(name);
+    if !taken(&first) {
+        return first;
+    }
+    (1..).map(|n| dir.join(format!("{stem} ({n}){ext}"))).find(|p| !taken(p)).unwrap_or(first)
+}
+
+#[cfg(all(test, not(windows)))]
+mod tests {
+    #[test]
+    fn names() {
+        use super::*;
+        assert_eq!(safe_name("../../.bashrc"), "bashrc");
+        assert_eq!(safe_name("C:\\x\\a.exe"), "a.exe");
+        assert_eq!(safe_name("/"), "download");
+        let long = safe_name(&format!("{}.pdf", "\u{e9}".repeat(300)));
+        assert!(long.len() <= 200 && long.ends_with(".pdf"));
+        let dir = std::env::temp_dir().join(format!("seek-names-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(free_name(&dir, "a.tar.gz"), dir.join("a.tar.gz"));
+        std::fs::write(dir.join("a.tar.gz"), "").unwrap();
+        assert_eq!(free_name(&dir, "a.tar.gz"), dir.join("a (1).tar.gz"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+
 fn save(v: &[Download]) {
     let done: Vec<&Download> = v.iter().filter(|d| d.state != "in_progress").collect();
     crate::store::save(FILE, &done);

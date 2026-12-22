@@ -1,0 +1,28 @@
+# Seek on Linux and the Mac
+
+Owner, 2026-12-22: "can u make it usable for linux and mac too?" Branch `claude/project-thread-f34g1z`, not on main,
+nothing released. The Windows Seek keeps WebView2 and is not meant to change.
+
+## How it's built
+- `src/webview2.rs`: shared code, plus `imp`: WebView2 on Windows, `webkitgtk.rs` on Linux, `wkwebview.rs` on the Mac.
+  `mod webkit` in it holds what the two WebKit ones share.
+- Seek's page scripts (fill, picker, find) run in a script world of their own, "seek", over a small stand-in for
+  `chrome.webview`. Messages from that world and from the page's world have **different names** (`seek`, `seekPage`):
+  WebKitGTK doesn't tell a listener the world, and a page must never be able to ask for passwords as Seek's script.
+- Ads: EasyList and EasyPrivacy are turned into WebKit's own content-blocker rules (adblock's `content-blocking`)
+  and compiled once into `shield-webkit/` in the data folder. WebKit does the blocking; no Rust code runs per request.
+- Passwords and cards: a random key in the system's keyring (Secret Service / Keychain), `vault.rs`. No keyring: Seek
+  says so and saves nothing. Test copies (SEEK_DATA_DIR) use `test-vault.key` instead.
+- `os.rs`: every folder and "open this file" per system. `tauri.windows.conf.json`: what only Windows' bundle has.
+- Find on page: `scripts/find.js`, because WebKit's own search also finds the words in the find box.
+- wry answers "where does this download go?" itself (the folder Seek was started from); `take_over` in webkitgtk.rs
+  removes that. WebKitGTK doesn't say a new window has a size, so a small script in the page does (`POPUP_JS`).
+
+## Trying it on Linux
+`libwebkit2gtk-4.1-dev` and friends, `cargo build` in src-tauri. Without a screen: Xvfb, a D-Bus session,
+`SEEK_DATA_DIR`, `LIBGL_ALWAYS_SOFTWARE=1`; `claudeControl` on and control.json drive the tabs.
+The Windows check from Linux needs a file at `target/release/seek-mcp.exe` (any).
+
+## Not there, compared with Windows
+- Chrome extensions; card boxes inside payment companies' iframes; reading iframes for AI agents; memory per tab;
+  music from other apps in Now playing; passwords straight from Chrome's files (its CSV export works).

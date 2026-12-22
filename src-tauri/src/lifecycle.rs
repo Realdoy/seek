@@ -53,6 +53,15 @@ pub fn on_battery() -> bool {
             return s.ACLineStatus == 0;
         }
     }
+    // A battery that is emptying. (The Mac has no such file: counted as plugged in.)
+    #[cfg(not(windows))]
+    if let Ok(dir) = std::fs::read_dir("/sys/class/power_supply") {
+        return dir.flatten().any(|e| {
+            let says = |f: &str| std::fs::read_to_string(e.path().join(f)).unwrap_or_default();
+            // "Device": a mouse or headset with its own battery.
+            says("type").trim() == "Battery" && says("scope").trim() != "Device" && says("status").trim() == "Discharging"
+        });
+    }
     false
 }
 
@@ -71,7 +80,30 @@ fn memory_load() -> u32 {
             return m.dwMemoryLoad;
         }
     }
+    #[cfg(not(windows))]
+    if let Ok(text) = std::fs::read_to_string("/proc/meminfo") {
+        return used_percent(&text);
+    }
     0
+}
+
+/// How much of the memory /proc/meminfo describes is in use.
+#[cfg(not(windows))]
+fn used_percent(meminfo: &str) -> u32 {
+    let kb = |name: &str| meminfo.lines().find_map(|l| l.strip_prefix(name)?.split_whitespace().next()?.parse::<u64>().ok());
+    match (kb("MemTotal:"), kb("MemAvailable:")) {
+        (Some(total), Some(free)) if total > 0 => (100 - (free.min(total) * 100 / total)) as u32,
+        _ => 0,
+    }
+}
+
+#[cfg(all(test, not(windows)))]
+mod tests {
+    #[test]
+    fn memory_in_use() {
+        assert_eq!(super::used_percent("MemTotal:  1000 kB\nMemFree: 1 kB\nMemAvailable:  150 kB\n"), 85);
+        assert_eq!(super::used_percent("nothing"), 0);
+    }
 }
 
 fn run<R: Runtime>(app: &AppHandle<R>) {

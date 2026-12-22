@@ -44,9 +44,7 @@ const WEB: [(&str, &str, &str, &str); 4] = [
     ("perplexity", "Perplexity", "https://www.perplexity.ai/", "https://www.perplexity.ai/search?q="),
 ];
 
-fn home() -> Option<PathBuf> {
-    std::env::var_os("USERPROFILE").map(PathBuf::from)
-}
+use crate::os::home;
 
 /// Finds a program the way a terminal would, plus the places installers put
 /// them that may not be on Seek's PATH (npm, Claude Code's own installer).
@@ -56,14 +54,24 @@ fn which(name: &str) -> Option<PathBuf> {
         dirs.push(h.join(".local").join("bin"));
         dirs.push(h.join(".claude").join("local"));
     }
+    #[cfg(windows)]
     if let Some(a) = std::env::var_os("APPDATA") {
         dirs.push(PathBuf::from(a).join("npm"));
     }
+    #[cfg(windows)]
     if let Some(l) = std::env::var_os("LOCALAPPDATA") {
         dirs.push(PathBuf::from(&l).join("Programs").join(name));
         dirs.push(PathBuf::from(l).join("Microsoft").join("WinGet").join("Links"));
     }
+    // An app opened from the desktop often gets a short PATH.
+    #[cfg(not(windows))]
+    dirs.extend(["/usr/local/bin", "/opt/homebrew/bin"].map(PathBuf::from));
     for d in dirs {
+        #[cfg(not(windows))]
+        if d.join(name).is_file() {
+            return Some(d.join(name));
+        }
+        #[cfg(windows)]
         for ext in ["exe", "cmd", "bat"] {
             let f = d.join(format!("{name}.{ext}"));
             if f.is_file() {
@@ -203,7 +211,7 @@ pub fn ask<R: Runtime>(app: &AppHandle<R>, task: &str, routine: Option<u64>) -> 
     }
     let view = crate::browser::with(app, |b| b.active.and_then(|id| b.get(id)).filter(|t| !t.private && !t.is_start()).map(|t| (t.title.clone(), t.url.clone())));
     let prompt = format!(
-        "You're {name}, working for the user inside Seek, their web browser on this Windows PC, through the `seek` tools. Do the task below in Seek: open pages with open_url (they go to your own space in the background), read them with read_page, act with click, type, press_key and run_steps. If the task says \"this page\", \"this\", \"here\" or \"what I selected\", call user_view first. Before buying, sending, posting, publishing or deleting anything, ask with ask_user (a card in Seek) unless the task already says to do it. If the user asks to keep this as a routine, call save_routine at the end. When you're done, answer the user in a few short sentences of plain text (no headings, no tables).\n\n{view}Task: {task}\n",
+        "You're {name}, working for the user inside Seek, their web browser on this computer, through the `seek` tools. Do the task below in Seek: open pages with open_url (they go to your own space in the background), read them with read_page, act with click, type, press_key and run_steps. If the task says \"this page\", \"this\", \"here\" or \"what I selected\", call user_view first. Before buying, sending, posting, publishing or deleting anything, ask with ask_user (a card in Seek) unless the task already says to do it. If the user asks to keep this as a routine, call save_routine at the end. When you're done, answer the user in a few short sentences of plain text (no headings, no tables).\n\n{view}Task: {task}\n",
         name = ai.name,
         view = view.map(|(t, u)| format!("The user is looking at: \u{201c}{t}\u{201d} {u}\n")).unwrap_or_default(),
     );

@@ -349,12 +349,12 @@ pub async fn downloads_folder() -> Res<()> {
     let dir = newest
         .and_then(|d| std::path::Path::new(&d.file).parent().map(|p| p.to_path_buf()))
         .filter(|p| p.exists())
-        .or_else(|| std::env::var_os("USERPROFILE").map(|h| std::path::Path::new(&h).join("Downloads")))
+        .or_else(|| crate::os::home().map(|h| h.join("Downloads")))
         .ok_or("Couldn't find the Downloads folder.")?;
     #[cfg(windows)]
     run_hidden("explorer", &[&dir.to_string_lossy()]);
     #[cfg(not(windows))]
-    let _ = dir;
+    crate::os::open(dir.as_os_str());
     Ok(())
 }
 
@@ -367,6 +367,8 @@ pub async fn download_open(id: u64) -> Res<()> {
     }
     #[cfg(windows)]
     run_hidden("explorer", &[&d.file]);
+    #[cfg(not(windows))]
+    crate::os::open(d.file.as_ref());
     Ok(())
 }
 
@@ -382,6 +384,8 @@ pub async fn download_show(id: u64) -> Res<()> {
             run_hidden("explorer", &[&dir.to_string_lossy()]);
         }
     }
+    #[cfg(not(windows))]
+    crate::os::show(std::path::Path::new(&d.file));
     Ok(())
 }
 
@@ -938,8 +942,8 @@ pub async fn passwords_clear() {
 }
 
 #[tauri::command]
-pub async fn refresh_filters() -> Res<usize> {
-    tauri::async_runtime::spawn_blocking(crate::shield::refresh).await.map_err(|e| e.to_string())?
+pub async fn refresh_filters(app: AppHandle) -> Res<usize> {
+    tauri::async_runtime::spawn_blocking(move || crate::shield::refresh(&app)).await.map_err(|e| e.to_string())?
 }
 
 // ---- the window
@@ -979,6 +983,9 @@ pub async fn password_reveal(host: String, user: String) -> Option<String> {
 
 #[tauri::command]
 pub async fn password_save(host: String, user: String, pass: String, old_user: Option<String>) -> Res<()> {
+    if !crate::vault::ready() {
+        return Err(crate::vault::NOT_READY.into());
+    }
     crate::passwords::upsert(&host, &user, &pass, old_user.as_deref())
 }
 
@@ -1035,6 +1042,9 @@ pub async fn card_get(id: u64) -> Option<crate::cards::Card> {
 
 #[tauri::command]
 pub async fn card_save(card: crate::cards::Card) -> Res<u64> {
+    if !crate::vault::ready() {
+        return Err(crate::vault::NOT_READY.into());
+    }
     crate::cards::upsert(card)
 }
 

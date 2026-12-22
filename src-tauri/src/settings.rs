@@ -356,7 +356,15 @@ fn local_minutes() -> u32 {
     }
     #[cfg(not(windows))]
     {
-        12 * 60
+        // SAFETY: both structures are plain numbers and only used here.
+        unsafe {
+            let now = libc::time(std::ptr::null_mut());
+            let mut t: libc::tm = std::mem::zeroed();
+            if libc::localtime_r(&now, &mut t).is_null() {
+                return 12 * 60;
+            }
+            t.tm_hour as u32 * 60 + t.tm_min as u32
+        }
     }
 }
 

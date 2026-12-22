@@ -35,6 +35,7 @@ mod import;
 mod passwords;
 mod lifecycle;
 mod omnibox;
+mod os;
 mod session;
 mod settings;
 mod shield;
@@ -44,6 +45,7 @@ mod suggest;
 mod tab;
 mod updater;
 mod upload;
+mod vault;
 mod webview2;
 
 use tauri::{
@@ -314,10 +316,10 @@ fn main() {
                 None => app.path().app_data_dir()?,
             });
             profiles::started();
-            shield::start();
+            shield::start(app.handle());
             let s = settings::get();
             bench::mark("settings read");
-            // Warm the same DPAPI vault used by the key menu off the UI thread.
+            // Warm the vault used by the key menu off the UI thread.
             if s.fill_passwords { std::thread::spawn(crate::passwords::count); }
 
             let window = WindowBuilder::new(app, "main")

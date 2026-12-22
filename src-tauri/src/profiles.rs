@@ -210,10 +210,10 @@ fn choose(args: &[String], saved: &Saved, last: &str) -> String {
 
 /// Settles which profile this Seek is. First thing in main(), before any file is read.
 pub fn init(args: &[String]) {
-    let dir = |var: &str| std::env::var_os(var).map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join(APP);
+    let dir = |d: Option<PathBuf>| d.unwrap_or_else(std::env::temp_dir).join(APP);
     let (roaming, local) = match crate::bench::data_dir() {
         Some(d) => (d.clone(), d.join("local")),
-        None => (dir("APPDATA"), dir("LOCALAPPDATA")),
+        None => (dir(crate::os::data()), dir(crate::os::local())),
     };
     // Test copies (SEEK_DATA_DIR) are just "main", unless SEEK_TEST_PROFILES is set.
     let id = if off() {
@@ -276,7 +276,11 @@ fn lock(dir: &Path) -> Option<File> {
         use std::os::windows::fs::OpenOptionsExt;
         o.share_mode(0);
     }
-    o.open(dir.join(LOCK)).ok()
+    let f = o.open(dir.join(LOCK)).ok()?;
+    // Elsewhere any program may open the file, so the lock is a real lock.
+    #[cfg(not(windows))]
+    f.try_lock().ok()?;
+    Some(f)
 }
 
 fn is_open(h: &Here, id: &str) -> bool {

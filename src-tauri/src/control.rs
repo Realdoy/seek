@@ -996,7 +996,7 @@ fn call_inner<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Va
                 "bottom" => "scrollTo(0,document.body.scrollHeight)",
                 _ => "scrollBy(0,innerHeight*0.8)",
             };
-            eval(app, id, &format!("{js};[scrollY,document.body.scrollHeight]"))?;
+            eval(app, id, &format!("{js},[scrollY,document.body.scrollHeight]"))?;
             Ok(json!({ "tabId": id }))
         }
         "wait" => {
@@ -1099,14 +1099,14 @@ fn call_inner<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Va
 /// or updating Seek won't fight a copy an agent is running), and returns it.
 pub fn mcp_exe() -> Result<std::path::PathBuf, String> {
     let here = std::env::current_exe().map_err(|e| e.to_string())?;
-    let src = here.with_file_name("seek-mcp.exe");
-    let dst = crate::store::path("seek-mcp.exe");
+    let src = here.with_file_name(crate::os::exe("seek-mcp"));
+    let dst = crate::store::path(&crate::os::exe("seek-mcp"));
     if src.exists() {
         if std::fs::copy(&src, &dst).is_err() && !dst.exists() {
-            return Err("Couldn't copy seek-mcp.exe.".into());
+            return Err("Couldn't copy seek-mcp.".into());
         }
     } else if !dst.exists() {
-        return Err("seek-mcp.exe is missing next to seek.exe.".into());
+        return Err("seek-mcp is missing next to Seek.".into());
     }
     Ok(dst)
 }
@@ -1119,9 +1119,9 @@ pub fn connect_claude_app() -> Result<String, String> {
         return Err("This is a test copy of Seek (SEEK_DATA_DIR), so it leaves the Claude app's settings alone.".into());
     }
     let dst = mcp_exe()?;
-    let appdata = std::env::var_os("APPDATA").ok_or("No APPDATA folder.")?;
+    let appdata = crate::os::config().ok_or("No settings folder.")?;
     let local = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from);
-    let mut configs = vec![std::path::PathBuf::from(&appdata).join("Claude")];
+    let mut configs = vec![appdata.join("Claude")];
     // The Microsoft Store version of Claude keeps its real settings in
     // %LOCALAPPDATA%\Claude-Data\claude_<id>, and a copy in its package cache.
     if let Some(local) = local {
@@ -1169,7 +1169,7 @@ pub fn connect_claude_app() -> Result<String, String> {
 /// Is the Claude desktop app installed for this user?
 pub fn claude_app_installed() -> bool {
     let local = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from);
-    let roaming = std::env::var_os("APPDATA").map(std::path::PathBuf::from);
+    let roaming = crate::os::config();
     roaming.map_or(false, |a| a.join("Claude").exists()) || local.map_or(false, |l| l.join("Claude-Data").exists() || l.join("AnthropicClaude").exists())
 }
 
@@ -1189,5 +1189,5 @@ pub fn claude_app_connected() -> bool {
             }
         }
     }
-    std::env::var_os("APPDATA").map_or(false, |a| has(std::path::PathBuf::from(a).join("Claude").join("claude_desktop_config.json")))
+    crate::os::config().map_or(false, |a| has(a.join("Claude").join("claude_desktop_config.json")))
 }

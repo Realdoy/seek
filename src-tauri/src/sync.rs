@@ -110,7 +110,7 @@ pub fn onedrive() -> Option<String> {
         .iter()
         .find_map(|v| std::env::var(v).ok())
         .filter(|p| std::path::Path::new(p).is_dir())
-        .map(|p| format!("{}\\Seek", p.trim_end_matches('\\')))
+        .map(|p| std::path::Path::new(&p).join("Seek").to_string_lossy().into_owned())
 }
 
 // ---------------------------------------------------------------- passphrase
@@ -118,7 +118,7 @@ pub fn onedrive() -> Option<String> {
 fn passphrase() -> Option<String> {
     std::fs::read(crate::store::path(KEY_FILE))
         .ok()
-        .and_then(|b| crate::passwords::unprotect(&b))
+        .and_then(|b| crate::vault::unprotect(&b))
         .and_then(|b| String::from_utf8(b).ok())
         .filter(|p| !p.is_empty())
 }
@@ -133,7 +133,7 @@ pub fn set_passphrase(p: &str) -> Result<(), String> {
     if p.chars().count() < 8 {
         return Err("Use at least 8 characters.".into());
     }
-    let sealed = crate::passwords::protect(p.as_bytes()).ok_or("Windows couldn't protect it.")?;
+    let sealed = crate::vault::protect(p.as_bytes()).ok_or("Your system's password store couldn't protect it.")?;
     crate::store::write(&path, &sealed);
     Ok(())
 }

@@ -37,7 +37,7 @@ fn cell() -> &'static Mutex<Vec<Card>> {
     VAULT.get_or_init(|| {
         let v = std::fs::read(crate::store::path(FILE))
             .ok()
-            .and_then(|b| crate::passwords::unprotect(&b))
+            .and_then(|b| crate::vault::unprotect(&b))
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
         Mutex::new(v)
@@ -46,7 +46,7 @@ fn cell() -> &'static Mutex<Vec<Card>> {
 
 fn save(list: &[Card]) {
     let Ok(json) = serde_json::to_vec(list) else { return };
-    if let Some(sealed) = crate::passwords::protect(&json) {
+    if let Some(sealed) = crate::vault::protect(&json) {
         crate::store::write(&crate::store::path(FILE), &sealed);
     }
 }
