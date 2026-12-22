@@ -61,7 +61,7 @@
     for (const t of tabs) {
       const b = btn("tabfav" + (t.id === state.active ? " on" : "") + (t.state === "asleep" || t.state === "unloaded" ? " sleepy" : ""),
         fav(t) + (t.audible ? `<i class="snd">${icon(t.muted ? "muted" : "sound", 9)}</i>` : ""), nameOf(t), () => invoke("select_tab", { id: t.id }));
-      b.dataset.id = t.id;
+      if (!t.pinned) b.dataset.id = t.id; // a pinned tab stays on a middle click
       strip.append(b);
     }
     items.push(strip);
