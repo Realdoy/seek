@@ -750,7 +750,8 @@ Results go here when the owner reports back.
 - Download buttons (2026-12-22): Windows (.exe) and Linux (.deb, .rpm as a small link) in the hero and at the end; on a
   Linux PC the Linux button comes first. app.js asks GitHub's API and takes each file from the newest of the last 30
   releases that has it ; tools/bake_downloads.py also writes direct links at
-  every deploy (and daily), so a click downloads even when that API fails. Phones: the top button scrolls to the choice. The mini home page (home/) has the same two buttons.
+  every deploy (and daily), so a click downloads even when that API fails. Phones: the top button scrolls to the choice. After a release the backup links
+  follow at the next deploy; home/index.html has its own by hand (now 2.0.1). The mini home page (home/) has the same two buttons.
   Since 2026-12-22 the Mac beta (.dmg,
   macOS 14+, blocked until "Open Anyway") is a real button too, first and black on a Mac. When it leaves beta or gets
   signed, change the buttons, the small line, the Linux/Mac question (page + JSON-LD + tools/de.json) and home/. The compare table is about Windows (Linux, Mac: WebKit, no extensions).
