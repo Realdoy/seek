@@ -114,6 +114,16 @@ impl Tab {
     }
 }
 
+/// The address of a new, empty tab: Seek's own Start page. It never gets a
+/// webview (the interface draws the page), so it costs next to nothing.
+pub const START_URL: &str = "seek://start";
+
+impl Tab {
+    pub fn is_start(&self) -> bool {
+        self.url == START_URL
+    }
+}
+
 pub fn label(id: u64) -> String {
     format!("tab-{id}")
 }
@@ -141,6 +151,8 @@ pub struct TabView {
     pub zoom: f64,
     pub crashed: bool,
     pub lang: String,
+    /// A new tab showing the Start page.
+    pub start: bool,
 }
 
 impl From<&Tab> for TabView {
@@ -165,6 +177,7 @@ impl From<&Tab> for TabView {
             zoom: t.zoom,
             crashed: t.crashed,
             lang: t.lang.clone(),
+            start: t.is_start(),
         }
     }
 }

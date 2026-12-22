@@ -55,7 +55,7 @@
 
   // Every setting can be reached from here: switches flip at once, the rest
   // open their page in Settings. (Keep in step with panels.js.)
-  const SETTING_PAGES = [["look", "Look"], ["layout", "Layout"], ["tabs", "Tabs and memory"], ["browsing", "Browsing"], ["newtab", "New tab and shortcuts"],
+  const SETTING_PAGES = [["look", "Look"], ["profiles", "Profiles"], ["layout", "Layout"], ["tabs", "Tabs and memory"], ["browsing", "Browsing"], ["newtab", "New tab and shortcuts"],
     ["passwords", "Passwords"], ["cards", "Payment cards"], ["claude", "Claude"], ["agents", "AI agents"], ["music", "Music"], ["extensions", "Extensions"], ["downloads", "Downloads"],
     ["privacy", "Privacy and blocking"], ["sites", "Sites"], ["import", "Import"], ["sync", "Sync between PCs"], ["keys", "Shortcuts"], ["about", "About Seek"]];
   const SETTINGS = [
@@ -99,7 +99,7 @@
   }
 
   function iconFor(item) {
-    if (item.kind === "action") return icon(item.i, 16);
+    if (item.kind === "action") return item.face ? item.face.outerHTML : icon(item.i, 16);
     if (item.kind === "search") return icon("search", 16);
     if (item.kind === "go") return icon("globe", 16);
     if (item.favicon) return `<img src="${esc(item.favicon)}" alt="" data-letter="${esc((hostOf(item.url) || "?")[0].toUpperCase())}">`;
@@ -164,7 +164,7 @@
     const q = query.trim();
     const tabsById = new Map(Seek.state.tabs.map((t) => [t.id, t]));
     const hasTab = !!Seek.activeTab();
-    const actions = (q ? [...ACTIONS, ...routineActions, ...settingActions()].map((a) => [fuzzy(q, a.t), a]).filter(([s]) => s >= 500 || (q.length >= 4 && s >= q.length * 14)).sort((x, y) => y[0] - x[0]).map(([, a]) => a) : [])
+    const actions = (q ? [...ACTIONS, ...(Seek.profileActions ? Seek.profileActions() : []), ...routineActions, ...settingActions()].map((a) => [fuzzy(q, a.t), a]).filter(([s]) => s >= 500 || (q.length >= 4 && s >= q.length * 14)).sort((x, y) => y[0] - x[0]).map(([, a]) => a) : [])
       .filter((a) => hasTab || !a.tab)
       .slice(0, 6)
       .map((a) => ({ ...a, kind: "action", title: a.t, section: "Actions" }));
@@ -178,7 +178,7 @@
       const eggs = eggNow ? [{ ...eggNow, kind: "action", title: eggNow.t, section: "" }] : [];
       const direct = !!askText(q);
       const quickMin = Math.min(500, q.replace(/\s/g, "").length * 11);
-      const quick = q && !direct ? Seek.state.tabs.filter((t) => !t.private).map((t) => [fuzzy(q, (t.title || "") + " " + t.url), t]).filter(([s]) => s >= quickMin).sort((a, b) => b[0] - a[0])
+      const quick = q && !direct ? Seek.state.tabs.filter((t) => !t.private && !t.start).map((t) => [fuzzy(q, (t.title || "") + " " + t.url), t]).filter(([s]) => s >= quickMin).sort((a, b) => b[0] - a[0])
         .map(([, t]) => ({ kind: "tab", title: t.title || t.url, url: t.url, tabId: t.id, favicon: t.favicon, section: "Open tabs" })) : [];
       items = [...eggs, ...(direct ? ask : []), ...quick, ...(direct ? [] : ask), ...actions]; sel = 0; render();
       // Every open tab (all windows and spaces), then bookmarks and history,
@@ -256,7 +256,8 @@
     else invoke("open_url", { input, private: mode === "private", background: !!background });
   }
 
-  Seek.openPalette = function (m) {
+  // `text`: what was already typed (on the Start page).
+  Seek.openPalette = function (m, text) {
     Seek.closeOverlay(false);
     mode = m || "new";
     const tab = Seek.activeTab();
@@ -277,7 +278,7 @@
     ov.replaceChildren(box);
     ov.onmousedown = (e) => { if (e.target === ov) Seek.closeOverlay(true); };
     const input = $("input", box);
-    query = mode === "edit" ? tab.url : "";
+    query = mode === "edit" ? tab.url : text || "";
     input.value = query;
     input.addEventListener("input", () => { query = input.value; update(); });
     input.addEventListener("keydown", (e) => {
@@ -299,7 +300,9 @@
         else choose(items[sel], e.altKey);
       } else if (e.key === "Escape") { e.preventDefault(); Seek.closeOverlay(true); }
     });
-    setTimeout(() => { input.focus(); input.select(); }, 0);
+    // Focus at once so nothing typed quickly is lost; typed text stays unselected.
+    input.focus();
+    if (!text) input.select();
     if (mode === "edit") { items = []; render(); } else { update(); loadAiBits().then(() => { if (query.trim()) update(); }); }
     if ((mode === "new" || mode === "private") && Seek.reloadTiles) Seek.reloadTiles();
   };

@@ -143,7 +143,7 @@ pub fn build(spaces: &[Space], active_space: u64, tabs: &[Tab], windows: &[(Stri
         groups: groups.to_vec(),
         tabs: tabs
             .iter()
-            .filter(|t| !t.private)
+            .filter(|t| !t.private && !t.is_start())
             .map(|t| SavedTab {
                 id: t.id,
                 space: t.space,

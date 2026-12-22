@@ -1,9 +1,24 @@
 # To do
 
 ## Now
-- [ ] Rebrand (status.md top, branch claude/project-thread-s8jxx8): owner OKs the previews, merge to main,
-      touch src-tauri/build.rs, build, check the taskbar/Start/desktop icon and installer, release. Then retake
-      site/shots with the new column logo.
+- [ ] Profiles redesign (status.md top, main, not released): build on the PC and
+      check: existing profile looks unchanged; pick a photo (file dialog, and drag one onto the editor in the panel
+      and in the Settings window); two profiles open, edit one from the other then click its window (name, picture,
+      theme, colour, wallpaper follow); sign-ins stay separate; pictures in every layout; drag to reorder;
+      bench/measure.ps1. Then release.
+- [ ] Profile button fix (status.md top): on the PC look at it in Slim bar and compact, open/close its menu in every
+      layout. In Island: menu sits above the dock over a real page, and clicking the dock's face again closes it
+      (depends on WebView2 focus, only reasoned about, not tried). Then release.
+- [ ] New tab -> Start page (status.md, main, not released): on the PC build, then Ctrl+T on a page
+      and type at once (does the first letter arrive? keyboard focus is the untested part); Ctrl+T twice; open a site
+      from it (same row); Ctrl+W; switch spaces; split; a second window; restart. Then release.
+- [ ] Now playing order (status.md top, main, not released): on the PC play YouTube
+      in one tab and Spotify in another, switch tabs, check the card follows. Also a video embedded in an article.
+- [ ] Profiles (status.md, RELEASED in 1.9.1 on the owner's word, not yet hands-on tested): test now; build on the PC, then: existing tabs/logins still there; make a profile, sign in
+      to a site in both; close and reopen both; click a link in another app (opens in the last used); try deleting an open one,
+      then a closed one; measure RAM with two open (bench/measure.ps1). Then snow, blizzard, the peeking animals. Then release.
+- [ ] Rebrand (released in 1.9.0): once Seek updated itself, check the taskbar/Start/desktop icon, then retake
+      site/shots with the new column logo. Shortcuts and Now playing tests below are now in 1.9.0 too.
 - [ ] Now playing redo (status.md top, main, not released): on the PC play Spotify, check cover, bar, drag to
       seek, soft skip (volume comes back!), then Connect Spotify with the owner's own Client ID (♥, Up next).
 - [ ] Shortcuts you can change (status.md top, main, not released): in real Seek change Ctrl+K to something

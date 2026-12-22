@@ -167,3 +167,23 @@
 - **Shortcuts live in keys.rs, one table for pages and the interface** (2026-12-21): the keys are kept as text
   in keys.json (only what you changed), turned once into a HashMap of numbers. Pages look keys up in Rust;
   the interface gets the same table, so a change works everywhere at once with no restart.
+- **A profile is a separate process** (2026-12-21), not a WebView2 profile inside one Seek: every store in Rust is one global per
+  process, so this isolates passwords, history and settings completely with little code, and a closed profile costs nothing.
+  Cost: two open profiles = two WebView2 browser processes. For only a second login, a space with "Separate logins" is lighter.
+  Single-instance is per profile because main.rs changes the identifier in the Tauri context before it starts.
+- **Now playing order** (2026-12-21): the tab you're on, then streaming sites (a host list in extras.js, or any page
+  that names its song/video), then music apps, then other tabs. A tab counts only once it was really heard, so a
+  silent looping video never takes over the card. The Island dock's small button is unchanged.
+- **A new tab is a real tab showing the Start page** (2026-12-21, owner's choice): address `seek://start`, no webview
+  (so next to no memory), drawn by the interface. Opening something turns that tab into the page. New tab again goes
+  back to the empty one in that space and window. Not saved in the session, not offered to agents or suggestions.
+  The search box opens only once you type (owner's choice). Private tabs still open the search box straight away.
+- **Style named elements, not bare `span`, in rows that hold controls** (2026-12-21): the avatar is made of spans, and a
+  `.space-title span` rule meant for the name broke it. Menus belonging to a button pass its rectangle to `openMenu`.
+- **Profile looks across processes** (2026-12-21): theme, accent and wallpaper live in each profile's own
+  settings, which a running profile would overwrite. Editing another profile leaves `look-next.json` (only those
+  keys) in its folder; it applies it at start or when its window next gets focus. Spaces still wearing the old
+  accent follow it; hand-coloured ones don't. Photos are small data URLs in the shared `avatars/<id>.txt`.
+- **Duplicate copies files by name** (settings minus sync/agent/upload/AI-chat choices, keys, wallpaper, photo),
+  never a folder, so cookies, history and passwords can't come along.
+- **Profile reordering uses pointer events**: HTML drag and drop depends on Tauri's drop catcher being off.

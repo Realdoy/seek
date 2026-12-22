@@ -10,6 +10,8 @@
   const part = new URLSearchParams(location.search).get("part") || "dock";
   let state = { tabs: [], spaces: [], active: null, activeSpace: 0 };
   let settings = {};
+  let profile = null; // this Seek's
+  const setProfile = (v) => { profile = v.list.find((p) => p.id === v.current) || null; };
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
@@ -23,6 +25,7 @@
     return b;
   };
   function fav(t) {
+    if (t.start) return `<img src="logo.png" alt="">`;
     const letter = esc((hostOf(t.url) || "?")[0].toUpperCase());
     if (t.favicon && /^(https?:|data:)/.test(t.favicon)) return `<img src="${esc(t.favicon)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'letter',textContent:'${letter}'}))">`;
     return `<span class="letter">${letter}</span>`;
@@ -48,14 +51,14 @@
   function drawDock() {
     applyLook();
     const tabs = state.tabs.filter((t) => t.space === state.activeSpace);
-    const active = state.tabs.find((t) => t.id === state.active);
+    const active = state.tabs.find((t) => t.id === state.active && !t.start);
     const items = [];
     const logo = btn("logo", `<img src="logo.png" alt="">`, "Search or switch (Ctrl+K)", () => invoke("shortcut", { name: "switcher" }));
     items.push(logo);
     items.push(btn("ib", icon("back", 16), "Back", () => invoke("go", { to: "back" })));
     items.push(btn("ib", icon("forward", 16), "Forward", () => invoke("go", { to: "forward" })));
     const pill = btn("pill", `${icon(active ? (active.url.startsWith("https:") ? "lock" : "globe") : "search", 13)}<span>${esc(active ? hostOf(active.url) || active.url : "Search or enter address")}</span>`,
-      "Ctrl+L", () => invoke("shortcut", { name: active ? "field" : "new-tab" }));
+      "Ctrl+L", () => invoke("shortcut", { name: "field" }));
     items.push(pill);
     const strip = document.createElement("div");
     strip.className = "favs";
@@ -95,6 +98,11 @@
       items.push(sp);
     }
     items.push(btn("ib", icon("settings", 16), "Settings (Ctrl+,)", () => invoke("shortcut", { name: "settings" })));
+    if (profile) {
+      const face = btn("face-btn", "", `Profile: ${profile.name}`, () => invoke("shortcut", { name: "profiles" }));
+      face.append(Seek.face(profile));
+      items.push(face);
+    }
     dock.className = "dock";
     dock.replaceChildren(...items);
     const on = strip.querySelector(".on");
@@ -104,6 +112,8 @@
   const draw = () => (part === "controls" ? drawControls() : drawDock());
   listen("tabs", (e) => { state = e.payload; draw(); });
   listen("settings", (e) => { settings = e.payload; applyLook(); draw(); });
+  listen("profiles", (e) => { setProfile(e.payload); draw(); });
+  if (part === "dock") invoke("profiles").then((v) => { setProfile(v); draw(); }).catch(() => {});
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyLook(); });
   Promise.all([invoke("snapshot"), invoke("get_settings")]).then(([s, st]) => { state = s; settings = st; applyLook(); draw(); });
   // Wheel over the tab icons scrolls them sideways.

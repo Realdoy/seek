@@ -14,6 +14,17 @@
     row.append(control);
     return row;
   }
+  // A picture made small enough to keep as a new-tab background.
+  Seek.shrinkPicture = async function (file) {
+    const img = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / img.width, 1000 / img.height);
+    const c = el("canvas");
+    c.width = Math.round(img.width * scale);
+    c.height = Math.round(img.height * scale);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    img.close();
+    return c.toDataURL("image/jpeg", 0.82);
+  };
   // The new-tab screen's look: built-in backgrounds, or your own picture
   // (made small first and kept in Seek's folder, so it costs little memory).
   function newTabGallery() {
@@ -30,13 +41,7 @@
             f.addEventListener("change", async () => {
               const file = f.files[0];
               if (!file) return;
-              const img = await createImageBitmap(file);
-              const scale = Math.min(1, 1600 / img.width, 1000 / img.height);
-              const c = el("canvas");
-              c.width = Math.round(img.width * scale);
-              c.height = Math.round(img.height * scale);
-              c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-              await invoke("newtab_image_set", { data: c.toDataURL("image/jpeg", 0.82) });
+              await invoke("newtab_image_set", { data: await Seek.shrinkPicture(file) });
               await set({ newTabLook: "image" });
               draw();
             });
@@ -167,6 +172,7 @@
   // ------------------------------------------------------------ settings sections
   const SECTIONS = {
     look: { t: "Look", i: "palette" },
+    profiles: { t: "Profiles", i: "user" },
     layout: { t: "Layout", i: "layout" },
     tabs: { t: "Tabs and memory", i: "tab" },
     browsing: { t: "Browsing", i: "globe" },
@@ -306,6 +312,7 @@
         ),
       );
     },
+    profiles: (body, arg) => Seek.pages.profiles(body, arg),
     newtab: (body) => Seek.pages.newtab(body),
     passwords: (body, arg) => Seek.pages.passwords(body, arg),
     cards: (body) => Seek.pages.cards(body),
@@ -645,10 +652,11 @@
   // Dark pages), across every section.
   const KEYWORDS = {
     look: "appearance theme dark light colour color accent glass mica acrylic font corners rounded square density compact new tab background wallpaper picture",
+    profiles: "profile profiles person people account user users work school switch guest",
     layout: "column sidebar side top tabs island dock fold width right toolbar bar address arc page",
     tabs: "sleep memory ram freeze suspend battery close old tabs new tab position preview hover double click switch links background restore session",
     browsing: "default browser search engine region country language luxembourg google duckduckgo bing https zoom dark pages history clear",
-    newtab: "new tab shortcuts tiles speed dial",
+    newtab: "new tab shortcuts tiles speed dial snow christmas fun easter eggs",
     passwords: "password passwords login logins sign in save fill autofill import csv",
     cards: "card cards credit payment pay autofill",
     claude: "claude ai assistant control plugin mcp",

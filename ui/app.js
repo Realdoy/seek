@@ -40,6 +40,7 @@ function badgeOf(tab) {
   return m ? m[1] : "";
 }
 function favicon(tab, size = 16) {
+  if (tab.start) return `<span class="fav"><img src="logo.png" width="${size}" height="${size}" alt=""></span>`;
   const letter = (hostOf(tab.url) || nameOf(tab) || "?")[0].toUpperCase();
   const fallback = `<span class="letter">${esc(letter)}</span>`;
   if (tab.favicon && /^(https?:|data:)/.test(tab.favicon)) {
@@ -65,7 +66,9 @@ Seek.esc = esc;
 Seek.hostOf = hostOf;
 Seek.nameOf = nameOf;
 
-function activeTab() { return Seek.state.tabs.find((t) => t.id === Seek.state.active) || null; }
+// The page in front, or null: a new tab (the Start page) has no page, so the
+// field, the star, menus and covers treat it like having nothing open.
+function activeTab() { return Seek.state.tabs.find((t) => t.id === Seek.state.active && !t.start) || null; }
 function currentSpace() { return Seek.state.spaces.find((s) => s.id === Seek.state.activeSpace) || Seek.state.spaces[0]; }
 function spaceTabs() { return Seek.state.tabs.filter((t) => t.space === Seek.state.activeSpace); }
 function splitPair() {
@@ -136,7 +139,7 @@ function placeBar() {
 
 // ------------------------------------------------------------ drawing
 function tabRow(tab) {
-  const b = el("button", "row " + tab.state);
+  const b = el("button", "row " + (tab.start ? "start" : tab.state));
   b.dataset.id = tab.id;
   if (tab.id === Seek.state.active) b.classList.add("active");
   if (tab.loading) b.classList.add("loading");
@@ -152,7 +155,7 @@ function tabRow(tab) {
   b.innerHTML = `${favicon(tab)}<span class="title">${esc(nameOf(tab))}</span>
     ${badge ? `<span class="badge" style="position:static">${esc(badge)}</span>` : ""}
     <span class="end">${sound}${zz}<span class="x" data-act="close" title="Close (Ctrl+W)">${icon("close", 13, 2)}</span></span>`;
-  b.title = `${nameOf(tab)}\n${tab.url}`;
+  b.title = tab.start ? nameOf(tab) : `${nameOf(tab)}\n${tab.url}`;
   if (tab.group != null) {
     const g = groupOf(tab.group);
     if (g) { b.dataset.group = g.id; b.classList.add("in-group"); b.style.setProperty("--g", g.color); }
@@ -206,7 +209,11 @@ function groupMenu(id, x, y) {
     { label: g.collapsed ? "Show tabs" : "Fold group", icon: "forward", run: () => invoke("group_edit", { id, collapsed: !g.collapsed }) },
     { label: "New tab in this group", icon: "plus", run: async () => {
       const first = Seek.state.tabs.find((t) => t.group === id);
-      if (first) { await invoke("select_tab", { id: first.id }); Seek.openPalette("new"); }
+      if (!first) return;
+      await invoke("select_tab", { id: first.id });
+      await Seek.newTab();
+      const now = await invoke("snapshot");
+      if (now.active != null) invoke("group_set", { tab: now.active, group: id });
     } },
     { label: "Ungroup", icon: "close", run: () => invoke("group_delete", { id, closeTabs: false }) },
     { label: "Close the group's tabs", icon: "trash", danger: true, run: () => invoke("group_delete", { id, closeTabs: true }) },
@@ -447,11 +454,13 @@ $("#column").addEventListener("wheel", (e) => {
   }
 }, { passive: true });
 
-$("#new-tab").addEventListener("click", () => Seek.openPalette("new"));
+// New tab: the app opens (or goes back to) a tab showing the Start page.
+Seek.newTab = () => { document.activeElement?.blur(); return invoke("shortcut", { name: "new-tab" }); };
+$("#new-tab").addEventListener("click", () => Seek.newTab());
 $("#crash-reload").addEventListener("click", () => { const t = activeTab(); if (t) invoke("select_tab", { id: t.id }); });
 // No middle-click autoscroll anywhere in the column.
 $("#column").addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
-$("#t-new").addEventListener("click", () => Seek.openPalette("new"));
+$("#t-new").addEventListener("click", () => Seek.newTab());
 $("#big-field").addEventListener("click", () => Seek.openPalette("new"));
 // The key and card buttons in the field (extras.js fills their menus).
 function fieldButton(e) {
@@ -558,7 +567,7 @@ $("#column").addEventListener("mouseleave", () => {
   async function show(row) {
     const id = Number(row.dataset.id);
     const t = Seek.state.tabs.find((x) => x.id === id);
-    if (!t || Seek.dragging || Seek.menuOpen || Seek.overlayOpen) return;
+    if (!t || t.start || Seek.dragging || Seek.menuOpen || Seek.overlayOpen) return;
     shown = id;
     const awake = ["awake", "hidden", "suspended"].includes(t.state);
     const [pic, mem] = await Promise.all([
@@ -693,20 +702,26 @@ function closeMenu() {
   const m = $("#menu");
   if (m.hidden) return;
   m.hidden = true;
+  Seek.menuClosed = { of: m.dataset.of, at: Date.now() };
+  delete m.dataset.of;
+  document.querySelectorAll('[aria-expanded="true"]').forEach((b) => b.setAttribute("aria-expanded", "false"));
   Seek.menuOpen = false;
   if (Seek.menuCovered && !Seek.overlayOpen) invoke("cover", { on: false });
   Seek.menuCovered = false;
 }
 Seek.closeMenu = closeMenu;
 
-function openMenu(items, x, y) {
+// anchor (optional): the rectangle of the button the menu belongs to. It then
+// opens under it, right edges lined up, or above it when there's no room.
+function openMenu(items, x, y, anchor) {
   const m = $("#menu");
   if (!m.hidden) closeMenu();
   m.replaceChildren();
   for (const it of items) {
     if (it === "-") { m.append(el("hr")); continue; }
     if (it.custom) { m.append(it.custom); continue; }
-    const b = el("button", it.danger ? "danger" : "", `${icon(it.icon || "arrowright", 15)}<span>${esc(it.label)}</span>${it.key ? `<span class="k">${esc(it.key)}</span>` : ""}`);
+    const b = el("button", it.danger ? "danger" : it.on ? "on" : "", `${icon(it.icon || "arrowright", 15)}<span>${esc(it.label)}${it.sub ? `<small>${esc(it.sub)}</small>` : ""}</span>${it.key ? `<span class="k">${esc(it.key)}</span>` : ""}${it.tail || ""}`);
+    if (it.face) b.firstChild.replaceWith(it.face); // a profile's picture instead of an icon
     b.addEventListener("click", () => { closeMenu(); it.run(); });
     m.append(b);
   }
@@ -718,18 +733,24 @@ function openMenu(items, x, y) {
   const fit = rail && rail[1]-rail[0] >= 175 && !Seek.overlayOpen && !items.some(it => it.custom && !it.custom.classList?.contains("menu-title"));
   m.classList.toggle("in-rail", !!fit);
   m.style.width = fit ? (rail[1]-rail[0]-12)+"px" : "";
-  const r = m.getBoundingClientRect();
-  const left = fit ? rail[0]+6 : Math.min(x, innerWidth - r.width - 8);
-  const top = Math.max(8,Math.min(y, innerHeight - r.height - 8));
-  m.style.left = Math.max(8, left) + "px";
-  m.style.top = Math.max(8, top) + "px";
+  if (anchor) m.style.left = m.style.top = "0px"; // measure it unsqueezed
+  // Anchored: the layout size (the pop-in animation shrinks what the rect says).
+  const r = anchor ? { width: m.offsetWidth, height: m.offsetHeight } : m.getBoundingClientRect();
+  const up = !!anchor && anchor.bottom + 4 + r.height > innerHeight - 8 && anchor.top - 4 - r.height >= 8;
+  if (anchor) { x = anchor.right - r.width; y = up ? anchor.top - 4 - r.height : anchor.bottom + 4; }
+  const left = Math.max(8, fit ? rail[0]+6 : Math.min(x, innerWidth - r.width - 8));
+  const top = Math.max(8, Math.min(y, innerHeight - r.height - 8));
+  m.style.left = left + "px";
+  m.style.top = top + "px";
+  m.style.transformOrigin = anchor ? (up ? "bottom right" : "top right") : "";
   // A menu reaching over the page needs the page out of the way.
   const [ax, ay, aw, ah] = Seek.area;
   const overlaps = !fit && !(left + r.width < ax || left > ax + aw || top + r.height < ay || top > ay + ah);
   if (overlaps && !Seek.overlayOpen && activeTab()) { Seek.menuCovered = true; invoke("cover", { on: true }); }
 }
 Seek.openMenu = openMenu;
-document.addEventListener("mousedown", (e) => { if (!e.target.closest("#menu")) closeMenu(); });
+// A button with a menu of its own opens and closes it on click.
+document.addEventListener("mousedown", (e) => { if (!e.target.closest("#menu, [aria-haspopup]")) closeMenu(); });
 addEventListener("blur", closeMenu);
 
 // "Add to group" in a tab's menu: a new group, or one of this space's groups.
@@ -748,6 +769,14 @@ function tabMenu(id, x, y) {
   if (!t) return;
   const others = Seek.state.spaces.filter((s) => s.id !== t.space);
   const pair = splitPair();
+  // A new tab has no page yet: only what moves or closes it.
+  if (t.start) {
+    return openMenu([
+      ...groupItems(t),
+      ...others.map((s) => ({ label: `Move to ${s.name}`, icon: "arrowright", run: () => invoke("move_to_space", { id, space: s.id }) })),
+      { label: "Close", icon: "close", key: "Ctrl+W", danger: true, run: () => invoke("close_tab", { id }) },
+    ], x, y);
+  }
   const items = [
     { label: t.pinned ? "Unpin" : "Pin", icon: "pin", run: () => invoke("toggle_pin", { id }) },
     { label: "Duplicate", icon: "copy", key: "Ctrl+Shift+D", run: () => invoke("duplicate_tab", { id }) },
@@ -924,7 +953,7 @@ function runKey(id, tab) {
     return;
   }
   const local = {
-    "new-tab": () => Seek.openPalette("new"),
+    "new-tab": () => Seek.newTab(),
     "new-private-tab": () => Seek.openPalette("private"),
     "new-window": () => invoke("new_window"),
     "reopen": () => invoke("reopen_closed"),
@@ -932,7 +961,7 @@ function runKey(id, tab) {
     "switcher": () => Seek.openPalette("tabs"),
     "claude": () => invoke("open_claude"),
     "downloads": () => Seek.openPanel("downloads"),
-    "close-tab": () => tab && invoke("close_tab", { id: tab.id }),
+    "close-tab": () => Seek.state.active != null && invoke("close_tab", { id: Seek.state.active }),
     "duplicate": () => tab && invoke("duplicate_tab", { id: tab.id }),
     "history": () => Seek.openPanel("history"),
     "settings": () => Seek.openPanel("settings"),
@@ -973,10 +1002,33 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "F5") { e.preventDefault(); invoke("go", { to: "reload" }); }
 });
 
+// ------------------------------------------------------------ typing on the Start page
+// The first letter opens the search box with it, so Ctrl+T then typing works.
+function onStartPage(target) {
+  return !Seek.windowed && !activeTab() && !Seek.overlayOpen && $("#overlay").hidden && $("#menu").hidden
+    && !(target.closest && target.closest("input, textarea, select, [contenteditable]"));
+}
+document.addEventListener("keydown", (e) => {
+  if (e.defaultPrevented || e.metaKey || !onStartPage(e.target)) return;
+  if ((e.ctrlKey || e.altKey) && !e.getModifierState("AltGraph")) return;
+  // Accents and input methods compose in the box itself: don't swallow their key.
+  if (e.key === "Dead" || e.keyCode === 229) return Seek.openPalette("new");
+  if (e.key.length !== 1 || e.key === " ") return;
+  e.preventDefault();
+  Seek.openPalette("new", e.key);
+});
+document.addEventListener("paste", (e) => {
+  const text = (e.clipboardData?.getData("text") || "").trim();
+  if (!text || !onStartPage(e.target)) return;
+  e.preventDefault();
+  Seek.openPalette("new", text);
+});
+
 // ------------------------------------------------------------ clock on the empty screen
 function tick() {
   const d = new Date();
   $("#clock").textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  $("#clock").dataset.at = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; // a few times wear something (theme.css)
 }
 setInterval(() => { if (!document.hidden && $("#empty").style.display !== "none") tick(); }, 15000);
 
@@ -1013,6 +1065,7 @@ listen("power", (e) => root.classList.toggle("battery", !!e.payload));
 invoke("power_saving").then((on) => root.classList.toggle("battery", !!on)).catch(() => {});
 listen("layout", (e) => placeStage(e.payload));
 listen("palette", (e) => Seek.openPalette(e.payload.mode));
+listen("start", () => { closeMenu(); Seek.closeOverlay(false); });
 listen("panel", (e) => Seek.openPanel(e.payload.panel));
 listen("toast", (e) => toast(String(e.payload)));
 listen("newtab-image", () => { Seek.ntImage = null; applyLook(); });
@@ -1034,5 +1087,5 @@ listen("sites", (e) => {
     const q = new URLSearchParams(location.search);
     Seek.openPanel(q.get("panel") || "settings", q.get("section") || undefined, q.get("arg") || undefined);
     listen("open-panel", (e) => Seek.openPanel(e.payload.panel, e.payload.section || undefined, e.payload.arg || undefined));
-  } else if (!activeTab()) setTimeout(() => Seek.openPalette("new"), 50);
+  }
 })();

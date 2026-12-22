@@ -1109,22 +1109,38 @@
     if (q && !e.target.closest("#nowplaying")) { q.remove(); queueOpen = false; }
   });
 
-  // The tab that most recently started playing; a paused one stays until
-  // another plays or it's closed or leaves the page.
-  const playedAt = new Map(); // tab id -> when it last started playing
+  // Which sound the card shows (first match wins): the tab you're on, then a
+  // streaming site in another tab, then a music app, then any other tab. When
+  // nothing plays, what was paused, in the same order.
+  const STREAMING = ["youtube.com", "youtu.be", "youtube-nocookie.com", "spotify.com", "soundcloud.com",
+    "music.apple.com", "tv.apple.com", "deezer.com", "tidal.com", "music.amazon.com", "music.amazon.de",
+    "music.amazon.co.uk", "music.amazon.fr", "primevideo.com", "netflix.com", "disneyplus.com", "max.com",
+    "hbomax.com", "twitch.tv", "kick.com", "vimeo.com", "dailymotion.com", "crunchyroll.com", "bandcamp.com",
+    "mixcloud.com", "audiomack.com", "qobuz.com", "pandora.com", "tunein.com", "radio.garden", "plex.tv"];
+  // A page that names a song or video counts too, so unlisted services do.
+  const isStreaming = (t) => {
+    const host = hostOf(t.url);
+    return !!(t.media && t.media.title) || STREAMING.some((d) => host === d || host.endsWith("." + d));
+  };
+  const playedAt = new Map(); // tab id -> when it was last heard starting
   function drawNowPlaying(force) {
     const box = $("#nowplaying");
     if (!box || Seek.windowed) return;
-    const tabs = Seek.state.tabs.filter((t) => !t.private);
+    const tabs = Seek.state.tabs, active = Seek.state.active;
     const playing = (t) => t.audible || (t.media && t.media.state === "playing");
-    for (const t of tabs) if (playing(t) && !playedAt.has(t.id)) playedAt.set(t.id, Date.now());
+    // Only a tab that was really heard counts: a silent looping video doesn't.
+    for (const t of tabs) if (t.audible && !playedAt.has(t.id)) playedAt.set(t.id, Date.now());
     for (const t of tabs) if (!playing(t) && playedAt.has(t.id) && !(t.media && t.media.state === "paused")) playedAt.delete(t.id);
     for (const id of [...playedAt.keys()]) if (!tabs.some((t) => t.id === id)) playedAt.delete(id);
-    const order = tabs.filter((t) => playedAt.has(t.id)).sort((a, b) => playedAt.get(b.id) - playedAt.get(a.id));
-    const t = order.find(playing) || order[0];
-    const am = Seek.appMedia;
-    const useApp = (!t || (!playing(t) && am && am.state === "playing")) && am && am.title;
-    if (!useApp && !t) { box.hidden = true; box.replaceChildren(); shown = null; lastSig = lastKey = ""; return; }
+    // A private tab shows only while you're on it.
+    const order = tabs.filter((t) => playedAt.has(t.id) && (!t.private || t.id === active)).sort((a, b) => playedAt.get(b.id) - playedAt.get(a.id));
+    const am = Seek.appMedia && Seek.appMedia.title ? Seek.appMedia : null;
+    const rank = (t) => t.id === active ? 0 : isStreaming(t) ? 1 : 3;
+    const found = order.map((t) => ({ t, rank: rank(t) + (playing(t) ? 0 : 10) }));
+    if (am) found.push({ t: null, rank: am.state === "playing" ? 2 : 12 });
+    const best = found.sort((a, b) => a.rank - b.rank)[0];
+    if (!best) { box.hidden = true; box.replaceChildren(); shown = null; lastSig = lastKey = ""; return; }
+    const t = best.t, useApp = !t;
 
     // What to show, from the music app or the tab.
     let v;
@@ -1151,6 +1167,8 @@
         prev: acts.includes("previoustrack"), next: acts.includes("nexttrack") || /youtube\.com$/.test(host),
         spotify: /(^|\.)spotify\.com$/.test(host),
         duration: m.duration, position: m.position, positionAt: m.positionAt,
+        // Sound from an embedded player or a game: nothing to pause, only mute.
+        muteOnly: !m.state && !acts.includes("pause"),
         seek: (sec) => invoke("media_seek", { id: t.id, seconds: sec }),
       };
     }
@@ -1159,7 +1177,7 @@
     shown = { key: v.key, playing: v.isPlaying, duration: v.duration || 0, position: v.position || 0, positionAt: v.positionAt || Date.now(), seek: v.duration ? v.seek : null };
 
     // Only rebuild when something visible changed (the column redraws often).
-    const sig = JSON.stringify([v.key, v.sub, v.art, v.isPlaying, v.prev, v.next, !!v.duration, !!shown.seek, sp, liked, t && t.muted, t && t.id === Seek.state.active]);
+    const sig = JSON.stringify([v.key, v.sub, v.art, v.isPlaying, v.prev, v.next, v.muteOnly, !!v.duration, !!shown.seek, sp, liked, t && t.muted, t && t.id === Seek.state.active]);
     if (sig === lastSig && !force) { setBar(); return; }
     const songChanged = lastKey && v.key !== lastKey;
     lastSig = sig; lastKey = v.key;
@@ -1191,11 +1209,11 @@
     } else {
       const id = t.id;
       add(btns, "prev", "Previous", () => invoke("media_action", { id, action: "previoustrack" }), v.prev);
-      add(btns, v.isPlaying ? "pause" : "play", v.isPlaying ? "Pause" : "Play", () => invoke("media_action", { id, action: v.isPlaying ? "pause" : "play" }));
+      add(btns, v.isPlaying ? "pause" : "play", v.isPlaying ? "Pause" : "Play", () => invoke("media_action", { id, action: v.isPlaying ? "pause" : "play" }), !v.muteOnly);
       add(btns, "next", "Next", () => invoke("media_action", { id, action: "nexttrack" }), v.next);
       if (!v.duration) add(btns, t.muted ? "muted" : "sound", t.muted ? "Unmute" : "Mute", () => invoke("toggle_mute", { id }));
       // Floating video, without going to the tab (only when it plays something).
-      add(btns, "pip", "Floating video", () => invoke("media_action", { id, action: "pip" }), v.isPlaying && id !== Seek.state.active && !v.duration);
+      add(btns, "pip", "Floating video", () => invoke("media_action", { id, action: "pip" }), !v.muteOnly && v.isPlaying && id !== Seek.state.active && !v.duration);
     }
     const extra = $(".np-extra", box);
     if (extra && sp) {
@@ -1269,6 +1287,13 @@
         list.append(r);
       });
     }
+    // Fun switches live in the interface (snow.js, eggs.js), not in settings.json.
+    const flip = (what) => {
+      const b = el("button", "switch" + (what.enabled() ? " on" : ""));
+      b.setAttribute("role", "switch");
+      b.addEventListener("click", () => { what.set(!what.enabled()); b.classList.toggle("on", what.enabled()); });
+      return b;
+    };
     const add = el("button", "btn primary", "Add shortcut");
     add.addEventListener("click", (e) => editTile(null, e.clientX, e.clientY));
     const chrome = el("button", "btn", "Bring in Chrome's shortcuts");
@@ -1285,6 +1310,9 @@
       head("New tab and shortcuts", "Tiles on the new tab screen and in the new tab bar (Ctrl+T). Right-click a tile to edit or remove it."),
       group("", opt("Show shortcuts", "", toggle("showShortcuts", () => drawEmptyTiles()))),
       group("Shortcuts", actions, list),
+      group("Just for fun",
+        opt("Snow", "Falls on the new tab screen from 1 to 26 December. Turned on in another month, it snows all year.", flip(Seek.snow)),
+        opt("Little surprises", "Someone may peek over the search field. Be nice to them.", flip(Seek.cute))),
     );
     // Redraw this list when a tile is edited from the menu.
     saveTilesHook = () => draw();

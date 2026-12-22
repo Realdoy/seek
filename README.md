@@ -25,11 +25,14 @@ No code is shared with either; they're design inspiration only.
 ## Features
 
 - **Column of tabs** (or a top tab strip, left or right side, adjustable width),
-  pinned sites as tiles, a clock and big search field on new tabs.
+  pinned sites as tiles. A new tab shows the Start page (clock, search field, shortcuts); just start typing.
 - **Command bar** (`Ctrl+T` / `Ctrl+L`, `Ctrl+K` for open tabs): search, open tabs, bookmarks, history
   and every action in one place, with suggestions as you type.
 - **Spaces**: separate sets of tabs with their own name, emoji and colour.
   Switch with the dots at the bottom, `Ctrl+Shift+1…9`, `Ctrl+Alt+Up/Down`, or a sideways scroll.
+- **Profiles**, like Chrome's: each has its own tabs, history, bookmarks, passwords, extensions and logins.
+  Switch with the round face in the column, `Ctrl+Shift+U` or `Ctrl+K`. A closed profile uses no memory.
+  Give each one a photo, avatar, emoji or initials, a colour, theme and wallpaper; reorder, favourite and duplicate them.
 - **Split view**: two tabs side by side (`Ctrl+?` or right-click a tab), drag the handle to resize.
 - **Fold the column** (`Ctrl+S`) for a full-width page; it peeks out at the edge.
   `Ctrl+Shift+S` swaps between the column and a top tab strip.
@@ -55,7 +58,7 @@ No code is shared with either; they're design inspiration only.
   New Chrome and Edge lock their saved passwords to themselves ("app-bound"), so for
   those use the browser's export file (Settings › Import › Passwords).
   Seek keeps them encrypted for your Windows account and fills them in on sign-in pages.
-- Spaces share cookies and logins; private tabs don't.
+- Spaces share cookies and logins unless you turn on "Separate logins"; private tabs and profiles don't.
 - No extensions.
 - Built on Tauri's multi-webview support, which Tauri still marks unstable.
 
@@ -123,6 +126,7 @@ src-tauri/src/
   suggest.rs     command bar suggestions
   session.rs     session.json
   settings.rs    settings.json
+  profiles.rs    profiles: one seek.exe and one set of folders each
   history.rs, bookmarks.rs, sites.rs   your data, as JSON in the app folder
   shield.rs      ad and tracker blocking
   import.rs      import from other browsers

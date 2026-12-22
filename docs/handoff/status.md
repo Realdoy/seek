@@ -1,8 +1,73 @@
 # Status
 
-_Last updated: 2026-12-21 (Rebrand on a branch, waiting on the owner; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-21 (profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## Rebrand: new logo, "Browse your way." (branch claude/project-thread-s8jxx8, 2026-12-21, not released)
+## Profiles that feel personal (main, 2026-12-21, not released)
+Owner asked for personal, premium profiles. Owner's choices: built-in avatars are a mix of animals/nature and abstract
+plus own photos; wallpaper on the new tab only; "custom profile icons" = the profile pictures (no taskbar badge).
+- Picture: own photo (PNG/JPG/WebP, crop and zoom, saved as 256 px WebP, original not kept), 24 built-in avatars
+  (tools/make_avatars.py -> ui/avatars), any emoji, initials with colour or gradient background, reset.
+- Settings > Profiles: cards (drag or Alt+Up/Down to reorder, star, Edit, Duplicate, Delete with a question),
+  editor with live preview, Save/Cancel: name, description, accent, theme, wallpaper.
+- Switcher: favourites first, description, tick on the active one, dot on open ones. Same face everywhere
+  (ui/face.js), also in the Island dock with a single profile.
+- Also fixed: the wallpaper-swatch CSS (`.look-gradient i` etc.) matched every `<i>` while that look was on.
+- Checked: cargo check for Windows; profiles.rs tests (10) in a small Linux crate; UI in Chromium with a stubbed
+  Tauri (crop with PNG/JPG/WebP/9000 px/sideways photo, edit, cancel, create, duplicate, reorder, delete;
+  face in all layouts). NOT built or run on Windows.
+
+## Profile button fixed in Slim bar (main, 2026-12-21, not released)
+The avatar was squashed with its letter pushed out: Slim bar's space-name chip style matched every `span` in that row,
+the avatar's too. Now it styles only `#space-name`. Also: button fits the compact row, long space names cut off with "…",
+hover / pressed / open / keyboard-focus looks, a second click closes the menu, and the menu hangs right-aligned under the
+button (above the dock in Island).
+- Checked in Chromium with a stubbed Tauri: 120 cases (6 layouts, light/dark, compact, 100-200 % scale, window and column
+  sizes, column left/right). NOT built or run on Windows.
+
+## New tab goes to the Start page (main, 2026-12-21, not released)
+Owner: "If the User opens a new Tab they should get send to the Start page". Ctrl+T and every + button now add (or
+return to) a "New Tab" row showing the Start page; typing a letter or pasting opens the search box with it. At start with
+no tabs, the search box no longer opens by itself. How it works: decisions.md.
+- Checked: cargo check for Windows; screens and keys in Chromium with a stubbed Tauri (side, top, island; light, dark).
+  NOT built or run on Windows.
+
+## 1.9.2 (after 1.9.1): Now playing, the current tab first (main, 2026-12-21, not released)
+Version on main is now 1.9.2. The owner's friend was releasing 1.9.1 at the time: build 1.9.1 from 43c7457
+(`git checkout 43c7457`), which has 1.9.1 and not this change. Then release 1.9.2 from main.
+Owner: "show any sound from the tab the user is currently on", then "prioritize any kind of streaming site".
+- extras.js drawNowPlaying order: current tab, streaming site in another tab, music app, other tab; when nothing
+  plays, paused ones in the same order. See decisions.md.
+- Sound with nothing to pause (embedded player, game) shows only Mute. Private tabs show only while you're on them.
+- Checked in Chromium with a stubbed Tauri. NOT yet tried on Windows.
+
+## 1.9.1: profiles, better snow, little surprises (released 2026-12-21)
+
+Built on the PC from 43c7457 (clean, one dead-code warning), released with release.ps1 (https://github.com/Realdoy/seek/releases/tag/v1.9.1: setup .exe, .sig, latest.json, Seek.mcpb) and installed with install.ps1; installed seek.exe reports 1.9.1 and runs. Released on the owner's word without the hands-on profiles test from todo.md: that test is still open. install.ps1 kept the old seek-mcp.exe because Claude had it open. 1.9.2 (above) is not released yet.
+
+The merge and its handoff commit call this "Seek 9.1"; that was a typo. Numa says it is 1.9.1. Version bumped to 1.9.1 on main (Cargo, tauri.conf, website news pill); Numa asked to release it. Release notes to use:
+`Seek 1.9.1: profiles, snow that piles up, new easter eggs. Profiles like Chrome's (Ctrl+Shift+U). Snow with wind that settles and falls off; type "blizzard" in Ctrl+K. New eggs: boop the animal peeking over the search field, double-click the logo for googly eyes, say hi to the snowman. 10 easter eggs in all.`
+Asked for by a collaborator on the owner's behalf: "different profiles like in chrome, make the snow better, hidden cute UI elements".
+- **Profiles** (profiles.rs, ui/profiles.js): each is its own seek.exe (`--profile <id>`) with its own data and WebView2
+  folder under `...\app.seek.browser\profiles\<id>` (roaming + local). The first one ("main") keeps the old folders:
+  nothing moves. List in profiles.json, last used in profile-last.txt (a plain start or a clicked link opens that one).
+  Face button beside the space name / in the top bar / in the dock (with 2+ profiles), Ctrl+Shift+U, Ctrl+K,
+  Settings > Profiles (create, name, face, colour, delete). An open profile can't be deleted (profile.lock).
+  New profiles copy settings + shortcuts, minus sync folder, agent access and upload folders.
+  seek-mcp.exe inside a profile's folder only talks to that profile.
+- **Snow** (ui/snow.js, moved out of eggs.js): three depths, gusts, crystals, settles on the field/tiles/ground, shaken off on
+  hover, pushed by the pointer, snowman after 20 s, "blizzard" in Ctrl+K. "let it snow" now works in any month.
+  ~30 fps, ~15 when Seek isn't focused, nothing when the new tab screen isn't showing.
+- **Little surprises** (eggs.js, theme.css): cat/fox/bunny peeks over the search field (click to boop), double-click the logo for
+  googly eyes, clock at 11:11 etc., dozing z on sleeping tabs. Switches: Settings > New tab > Just for fun. 10 eggs in all.
+- Checked: cargo check for Windows; profiles.rs + keys.rs tests in a small Linux crate; UI in Chromium with a stubbed Tauri.
+  NOT built or run on Windows.
+- Known: installing an update closes other open profiles (they keep their tabs) and reopens only the one that updated.
+
+## Release 1.9.0 (2026-12-21): rebrand + shortcuts + Now playing + seek-mcp CLI
+- Built, signed and published on the PC from 0225d78: https://github.com/Realdoy/seek/releases/tag/v1.9.0
+  (installer 3.39 MB). Not installed by hand: the owner's Seek updates itself. Not yet checked on the PC.
+
+## Rebrand: new logo, "Browse your way." (released in 1.9.0, 2026-12-21)
 - Owner sent a brand kit (paper-plane arrow, own "Seek" wordmark, "Seek | Browse your way." with a mint dot).
   SVGs kept in assets/logo/brand/. All icons re-made with `node tools/make_icons.js`: exe/installer icon
   (icon.ico, icon.png), the Claude plugin icon (pack-mcpb copies icon.png), ui/logo.png (column logo, welcome,
