@@ -1,12 +1,13 @@
 # To do
 
 ## Now
-- [ ] Customisation overhaul (status.md top, main, not released): on the PC build and check: first start looks as
+- [ ] Release 2.0.0 (everything on main, Numa asked 2026-12-22): PC test of the never-run parts below, release.ps1, install.ps1.
+- [ ] Customisation overhaul (status.md, branch claude/dazzling-mccarthy-ctw0hy, NOT on main:
+      held back while 2.0.0 is released from main; merge it after the 2.0.0 release): on the PC build and check: first start looks as
       before; each layout; theme By time (title bar, glass, pages flip too); toolbar hide-and-peek in Top, Side+bar
       and Slim bar (does the bar stay until the pointer leaves it? moving fast into the page may leave it out);
       tab preview in the top bar (page swaps to its picture: flicker?); dock at the top; drag toolbar buttons;
       glass + see-through; bench/measure.ps1. Then release.
-- [ ] Release the Ctrl+K old-page fix in 1.9.2 (tried on the PC, merged; candidate commit 0398c02 = without the profiles redesign).
 - [ ] Promo videos (YouTube "Seek Browser" + the owner's TikTok): 22 to 29 Dec 2026 are planned on both, one a day.
       A Saturday task checks the stats and makes the next week's videos. Tools: `tools/promo/`; clips, music and
       the FilmCraft pipeline are on the PC in `Videos\Seek YouTube\`.
