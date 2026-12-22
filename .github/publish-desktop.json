@@ -3,10 +3,9 @@
   "builds": [
     {
       "run": 51111936297,
-      "artifact": "seek-linux",
+      "artifact": "seek-mac-intel",
       "files": {
-        "Seek_2.0.2_amd64.deb": "Seek_2.0.2_amd64.deb",
-        "Seek-2.0.2-1.x86_64.rpm": "Seek-2.0.2-1.x86_64.rpm"
+        "Seek_2.0.2_universal.dmg": "Seek_2.0.2_mac_beta.dmg"
       }
     }
   ]

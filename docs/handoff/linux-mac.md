@@ -1,13 +1,13 @@
 # Seek on Linux and the Mac
 
 Owner, 2026-12-22: "can u make it usable for linux and mac too?" On main since 2.0.1.
-**Released on the v2.0.0 and v2.0.1 pages** (owner's word, 2026-12-22: "publish everything"), Windows' files unchanged:
+**Released on the v2.0.0, v2.0.1 and v2.0.2 pages** (owner's word, 2026-12-22: "publish everything"), Windows' files unchanged:
 - Linux .deb: all of tools/smoke passes on Ubuntu 22.04 and 24.04. The .rpm is untried.
 - Mac beta (one .dmg for Intel and Apple chips): all of tools/smoke passes on GitHub's Macs, Intel (macOS 15) and Apple
   chip (macOS 26). Nobody has used it by hand yet.
 
 Files go up through `.github/publish-desktop.json` and its workflow, because cloud sessions may not edit releases
-themselves. The owner said yes to that for 2.0.0 and 2.0.1; ask again for another release. `try-mac.yml` tries a finished Mac
+themselves. The owner said yes to that for 2.0.0, 2.0.1 and 2.0.2; ask again for another release. `try-mac.yml` tries a finished Mac
 build on Apple chips. The AppImage (86 MB) isn't released.
 Never make a new "latest" release without latest.json: Windows' updates read it there. The Windows Seek keeps WebView2 and is not meant to change.
 
