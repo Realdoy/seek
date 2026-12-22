@@ -520,6 +520,20 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 
 /* ------------------------------------------------ permission card, camera icon */
 .prompt .check.small { display: flex; gap: 6px; align-items: center; margin: 6px 0 0 23px; font-size: calc(12px * var(--fs, 1)); color: var(--quiet); }
+.prompts:not(.top) .prompt.perm .acts { display: grid; grid-template-columns: 1fr 1fr; margin-left: 0; }
+.prompts:not(.top) .prompt.perm .acts .btn { padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prompt.perm .acts .wide { grid-column: 1 / -1; }
+.prompt.perm .pt b { word-break: normal; overflow-wrap: anywhere; }
+.prompt.perm .check.small { padding: 0; }
+.prompt.perm .check.small input { margin: 0; }
+.prompts.top .prompt.perm select { height: 26px; min-width: 0; width: auto; padding: 0 6px; }
+.perm-pick { display: flex; align-items: center; gap: 8px; }
+.perm-pick small { color: var(--quiet); white-space: nowrap; }
+.panel .perm-h { margin: 22px 0 8px; font-size: calc(15px * var(--fs, 1)); }
+.ext-offer { padding: 10px 12px; }
+.ext-offer p { margin: 0 0 6px; }
+.ext-offer ul { margin: 0 0 10px; padding-left: 20px; line-height: 1.6; }
+.ext-offer .acts { display: flex; gap: 8px; }
 .address .media { display: grid; place-items: center; width: 22px; height: 22px; color: #e5484d; }
 .address .media[hidden] { display: none; }
 

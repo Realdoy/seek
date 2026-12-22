@@ -123,6 +123,29 @@ pub fn status() -> Vec<AgentStatus> {
     ]
 }
 
+/// The name each app has when it works in Seek (see control::agent_name).
+fn works_as(id: &str) -> &'static str {
+    match id {
+        "claude-app" => "Claude",
+        "claude-code" => "Claude Code",
+        "codex" => "Codex",
+        "gemini" => "Gemini",
+        "cursor" => "Cursor",
+        "vscode" => "Copilot",
+        "windsurf" => "Windsurf",
+        _ => "",
+    }
+}
+
+/// Apps connected before Seek kept permissions: they go on without new
+/// questions. Not in an extra profile, where nobody has said yes yet.
+pub fn connected_names() -> Vec<&'static str> {
+    if crate::profiles::extra().is_some() {
+        return vec![];
+    }
+    status().into_iter().filter(|a| a.connected).map(|a| works_as(a.id)).filter(|n| !n.is_empty()).collect()
+}
+
 /// Adds Seek to a JSON settings file under `key` ("mcpServers", or "servers" for VS Code).
 fn add_to_json(file: PathBuf, key: &str, entry: Value) -> Result<(), String> {
     edit_json(file, |v| {
@@ -267,6 +290,14 @@ fn install_skill(dir: PathBuf, exe: &str) -> Result<(), String> {
 }
 
 pub fn connect(id: &str) -> Result<String, String> {
+    let done = connect_app(id)?;
+    if !works_as(id).is_empty() {
+        crate::permissions::grant_agent(works_as(id));
+    }
+    Ok(done)
+}
+
+fn connect_app(id: &str) -> Result<String, String> {
     if id == "claude-app" {
         crate::control::connect_claude_app()?;
         return Ok("Done. Quit the Claude app fully (tray icon › Quit) and open it again. Manage individual tool approvals in Claude › Settings › Connectors › Seek.".into());

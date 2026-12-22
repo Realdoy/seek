@@ -57,7 +57,7 @@
   // open their page in Settings. (Keep in step with panels.js.)
   const SETTING_PAGES = [["look", "Look"], ["profiles", "Profiles"], ["layout", "Layout"], ["tabs", "Tabs and memory"], ["browsing", "Browsing"], ["newtab", "New tab and shortcuts"],
     ["passwords", "Passwords"], ["cards", "Payment cards"], ["claude", "Claude"], ["agents", "AI agents"], ["music", "Music"], ["extensions", "Extensions"], ["downloads", "Downloads"],
-    ["privacy", "Privacy and blocking"], ["sites", "Sites"], ["import", "Import"], ["sync", "Sync between PCs"], ["keys", "Shortcuts"], ["about", "About Seek"]];
+    ["privacy", "Privacy and blocking"], ["permissions", "Permissions"], ["sites", "Sites"], ["import", "Import"], ["sync", "Sync between PCs"], ["keys", "Shortcuts"], ["about", "About Seek"]];
   const SETTINGS = [
     ["look", "Theme"], ["look", "Colour of this space"], ["look", "Glass", "glass"], ["look", "Glass style"], ["look", "Corners"], ["look", "Density (compact)"],
     ["look", "Font"], ["look", "New tab screen"], ["look", "Close buttons on tabs", "showCloseButtons"], ["look", "Back, forward and reload buttons", "showControls"],

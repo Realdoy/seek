@@ -188,6 +188,7 @@
     extensions: { t: "Extensions", i: "puzzle" },
     downloads: { t: "Downloads", i: "download" },
     privacy: { t: "Privacy and blocking", i: "shield" },
+    permissions: { t: "Permissions", i: "shield" },
     sites: { t: "Sites", i: "eyeoff" },
     import: { t: "Import", i: "import" },
     sync: { t: "Sync", i: "reload" },
@@ -270,6 +271,7 @@
     music: (body) => Seek.pages.music(body),
     extensions: (body) => Seek.pages.extensions(body),
     downloads: (body) => Seek.pages.downloads(body),
+    permissions: (body, arg) => Seek.pages.permissions(body, arg),
     privacy(body) {
       const refresh = el("button", "btn", "Update lists now");
       refresh.addEventListener("click", async () => {
@@ -288,7 +290,7 @@
       );
     },
     async sites(body, focusHost) {
-      body.append(head("Sites", "What you changed per site: permissions, always dark, zoom, hidden elements, your own CSS, and the ad blocker."));
+      body.append(head("Sites", "What you changed per site: always dark, zoom, hidden elements, your own CSS, and the ad blocker."));
       const all = await invoke("sites");
       const t = Seek.activeTab();
       const current = focusHost || (t ? hostOf(t.url) : "");
@@ -332,21 +334,8 @@
         const hiddenRow = el("div", "opt");
         hiddenRow.style.display = "block";
         hiddenRow.append(el("div", "l", "<span>Hidden elements</span>"), hidden);
-        // Camera, microphone...: what this site may use.
-        const perms = site.permissions || {};
-        const kinds = [["camera", "Camera"], ["microphone", "Microphone"], ["location", "Location"], ["notifications", "Notifications"], ["clipboard", "Read clipboard"]];
-        for (const k of Object.keys(perms)) if (!kinds.some(([x]) => x === k)) kinds.push([k, k[0].toUpperCase() + k.slice(1)]);
-        const permRows = kinds.map(([k, label]) => {
-          const s = el("select", "text-in");
-          for (const [v, t] of [["ask", "Ask"], ["allow", "Allow"], ["block", "Block"]]) {
-            const o = el("option", "", t);
-            o.value = v;
-            o.selected = (perms[k] || "ask") === v;
-            s.append(o);
-          }
-          s.addEventListener("change", () => invoke("permission_set", { host, kind: k, value: s.value }));
-          return opt(label, "", s);
-        });
+        const perms = el("button", "btn", "Open");
+        perms.addEventListener("click", () => Seek.openPanel("settings", "permissions", host));
         const dark = el("button", "switch" + (site.dark ? " on" : ""));
         dark.addEventListener("click", () => {
           site.dark = !site.dark;
@@ -358,7 +347,7 @@
           b.addEventListener("click", () => { invoke("edit_site", { host, zoom: 0 }); b.closest(".opt").remove(); });
           return b;
         })())] : [];
-        body.append(group(host, opt("Ad blocker on this site", "", off), opt("Always dark", "Seek darkens this site when it has no dark look of its own.", dark), ...zoomRows, ...permRows, hiddenRow, cssRow));
+        body.append(group(host, opt("Ad blocker on this site", "", off), opt("Always dark", "Seek darkens this site when it has no dark look of its own.", dark), ...zoomRows, opt("Permissions", "Camera, microphone, location and more.", perms), hiddenRow, cssRow));
       }
     },
     async sync(body) {
@@ -615,7 +604,8 @@
     extensions: "extensions add-ons addons chrome web store ublock bitwarden",
     downloads: "downloads download files save folder ask where",
     privacy: "privacy ad blocker ads trackers block filter lists",
-    sites: "sites site permissions camera microphone location notifications hidden css zoom dark",
+    permissions: "permissions permission allow block camera microphone location notifications clipboard ai claude agents extensions reset revoke",
+    sites: "sites site hidden css zoom dark",
     import: "import chrome edge brave firefox bookmarks history",
     sync: "sync onedrive dropbox other pc passphrase backup",
     keys: "shortcuts keyboard keys hotkeys keybinds key binds rebind change keys",

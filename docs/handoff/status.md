@@ -1,6 +1,29 @@
 # Status
 
-_Last updated: 2026-12-22 (customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-22 (permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+
+## Permissions that are remembered (branch claude/project-thread-uth92r, 2026-12-22, for 2.0.0, not on main yet)
+Owner: "Remember permissions and eliminate repeated Allow prompts", to be in before 2.0.0 is released. permissions.rs is
+rewritten and is the one place that decides; permissions.json in each Seek profile's folder.
+- Five answers on the card: Allow once (until the page is left), for this session (until Seek closes), Always allow, Block
+  (until Seek closes), Always block. X = not now. In the top bar: a list + OK.
+- Websites: kept per exact origin (scheme, host, port), per space with separate logins, per kind. Private tabs: memory only,
+  gone with the last private tab; an "always block" also counts there. "Read and change files" can't be allowed for good.
+- Bugs fixed: WebView2 also saved every answer in its own profile (SavesInProfile is on by default), so "don't remember"
+  was remembered and Settings couldn't take it back; camera + microphone cards replaced each other; X blocked for good;
+  private tabs wrote to sites.json; popups used WebView2's own box; requests of closed pages were never answered.
+- Notifications: saved answers are also put in WebView2's profile (SetPermissionState), because pages read
+  Notification.permission before they ask. Other leftovers there are cleared once per run and space.
+- AI apps: read / act / upload, per site or everywhere. Apps connected before (agents::status) and apps you Connect in
+  Settings get all three; anything else asks on a card, and the call waits up to 35 s. list_tabs leaves out sites the app
+  may not read. A routine started by an app needs what its steps need. A new capability in CAPS asks again by itself.
+- Extensions: extension_check downloads and says what it can do; extension_add adds that same copy after a yes. Adding it
+  again shows only what is new.
+- Settings > Permissions (new): change, remove, Reset all with a question. The rows moved there from Settings > Sites.
+- Old answers in sites.json move over once (https only; www too for a bare domain; not to spaces with their own logins).
+- Checked: cargo check for Windows; 13 tests of permissions.rs in a small Linux crate, plus the real file across process
+  restarts and two profile folders; the cards and Settings page in Chromium with a stubbed Tauri. NOT built or run on
+  Windows: see todo.md for what to try.
 
 ## Customisation overhaul (main, 2026-12-22, part of 2.0.0, not yet released)
 Owner said "Add it to 2.0.0". Never built or run on Windows: test it before release.ps1.

@@ -1,5 +1,17 @@
 # To do
 
+
+## Before 2.0.0: try the permissions work on the PC (ask the owner first)
+- [ ] Camera + microphone on one page: two cards, both work. Always allow, restart Seek: no card.
+- [ ] Allow once: asks again after a reload. For this session: asks again after a restart. X: asks again next time.
+- [ ] Settings > Permissions: change Allow to Block, reload the page: blocked. Reset all: everything asks.
+- [ ] An answer saved by 1.9.1 still works, and can now be taken back.
+- [ ] Second Seek profile, and a space with separate logins: ask on their own.
+- [ ] Private tab: no "Always" buttons; close it, open another: asks again; nothing in permissions.json.
+- [ ] Notifications: Always allow, restart, Notification.permission is "granted" before asking.
+- [ ] Claude (already connected) works without a new card; block one site for it: it's refused there.
+- [ ] Add an extension: the list of what it can do, then it installs.
+
 ## Now
 - [ ] Release 2.0.0 (everything on main, Numa asked 2026-12-22): PC test of the never-run parts below, release.ps1, install.ps1.
 - [ ] Customisation overhaul (status.md, on main, IN 2.0.0 at the owner's word; pull main before building,

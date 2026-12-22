@@ -391,23 +391,58 @@ pub async fn download_remove(app: AppHandle, id: u64) {
     crate::downloads::changed(&app);
 }
 
-// ---- site permissions
+// ---- permissions (permissions.rs)
 
-/// The column's "github.com wants to use your camera" card.
+/// The column's "github.com wants to use your camera" card. `choice`: once,
+/// session, always, block, never, or dismiss (the X: not now).
 #[tauri::command]
-pub async fn permission_answer(app: AppHandle, id: u64, allow: bool, remember: bool) {
-    let Some(p) = crate::permissions::take(id) else { return };
-    if remember {
-        crate::permissions::remember(&p.host, &p.kind, allow);
+pub async fn permission_answer(app: AppHandle, id: u64, choice: String) {
+    let settled = crate::permissions::answer(id, &choice);
+    let space = settled.first().map(|s| s.2.space.clone());
+    webview2::answer_permissions(&app, settled);
+    if let (Some(space), "always" | "never") = (space, choice.as_str()) {
+        webview2::mirror_permissions(&app, &space);
     }
-    let handle = app.clone();
-    let _ = app.run_on_main_thread(move || webview2::answer_permission(&handle, id, allow, &p.host, &p.kind, p.tab));
 }
 
-/// Settings › Sites: "ask", "allow" or "block".
+/// The card for an AI app: the same choices, on this site or on every site.
 #[tauri::command]
-pub async fn permission_set(host: String, kind: String, value: String) {
-    crate::permissions::set(&host, &kind, &value);
+pub async fn agent_permission_answer(app: AppHandle, id: u64, choice: String, everywhere: bool) {
+    let ids = crate::permissions::answer_agent(id, &choice, everywhere);
+    browser::emit_all(&app, "agent-perm-done", serde_json::json!({ "ids": ids }));
+}
+
+/// Settings › Permissions: every answer, with the names of the spaces.
+#[tauri::command]
+pub async fn permissions_list(app: AppHandle) -> serde_json::Value {
+    let mut all = crate::permissions::all();
+    all["spaces"] = browser::with(&app, |b| b.spaces.iter().filter(|s| s.separate).map(|s| (s.id.to_string(), serde_json::json!(s.name))).collect::<serde_json::Map<_, _>>()).into();
+    all
+}
+
+/// Settings › Permissions: "ask", "allow" or "block".
+#[tauri::command]
+pub async fn permission_set(app: AppHandle, space: String, origin: String, kind: String, value: String) {
+    crate::permissions::set_site(&space, &origin, &kind, &value);
+    webview2::mirror_permissions(&app, &space);
+}
+
+#[tauri::command]
+pub async fn agent_permission_set(agent: String, origin: String, cap: String, value: String) {
+    crate::permissions::set_agent(&agent, &origin, &cap, &value);
+}
+
+#[tauri::command]
+pub async fn agent_permission_forget(agent: String) {
+    crate::permissions::forget_agent(&agent);
+}
+
+/// "Reset all": websites and AI apps ask again.
+#[tauri::command]
+pub async fn permissions_reset(app: AppHandle) {
+    for space in crate::permissions::reset() {
+        webview2::mirror_permissions(&app, &space);
+    }
 }
 
 // ---- extensions
@@ -417,9 +452,16 @@ pub async fn extensions_list(app: AppHandle) -> Res<Vec<crate::extensions::Exten
     tauri::async_runtime::spawn_blocking(move || crate::extensions::list(&app)).await.map_err(|e| e.to_string())?
 }
 
+/// Downloads an extension and says what it wants to use, before it's added.
 #[tauri::command]
-pub async fn extension_add(app: AppHandle, input: String) -> Res<crate::extensions::Extension> {
-    tauri::async_runtime::spawn_blocking(move || crate::extensions::add(&app, &input)).await.map_err(|e| e.to_string())?
+pub async fn extension_check(input: String) -> Res<crate::extensions::Offer> {
+    tauri::async_runtime::spawn_blocking(move || crate::extensions::check(&input)).await.map_err(|e| e.to_string())?
+}
+
+/// Adds the extension `extension_check` downloaded, after your yes.
+#[tauri::command]
+pub async fn extension_add(app: AppHandle, id: String) -> Res<crate::extensions::Extension> {
+    tauri::async_runtime::spawn_blocking(move || crate::extensions::add(&app, &id)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -1042,7 +1084,7 @@ pub async fn open_claude(app: AppHandle) {
 #[tauri::command]
 pub async fn connect_claude_app(app: AppHandle) -> Res<String> {
     apply_settings(&app, serde_json::json!({ "claudeControl": true }));
-    tauri::async_runtime::spawn_blocking(crate::control::connect_claude_app).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(|| crate::agents::connect("claude-app")).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

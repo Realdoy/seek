@@ -122,7 +122,11 @@ fn handle<R: Runtime>(app: &AppHandle<R>, stream: TcpStream) -> std::io::Result<
     let req: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
     let tool = req["tool"].as_str().unwrap_or("").to_string();
     let args = req["args"].clone();
-    let agent = agent_name(req["agent"].as_str().unwrap_or(""));
+    let mut agent = agent_name(req["agent"].as_str().unwrap_or(""));
+    // That name is Seek's own, for routines you start: no app can take it.
+    if agent == ROUTINE_AGENT {
+        agent = "Your agent".into();
+    }
     match call(app, &agent, &tool, &args) {
         Ok(v) => respond(&stream, "200 OK", &json!({ "ok": true, "result": v })),
         Err(e) => respond(&stream, "200 OK", &json!({ "ok": false, "error": e })),
@@ -148,7 +152,7 @@ static LAST_AGENT: Mutex<String> = Mutex::new(String::new());
 /// connects (MCP clientInfo.name, passed on by seek-mcp).
 pub fn agent_name(client: &str) -> String {
     let c = client.to_ascii_lowercase();
-    let known = [("claude-code", "Claude Code"), ("claude code", "Claude Code"), ("claude", "Claude"), ("codex", "Codex"), ("cursor", "Cursor"), ("windsurf", "Windsurf"), ("copilot", "Copilot"), ("vscode", "Copilot"), ("visual studio code", "Copilot"), ("gemini", "Gemini"), ("cline", "Cline"), ("zed", "Zed"), ("goose", "Goose"), ("kiro", "Kiro")];
+    let known = [("claude-code", "Claude Code"), ("claude code", "Claude Code"), ("claude", "Claude"), ("local-agent-mode", "Claude"), ("codex", "Codex"), ("cursor", "Cursor"), ("windsurf", "Windsurf"), ("copilot", "Copilot"), ("vscode", "Copilot"), ("visual studio code", "Copilot"), ("gemini", "Gemini"), ("cline", "Cline"), ("zed", "Zed"), ("goose", "Goose"), ("kiro", "Kiro")];
     if let Some((_, name)) = known.iter().find(|(k, _)| c.contains(k)) {
         return name.to_string();
     }
@@ -235,6 +239,112 @@ fn target<R: Runtime>(app: &AppHandle<R>, args: &Value) -> Result<u64, String> {
         None => Err(format!("There's no tab {id}.")),
         Some((_, true, _)) => Err("That's a private tab; Claude can't use it.".into()),
         Some(_) => Ok(id),
+    }
+}
+
+// ---------------------------------------------------------------- what an app may do
+
+/// What a call needs: (capability, on which tab or address).
+enum Place {
+    Tab(u64),
+    At(String),
+}
+
+fn needs<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Result<Vec<(&'static str, Place)>, String> {
+    // Script or page text as an address would act on the page that's there now.
+    if matches!(tool, "open_url" | "navigate") {
+        let u = args["url"].as_str().unwrap_or("").trim_start().to_ascii_lowercase();
+        if u.starts_with("javascript:") || u.starts_with("data:") {
+            return Err("That isn't an address of a page.".into());
+        }
+    }
+    let there = || crate::permissions::origin_of(&crate::omnibox::resolve_now(args["url"].as_str().unwrap_or(""))).unwrap_or_default();
+    Ok(match tool {
+        "user_view" => match browser::with(app, |b| b.active.and_then(|id| b.get(id)).filter(|t| !t.private).map(|t| t.id)) {
+            Some(id) => vec![("read", Place::Tab(id))],
+            None => vec![],
+        },
+        "read_page" | "screenshot" | "scroll" => vec![("read", Place::Tab(target(app, args)?))],
+        "wait" if args["text"].is_string() => vec![("read", Place::Tab(target(app, args)?))],
+        "open_url" | "navigate" => vec![("act", Place::At(there()))],
+        "go" | "click" | "type" | "press_key" | "select_tab" | "close_tab" => vec![("act", Place::Tab(target(app, args)?))],
+        "upload_file" => vec![("upload", Place::Tab(target(app, args)?))],
+        // A routine does its steps under Seek's own name, so the app that
+        // starts it needs what those steps need.
+        "run_routine" => {
+            let Some(r) = crate::routines::find(args["name"].as_str().unwrap_or("")) else { return Ok(vec![]) };
+            routine_needs(&r.steps).into_iter().map(|(cap, at)| (cap, Place::At(at))).collect()
+        }
+        // list_tabs leaves out what the app can't read; run_steps asks per step.
+        _ => vec![],
+    })
+}
+
+fn routine_needs(steps: &[Value]) -> Vec<(&'static str, String)> {
+    let mut at = String::new();
+    let mut out: Vec<(&'static str, String)> = vec![];
+    for s in steps {
+        let cap = match s["do"].as_str().unwrap_or("") {
+            "navigate" => {
+                at = crate::permissions::origin_of(s["url"].as_str().unwrap_or("")).unwrap_or_default();
+                "act"
+            }
+            "upload_file" => "upload",
+            _ => "act",
+        };
+        if !out.iter().any(|o| o.0 == cap && o.1 == at) {
+            out.push((cap, at.clone()));
+        }
+    }
+    out
+}
+
+/// Goes on only if you let this app do this here. Not decided yet: a card in
+/// Seek, and the call waits for it (less than seek-mcp's 60 s).
+fn permitted<R: Runtime>(app: &AppHandle<R>, agent: &str, cap: &str, place: &Place) -> Result<(), String> {
+    use crate::permissions::{agent_wording, ask_agent, drop_ask, Asked};
+    if agent == ROUTINE_AGENT {
+        return Ok(());
+    }
+    let until = Instant::now() + Duration::from_secs(35);
+    let mut open: Option<(u64, String)> = None;
+    let close = |id: u64| {
+        drop_ask(id);
+        browser::emit_all(app, "agent-perm-done", json!({ "ids": [id] }));
+    };
+    loop {
+        // Looked up each time: the page may change while the card is open.
+        let now = match place {
+            Place::Tab(id) => tab_info(app, *id).map(|t| crate::permissions::origin_of(&t.0).unwrap_or_default()),
+            Place::At(o) => Some(o.clone()),
+        };
+        if let Some((id, _)) = open.take_if(|(_, was)| now.as_ref() != Some(was)) {
+            close(id);
+        }
+        let origin = now.ok_or("That tab was closed.")?;
+        let site = if origin.is_empty() { String::new() } else { format!(" on {}", origin.strip_prefix("https://").unwrap_or(&origin)) };
+        match ask_agent(agent, &origin, cap) {
+            Asked::Yes => return Ok(()),
+            Asked::No => return Err(format!("The person using Seek doesn't let you {}{site}. Don't try another way around it. They can change this in Seek: Settings \u{203a} Permissions.", agent_wording(cap))),
+            Asked::Waiting(id, new) => {
+                if STOPPED.load(Ordering::SeqCst) {
+                    close(id);
+                    return Err("The person using Seek pressed Stop. Don't do anything more in Seek until they say so.".into());
+                }
+                if new {
+                    browser::emit_all(app, "agent-permission", json!({ "id": id, "agent": agent, "color": browser::agent_color(agent), "what": agent_wording(cap), "site": origin.strip_prefix("https://").unwrap_or(&origin) }));
+                    for w in app.windows().values() {
+                        let _ = w.request_user_attention(Some(tauri::UserAttentionType::Informational));
+                    }
+                }
+                open = Some((id, origin));
+                if Instant::now() > until {
+                    return Err(format!("Seek is asking the user whether you may {}{site}, and they haven't answered yet. The card stays open in Seek: tell them, then make the same call again.", agent_wording(cap)));
+                }
+                *LAST_CALL.lock().unwrap() = Some(Instant::now());
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        }
     }
 }
 
@@ -473,10 +583,11 @@ fn point_xy<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64, doing: &str) {
 
 /// open_url / navigate with read:true: the page comes back too (one call fewer,
 /// so one approval prompt fewer in the agent's app).
-fn with_read<R: Runtime>(app: &AppHandle<R>, id: u64, args: &Value, out: &mut Value) {
+fn with_read<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64, args: &Value, out: &mut Value) {
     if args["read"].as_bool() == Some(true) {
         let max = args["maxChars"].as_u64().unwrap_or(20000).clamp(500, 100_000);
-        out["page"] = read_page(app, id, max).unwrap_or_else(|e| json!({ "error": e }));
+        // Asked here, for the page it really ended on.
+        out["page"] = permitted(app, agent, "read", &Place::Tab(id)).and_then(|_| read_page(app, id, max)).unwrap_or_else(|e| json!({ "error": e }));
     }
 }
 
@@ -721,6 +832,9 @@ fn call_inner<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Va
     if STOPPED.load(Ordering::SeqCst) && tool != "list_tabs" {
         return Err("The person using Seek pressed Stop on what you were doing. Don't do anything more in Seek until they say so (they can press \"Let it continue\" in Seek).".into());
     }
+    for (cap, place) in needs(app, tool, args)? {
+        permitted(app, agent, cap, &place)?;
+    }
     match tool {
         "user_view" => {
             // The tab the user has in front, and what they selected on it.
@@ -756,15 +870,22 @@ fn call_inner<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Va
         "press_key" => press_key(app, agent, args),
         "list_tabs" => {
             let snap = browser::snapshot(app);
+            let who = agent;
             let space_name = |id: u64| snap.spaces.iter().find(|s| s.id == id).map(|s| s.name.clone()).unwrap_or_default();
             let agent = |id: u64| snap.spaces.iter().any(|s| s.id == id && !s.agent.is_empty());
+            let may_read = |url: &str| who == ROUTINE_AGENT || crate::permissions::check_agent(who, &crate::permissions::origin_of(url).unwrap_or_default(), "read") == Some(true);
+            let hidden = snap.tabs.iter().filter(|t| !t.private && !t.start && !may_read(&t.url)).count();
             let tabs: Vec<Value> = snap
                 .tabs
                 .iter()
-                .filter(|t| !t.private && !t.start)
+                .filter(|t| !t.private && !t.start && may_read(&t.url))
                 .map(|t| json!({ "tabId": t.id, "title": t.title, "url": t.url, "active": Some(t.id) == snap.active, "pinned": t.pinned, "space": space_name(t.space), "agentSpace": agent(t.space), "state": t.state }))
                 .collect();
-            Ok(json!({ "tabs": tabs }))
+            let mut out = json!({ "tabs": tabs });
+            if hidden > 0 {
+                out["note"] = json!(format!("{hidden} more tab(s) aren't listed: the user hasn't let you read those sites. user_view asks them for the page they have in front."));
+            }
+            Ok(out)
         }
         "open_url" => {
             let url = crate::omnibox::resolve_now(args["url"].as_str().ok_or("Give a url.")?);
@@ -776,7 +897,7 @@ fn call_inner<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Va
                 note(app, agent, id, format!("Opening {}", host_of(&url)));
                 let _ = webview(app, id, false);
                 let mut out = json!({ "tabId": id, "where": format!("your own space in Seek (\"{agent}\"), in the background: the user isn't shown it unless they choose to watch") });
-                with_read(app, id, args, &mut out);
+                with_read(app, agent, id, args, &mut out);
                 return Ok(out);
             }
             let bg = args["background"].as_bool().unwrap_or(false);
@@ -784,7 +905,7 @@ fn call_inner<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Va
             note(app, agent, id, format!("Opening {}", host_of(&url)));
             let _ = webview(app, id, !bg);
             let mut out = json!({ "tabId": id });
-            with_read(app, id, args, &mut out);
+            with_read(app, agent, id, args, &mut out);
             Ok(out)
         }
         "select_tab" => {
@@ -812,7 +933,7 @@ fn call_inner<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Va
             std::thread::sleep(Duration::from_millis(400));
             let _ = webview(app, id, false);
             let mut out = json!({ "tabId": id, "url": tab_info(app, id).map(|t| t.0) });
-            with_read(app, id, args, &mut out);
+            with_read(app, agent, id, args, &mut out);
             Ok(out)
         }
         "go" => {

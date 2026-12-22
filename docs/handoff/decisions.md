@@ -54,8 +54,14 @@
   programs get Windows' "Keep this file?" through SaveFileSecurityCheckStarting, answered by Keep/Delete in
   Seek's list); Seek's card + own window show them;
   the list lives in Rust (downloads.rs), COM download objects stay on the main thread.
-- **Permissions** are asked by Seek (card in the column), not WebView2's dialog; per-site
-  choices in sites.json. Deferral + args are held on the main thread until answered.
+- **Permissions** are asked by Seek (card in the column), not WebView2's dialog. permissions.rs decides and keeps the
+  answers (permissions.json); WebView2 is told not to save them (SavesInProfile false), except saved notification
+  answers, which are copied into its profile. Deferral + args are held on the main thread until answered.
+- **AI app permissions** go by the name the app gives itself (MCP clientInfo) behind control.json's token. They keep an
+  honest app to what you chose; they can't stop another program on the PC from using a trusted app's name.
+  The agent's own app (Claude) still has its own prompts: its supported fix is "Always allow" per tool in Claude ›
+  Settings › Connectors › Seek. Tool labels stay honest (click/type = can change things), even though Claude's Auto
+  mode checks those more: don't relabel them to skip that check.
 - **Extensions** use WebView2's profile API (AddBrowserExtension etc.), which needs
   `browser_extensions_enabled(true)` on *every* webview sharing the environment (ui, tabs,
   settings window, popups) or creation fails. Extensions persist in the WebView2 profile;

@@ -14,12 +14,19 @@ pub struct Site {
     pub hidden: Vec<String>,
     pub css: String,
     pub adblock_off: bool,
-    /// Camera, microphone, location... : "allow" or "block". Missing = ask.
+    /// Only read, to move answers from before 2.0 to permissions.rs.
+    #[serde(skip_serializing_if = "HashMap::is_empty")]
     pub permissions: HashMap<String, String>,
     /// Zoom for this site (1.0 = 100 %), remembered from Ctrl+plus/minus; 0 = Seek's default.
     pub zoom: f64,
     /// Always show this site dark (Seek darkens it if it has no dark look).
     pub dark: bool,
+}
+
+impl Site {
+    fn is_empty(&self) -> bool {
+        self.hidden.is_empty() && self.css.trim().is_empty() && !self.adblock_off && self.permissions.is_empty() && self.zoom <= 0.0 && !self.dark
+    }
 }
 
 /// The zoom remembered for a site, if any.
@@ -32,9 +39,15 @@ pub fn dark_hosts() -> Vec<String> {
     cell().lock().unwrap().iter().filter(|(_, s)| s.dark).map(|(h, _)| h.clone()).collect()
 }
 
-/// What you decided for a site and a kind of permission, if anything.
-pub fn permission(host: &str, kind: &str) -> Option<String> {
-    cell().lock().unwrap().get(host).and_then(|s| s.permissions.get(kind).cloned())
+/// The camera, location... answers earlier versions kept here, taken out.
+pub fn take_permissions() -> Vec<(String, HashMap<String, String>)> {
+    let mut m = cell().lock().unwrap();
+    let out: Vec<_> = m.iter_mut().filter(|(_, s)| !s.permissions.is_empty()).map(|(h, s)| (h.clone(), std::mem::take(&mut s.permissions))).collect();
+    if !out.is_empty() {
+        m.retain(|_, s| !s.is_empty());
+        crate::store::save(FILE, &*m);
+    }
+    out
 }
 
 static SITES: OnceLock<Mutex<HashMap<String, Site>>> = OnceLock::new();
@@ -64,7 +77,7 @@ pub fn edit(host: &str, f: impl FnOnce(&mut Site)) {
     let mut m = cell().lock().unwrap();
     let site = m.entry(host.to_string()).or_default();
     f(site);
-    if site.hidden.is_empty() && site.css.trim().is_empty() && !site.adblock_off && site.permissions.is_empty() && site.zoom <= 0.0 && !site.dark {
+    if site.is_empty() {
         m.remove(host);
     }
     crate::store::save(FILE, &*m);

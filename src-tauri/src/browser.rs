@@ -287,6 +287,9 @@ pub fn snapshot_for<R: Runtime>(app: &AppHandle<R>, win: &str) -> Snapshot {
 
 /// Tells the interfaces what changed and saves the session soon.
 pub fn changed<R: Runtime>(app: &AppHandle<R>) {
+    // What was allowed "once", or in private tabs, goes with its tabs.
+    let gone = crate::permissions::keep_tabs(|| with(app, |b| b.tabs.iter().map(|t| (t.id, t.private)).collect()));
+    webview2::drop_permissions(app, gone);
     let (cur, all): (Snapshot, Vec<Snapshot>) = with(app, |b| (b.snapshot(), b.windows().iter().map(|w| b.snapshot_for(w)).collect()));
     let _ = app.emit_to("settings", "tabs", cur);
     // Each window's title (taskbar, Alt+Tab) is its tab in front.
@@ -329,6 +332,16 @@ pub fn emit_here<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, event: &s
 }
 
 /// Sends an event to the interface of the window a tab is in.
+/// Whose logins a tab uses: "" for the shared ones, or its space's id when the
+/// space has separate logins; and whether it's private.
+pub fn logins_of<R: Runtime>(app: &AppHandle<R>, id: u64) -> (String, bool) {
+    with(app, |b| {
+        let Some(t) = b.get(id) else { return (String::new(), false) };
+        let own = b.spaces.iter().find(|s| s.id == t.space).filter(|s| s.separate && !t.private);
+        (own.map(|s| s.id.to_string()).unwrap_or_default(), t.private)
+    })
+}
+
 pub fn emit_tab<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, id: u64, event: &str, payload: S) {
     let ui = ui_of(&with(app, |b| b.get(id).map_or(MAIN.to_string(), |t| t.win().to_string())));
     let _ = app.emit_to(ui.as_str(), event, payload);
@@ -708,6 +721,7 @@ pub fn delete_space<R: Runtime>(app: &AppHandle<R>, id: u64) {
         (closing, Some(b.spaces[0].id))
     });
     let Some(fallback) = fallback else { return };
+    crate::permissions::forget_space(&id.to_string());
     for t in &closing {
         if let Some(wv) = app.get_webview(&tab::label(*t)) {
             let _ = wv.close();
@@ -1240,6 +1254,7 @@ fn make_webview<R: Runtime>(
             }
             webview2::page_css(&wv, &url);
             if started {
+                webview2::drop_permissions(&on_load, crate::permissions::left(id));
                 webview2::apply_zoom(&wv, &url);
             }
             changed(&on_load);

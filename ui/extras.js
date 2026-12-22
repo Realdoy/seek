@@ -162,7 +162,7 @@
   // ------------------------------------------------------------ cards in the column
   const prompts = []; // { kind, tabId?, ... }
   function addPrompt(p) {
-    const i = prompts.findIndex((x) => x.kind === p.kind && x.tabId === p.tabId && (p.kind !== "ask" || x.id === p.id));
+    const i = prompts.findIndex((x) => x.kind === p.kind && x.tabId === p.tabId && (!["ask", "perm", "agentperm"].includes(p.kind) || x.id === p.id));
     if (i >= 0) prompts.splice(i, 1);
     prompts.push(p);
     drawPrompts();
@@ -172,7 +172,7 @@
     if (i >= 0) prompts.splice(i, 1);
     drawPrompts();
   }
-  function promptCard(p) {
+  function promptCard(p, top) {
     const c = el("div", "prompt");
     const actions = el("div", "acts");
     const btn = (text, cls, run) => { const b = el("button", "btn " + cls, esc(text)); b.addEventListener("click", run); actions.append(b); };
@@ -184,18 +184,41 @@
       btn(p.update ? "Update" : "Save", "primary", async () => { await invoke("password_answer", { tabId: p.tabId, action: "save" }); dropPrompt(p); Seek.refreshPw(); Seek.toast("Password saved in Seek"); });
       btn("Never here", "", async () => { await invoke("password_answer", { tabId: p.tabId, action: "never" }); dropPrompt(p); });
       x.addEventListener("click", () => { invoke("password_answer", { tabId: p.tabId, action: "dismiss" }); dropPrompt(p); });
-    } else if (p.kind === "perm") {
-      c.append(el("div", "pt", `${icon({ camera: "camera", microphone: "mic", location: "globe" }[p.perm] || "shield", 15)}<span><b>${esc(p.host)}</b> wants to ${esc(p.what)}</span>`));
-      const rem = el("label", "check small");
-      const cb = el("input");
-      cb.type = "checkbox";
-      cb.checked = true;
-      rem.append(cb, el("span", "", "Remember for this site"));
-      c.append(rem);
-      const answer = (allow) => { invoke("permission_answer", { id: p.id, allow, remember: cb.checked }); dropPrompt(p); };
-      btn("Allow", "primary", () => answer(true));
-      btn("Block", "", () => answer(false));
-      x.addEventListener("click", () => answer(false));
+    } else if (p.kind === "perm" || p.kind === "agentperm") {
+      // A website (camera, location...) or an AI app wants to do something: permissions.rs.
+      const ai = p.kind === "agentperm";
+      c.classList.add("perm");
+      const site = p.site ? ` on <b>${esc(p.site)}</b>` : "";
+      if (ai) {
+        c.classList.add("agent");
+        if (p.color) c.style.setProperty("--agent", p.color);
+        c.append(el("div", "pt", `${icon(/^Claude/.test(p.agent) ? "claude" : "agent", 15)}<span><b>${esc(p.agent)}</b> wants to ${esc(p.what)}${site}</span>`));
+      } else c.append(el("div", "pt", `${icon({ camera: "camera", microphone: "mic", location: "globe" }[p.perm] || "shield", 15)}<span><b>${esc(p.host || "This page")}</b> wants to ${esc(p.what)}</span>`));
+      const everywhere = el("input");
+      everywhere.type = "checkbox";
+      if (ai && p.site) {
+        const all = el("label", "check small");
+        all.append(everywhere, el("span", "", "On every site"));
+        c.append(all);
+      }
+      const answer = (choice) => {
+        if (ai) invoke("agent_permission_answer", { id: p.id, choice, everywhere: everywhere.checked });
+        else invoke("permission_answer", { id: p.id, choice });
+        dropPrompt(p);
+      };
+      const names = { once: "Allow once", session: p.private ? "Allow in private tabs" : "Allow for this session", always: "Always allow", block: "Block", never: "Always block", dismiss: "Not now" };
+      const tips = { once: ai ? "This one time" : "Until you leave this page", session: p.private ? "Until your last private tab closes" : "Until Seek closes", always: "Remembered. Change it in Settings \u203a Permissions", block: p.private ? "Until your last private tab closes" : "Until Seek closes", never: "Remembered. Change it in Settings \u203a Permissions" };
+      const choices = ["once", "always", "session", "block", "never", "dismiss"].filter((k) => (p.choices || ["once", "session", "always", "block", "never"]).includes(k));
+      // Pairs side by side; one without its pair takes the whole row.
+      const wide = (k) => k === "session" || (k === "once" && !choices.includes("always")) || (k === "block" && !choices.includes("never")) || k === "dismiss";
+      if (top) {
+        // The bar on top is one line high: a list and a button.
+        const pick = el("select", "text-in");
+        for (const k of choices) { const o = el("option", "", names[k]); o.value = k; pick.append(o); }
+        actions.append(pick);
+        btn("OK", "primary", () => answer(pick.value));
+      } else for (const k of choices) { btn(names[k], "", () => answer(k)); actions.lastChild.title = tips[k] || ""; actions.lastChild.classList.toggle("wide", wide(k)); }
+      x.addEventListener("click", () => answer("dismiss"));
     } else if (p.kind === "update") {
       c.append(el("div", "pt", `${icon("download", 15)}<span>Seek ${esc(p.version)} is ready</span>`));
       c.append(el("div", "ps", "Your tabs come back after the restart."));
@@ -349,12 +372,13 @@
   function drawPrompts() {
     const active = Seek.state.active;
     const here = prompts.filter((p) => p.tabId == null || p.tabId === active);
-    // An agent's question waits for an answer, so it always stays in view.
-    const shown = [...here.filter((p) => p.kind !== "ask"), ...here.filter((p) => p.kind === "ask")].slice(-2);
+    // A question waits for an answer, so it always stays in view.
+    const waits = (p) => ["ask", "perm", "agentperm"].includes(p.kind);
+    const shown = [...here.filter((p) => !waits(p)), ...here.filter(waits)].slice(-2);
     const key = JSON.stringify(shown) + "|" + active;
     if (key === promptsKey && $("#prompts").childElementCount === shown.length) return;
     promptsKey = key;
-    for (const box of [$("#prompts"), $("#t-prompts")]) box.replaceChildren(...shown.map(promptCard));
+    for (const box of [$("#prompts"), $("#t-prompts")]) box.replaceChildren(...shown.map((p) => promptCard(p, box.id === "t-prompts")));
   }
   listen("pwsave", (e) => addPrompt({ kind: "pw", ...e.payload }));
   // An AI agent at work (control.rs). The card follows each step; "finished" goes
@@ -809,6 +833,80 @@
   // ------------------------------------------------------------ site permissions
   const mediaTabs = new Map(); // tab id -> host where camera/mic was allowed
   listen("permission", (e) => addPrompt({ ...e.payload, perm: e.payload.kind, kind: "perm" }));
+  const permsGone = (kind) => (e) => { for (const p of prompts.filter((x) => x.kind === kind && e.payload.ids.includes(x.id))) dropPrompt(p); };
+  listen("permission-gone", permsGone("perm"));
+  listen("agent-permission", (e) => { if (!Seek.windowed) addPrompt({ kind: "agentperm", tabId: null, ...e.payload }); });
+  listen("agent-perm-done", permsGone("agentperm"));
+
+  // Settings › Permissions: every answer you gave, to change or take back.
+  const PERMS = { camera: "Camera", microphone: "Microphone", location: "Location", notifications: "Notifications", clipboard: "Read clipboard", sensors: "Motion sensors", downloads: "Several downloads", files: "Read and change files", midi: "MIDI devices", fonts: "Your fonts", windows: "Manage windows" };
+  const CAPS = [["read", "Read pages", "What's on a page, and screenshots of it."], ["act", "Open pages, click and type", "Never in password fields."], ["upload", "Upload files", "Only from the folders you listed in AI agents."]];
+  Seek.pages.permissions = async function (body, focus) {
+    const { head, group, opt } = U();
+    const page = el("div");
+    body.append(page);
+    const bare = (o) => o.replace(/^https:\/\//, "");
+    const pick = (value, saved, label, change) => {
+      const s = el("select", "text-in");
+      s.setAttribute("aria-label", label);
+      for (const [v, t] of [["ask", "Ask"], ["allow", "Allow"], ["block", "Block"]]) { const o = el("option", "", t); o.value = v; s.append(o); }
+      s.value = value || "ask";
+      s.addEventListener("change", async () => { await change(s.value); draw(); });
+      const w = el("div", "perm-pick");
+      if (value && !saved) w.append(el("small", "", "until Seek closes"));
+      w.append(s);
+      return w;
+    };
+    async function draw() {
+      const all = await invoke("permissions_list");
+      const exts = await invoke("extensions_list").catch(() => []);
+      const reset = el("button", "btn", "Reset all");
+      reset.addEventListener("click", async () => {
+        if (!confirm("Reset all permissions? Every website and AI app will ask again. This can't be undone.")) return;
+        await invoke("permissions_reset");
+        Seek.toast("All permissions reset");
+        draw();
+      });
+      const out = [head("Permissions", "What websites, AI apps and extensions may do. Answers stay in this profile on this PC. Private tabs forget theirs when the last one closes.")];
+
+      const agents = all.agents.map((a) => {
+        const at = (o, cap) => a.rules.filter((r) => r.origin === o && r.cap === cap).sort((x, y) => x.saved - y.saved)[0] || {};
+        const set = (origin, cap) => (value) => invoke("agent_permission_set", { agent: a.name, origin, cap, value });
+        const rows = CAPS.map(([cap, t, help]) => opt(t, help, pick(at("*", cap).value, at("*", cap).saved, `${a.name}: ${t}`, set("*", cap))));
+        for (const r of a.rules.filter((r) => r.origin !== "*")) rows.push(opt(bare(r.origin), (CAPS.find((c) => c[0] === r.cap) || [0, r.cap])[1], pick(r.value, r.saved, `${a.name} on ${bare(r.origin)}`, set(r.origin, r.cap))));
+        const forget = el("button", "btn", "Remove");
+        forget.addEventListener("click", async () => { await invoke("agent_permission_forget", { agent: a.name }); draw(); });
+        rows.push(opt(`Remove ${a.name}`, "Forgets these answers. It asks again if it comes back.", forget));
+        return group(a.name, ...rows);
+      });
+
+      const sites = new Map();
+      for (const r of all.sites) {
+        const k = r.origin + "|" + r.space;
+        if (!sites.has(k)) sites.set(k, []);
+        sites.get(k).push(r);
+      }
+      const hit = (rs) => focus && rs[0].origin.replace(/^\w+:\/\/(www\.)?/, "") === focus;
+      const siteGroups = [...sites.values()].sort((a, b) => hit(b) - hit(a) || a[0].origin.localeCompare(b[0].origin)).map((rs) => {
+        const { origin, space } = rs[0];
+        const name = bare(origin) + (space ? ` (${all.spaces[space] || "a space with its own logins"})` : "");
+        return group(name, ...rs.map((r) => opt(PERMS[r.kind] || r.kind, "", pick(r.value, r.saved, `${name}: ${PERMS[r.kind] || r.kind}`, (value) => invoke("permission_set", { space, origin, kind: r.kind, value })))));
+      });
+      const extRows = exts.map((x) => {
+        const b = el("button", "btn", "Manage");
+        b.addEventListener("click", () => Seek.openPanel("settings", "extensions"));
+        return opt(x.name, x.access.length ? x.access.join(". ") + "." : "Nothing special.", b);
+      });
+      out.push(
+        el("h4", "perm-h", "Websites"), ...(siteGroups.length ? siteGroups : [el("p", "lead", "No answers yet. A website that wants your camera, location or notifications asks on a card.")]),
+        el("h4", "perm-h", "AI apps"), ...(agents.length ? agents : [el("p", "lead", "No AI app has permission. One that wants to work in Seek asks on a card.")]),
+        el("h4", "perm-h", "Extensions"), extRows.length ? group("", ...extRows) : el("p", "lead", "No extensions."),
+        group("Reset", opt("Reset all permissions", "Websites and AI apps ask again. Extensions stay: remove them in Extensions.", reset)),
+      );
+      page.replaceChildren(...out);
+    }
+    await draw();
+  };
   listen("media", (e) => { mediaTabs.set(e.payload.tabId, e.payload.host); Seek.draw(); });
 
   // ------------------------------------------------------------ extensions
@@ -846,19 +944,43 @@
       group("Add an extension", addRow, msg),
       group("Installed", list),
     );
+    const offer = el("div");
+    msg.after(offer);
     async function go() {
       if (!input.value.trim()) return;
       add.disabled = true;
-      add.textContent = "Adding…";
+      add.textContent = "Looking\u2026";
       msg.textContent = "";
-      try {
-        const x = await invoke("extension_add", { input: input.value });
-        msg.textContent = `Added ${x.name}.` + (x.hasPopup ? " Click the puzzle button at the bottom of the column to open it." : "");
-        input.value = "";
-      } catch (e) { msg.textContent = String(e); }
+      offer.replaceChildren();
+      try { ask(await invoke("extension_check", { input: input.value })); } catch (e) { msg.textContent = String(e); }
       add.disabled = false;
       add.textContent = "Add";
-      draw();
+    }
+    // What it can do, before it's added.
+    function ask(o) {
+      const wants = o.added ? o.newAccess : o.access;
+      const box = el("div", "ext-offer");
+      const lead = o.added
+        ? wants.length ? `This version of <b>${esc(o.name)}</b> wants more than you agreed to:` : `<b>${esc(o.name)}</b> is already added. This version wants nothing new.`
+        : wants.length ? `<b>${esc(o.name)}</b> will be able to:` : `<b>${esc(o.name)}</b> doesn't ask for anything special.`;
+      box.append(el("p", "", lead));
+      if (wants.length) box.append(el("ul", "", wants.map((w) => `<li>${esc(w)}</li>`).join("")));
+      const yes = el("button", "btn primary", o.added ? "Update" : "Add extension"), no = el("button", "btn", "Cancel");
+      no.addEventListener("click", () => offer.replaceChildren());
+      yes.addEventListener("click", async () => {
+        yes.disabled = no.disabled = true;
+        try {
+          const x = await invoke("extension_add", { id: o.id });
+          msg.textContent = `Added ${x.name}.` + (x.hasPopup ? " Click the puzzle button at the bottom of the column to open it." : "");
+          input.value = "";
+        } catch (e) { msg.textContent = String(e); }
+        offer.replaceChildren();
+        draw();
+      });
+      const acts = el("div", "acts");
+      acts.append(yes, no);
+      box.append(acts);
+      offer.replaceChildren(box);
     }
     add.addEventListener("click", go);
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });

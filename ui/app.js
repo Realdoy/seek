@@ -946,6 +946,7 @@ async function pageMenu(x, y) {
     ...(host && (site.hidden || []).length ? [{ label: `Hidden on this site (${site.hidden.length})…`, icon: "eye", run: () => hiddenMenu(host, site.hidden, x, y) }] : []),
     ...(host ? [{ label: site.dark ? `Stop making ${host} dark` : `Always dark on ${host}`, icon: "moon", run: () => invoke("edit_site", { host, dark: !site.dark }) }] : []),
     ...(host && zoomed ? [{ label: `Reset zoom (${Math.round(t.zoom * 100)} %)`, icon: "search", key: "Ctrl+0", run: () => invoke("edit_site", { host, zoom: 0 }) }] : []),
+    { label: `Permissions for ${hostOf(t.url)}`, icon: "shield", run: () => Seek.openPanel("settings", "permissions", hostOf(t.url)) },
     { label: `Site settings for ${hostOf(t.url)}`, icon: "shield", run: () => Seek.openPanel("settings", "sites", hostOf(t.url)) },
   ], x, y);
 }

@@ -128,6 +128,7 @@ src-tauri/src/
   settings.rs    settings.json
   profiles.rs    profiles: one seek.exe and one set of folders each
   history.rs, bookmarks.rs, sites.rs   your data, as JSON in the app folder
+  permissions.rs                        what websites and AI apps may do
   shield.rs      ad and tracker blocking
   import.rs      import from other browsers
   commands.rs    what the interface may call

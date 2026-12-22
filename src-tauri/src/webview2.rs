@@ -291,6 +291,17 @@ mod imp {
             }));
             let mut token = 0i64;
             let _ = unsafe { c.add_WebMessageReceived(&handler, &mut token) };
+            // A popup that wants the camera...: the same rules, and the card in
+            // the window of the page that opened it.
+            let app_perm = app.clone();
+            let asks = PermissionRequestedEventHandler::create(Box::new(move |_, args| {
+                let Some(a) = args else { return Ok(()) };
+                if let Some(w) = app_perm.get_window("main") {
+                    let _ = w.request_user_attention(Some(tauri::UserAttentionType::Informational));
+                }
+                permission_requested(&app_perm, opener, &a)
+            }));
+            let _ = unsafe { c.add_PermissionRequested(&asks, &mut token) };
             // The popup's first page gets no fill.js and its messages are
             // lost (see drain_popup): Seek puts fill.js in and empties its
             // outbox itself, before each new page (a form sent) and every
@@ -650,17 +661,146 @@ mod imp {
         }
     }
 
-    /// Answers a waiting permission request (call on the main thread).
-    pub fn answer_permission<R: Runtime>(app: &AppHandle<R>, id: u64, allow: bool, host: &str, kind: &str, tab: u64) {
-        if let Some((args, deferral)) = PERMS.with(|m| m.borrow_mut().remove(&id)) {
-            unsafe {
-                let _ = args.SetState(if allow { COREWEBVIEW2_PERMISSION_STATE_ALLOW } else { COREWEBVIEW2_PERMISSION_STATE_DENY });
-                let _ = deferral.Complete();
+    /// A page asks for the camera, location...: your saved answer, or a card.
+    /// WebView2 would also save the answer itself, and then stop asking Seek,
+    /// so "once" would last and Settings couldn't take it back: turned off.
+    fn permission_requested<R: Runtime>(app: &AppHandle<R>, tab: u64, args: &ICoreWebView2PermissionRequestedEventArgs) -> windows::core::Result<()> {
+        unsafe {
+            let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
+            args.PermissionKind(&mut kind)?;
+            let Some(k) = kind_name(kind) else { return Ok(()) };
+            if let Ok(a) = args.cast::<ICoreWebView2PermissionRequestedEventArgs3>() {
+                a.SetSavesInProfile(false)?;
             }
-            if allow {
-                media_in_use(app, tab, host, kind);
+            let url = read(|p| args.Uri(p));
+            let (space, private) = browser::logins_of(app, tab);
+            let p = crate::permissions::Pending { origin: crate::permissions::origin_of(&url).unwrap_or_default(), kind: k.into(), space, private, tab };
+            let host = crate::sites::host_of(&url);
+            match crate::permissions::check(&p) {
+                Some(true) => {
+                    args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
+                    media_in_use(app, tab, &host, k);
+                }
+                Some(false) => args.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY)?,
+                None => {
+                    let deferral = args.GetDeferral()?;
+                    let choices = crate::permissions::choices(&p);
+                    let shown = p.origin.strip_prefix("https://").unwrap_or(&p.origin).to_string();
+                    let rid = crate::permissions::wait(p);
+                    PERMS.with(|m| m.borrow_mut().insert(rid, (args.clone(), deferral)));
+                    browser::emit_tab(app, tab, "permission", serde_json::json!({
+                        "id": rid, "tabId": tab, "host": shown, "kind": k, "what": crate::permissions::wording(k), "choices": choices, "private": private
+                    }));
+                }
             }
         }
+        Ok(())
+    }
+
+    /// Answers waiting requests, and takes their cards away.
+    pub fn answer_permissions<R: Runtime>(app: &AppHandle<R>, settled: Vec<(u64, bool, crate::permissions::Pending)>) {
+        if settled.is_empty() {
+            return;
+        }
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            let ids: Vec<u64> = settled.iter().map(|s| s.0).collect();
+            for (id, allow, p) in settled {
+                let Some((args, deferral)) = PERMS.with(|m| m.borrow_mut().remove(&id)) else { continue };
+                unsafe {
+                    let _ = args.SetState(if allow { COREWEBVIEW2_PERMISSION_STATE_ALLOW } else { COREWEBVIEW2_PERMISSION_STATE_DENY });
+                    let _ = deferral.Complete();
+                }
+                if allow {
+                    media_in_use(&handle, p.tab, &crate::sites::host_of(&p.origin), &p.kind);
+                }
+            }
+            browser::emit_all(&handle, "permission-gone", serde_json::json!({ "ids": ids }));
+        });
+    }
+
+    /// Requests whose page is gone: turned down, cards taken away.
+    pub fn drop_permissions<R: Runtime>(app: &AppHandle<R>, ids: Vec<u64>) {
+        if ids.is_empty() {
+            return;
+        }
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            for id in &ids {
+                if let Some((args, deferral)) = PERMS.with(|m| m.borrow_mut().remove(id)) {
+                    unsafe {
+                        let _ = args.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY);
+                        let _ = deferral.Complete();
+                    }
+                }
+            }
+            browser::emit_all(&handle, "permission-gone", serde_json::json!({ "ids": ids }));
+        });
+    }
+
+    /// Spaces (by their logins) whose WebView2 profile holds the same answers as Seek.
+    static MIRRORED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    /// An answer changed: puts it in the WebView2 profile too, now if a tab of
+    /// that space is open, else when the next one opens.
+    pub fn mirror_permissions<R: Runtime>(app: &AppHandle<R>, space: &str) {
+        MIRRORED.lock().unwrap().retain(|s| s != space);
+        let open = browser::with(app, |b| b.tabs.iter().map(|t| t.id).collect::<Vec<_>>());
+        for id in open {
+            let (s, private) = browser::logins_of(app, id);
+            if private || s != space {
+                continue;
+            }
+            if let Some(wv) = app.get_webview(&crate::tab::label(id)) {
+                mirror(&wv, s);
+                return;
+            }
+        }
+    }
+
+    /// WebView2's own list of answers, made the same as Seek's. Pages read
+    /// "are notifications allowed?" from it before they ask, so saved
+    /// notification answers go in; anything else for the kinds Seek asks about
+    /// (left there by earlier versions) goes, so that Seek decides.
+    fn mirror<R: Runtime>(wv: &Webview<R>, space: String) {
+        {
+            let mut done = MIRRORED.lock().unwrap();
+            if done.contains(&space) {
+                return;
+            }
+            done.push(space.clone());
+        }
+        let _ = wv.with_webview(move |pw| {
+            let Some(p) = core(&pw).and_then(|c| c.cast::<ICoreWebView2_13>().ok()).and_then(|c| unsafe { c.Profile() }.ok()).and_then(|p| p.cast::<ICoreWebView2Profile4>().ok()) else { return };
+            let profile = p.clone();
+            let put = move |kind: COREWEBVIEW2_PERMISSION_KIND, origin: &str, state: COREWEBVIEW2_PERMISSION_STATE| {
+                let h = SetPermissionStateCompletedHandler::create(Box::new(|_| Ok(())));
+                let _ = unsafe { profile.SetPermissionState(kind, &HSTRING::from(origin), state, &h) };
+            };
+            let handler = GetNonDefaultPermissionSettingsCompletedHandler::create(Box::new(move |_, list| {
+                let wanted = crate::permissions::saved_for(&space, "notifications");
+                if let Some(list) = list {
+                    let mut n = 0u32;
+                    unsafe { list.Count(&mut n)? };
+                    for i in 0..n {
+                        let Ok(e) = (unsafe { list.GetValueAtIndex(i) }) else { continue };
+                        let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
+                        unsafe { e.PermissionKind(&mut kind)? };
+                        let origin = read(|p| unsafe { e.PermissionOrigin(p) });
+                        let Some(o) = crate::permissions::origin_of(&origin).filter(|o| o.starts_with("http")) else { continue };
+                        let keep = kind == COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS && wanted.iter().any(|w| w.0 == o);
+                        if kind_name(kind).is_some() && !keep {
+                            put(kind, &origin, COREWEBVIEW2_PERMISSION_STATE_DEFAULT);
+                        }
+                    }
+                }
+                for (origin, allow) in &wanted {
+                    put(COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS, origin, if *allow { COREWEBVIEW2_PERMISSION_STATE_ALLOW } else { COREWEBVIEW2_PERMISSION_STATE_DENY });
+                }
+                Ok(())
+            }));
+            let _ = unsafe { p.GetNonDefaultPermissionSettings(&handler) };
+        });
     }
 
     // ---- browser extensions (one WebView2 profile, shared by every tab)
@@ -1112,6 +1252,9 @@ mod imp {
     /// Everything a page's webview needs once, right after it is made.
     pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
         apply_settings(wv);
+        if let (space, false) = browser::logins_of(&app, id) {
+            mirror(wv, space);
+        }
         // Its main frame's id, to find which process draws it (memory per tab).
         let _ = wv.with_webview(move |pw| {
             if let Some(c20) = core(&pw).and_then(|c| c.cast::<ICoreWebView2_20>().ok()) {
@@ -1342,27 +1485,7 @@ mod imp {
                 {
                     let app = app.clone();
                     let handler = PermissionRequestedEventHandler::create(Box::new(move |_sender, args| {
-                        let Some(args) = args else { return Ok(()) };
-                        let host = crate::sites::host_of(&read(|p| args.Uri(p)));
-                        let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
-                        args.PermissionKind(&mut kind)?;
-                        let Some(k) = kind_name(kind) else { return Ok(()) };
-                        match crate::sites::permission(&host, k).as_deref() {
-                            Some("allow") => {
-                                args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
-                                media_in_use(&app, id, &host, k);
-                            }
-                            Some("block") => args.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY)?,
-                            _ => {
-                                let deferral = args.GetDeferral()?;
-                                let rid = crate::permissions::wait(host.clone(), k.to_string(), id);
-                                PERMS.with(|m| m.borrow_mut().insert(rid, (args.clone(), deferral)));
-                                browser::emit_tab(&app, id, "permission", serde_json::json!({
-                                    "id": rid, "tabId": id, "host": host, "kind": k, "what": crate::permissions::wording(k)
-                                }));
-                            }
-                        }
-                        Ok(())
+                        args.map_or(Ok(()), |a| permission_requested(&app, id, &a))
                     }));
                     let _ = c.add_PermissionRequested(&handler, &mut token);
                 }
@@ -1624,7 +1747,9 @@ mod imp {
     pub fn confirm_download<R: Runtime>(_: &AppHandle<R>, _: u64, _: bool) {}
     pub fn close_with_page<R: Runtime>(_: &tauri::WebviewWindow<R>) {}
     pub fn popup_passwords<R: Runtime>(_: &tauri::WebviewWindow<R>, _: u64) {}
-    pub fn answer_permission<R: Runtime>(_: &AppHandle<R>, _: u64, _: bool, _: &str, _: &str, _: u64) {}
+    pub fn answer_permissions<R: Runtime>(_: &AppHandle<R>, _: Vec<(u64, bool, crate::permissions::Pending)>) {}
+    pub fn drop_permissions<R: Runtime>(_: &AppHandle<R>, _: Vec<u64>) {}
+    pub fn mirror_permissions<R: Runtime>(_: &AppHandle<R>, _: &str) {}
     #[derive(Debug, Clone, serde::Serialize)]
     pub struct ExtensionInfo {
         pub id: String,

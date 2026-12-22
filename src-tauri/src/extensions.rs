@@ -42,6 +42,8 @@ pub struct Meta {
     pub version: String,
     pub popup: String,
     pub options: String,
+    /// What you agreed to when you added it.
+    pub access: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -54,6 +56,17 @@ pub struct Extension {
     pub store_id: String,
     pub has_popup: bool,
     pub has_options: bool,
+    pub access: Vec<String>,
+}
+
+impl Meta {
+    /// What you agreed to. Added before Seek kept this: read from its files.
+    fn agreed(&self) -> Vec<String> {
+        if !self.access.is_empty() {
+            return self.access.clone();
+        }
+        read_manifest(std::path::Path::new(&self.dir)).map(|v| access(&v)).unwrap_or_default()
+    }
 }
 
 fn metas() -> HashMap<String, Meta> {
@@ -140,13 +153,81 @@ fn localized(dir: &std::path::Path, manifest: &serde_json::Value, s: &str) -> St
     s.to_string()
 }
 
-/// Adds an extension from a Chrome Web Store link or ID.
-pub fn add<R: Runtime>(app: &AppHandle<R>, input: &str) -> Result<Extension, String> {
+/// What an extension may use, in plain words, from its manifest.
+fn access(manifest: &serde_json::Value) -> Vec<String> {
+    let list = |k: &str| manifest[k].as_array().into_iter().flatten().filter_map(|v| v.as_str()).map(String::from).collect::<Vec<_>>();
+    let every = |h: &str| h == "<all_urls>" || h.split_once("://").map_or(false, |(_, r)| r.starts_with("*/") || r == "*");
+    let mut hosts = list("host_permissions");
+    let mut names = vec![];
+    // Older manifests mix sites and features in one list.
+    for p in list("permissions") {
+        if p.contains("://") || p == "<all_urls>" { hosts.push(p) } else { names.push(p) }
+    }
+    for c in manifest["content_scripts"].as_array().into_iter().flatten() {
+        hosts.extend(c["matches"].as_array().into_iter().flatten().filter_map(|v| v.as_str()).map(String::from));
+    }
+    let mut out: Vec<String> = vec![];
+    let mut add = |s: String| if !out.contains(&s) { out.push(s) };
+    if hosts.iter().any(|h| every(h)) {
+        add("Read and change everything on every site".into());
+    } else {
+        for h in &hosts {
+            let site = h.split_once("://").map_or(h.as_str(), |x| x.1).split('/').next().unwrap_or("").trim_start_matches("*.");
+            add(format!("Read and change pages on {site}"));
+        }
+    }
+    for n in &names {
+        add(match n.as_str() {
+            // Nothing a person would need to decide about.
+            "storage" | "unlimitedStorage" | "alarms" | "contextMenus" | "menus" | "offscreen" | "sidePanel" | "idle" | "favicon" | "power" => continue,
+            "activeTab" => "Use the page in front when you click it".into(),
+            "tabs" | "webNavigation" | "tabGroups" | "sessions" | "topSites" | "history" => "See the pages you visit".into(),
+            "cookies" => "Read and change cookies".into(),
+            "webRequest" | "webRequestBlocking" | "declarativeNetRequest" | "declarativeNetRequestWithHostAccess" | "declarativeNetRequestFeedback" => "Block or change what pages load".into(),
+            "scripting" | "userScripts" => "Run its own code on pages it can use".into(),
+            "clipboardRead" => "Read what you copy".into(),
+            "clipboardWrite" => "Change what you copied".into(),
+            "downloads" | "downloads.open" => "Manage your downloads".into(),
+            "bookmarks" => "Read and change bookmarks".into(),
+            "geolocation" => "Know your location".into(),
+            "notifications" => "Show notifications".into(),
+            "nativeMessaging" => "Talk to other programs on this PC".into(),
+            "management" => "Manage your other extensions".into(),
+            "proxy" | "vpnProvider" => "Change your internet connection".into(),
+            "debugger" => "Control pages completely".into(),
+            "privacy" | "browsingData" | "contentSettings" => "Change privacy settings".into(),
+            "identity" | "identity.email" => "Know who you're signed in as".into(),
+            "desktopCapture" | "tabCapture" | "pageCapture" => "Record the screen or pages".into(),
+            other => format!("Other: {other}"),
+        });
+    }
+    out
+}
+
+/// An extension that was downloaded and waits for your yes.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Offer {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub access: Vec<String>,
+    /// Already added: what this version wants on top of what you agreed to.
+    pub added: bool,
+    pub new_access: Vec<String>,
+}
+
+fn waiting_dir(id: &str) -> std::path::PathBuf {
+    crate::store::path("extensions").join(format!("new-{id}"))
+}
+
+/// Downloads an extension from a Chrome Web Store link or ID, without adding it.
+pub fn check(input: &str) -> Result<Offer, String> {
     let id = store_id(input).ok_or("Paste a Chrome Web Store link, or an extension's 32-letter ID.")?;
     let crx = download_crx(&id)?;
     let zip = zip_of(&crx)?;
     let root = crate::store::path("extensions");
-    let dir = root.join(&id);
+    let dir = waiting_dir(&id);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let zip_path = root.join(format!("{id}.zip"));
@@ -166,6 +247,26 @@ pub fn add<R: Runtime>(app: &AppHandle<R>, input: &str) -> Result<Extension, Str
     }
     let _ = std::fs::remove_dir_all(dir.join("_metadata"));
     let manifest = read_manifest(&dir)?;
+    let access = access(&manifest);
+    let old = metas().into_values().find(|m| m.store_id == id);
+    Ok(Offer {
+        name: localized(&dir, &manifest, manifest["name"].as_str().unwrap_or(&id)),
+        version: manifest["version"].as_str().unwrap_or("").to_string(),
+        new_access: old.as_ref().map(|m| m.agreed()).map(|had| access.iter().filter(|a| !had.contains(a)).cloned().collect()).unwrap_or_default(),
+        added: old.is_some(),
+        access,
+        id,
+    })
+}
+
+/// Adds exactly the copy `check` showed you.
+pub fn add<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<Extension, String> {
+    let id = store_id(id).filter(|i| i == id).ok_or("Unknown extension.")?;
+    let new = waiting_dir(&id);
+    let manifest = read_manifest(&new).map_err(|_| "Look it up again first.".to_string())?;
+    let dir = crate::store::path("extensions").join(&id);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::rename(&new, &dir).map_err(|e| format!("Couldn't put it in place: {e}"))?;
     let installed = crate::webview2::add_extension(&ui(app)?, dir.to_string_lossy().to_string())?;
     let page = |a: &str, b: &str| manifest[a][b].as_str().unwrap_or("").to_string();
     let mut popup = page("action", "default_popup");
@@ -184,6 +285,7 @@ pub fn add<R: Runtime>(app: &AppHandle<R>, input: &str) -> Result<Extension, Str
         version: manifest["version"].as_str().unwrap_or("").to_string(),
         popup,
         options,
+        access: access(&manifest),
     };
     let mut all = metas();
     all.insert(installed.id.clone(), meta);
@@ -199,6 +301,7 @@ pub fn list<R: Runtime>(app: &AppHandle<R>) -> Result<Vec<Extension>, String> {
         .filter(|e| all.contains_key(&e.id))
         .map(|e| {
             let m = all.get(&e.id).cloned().unwrap_or_default();
+            let access = m.agreed();
             Extension {
                 name: if m.name.is_empty() || m.name.starts_with("__MSG_") { e.name.clone() } else { m.name.clone() },
                 id: e.id,
@@ -207,6 +310,7 @@ pub fn list<R: Runtime>(app: &AppHandle<R>) -> Result<Vec<Extension>, String> {
                 store_id: m.store_id,
                 has_popup: !m.popup.is_empty(),
                 has_options: !m.options.is_empty(),
+                access,
             }
         })
         .collect())
@@ -259,6 +363,15 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, which: &str) -> Result<(),
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn says_what_an_extension_can_do() {
+        let v = serde_json::json!({ "permissions": ["storage", "tabs", "history", "brandNew"], "host_permissions": ["https://*.example.com/*"] });
+        assert_eq!(super::access(&v), ["Read and change pages on example.com", "See the pages you visit", "Other: brandNew"]);
+        for h in ["<all_urls>", "*://*/*", "https://*/*"] {
+            assert_eq!(super::access(&serde_json::json!({ "permissions": [h] })), ["Read and change everything on every site"]);
+        }
+    }
+
     #[test]
     fn finds_ids() {
         let id = "ddkjiahejlhfcafbddmgiahcphecmpfh";

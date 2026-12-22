@@ -779,7 +779,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("seek-profiles-copy-{}", std::process::id()));
         let (from, to) = (root.join("from"), root.join("to"));
         std::fs::create_dir_all(from.join("extensions")).unwrap();
-        for f in ["keys.json", "newtab-image.txt", "history.jsonl", "passwords.bin", "cards.bin", "bookmarks.json", "session.json", "sites.json", "shortcuts.json", "sync-key.bin"] {
+        for f in ["keys.json", "newtab-image.txt", "history.jsonl", "passwords.bin", "cards.bin", "bookmarks.json", "session.json", "sites.json", "permissions.json", "shortcuts.json", "sync-key.bin"] {
             std::fs::write(from.join(f), b"secret").unwrap();
         }
         let mut s = crate::settings::Settings::default();
