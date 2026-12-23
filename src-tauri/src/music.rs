@@ -2,7 +2,7 @@
 // When a tab starts making sound, Seek pauses its other tabs and, through
 // Windows' own media controls (the ones behind the volume flyout), the
 // Spotify / Apple Music / other apps that are playing. When Seek goes quiet
-// again it can start those apps again. Plus the music tab (Settings › Music).
+// again it can start those apps again. (On Linux: mpris.rs.) Plus the music tab (Settings › Music).
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -143,7 +143,7 @@ pub struct AppMedia {
 }
 
 impl AppMedia {
-    fn key(&self) -> (&str, &str, &str, &str) {
+    pub fn key(&self) -> (&str, &str, &str, &str) {
         (&self.app, &self.title, &self.artist, &self.album)
     }
     /// Where the song is now, going by the last read.
@@ -329,7 +329,9 @@ pub fn watch_apps<R: Runtime>(app: AppHandle<R>) {
         loop {
             #[cfg(windows)]
             let now = read_app_media(&last);
-            #[cfg(not(windows))]
+            #[cfg(target_os = "linux")]
+            let now = crate::mpris::read(&last, now_ms());
+            #[cfg(target_os = "macos")]
             let now: Option<AppMedia> = None;
             let changed = match (&now, &last) {
                 (Some(a), Some(b)) => a.differs(b),
@@ -380,7 +382,9 @@ pub fn app_action(action: &str) {
             fade::ramp(&vols, 0.0, 1.0, 450);
         }
     });
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    crate::mpris::action(action);
+    #[cfg(target_os = "macos")]
     let _ = action;
     POKE.store(true, std::sync::atomic::Ordering::SeqCst);
 }
@@ -394,7 +398,9 @@ pub fn app_seek(seconds: f64) {
         let ticks = start + (seconds.max(0.0) * 10_000_000.0) as i64;
         let _ = s.TryChangePlaybackPositionAsync(ticks).and_then(|op| op.join());
     });
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    crate::mpris::seek(seconds);
+    #[cfg(target_os = "macos")]
     let _ = seconds;
     POKE.store(true, std::sync::atomic::Ordering::SeqCst);
 }
@@ -470,9 +476,26 @@ mod fade {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+fn pause_apps() {
+    let paused = crate::mpris::pause();
+    let mut v = PAUSED_APPS.lock().unwrap();
+    for n in paused {
+        if !v.contains(&n) {
+            v.push(n);
+        }
+    }
+}
+#[cfg(target_os = "linux")]
+fn resume_apps() {
+    let wanted = std::mem::take(&mut *PAUSED_APPS.lock().unwrap());
+    if !wanted.is_empty() {
+        crate::mpris::resume(&wanted);
+    }
+}
+#[cfg(target_os = "macos")]
 fn pause_apps() {}
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 fn resume_apps() {}
 
 /// Opens (or brings forward) the music tab: pinned and kept awake, so it

@@ -24,6 +24,8 @@ mod defaultbrowser;
 mod downloads;
 mod extensions;
 mod music;
+#[cfg(target_os = "linux")]
+mod mpris;
 mod spotify;
 mod permissions;
 mod preview;

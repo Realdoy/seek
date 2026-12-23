@@ -1195,8 +1195,10 @@
       ),
       group("One thing plays at a time",
         opt("Pause other tabs", "When a tab starts playing, the others pause.", toggle("pauseOtherTabs")),
-        opt("Pause music apps", "A video in Seek pauses Spotify, Apple Music and other apps that are playing.", toggle("pauseOtherApps")),
-        opt("Play them again afterwards", "When Seek is quiet again, those apps carry on.", toggle("resumeOtherApps")),
+        ...(SeekOS.mac ? [] : [ // macOS lets no app see what others play
+          opt("Pause music apps", "A video in Seek pauses Spotify, Apple Music and other apps that are playing.", toggle("pauseOtherApps")),
+          opt("Play them again afterwards", "When Seek is quiet again, those apps carry on.", toggle("resumeOtherApps")),
+        ]),
       ),
       group("Playback",
         opt("Windowed YouTube fullscreen", "Use the entire Seek window. Turn off to fill the monitor.", toggle("youtubeWindowed")),
