@@ -6,7 +6,7 @@
 First Seek's own small test extension (tools/smoke/extension), there from the
 start; then real ones from the Chrome Web Store, added as Settings adds them.
 """
-import http.server, json, os, shutil, subprocess, sys, tempfile, threading, time, urllib.request
+import glob, http.server, json, os, shutil, subprocess, sys, tempfile, threading, time, urllib.request
 
 PROGRAM, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "extension")
@@ -41,6 +41,7 @@ put("extensions.json", {OWN: {"storeId": OWN, "dir": f"{data}/extensions/{OWN}",
 put("extensions-mac.json", {OWN: {"dir": f"{data}/extensions/{OWN}", "on": True}})
 LOG = f"{OUT}/extensions.log"
 env = dict(os.environ, SEEK_DATA_DIR=data, SEEK_TRY_EXTENSION=",".join(REAL.values()))
+began = time.time()
 app = subprocess.Popen([PROGRAM, f"{BASE}/first"], env=env, stdout=open(LOG, "w"), stderr=subprocess.STDOUT)
 
 
@@ -75,6 +76,11 @@ shot = lambda n: subprocess.run(["screencapture", "-x", f"{OUT}/{n}.png"], timeo
 first = until(lambda: next(t["tabId"] for t in tabs() if t["url"].endswith("/first")), 40)
 check("the first page has the extension", first and until(lambda: "content script here, chrome-extension://" + OWN in text(first)))
 check("its background answers, and knows the tabs", first and until(lambda: '"word":"kept"' in text(first) and '"me":true' in text(first)), first and text(first))
+# WebKit makes every blocking list in one queue: the first time, an extension's
+# comes after Seek's own long one (and uBlock's). Later starts only read them.
+made = lambda: [f for f in glob.glob(os.path.expanduser(f"~/Library/WebKit/*/WebExtensions/*/{OWN}/DeclarativeNetRequestContentRuleList.data")) if os.path.getmtime(f) > began - 1]
+check("WebKit made its rules", until(made, 180), f"{time.time() - began:.0f} s after the start")
+time.sleep(2)
 second = call("open_url", url=f"{BASE}/second#options", show=True)["tabId"]
 check("it opens its own page in a tab", until(lambda: any(t["title"] == "options know kept" for t in tabs())), [(t["title"], t["url"]) for t in tabs()])
 check("it blocks what its rules say, and only that", until(lambda: "/second-fine.png" in asked) and "/second-ext-blocked.png" not in asked, asked)
@@ -83,7 +89,6 @@ call("navigate", tabId=second, url=f"{BASE}/third")
 check("also on the next page in that tab", until(lambda: "/third-fine.png" in asked) and "/third-ext-blocked.png" not in asked, asked)
 call("open_url", url=f"{BASE}/fourth", show=True)
 check("also in another new tab", until(lambda: "/fourth-fine.png" in asked) and "/fourth-ext-blocked.png" not in asked, asked)
-print(subprocess.run("log show --last 3m --style compact --info --debug --predicate 'subsystem == \"com.apple.WebKit\" AND (category == \"Extensions\" OR category == \"ContentRuleLists\" OR eventMessage CONTAINS[c] \"rule list\" OR eventMessage CONTAINS[c] \"declarativeNet\")' | cut -c1-300 | tail -60; find ~/Library/WebKit $TMPDIR -name '*DeclarativeNet*' -exec ls -l {} + 2>/dev/null | head", shell=True, capture_output=True, text=True).stdout, flush=True)
 shot("ext-1-options")
 
 for n, (name, i) in enumerate(REAL.items()):
@@ -106,4 +111,20 @@ try:
 except subprocess.TimeoutExpired:
     app.kill()
 print(open(LOG).read()[-6000:])
+
+# The next start: the rules are there at once.
+del env["SEEK_TRY_EXTENSION"]
+os.remove(f"{data}/control.json")
+began = time.time()
+app = subprocess.Popen([PROGRAM, f"{BASE}/later"], env=env, stdout=open(LOG + ".2", "w"), stderr=subprocess.STDOUT)
+until(lambda: "/later-fine.png" in asked, 40)
+print("       the page it starts with:", "NOT blocked" if "/later-ext-blocked.png" in asked else "blocked", flush=True)
+until(tabs, 40)
+call("open_url", url=f"{BASE}/fifth", show=True)
+check("started again, it blocks in a new tab", until(lambda: "/fifth-fine.png" in asked) and "/fifth-ext-blocked.png" not in asked, f"{time.time() - began:.0f} s after the start")
+app.terminate()
+try:
+    app.wait(10)
+except subprocess.TimeoutExpired:
+    app.kill()
 sys.exit(f"{len(failed)} failed: {', '.join(failed)}" if failed else 0)
