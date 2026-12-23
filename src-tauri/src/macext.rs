@@ -17,15 +17,16 @@ use objc2::rc::Retained;
 use objc2::runtime::{NSObject, ProtocolObject};
 use objc2::{define_class, msg_send, DefinedClass, MainThreadMarker, MainThreadOnly, Message};
 use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSApplication};
-use objc2_foundation::{NSArray, NSDate, NSError, NSNotFound, NSObjectProtocol, NSOperatingSystemVersion, NSProcessInfo, NSRect, NSRectEdge, NSSet, NSSize, NSString, NSUInteger, NSURL, NSUUID};
+use objc2_foundation::{NSArray, NSBundle, NSDate, NSError, NSNotFound, NSObjectProtocol, NSOperatingSystemVersion, NSProcessInfo, NSRect, NSRectEdge, NSSet, NSSize, NSString, NSUInteger, NSURL, NSUUID};
 use objc2_web_kit::*;
 use serde::{Deserialize, Serialize};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::ptr::{null_mut, NonNull};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 use tauri::{AppHandle, Runtime, Webview, WebviewBuilder};
 
 const FILE: &str = "extensions-mac.json";
@@ -231,6 +232,9 @@ fn take_out(id: &str) -> Option<Retained<WKWebExtensionContext>> {
     let (ctl, c) = state(|s| (s.ctl.clone(), s.contexts.remove(id)))?;
     let c = c?;
     let _ = unsafe { ctl.unloadExtensionContext_error(&c) };
+    // WebKit takes its rules from every tab, by name.
+    RULES.with(|r| r.borrow_mut().remove(id));
+    let _ = std::fs::remove_file(own_rules().join(format!("ContentRuleList-{id}")));
     Some(c)
 }
 
@@ -368,6 +372,103 @@ fn configuration(url: &str, login: Option<[u8; 16]>) -> Option<Retained<WKWebVie
     }
 }
 
+// ---------------------------------------------------------------- their blocking rules
+//
+// An ad blocker's rules are a list WebKit makes from them. Before macOS 26.4
+// WebKit gives it only to the tabs there are at that moment, never to one opened
+// later (addUserContentController in its WebExtensionController didn't). So Seek
+// gives new tabs the same list, from the file WebKit keeps it in. It has the same
+// name, so WebKit's own next version of it takes its place.
+
+struct Rules {
+    made: SystemTime,
+    list: Option<Retained<WKContentRuleList>>,
+    /// Tabs made while the list was being read.
+    waiting: Vec<Retained<WKUserContentController>>,
+}
+
+thread_local! {
+    static RULES: RefCell<HashMap<String, Rules>> = RefCell::default();
+}
+
+fn forgets_new_tabs() -> bool {
+    static F: OnceLock<bool> = OnceLock::new();
+    *F.get_or_init(|| !NSProcessInfo::processInfo().isOperatingSystemAtLeastVersion(NSOperatingSystemVersion { majorVersion: 26, minorVersion: 4, patchVersion: 0 }))
+}
+
+/// Where WebKit keeps an extension's list.
+fn rules_file(id: &str) -> Option<PathBuf> {
+    let app = NSBundle::mainBundle().bundleIdentifier().unwrap_or_else(|| NSProcessInfo::processInfo().processName()).to_string();
+    let of = browser::storage_id().map_or("Default".into(), |i| NSUUID::from_bytes(i).UUIDString().to_string());
+    Some(PathBuf::from(std::env::var_os("HOME")?).join("Library/WebKit").join(app).join("WebExtensions").join(of).join(id).join("DeclarativeNetRequestContentRuleList.data"))
+}
+
+/// A tab was just made. Main thread.
+pub fn give_rules(view: &WKWebView) {
+    // Private tabs have no extensions, so no rules of theirs.
+    if ON.load(Ordering::SeqCst) && forgets_new_tabs() && unsafe { view.configuration().webExtensionController() }.is_some() {
+        read_rules(Some(unsafe { view.configuration().userContentController() }));
+    }
+}
+
+/// Reads the lists that are new since last time, and gives them to `tab`.
+fn read_rules(tab: Option<Retained<WKUserContentController>>) {
+    for id in state(|s| s.contexts.keys().cloned().collect::<Vec<_>>()).unwrap_or_default() {
+        let Some(file) = rules_file(&id) else { return };
+        let Ok(made) = std::fs::metadata(&file).and_then(|m| m.modified()) else { continue };
+        let known = RULES.with(|r| {
+            let mut r = r.borrow_mut();
+            let Some(k) = r.get_mut(&id).filter(|k| k.made == made) else {
+                r.insert(id.clone(), Rules { made, list: None, waiting: tab.iter().cloned().collect() });
+                return None;
+            };
+            if k.list.is_none() {
+                k.waiting.extend(tab.clone());
+            }
+            Some(k.list.clone())
+        });
+        match (known, &tab) {
+            (Some(Some(list)), Some(tab)) => unsafe { tab.addContentRuleList(&list) },
+            (None, _) => read_list(id, &file, made),
+            _ => {}
+        }
+    }
+}
+
+fn own_rules() -> PathBuf {
+    crate::store::path("extension-rules")
+}
+
+fn read_list(id: String, file: &std::path::Path, made: SystemTime) {
+    // The name WebKit's store looks for. A link: the same file, no second copy.
+    let (dir, ours) = (own_rules(), own_rules().join(format!("ContentRuleList-{id}")));
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::remove_file(&ours);
+    if let Err(e) = std::fs::hard_link(file, &ours).or_else(|_| std::fs::copy(file, &ours).map(|_| ())) {
+        eprintln!("extension {id}: its rules: {e}");
+        return;
+    }
+    let name = ns(&id);
+    let done = RcBlock::new(move |list: *mut WKContentRuleList, e: *mut NSError| {
+        // SAFETY: null or alive during this call.
+        let Some(list) = (unsafe { Retained::retain(list) }) else { return eprintln!("extension {id}: its rules: {}", text(e)) };
+        let waiting = RULES.with(|r| {
+            let mut r = r.borrow_mut();
+            // Turned off or changed meanwhile: not these.
+            let k = r.get_mut(&id).filter(|k| k.made == made)?;
+            k.list = Some(list.clone());
+            Some(std::mem::take(&mut k.waiting))
+        });
+        for tab in waiting.unwrap_or_default() {
+            unsafe { tab.addContentRuleList(&list) };
+        }
+    });
+    let dir = NSURL::fileURLWithPath(&ns(&dir.to_string_lossy()));
+    if let Some(store) = unsafe { WKContentRuleListStore::storeWithURL(Some(&dir), main_thread()) } {
+        unsafe { store.lookUpContentRuleListForIdentifier_completionHandler(Some(&name), Some(&done)) };
+    }
+}
+
 // ---------------------------------------------------------------- Seek's tabs, for extensions
 
 /// Something about the tabs changed (browser::changed): extensions hear what.
@@ -385,6 +486,9 @@ pub fn tabs_changed() {
 
 fn tell() {
     let Some(app) = APP.get() else { return };
+    if forgets_new_tabs() {
+        read_rules(None); // so they're at hand for the next tab
+    }
     let (now, active) = browser::with(app, |b| {
         let now: Vec<Seen> = b
             .tabs

@@ -1343,6 +1343,7 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
         seek_scripts(&view, app.clone(), id);
         media_scripts(&view, app.clone(), id);
         guard(&view, &first);
+        crate::macext::give_rules(&view);
         let a = app.clone();
         questions(&view, asker(app.clone(), id), Box::new(move || {
             // window.close() in a tab a page opened.

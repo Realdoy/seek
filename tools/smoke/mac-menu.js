@@ -17,5 +17,4 @@ function run(a) {
   const codes = { c: 8, h: 4, e: 14, k: 40 };
   for (const c of a[2]) key(codes[c]);
   key(36);
-  return "may post: " + $.CGPreflightPostEventAccess();
 }
