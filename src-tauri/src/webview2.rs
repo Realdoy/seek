@@ -2292,9 +2292,6 @@ mod imp {
                     let handler = ZoomFactorChangedEventHandler::create(Box::new(move |sender, _| {
                         let Some(ctl) = sender else { return Ok(()) };
                         let mut z = 1.0f64;
-                    if debug() {
-                        eprintln!("message {} from {page}", v["seek"]);
-                    }
                         ctl.ZoomFactor(&mut z)?;
                         // WebView2 drops what you zoomed at the next page, and goes back
                         // to what the app set last: so now that's this.
@@ -2357,9 +2354,6 @@ mod imp {
                     });
                     Ok(())
                 }));
-                        if debug() {
-                            eprintln!("process failed {}", kind.0);
-                        }
                 let _ = controller.add_AcceleratorKeyPressed(&keys, &mut token);
             }
         });
