@@ -28,6 +28,14 @@ class Site(http.server.SimpleHTTPRequestHandler):
         agents[self.path] = self.headers.get("User-Agent")
 
     def do_GET(self):
+        if self.path == "/tool":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Disposition", 'attachment; filename="seek-tool.exe"')
+            self.send_header("Content-Length", "5000")
+            self.end_headers()
+            self.wfile.write(b"MZ" * 2500)
+            return
         if self.path != "/big":
             return super().do_GET()
         asked.append(self.path)
@@ -220,7 +228,18 @@ def _():
         print("the big one:", d, call("list_tabs"))
         return False
     os.remove(d["file"])
-    return until(back, 8)
+    if not until(back, 8):
+        print("after the big one:", call("list_tabs"))
+        return False
+    if WIN:  # a program from a new tab: Seek's list asks "Keep?" (seek.log says so)
+        call("click", tabId=tab, selector="#exenew")
+        time.sleep(10)
+        screen("2-program")
+        log.flush()
+        said = [l.strip() for l in open(f"{OUT}/seek.log", errors="replace") if "seek-tool" in l or l.startswith("download")]
+        print("\n".join(said[-8:]))
+        return any("be kept?" in l and "seek-tool" in l for l in said)
+    return True
 
 
 @check("websites see a browser they know")

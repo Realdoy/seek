@@ -117,7 +117,7 @@ def extension(data, folder, version, permissions=("storage",)):
                "background": {"service_worker": "sw.js"}, "action": {"default_popup": "p.html"},
                "content_scripts": [{"matches": ["<all_urls>"], "js": ["c.js"], "all_frames": True}]}, open(f"{d}/manifest.json", "w"))
     open(f"{d}/sw.js", "w").write(f"chrome.runtime.onMessage.addListener((m, s, answer) => answer('{version}'));")
-    open(f"{d}/c.js", "w").write(f"document.documentElement.dataset.ext = '{version}'; chrome.runtime.sendMessage('x').then((v) => (document.documentElement.dataset.sw = v));")
+    open(f"{d}/c.js", "w").write(f"document.documentElement.dataset.ext = '{version}'; const ask = () => chrome.runtime.sendMessage('x').then((v) => (document.documentElement.dataset.sw = v)); ask(); setInterval(ask, 1000);")
     open(f"{d}/p.html", "w").write("popup")
 
 
@@ -196,6 +196,8 @@ def main():
     s.open(SITE + "b")
     check(until(lambda: s.run(SITE + "b", MARK) == "2.0"), "the new one runs", s.run(SITE + "b", MARK))
     check(until(lambda: s.run(SITE + "b", SW) == "2.0"), "its background part too", s.run(SITE + "b", SW))
+    s.open(SITE + "b2")
+    print("      another page hears from:", until(lambda: s.run(SITE + "b2", SW)))
     check(mine(s)["version"] == "2.0" and not os.path.exists(f"{data}/extensions/ready-{MINE}"), "listed as the new one", mine(s))
     s.close()
     extension(data, f"new-{MINE}", "3.0", ["storage", "cookies"])

@@ -1042,6 +1042,32 @@ mod imp {
         !back.as_bool() && matches!(read(|p| unsafe { c.Source(p) }).as_str(), "" | "about:blank")
     }
 
+    /// From a tab that was opened only for it, WebView2 tells nothing more about a
+    /// download once it is done with that tab: the file itself does.
+    fn unseen_state(did: u64, file: &str, total: i64) -> (&'static str, i64) {
+        thread_local!(static GREW: std::cell::RefCell<HashMap<u64, (i64, std::time::Instant)>> = std::cell::RefCell::default());
+        let there = std::fs::metadata(file).map_or(0, |m| m.len() as i64);
+        let still = GREW.with(|g| {
+            let mut g = g.borrow_mut();
+            let e = g.entry(did).or_insert((there, std::time::Instant::now()));
+            if e.0 != there {
+                *e = (there, std::time::Instant::now());
+            }
+            e.1.elapsed().as_secs()
+        });
+        let state = match there {
+            _ if total > 0 && there == total && still >= 1 => "done",
+            // The site didn't say how big it is.
+            1.. if total <= 0 && still >= 20 => "done",
+            _ if still >= 300 && !crate::downloads::get(did).is_some_and(|d| d.check) => "failed",
+            _ => "in_progress",
+        };
+        if state != "in_progress" {
+            GREW.with(|g| g.borrow_mut().remove(&did));
+        }
+        (state, there)
+    }
+
     /// Reads a download's state and bytes into Seek's list (main thread).
     /// false once it has finished, failed or gone.
     fn poll_download<R: Runtime>(app: &AppHandle<R>, did: u64) -> bool {
@@ -1064,13 +1090,10 @@ mod imp {
             let (mut r, mut t) = (0i64, 0i64);
             let _ = op.BytesReceived(&mut r);
             let _ = op.TotalBytesToReceive(&mut t);
-            // From a tab that was opened only for it, WebView2 tells nothing more
-            // once it is done with that tab. The file gets its name at the very end.
-            let there = std::fs::metadata(&file).map_or(0, |m| m.len() as i64);
+            let (state, r) = if empty && state == "in_progress" { unseen_state(did, &file, t) } else { (state, r) };
             if debug() {
-                eprintln!("download {did}: {state} {r} of {t}, {there} there");
+                eprintln!("download {did}: {state} {r} of {t}, only that: {empty}");
             }
-            let (state, r) = if empty && state == "in_progress" && there > 0 && (t <= 0 || there == t) { ("done", there) } else { (state, r) };
             let before = crate::downloads::get(did);
             crate::downloads::update(did, |d| {
                 d.state = state.to_string();
@@ -2248,6 +2271,9 @@ mod imp {
                                 let Some(args) = args else { return Ok(()) };
                                 // Raised for every download: only programs wait for Keep.
                                 let ext = read(|p| args.FileExtension(p)).trim_start_matches('.').to_ascii_lowercase();
+                                if debug() {
+                                    eprintln!("may {} be kept?", read(|p| args.FilePath(p)));
+                                }
                                 if !is_program(&ext) {
                                     return Ok(());
                                 }

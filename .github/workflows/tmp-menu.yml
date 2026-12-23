@@ -3,7 +3,7 @@ name: tmp menu
 on:
   push:
     branches: ["claude/project-thread-kmlk3y"]
-    paths: [".github/workflows/tmp-menu.yml"]
+    paths: [".github/workflows/tmp-menu.yml", ".github/tmp/**"]
 permissions:
   contents: read
   actions: read
@@ -21,7 +21,7 @@ jobs:
           path: built
       - run: |
           find built -type f; mkdir app; tar xzf "$(find built -name '*.app.tar.gz' | head -1)" -C app
-          SEEK_SMOKE_ONLY=right-click python3 tools/smoke/smoke.py app/Seek.app/Contents/MacOS/seek pictures
+          bash .github/tmp/probe.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: menu, path: pictures }
