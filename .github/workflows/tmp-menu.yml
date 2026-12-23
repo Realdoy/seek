@@ -19,7 +19,8 @@ jobs:
           run-id: 51386437121
           github-token: ${{ github.token }}
           path: built
-      - run: |
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
           find built -type f; mkdir app; tar xzf "$(find built -name '*.app.tar.gz' | head -1)" -C app
           bash .github/tmp/probe.sh
       - uses: actions/upload-artifact@v4

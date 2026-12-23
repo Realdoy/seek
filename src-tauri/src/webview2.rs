@@ -420,6 +420,8 @@ mod imp {
 
     thread_local! {
         /// Downloads in progress (main thread only: COM objects).
+        /// Seek itself asked for WebView2's download box.
+        static BOX_ASKED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
         static OPS: std::cell::RefCell<HashMap<u64, (ICoreWebView2DownloadOperation, Option<ICoreWebView2_9>)>> = Default::default();
         /// Programs waiting for Seek's own "Keep this file?" (download id ->
         /// WebView2's security check, held until Keep or Delete).
@@ -1148,6 +1150,7 @@ mod imp {
                     if !keep {
                         let _ = op.Cancel();
                     } else if let Some(wv) = wv {
+                        BOX_ASKED.with(|b| b.set(true));
                         let _ = wv.OpenDefaultDownloadDialog();
                     }
                 }
@@ -2418,6 +2421,20 @@ mod imp {
                         Ok(())
                     }));
                     let _ = c4.add_DownloadStarting(&handler, &mut token);
+                    // WebView2 opens its own, empty box over the page when a tab was only
+                    // opened for a download. Not where that box is really used (above).
+                    if let (Ok(c9), true) = (c.cast::<ICoreWebView2_9>(), has_check && id != crate::assistant::ID) {
+                        let shut = IsDefaultDownloadDialogOpenChangedEventHandler::create(Box::new(move |sender, _| {
+                            let Some(c9) = sender.and_then(|s| s.cast::<ICoreWebView2_9>().ok()) else { return Ok(()) };
+                            let mut open = BOOL(0);
+                            c9.IsDefaultDownloadDialogOpen(&mut open)?;
+                            if open.as_bool() && !BOX_ASKED.with(|b| b.replace(false)) {
+                                c9.CloseDefaultDownloadDialog()?;
+                            }
+                            Ok(())
+                        }));
+                        let _ = c9.add_IsDefaultDownloadDialogOpenChanged(&shut, &mut token);
+                    }
                 }
 
                 // Camera, microphone, location...: Seek asks, per site.

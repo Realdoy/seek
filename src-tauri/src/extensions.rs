@@ -349,6 +349,8 @@ fn meta_of(id: &str, dir: &std::path::Path, manifest: &serde_json::Value) -> Met
 
 /// Looks for newer versions of your extensions once a day.
 pub fn start<R: Runtime>(app: AppHandle<R>) {
+    #[cfg(windows)]
+    refresh(&app);
     // (Test copies: only where a test asks for it.)
     let soon = std::env::var_os("SEEK_TEST_EXT_UPDATES").is_some();
     if crate::bench::data_dir().is_some() && !soon {
@@ -390,12 +392,41 @@ fn update_all() -> bool {
     asks
 }
 
+/// Put in place at this start. The engine goes on with the background part of
+/// the old version until the extension has been off for a moment.
+static FRESH: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+#[cfg(windows)]
+fn refresh<R: Runtime>(app: &AppHandle<R>) {
+    let fresh = std::mem::take(&mut *FRESH.lock().unwrap());
+    if fresh.is_empty() {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        let Ok(host) = host(&app) else { return };
+        for id in fresh {
+            let turn = |on| crate::webview2::enable_extension(&host.0, id.clone(), on);
+            if turn(false).is_err() {
+                continue;
+            }
+            for _ in 0..3 {
+                std::thread::sleep(std::time::Duration::from_millis(500));
+                if turn(true).is_ok() {
+                    break;
+                }
+            }
+        }
+    });
+}
+
 /// Puts newer versions in place of the old ones, before anything runs them.
 /// The folder keeps its name: the engine knows an extension by it.
 pub fn put_in_place() {
     let mut all = metas();
     let mut changed = false;
-    for m in all.values_mut() {
+    for (known, m) in all.iter_mut() {
         let (id, dir) = (m.store_id.clone(), std::path::PathBuf::from(&m.dir));
         let ready = ready_dir(&id);
         if id.is_empty() || !ready.exists() {
@@ -404,6 +435,9 @@ pub fn put_in_place() {
         if let Some(new) = replace(&id, &dir, &ready, m) {
             *m = new;
             changed = true;
+            if !m.off {
+                FRESH.lock().unwrap().push(known.clone());
+            }
         }
     }
     if changed {
