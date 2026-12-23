@@ -1075,6 +1075,35 @@ pub fn playing_audio<R: Runtime>(wv: &Webview<R>) -> bool {
     rx.recv_timeout(Duration::from_secs(2)).unwrap_or(false)
 }
 
+fn is_fullscreen<R: Runtime>(wv: &Webview<R>) -> bool {
+    let (tx, rx) = mpsc::channel();
+    let _ = wv.with_webview(move |pw| {
+        let _ = tx.send(unsafe { page(&pw).fullscreenState() } != WKFullscreenState::NotInFullscreen);
+    });
+    rx.recv_timeout(Duration::from_secs(2)).unwrap_or(false)
+}
+
+/// If the page is full screen: ends that, runs `then` once it is back in its
+/// window (or after 3 seconds), and answers true.
+pub fn leave_fullscreen<R: Runtime>(wv: &Webview<R>, then: impl FnOnce() + Send + 'static) -> bool {
+    if !is_fullscreen(wv) {
+        return false;
+    }
+    let wv = wv.clone();
+    std::thread::spawn(move || {
+        for _ in 0..30 {
+            // Again each time: one that comes while it is still opening does nothing.
+            let _ = wv.eval("document.fullscreenElement && document.exitFullscreen()");
+            std::thread::sleep(Duration::from_millis(100));
+            if !is_fullscreen(&wv) {
+                break;
+            }
+        }
+        then();
+    });
+    true
+}
+
 pub fn set_muted<R: Runtime>(wv: &Webview<R>, muted: bool) {
     let _ = wv.with_webview(move |pw| {
         let view = page(&pw);
