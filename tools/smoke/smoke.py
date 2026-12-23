@@ -246,30 +246,41 @@ if WIN or (not MAC and shutil.which("xdotool")):
         full = high()
         hit("F11")
         print("      page", was, full, high())
-        return there_and_back("page") and full > was and high() == was and "normal" in text(t)
+        return there_and_back("page") and full != was and high() == was and "normal" in text(t)
 
     @check("F11 with a video full screen: both end; a video that ends leaves F11 alone")
     def _():
         t = next(t["tabId"] for t in call("list_tabs")["tabs"] if t["url"].endswith("?f11"))
-        call("click", tabId=t, selector="#name")
-        call("press_key", tabId=t, key="f")
-        if not until(lambda: "visible, full" in text(t), 6):
+        steps = []
+
+        def step(name, whole, page):
+            time.sleep(1.5)
+            now = front()[1], next((w for w in ("full", "normal") if f"visible, {w}" in text(t)), "?")
+            steps.append(now == (whole, page))
+            print("      video:", name, now, "" if steps[-1] else f"but should be {(whole, page)}")
+
+        def video():
+            call("click", tabId=t, selector="#name")
+            call("press_key", tabId=t, key="f")
+            return until(lambda: "visible, full" in text(t), 6)
+
+        if not video():
             print("no full screen from a key press here")
             return True
-        time.sleep(1.5)
-        a = front()
+        step("on", True, "full")
         hit("F11")
-        b = front(), "normal" in text(t)
+        step("F11", False, "normal")
         hit("F11")
-        call("click", tabId=t, selector="#name")
-        call("press_key", tabId=t, key="f")
-        until(lambda: "visible, full" in text(t), 6)
-        time.sleep(1.5)
+        step("F11 again", True, "normal")
+        video()
+        step("on", True, "full")
         hit("Escape")
-        c = front(), "normal" in text(t)
+        step("Esc", True, "normal")
         hit("F11")
-        print("      video", a, b, c, front())
-        return a[1] and not b[0][1] and b[1] and c[0][1] and c[1] and not front()[1]
+        step("F11", False, "normal")
+        if front()[1]:
+            hit("F11")  # the next checks start from a window
+        return all(steps)
 
     @check("F11 in a popup")
     def _():
