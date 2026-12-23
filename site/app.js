@@ -115,7 +115,7 @@ const ALL = [
   ["check", "Default browser", "Set up in the welcome tour"],
   ["wand", "Welcome tour", "Look, layout, import and default browser in a minute"],
   ["refresh", "Updates itself", "Quietly, in the background"],
-  ["check", "Agents in one click", "Settings › AI agents connects the Claude app, Claude Code, Codex or Cursor"],
+  ["check", "Agents in one click", "Settings › AI › Agents connects the Claude app, Claude Code, Codex or Cursor"],
   ["sun", "Light, dark or Windows", "Follows your Windows setting if you like"],
   ["palette", "Accent colour", "Any colour, and each space can have its own"],
   ["layers", "Glass", "Frosted or subtle, on Windows 11"],

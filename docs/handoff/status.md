@@ -38,7 +38,7 @@ Owner: "make the browser more christmas themed, and also new years themed when t
 Tested: tools/ui-tests/holiday.js (each day, midnight, off again) and the other interface tests, in Chromium. Not on the owner's PC;
 memory not measured. The Island dock only takes the colours.
 
-## Skins and the skin marketplace (2026-12-23, main, NOT released)
+## Skins and the skin marketplace (2026-12-23, released in 2.1.2, Mac to follow)
 Owner: "make like a little marketplace where ppl can download/upload skins for the browser just like in opera GX ... host the
 marketplace also on github if possible". Settings › Appearance › Skins: Marketplace (search, kinds), Yours, Make one.
 - A skin is data only: look settings + one JPEG. `skins/rules.json` is the one list of what's allowed; src-tauri/src/skins.rs and

@@ -4,7 +4,7 @@
 - [ ] tools/smoke/smoke.py "a real website" uses Wikipedia, which answers GitHub's machines with 429: use another site. A failure
       there also skips the tab sleep and Rust test steps.
 
-## Skins (status.md top, not released)
+## Skins (status.md top, released in 2.1.2)
 - [ ] On the PC, ask the owner first: put on Neon Night, restart Seek (still on), take it off (old look and picture back); with Glass
       on; Island and top layouts; share one (picture shows up in Downloads, form is filled in).
 - [x] Edit mode's arrangement travels in skins (rules.json "arrange": a new part in arrange.js needs its name there too).
