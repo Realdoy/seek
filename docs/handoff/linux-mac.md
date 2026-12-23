@@ -57,6 +57,22 @@ run's artifacts. Same test here: `python3 tools/smoke/smoke.py src-tauri/target/
 ## The sandbox on Linux
 `sandbox_pages` turns on WebKitGTK's sandbox when bubblewrap can start one. Not in the AppImage, where its paths are wrong.
 
+## The Mac updates itself (from 2.1.5, `updater.rs`)
+Owner, 2026-12-23: "also mac cannot find the new updates". latest.json only named the Windows file. Now "linux and mac" also makes
+`Seek_<version>_mac.app.tar.gz` (in the seek-mac artifacts). To release it:
+1. `release.ps1` as always. 2. Put the .dmg and that .app.tar.gz in `.github/publish-desktop.json`.
+3. On the owner's PC, where the key is: `tools\mac-update.ps1 -Tag v2.1.5`. It signs the file and adds `darwin-aarch64` and `darwin-x86_64`
+to latest.json. Without step 3 the Mac says "no newer Seek yet", nothing else breaks.
+2.1.4 and older on the Mac take such an update too, but don't restart by themselves: quit and open Seek once.
+macOS may ask for the Keychain again after an update (the app isn't signed with a paid account, so it looks like another app).
+
+## Chrome extensions on the Mac (from 2.1.5, `macext.rs`, macOS 15.4)
+Owner, 2026-12-23: "on mac you cannot use chrome", meaning extensions. WebKit's WKWebExtension runs them; extensions.rs downloads them as on Windows.
+A page gets them only if they were on when it was made (`equip`), so after the first one is added, tabs that are open need a restart of Seek.
+Not there: their items in the right-click menu, their keyboard shortcuts, native apps, side panels, private tabs. Extensions see one window with all tabs.
+
+`mac-update.yml` tries both on real Macs with debug builds (tools/smoke/update.py, tools/smoke/extensions.py).
+
 ## Not there, compared with Windows
-- Chrome extensions; card boxes inside payment companies' iframes; reading iframes for AI agents; memory per tab;
-  music from other apps in Now playing; website notifications on the Mac; updates by itself (says "no newer Seek yet").
+- Chrome extensions on Linux; card boxes inside payment companies' iframes; reading iframes for AI agents; memory per tab;
+  music from other apps in Now playing; website notifications on the Mac; updates by itself on Linux (says "no newer Seek yet").
