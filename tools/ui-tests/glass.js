@@ -1,0 +1,146 @@
+// Liquid Glass on Seek's floating surfaces, over a stand-in page. Served with Seek's own CSP.
+// SHOTS=<folder> also saves pictures of it.
+const { chromium, check, done, settle } = require("./lib.js");
+const fs = require("fs"), path = require("path"), http = require("http");
+const ui = path.join(__dirname, "../../ui");
+const csp = JSON.parse(fs.readFileSync(path.join(__dirname, "../../src-tauri/tauri.conf.json"))).app.security.csp;
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml" };
+const server = http.createServer((q, r) => {
+  const f = path.join(ui, decodeURIComponent(new URL(q.url, "http://x").pathname));
+  if (!f.startsWith(ui) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.writeHead(404).end();
+  r.writeHead(200, { "content-type": types[path.extname(f)] || "application/octet-stream", "content-security-policy": csp });
+  fs.createReadStream(f).pipe(r);
+});
+const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:#1a1a1a"><div style="height:250px;background:linear-gradient(120deg,#0b3d6b,#2b8ccf 45%,#ffb36b 80%,#f2643d)"></div>
+  <div style="padding:22px 60px"><h1 style="font-size:38px;margin:0 0 10px">Glaciers in the Alps are shrinking faster</h1><div style="columns:2;gap:40px">${"<p>Measurements from this summer show that the ice lost more of its depth than in any year on record, and the villages below are changing their plans. </p>".repeat(6)}</div>
+  <div style="display:flex;gap:14px">${["#e5484d", "#30a46c", "#f5a524", "#5b6cff"].map((c) => `<div style="flex:1;height:120px;border-radius:12px;background:${c}"></div>`).join("")}</div></div>`;
+
+(async () => {
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const at = `http://127.0.0.1:${server.address().port}/index.html`;
+  const b = await chromium.launch();
+  const shots = process.env.SHOTS;
+  const p0 = await b.newPage({ viewport: { width: 1012, height: 784 } });
+  await p0.setContent(PAGE);
+  const pic = "data:image/jpeg;base64," + (await p0.screenshot({ type: "jpeg", quality: 85 })).toString("base64");
+  // WALL=<jpg>: a wallpaper for the new tab pictures.
+  const wall = process.env.WALL ? "data:image/jpeg;base64," + fs.readFileSync(process.env.WALL).toString("base64") : "";
+  const errors = [];
+  async function open(settings, noTab) {
+    const page = await b.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: shots ? 2 : 1 });
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => m.type() === "error" && !/ERR_|404/.test(m.text()) && errors.push(m.text()));
+    await page.addInitScript({ path: path.join(__dirname, "stub.js") });
+    await page.addInitScript(([s, pic, noTab, wall]) => {
+      window.chrome ||= {}; // WebView2 has it, headless Chromium doesn't: the glass looks for it
+      Object.assign(window.__settings, s);
+      if (noTab) window.__state.active = null;
+      __answers.shortcuts_get = () => ({ list: ["Mail", "Maps", "News", "Music"].map((t) => ({ title: t, url: `https://${t.toLowerCase()}.example/` })) });
+      __answers.update_status = () => ({ current: "2.1.0" });
+      __answers.newtab_image_get = () => wall || pic;
+      __answers.cover = ({ on }) => __emit("cover-picture", on ? { src: pic, tab: 1, gen: 1 } : null);
+    }, [settings, pic, noTab, wall]);
+    await page.goto(at);
+    await page.waitForTimeout(700);
+    return page;
+  }
+  // The glass's own filter, once it's there (it may take a moment on a busy computer).
+  const bent = (page, sel) => page.waitForFunction((s) => {
+    const p = document.querySelector(s + " > .glass-pane > .lg");
+    const f = p ? getComputedStyle(p, "::before").backdropFilter : "";
+    return /url\(/.test(f) && f;
+  }, sel, { timeout: 8000 }).then((h) => h.jsonValue(), () => "");
+  const snap = (page, name) => shots && page.screenshot({ path: path.join(shots, name + ".png") });
+
+  for (const theme of ["light", "dark"]) {
+    const page = await open({ theme, liquidGlass: true });
+    await page.evaluate(() => Seek.openPalette("new"));
+    await page.keyboard.type("se");
+    await page.waitForTimeout(500);
+    check(/url\(/.test(await bent(page, ".palette")), `${theme}: the command bar bends the page (${await bent(page, ".palette")})`);
+    check(await page.evaluate(() => [...document.querySelectorAll("body > svg filter")].every((f) => f.querySelectorAll("feImage").length === 1)), "each filter keeps one copy of the picture");
+    await snap(page, `search-${theme}`);
+    await page.keyboard.press("Escape");
+    await settle(page);
+    await page.evaluate(() => Seek.openMenu([{ label: "Pin", icon: "pin", run() {} }, { label: "Duplicate", icon: "copy", key: "Ctrl+Shift+D", run() {} }, { label: "Copy link", icon: "copy", run() {} }, "-", { label: "Mute", icon: "close", run() {} }, { label: "Close", icon: "close", danger: true, run() {} }], 470, 150));
+    await page.waitForTimeout(400);
+    check(/url\(/.test(await bent(page, "#menu")), `${theme}: a menu bends the page`);
+    await snap(page, `menu-${theme}`);
+    // Off again: nothing of it is left, and the plain look is back.
+    await page.evaluate(() => { Seek.closeMenu(); __settings.liquidGlass = false; __emit("settings", { ...__settings }); });
+    await settle(page);
+    check(await page.evaluate(() => !document.querySelector(".glass-pane, .glassed")), `${theme}: switching off removes every pane`);
+    await page.close();
+
+    const start = await open({ theme, liquidGlass: true, newTabLook: "image" }, true);
+    check(/url\(/.test(await bent(start, "#big-field")), `${theme}: the new tab's field bends the wallpaper`);
+    check(await start.evaluate(() => document.querySelectorAll("#tiles .ti.glassed").length === document.querySelectorAll("#tiles .ti").length), "every shortcut is glass");
+    await snap(start, `new-tab-${theme}`);
+    await start.evaluate(() => Seek.openPanel("settings", "about"));
+    await start.waitForTimeout(500);
+    check(await start.evaluate(() => /BitBoxBusiness/.test(document.querySelector(".collab").textContent)), "About names BitBoxBusiness");
+    await snap(start, `about-${theme}`);
+    await start.evaluate(() => Seek.openPanel("settings", "look"));
+    await start.waitForTimeout(300);
+    check(await start.evaluate(() => !!document.querySelector(".cz-by")), "Appearance names BitBoxBusiness");
+    await start.evaluate(() => document.querySelector(".cz-by").scrollIntoView({ block: "center" }));
+    await snap(start, `settings-${theme}`);
+    await start.close();
+  }
+
+  // The glass waits until the page has given way to its picture (else its place flashes grey).
+  {
+    const page = await open({ theme: "light", liquidGlass: true });
+    await page.evaluate(() => { __answers.cover = () => null; Seek.openPalette("new"); });
+    await page.waitForTimeout(500);
+    check(await page.evaluate(() => !document.querySelector(".palette.glassed")), "no glass while the page's picture isn't there");
+    await page.evaluate((pic) => __emit("cover-picture", { src: pic, tab: 1, gen: 1 }), pic);
+    await page.waitForFunction(() => document.querySelector(".palette.glassed"));
+    check(await page.evaluate(() => __log.some((l) => l.cmd === "cover_ready")), "the page was told to hide before the glass came");
+    await page.close();
+  }
+  // Text stays readable over the pages that go against the theme most.
+  for (const [theme, back] of [["light", "#000"], ["light", "#fff"], ["dark", "#fff"], ["dark", "#000"], ["light", "#c22"], ["dark", "#7bf"]]) {
+    const flat = await b.newPage({ viewport: { width: 1012, height: 784 } });
+    await flat.setContent(`<body style="margin:0;background:${back}">`);
+    const src = "data:image/png;base64," + (await flat.screenshot()).toString("base64");
+    await flat.close();
+    const page = await open({ theme, liquidGlass: true });
+    await page.evaluate((src) => { __answers.cover = ({ on }) => __emit("cover-picture", on ? { src, tab: 1, gen: 1 } : null); Seek.openPalette("new");
+      window.__fills = [];
+      (function look() { const g = document.querySelector(".palette .lg"); if (g) __fills.push(getComputedStyle(g, "::before").backgroundColor); requestAnimationFrame(look); })();
+    }, src);
+    await bent(page, ".palette");
+    await page.waitForTimeout(300);
+    const fills = await page.evaluate(() => window.__fills);
+    check(fills.length > 3 && new Set(fills).size === 1, `${theme} over ${back}: the glass has its final fill from its first frame (${[...new Set(fills)].length} fills)`);
+    const box = await page.locator(".palette").boundingBox();
+    const ground = (await page.screenshot({ clip: { x: box.x + box.width / 2, y: box.y + 8, width: 1, height: 1 } })).toString("base64");
+    const bad = await page.evaluate(async (ground) => {
+      const c = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+      const img = new Image(); img.src = "data:image/png;base64," + ground; await img.decode();
+      const lum = () => { const [r, g, b] = [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const on = (color) => { c.drawImage(img, 0, 0); if (color) { c.fillStyle = color; c.fillRect(0, 0, 1, 1); } return lum(); };
+      const under = on(), out = {};
+      const p = document.querySelector(".palette");
+      for (const [name, color] of Object.entries({
+        placeholder: getComputedStyle(p.querySelector("input"), "::placeholder").color, mode: getComputedStyle(p.querySelector(".mode")).color,
+        row: getComputedStyle(p.querySelector(".item .t")).color, site: getComputedStyle(p.querySelector(".item .k")).color })) {
+        const t = on(color); out[name] = +((Math.max(t, under) + 0.05) / (Math.min(t, under) + 0.05)).toFixed(1);
+      }
+      return out;
+    }, ground);
+    check(Object.values(bad).every((v) => v >= 4.5), `${theme} over ${back}: contrast ${JSON.stringify(bad)}`);
+    if (shots) console.log(theme, back, JSON.stringify(bad));
+    await page.close();
+  }
+
+  const off = await open({ liquidGlass: false });
+  await off.evaluate(() => Seek.openPalette("new"));
+  await settle(off);
+  check(await off.evaluate(() => !window.LiquidGlass && !document.querySelector('link[href*="liquid"]')), "off: nothing of it is loaded");
+  check(!errors.length, [...new Set(errors)].join(" | "));
+  await b.close();
+  server.close();
+  done();
+})();
