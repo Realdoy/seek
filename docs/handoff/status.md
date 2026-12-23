@@ -27,6 +27,8 @@ Owner: "for the 2.2 DO EVERYTHING make it so everything works", and F11 goes out
 - A tab or popup whose page closes itself goes. On Linux an empty window stayed.
 **Mac**: "Ask AI" and "Check link with VirusTotal" in the page's right-click menu (`watch_menus`); websites see Safari's name (`agent`), some
 said "unsupported browser". Self-update and extensions: linux-mac.md.
+**Windows, a real bug since 2.1.3**: a link that opens a new tab only to download a file: WebView2 asks for the empty tab to be closed, Seek did, and
+that stopped the download. It waits for the download now (`download_window`).
 **Everywhere**: a tab opened only for a download goes by itself; middle click on a space in the dock asks in Seek's own way; Joschy186's
 new name in the app (his licence text stays word for word, with the old one).
 **Tested**: Rust tests, all UI tests, tools/smoke on Ubuntu 22.04 and 24.04 and Fedora 43, an old .deb updating itself to a newer one.

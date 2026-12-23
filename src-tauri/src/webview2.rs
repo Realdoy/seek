@@ -1081,6 +1081,9 @@ mod imp {
             if state != "in_progress" {
                 let was = OPS.with(|m| m.borrow_mut().remove(&did));
                 let empty = was.and_then(|(_, c)| c?.cast::<ICoreWebView2>().ok()).is_some_and(|c| still_empty(&c));
+                if let (true, Some(d)) = (debug(), &after) {
+                    eprintln!("download in tab {} ended: {}, empty: {empty}", d.tab, d.state);
+                }
                 if let (true, Some(d)) = (empty, &after) {
                     browser::only_a_download(app, d.tab, true);
                 }
@@ -2297,6 +2300,9 @@ mod imp {
                     let handler = DownloadStartingEventHandler::create(Box::new(move |sender, args| {
                         let Some(args) = args else { return Ok(()) };
                         let only = sender.as_ref().is_some_and(still_empty);
+                        if debug() {
+                            eprintln!("download in tab {id}, only that: {only}");
+                        }
                         let op = args.DownloadOperation()?;
                         let mut path = read(|p| args.ResultFilePath(p));
                         if crate::settings::get().ask_where_to_save {
@@ -2468,9 +2474,15 @@ mod imp {
                 // window.close() in a tab a page opened.
                 if id != crate::assistant::ID {
                     let app = app.clone();
-                    let handler = WindowCloseRequestedEventHandler::create(Box::new(move |_, _| {
+                    let handler = WindowCloseRequestedEventHandler::create(Box::new(move |sender, _| {
                         let app = app.clone();
-                        std::thread::spawn(move || browser::page_closed(&app, id));
+                        // WebView2 asks this too for a window that was only opened for a
+                        // download. Closing it now would stop the download.
+                        let empty = sender.as_ref().is_some_and(still_empty) || crate::downloads::list().iter().any(|d| d.tab == id && d.state == "in_progress");
+                        if debug() {
+                            eprintln!("tab {id} wants to close, empty: {empty}, at {}", sender.as_ref().map(|c| read(|p| c.Source(p))).unwrap_or_default());
+                        }
+                        std::thread::spawn(move || if empty { browser::download_window(&app, id) } else { browser::page_closed(&app, id) });
                         Ok(())
                     }));
                     let _ = c.add_WindowCloseRequested(&handler, &mut token);

@@ -50,7 +50,8 @@ class Seek:
     def __init__(self, data, **env):
         env = dict(os.environ, SEEK_DATA_DIR=data, SEEK_BROWSER_ARGS=f"--remote-debugging-port={PORT}", **env)
         self.p = subprocess.Popen([PROGRAM], env=env)
-        self.ui()
+        if self.ui() is not True:
+            sys.exit(f"Seek's interface doesn't answer: {[t['url'] for t in self.targets()]}")
 
     def targets(self):
         try:
@@ -59,11 +60,12 @@ class Seek:
             return []
 
     def run(self, wanted, js, wait=30):
-        """A script's answer from the first target whose address has `wanted` in it."""
+        """A script's answer from the first target whose address starts with `wanted`, or fits it."""
+        fits = wanted if callable(wanted) else lambda url: url.startswith(wanted)
         until, last = time.time() + wait, "not there"
         while time.time() < until:
             for t in self.targets():
-                if wanted in t["url"] and t.get("webSocketDebuggerUrl"):
+                if fits(t["url"]) and t.get("webSocketDebuggerUrl"):
                     try:
                         ws = websocket.create_connection(t["webSocketDebuggerUrl"], timeout=wait, suppress_origin=True)
                         ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": js, "awaitPromise": True, "returnByValue": True}}))
@@ -79,7 +81,7 @@ class Seek:
         return "no answer: " + last
 
     def ui(self, js="!!(window.Seek && Seek.settings && Seek.settings.layout)"):
-        return self.run("tauri.localhost/index.html", js)
+        return self.run(lambda url: url.split("://")[-1].split("#")[0] in ("tauri.localhost/", "tauri.localhost/index.html"), js)
 
     def ask(self, command, **args):
         return self.ui(f"window.__TAURI__.core.invoke({json.dumps(command)}, {json.dumps(args)})")
@@ -119,6 +121,7 @@ def extension(data, folder, version, permissions=("storage",)):
     open(f"{d}/p.html", "w").write("popup")
 
 
+SETTINGS = lambda url: "tauri.localhost" in url and "window=settings" in url
 MARK = "document.documentElement.dataset.ext || ''"
 SW = "document.documentElement.dataset.sw || ''"
 
@@ -176,8 +179,8 @@ def main():
     time.sleep(3)
     check(s.ui(MARK) == "", "never on the interface", s.ui(MARK))
     s.ask("open_settings_window", panel="settings", section="passwords")
-    check(until(lambda: s.run("window=settings", "!!document.querySelector('.panel')", 15)) is True, "the Settings window opens")
-    check(s.run("window=settings", MARK) == "", "never on Settings")
+    check(until(lambda: s.run(SETTINGS, "!!document.querySelector('.panel')", 15)) is True, "the Settings window opens")
+    check(s.run(SETTINGS, MARK) == "", "never on Settings")
     check(until(lambda: s.ui("localStorage.getItem('seek-snow') + localStorage.getItem('seek.skins.by')") == "offTest", 20), "what the interface kept came along")
     check((mine(s) or {}).get("enabled") is True, "it is listed", mine(s))
     s.ask("extension_enable", id=mine(s)["id"], on=False)

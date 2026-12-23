@@ -20,6 +20,7 @@ concurrency:
 
 jobs:
   windows:
+    name: build
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -38,31 +39,42 @@ jobs:
           mkdir -p target/release
           [ -e target/release/seek-mcp.exe ] || touch target/release/seek-mcp.exe
           cargo build --release
-      - name: What real websites need
-        run: python tools/smoke/sites.py src-tauri/target/release/seek.exe pictures
-      - name: Try it
-        if: always()
-        run: python tools/smoke/smoke.py src-tauri/target/release/seek.exe pictures
-      - name: Two profiles in one window
-        if: always()
-        run: python tools/smoke/profiles.py src-tauri/target/release/seek.exe pictures
-      - name: Tabs sleep, but not one that plays
-        if: always()
-        run: python tools/smoke/sleep.py src-tauri/target/release/seek.exe
-      - name: Extensions, away from the interface
-        if: always()
-        run: |
-          pip install websocket-client
-          python tools/smoke/extensions-windows.py src-tauri/target/release/seek.exe
-      - name: Memory of the interface's own profile
-        if: always() && inputs.memory
-        run: python tools/smoke/extensions-windows.py src-tauri/target/release/seek.exe memory
       - name: Tests
-        if: always()
         working-directory: src-tauri
         run: cargo test --bin seek
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures-windows
+          name: seek-windows
+          path: |
+            src-tauri/target/release/seek.exe
+            src-tauri/target/release/seek-mcp.exe
+          retention-days: 3
+
+  # Each on a machine of its own: at the same time, and none runs into the
+  # minutes GitHub's Windows machines stand still, 7 to 10 after they start.
+  try:
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [sites, smoke, profiles, sleep, extensions-windows]
+    name: ${{ matrix.what }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: seek-windows
+      - run: pip install websocket-client
+        if: matrix.what == 'extensions-windows'
+      - run: python tools/smoke/${{ matrix.what }}.py seek.exe pictures
+      - name: Memory of the interface's own profile
+        if: always() && inputs.memory && matrix.what == 'extensions-windows'
+        run: python tools/smoke/extensions-windows.py seek.exe memory
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-windows-${{ matrix.what }}
           path: pictures

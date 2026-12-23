@@ -43,7 +43,7 @@ everything = {"read": "allow", "act": "allow", "upload": "allow"}
 json.dump({"version": 1, "agents": {"Claude": {"*": everything}}, "sites": {}}, open(f"{data}/permissions.json", "w"))
 log = open(f"{OUT}/seek.log", "w")
 # The proxy settings of a build machine are not for pages on this computer.
-env = dict(os.environ, SEEK_DATA_DIR=data, NO_PROXY="localhost,127.0.0.1", no_proxy="localhost,127.0.0.1")
+env = dict(os.environ, SEEK_DATA_DIR=data, **({"SEEK_DEBUG_BLOCK": "1"} if sys.platform == "win32" else {}), NO_PROXY="localhost,127.0.0.1", no_proxy="localhost,127.0.0.1")
 app = subprocess.Popen([PROGRAM, f"{BASE}/index.html"], env=env, stdout=log, stderr=log)
 
 
@@ -187,6 +187,7 @@ def _():
         return len(d) > list0 and d[0]["state"] == "done" and d[0]
     d = until(there)
     if not d:
+        print(open(f"{data}/downloads.json").read()[:600], call("list_tabs"))
         return False
     os.remove(d["file"])
     def back():

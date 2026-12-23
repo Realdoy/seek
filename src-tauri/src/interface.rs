@@ -30,6 +30,7 @@ pub fn bring_old_things<R: Runtime>(app: AppHandle<R>) {
         std::thread::sleep(std::time::Duration::from_secs(6));
         let mut b = tauri::WebviewWindowBuilder::new(&app, "ext-old-things", tauri::WebviewUrl::App("blank.html".into()))
             .visible(false)
+            .focused(false) // or it takes the keyboard, and an open menu closes
             .skip_taskbar(true)
             .on_navigation(|url| crate::omnibox::is_interface(url))
             .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars());

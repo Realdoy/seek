@@ -139,6 +139,7 @@ fn host<R: Runtime>(app: &AppHandle<R>) -> Result<Host<R>, String> {
     let blank = "about:blank".parse().map_err(|e| format!("{e}"))?;
     let mut b = WebviewWindowBuilder::new(app, label, WebviewUrl::External(blank))
         .visible(false)
+        .focused(false) // or it takes the keyboard, and an open menu closes
         .skip_taskbar(true)
         .browser_extensions_enabled(enabled()).additional_browser_args(browser_args()).scroll_bar_style(scroll_bars());
     if let Some(dir) = crate::bench::webview_dir() {

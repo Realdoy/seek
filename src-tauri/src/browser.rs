@@ -1129,6 +1129,19 @@ pub fn only_a_download<R: Runtime>(app: &AppHandle<R>, id: u64, ended: bool) {
     });
 }
 
+/// The engine is done with a tab that never had a page: it was opened for a
+/// download, or for nothing. It goes once no download needs it any more.
+#[cfg(windows)]
+pub fn download_window<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    back_to_opener(app, id);
+    // The download can be announced a moment after this.
+    std::thread::sleep(std::time::Duration::from_secs(3));
+    while crate::downloads::list().iter().any(|d| d.tab == id && d.state == "in_progress") {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+    close(app, id);
+}
+
 /// A page closed its own window (window.close()): the tab goes, and you are
 /// back on the page that opened it.
 pub fn page_closed<R: Runtime>(app: &AppHandle<R>, id: u64) {
