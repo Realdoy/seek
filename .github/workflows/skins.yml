@@ -6,6 +6,7 @@ name: skins
 on:
   issues:
     types: [opened, edited, labeled]
+  workflow_dispatch: # only tries whether the robot may still write to main
 
 permissions: {}
 
@@ -45,13 +46,15 @@ jobs:
     if: github.event.action == 'labeled' && (github.event.label.name == 'approved' || github.event.label.name == 'removed') && startsWith(github.event.issue.title, 'Skin:')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    environment: skins # has the robot's own key: main is protected, and this environment works only from main
     permissions:
-      contents: write
+      contents: read
       issues: write
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
+          ssh-key: ${{ secrets.SKINS_DEPLOY_KEY }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -78,3 +81,17 @@ jobs:
           if [ -z "$done" ] && [ $code = 0 ]; then echo "main kept changing"; exit 1; fi
           gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/say.md"
           [ -z "$done" ] || gh issue close "$ISSUE" -R "$GITHUB_REPOSITORY"
+
+  try:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: skins
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          ssh-key: ${{ secrets.SKINS_DEPLOY_KEY }}
+      - run: git push --dry-run origin HEAD:main

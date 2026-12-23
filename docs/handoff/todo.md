@@ -98,6 +98,7 @@ None of these real sites was tried: they need accounts and the PC.
 ## Liquid Glass (status.md, main, released in 2.1.0)
 - [x] BitBoxBusiness added an MIT licence to his repo (2026-12-23), noted in ui/liquid-glass/README.md.
 - [x] BitBoxBusiness is now called Joschy186 on GitHub (his old profile link is a 404). README.md changed at his request (2026-12-23).
+- [x] The website (site/index.html, site/skins.html, tools/de.json) names and links Joschy186 too (2026-12-23). Still the old name: ui/customise.js, ui/liquid.js (BY), ui-tests/glass.js; the old repo link still forwards.
 - [ ] The old name is still in the app (About, Appearance, credits), the website footers and the licence texts.
 - [x] His MIT notice is in ui/liquid-glass/LICENSE, so it travels with the code.
 - [x] 2.1.2 glass tried twice on the PC (status.md).
