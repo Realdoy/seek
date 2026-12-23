@@ -178,8 +178,21 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
     await bent(page, "#menu");
     check(await page.evaluate(() => __saw === 0), "a menu over the tabs keeps the theme's own tone");
     // The theme changes under an open menu: it stays readable and gets new glass.
-    await page.evaluate(() => { __settings.theme = "dark"; __emit("settings", { ...__settings }); });
-    check(await page.evaluate(() => { const m = document.querySelector("#menu"); return m.classList.contains("glassed") ? !!m.querySelector(".glass-pane") : getComputedStyle(m).backgroundImage !== "none" || getComputedStyle(m).backgroundColor !== "rgba(0, 0, 0, 0)"; }), "a menu is never left without a ground");
+    for (const theme of ["dark", "light", "dark"]) {
+      const thin = await page.evaluate(async (theme) => {
+        __settings.theme = theme;
+        __emit("settings", { ...__settings });
+        const m = document.querySelector("#menu"), seen = [];
+        for (let i = 0; i < 8 && !m.classList.contains("glassed"); i++) {
+          const c = getComputedStyle(m).backgroundColor;
+          if (/^rgba|\/ /.test(c)) seen.push(c);
+          await new Promise(requestAnimationFrame);
+        }
+        return seen;
+      }, theme);
+      check(!thin.length, `changing to ${theme}: the open menu has its full ground from the first frame (${thin})`);
+      await bent(page, "#menu");
+    }
     check(/url\(/.test(await bent(page, "#menu")) && await page.evaluate(() => document.querySelector("#menu .lg").dataset.tone === "dark"), "and turns to glass in the new theme");
     await page.close();
   }

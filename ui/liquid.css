@@ -12,7 +12,8 @@
 .glass-pane > .lg::before, .glass-pane > .lg::after { transition: none; } /* there at once: only the plain look on top fades */
 
 /* From the plain look to glass. */
-:root.liquid :is(.palette, .menu, .dlpop, .peek-card) { transition: background-color .14s var(--ease); }
+/* Only this way: back to the plain look, its ground is there at once, or the text would stand on nothing. */
+:root.liquid .glassed:is(.palette, .menu, .dlpop, .peek-card) { transition: background-color .14s var(--ease); }
 :root.liquid .glassed { isolation: isolate; background: none; backdrop-filter: none; border-color: transparent; }
 :root.liquid .palette.glassed { position: relative; }
 :root.liquid .tile .ti.glassed { position: relative; }

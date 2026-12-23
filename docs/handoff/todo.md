@@ -67,8 +67,7 @@
 ## Liquid Glass (status.md, main, released in 2.1.0)
 - [x] BitBoxBusiness added an MIT licence to his repo (2026-12-23), noted in ui/liquid-glass/README.md.
 - [x] His MIT notice is in ui/liquid-glass/LICENSE, so it travels with the code.
-- [ ] 2.1.2, on the PC (ask the owner first): clearer glass over dark and light pages, the sliding tab with Windows' glass on and off,
-      memory of the GPU process with the command bar open (10277ff: +85-90 MB, before that +45), the five fixes in status.md.
+- [x] 2.1.2 glass tried twice on the PC (status.md).
 - [ ] After the next build: no brightness flicker when Ctrl+T opens over a dark page in the light theme; scaling above 100 %; a
       downloads card with files in it; on battery.
 
