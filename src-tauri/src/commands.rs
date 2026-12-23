@@ -509,6 +509,12 @@ pub fn settle_permission<R: Runtime>(app: &AppHandle<R>, id: u64, choice: &str) 
     }
 }
 
+/// The card for a page that doesn't answer: "Reload".
+#[tauri::command]
+pub async fn restart_page(app: AppHandle, id: u64) {
+    browser::restart_page(&app, id);
+}
+
 /// The card for an AI app: the same choices, on this site or on every site.
 #[tauri::command]
 pub async fn agent_permission_answer(app: AppHandle, id: u64, choice: String, everywhere: bool) {
@@ -910,6 +916,12 @@ pub async fn suggest(app: AppHandle, input: String) -> Vec<crate::suggest::Sugge
     let tabs: Vec<(u64, String, String)> =
         browser::with(&app, |b| b.tabs.iter().filter(|t| !t.is_start()).map(|t| (t.id, t.title.clone(), t.url.clone())).collect());
     crate::suggest::suggest(&input, &tabs)
+}
+
+/// Does the field go there (true), or search for it?
+#[tauri::command]
+pub async fn is_address(input: String) -> bool {
+    crate::omnibox::is_address(&input)
 }
 
 // ---- spaces

@@ -48,6 +48,9 @@ pub struct Tab {
     /// Frozen with nothing to lose (no call, nothing typed): may sleep early
     /// when newer tabs need the room. Found out each time it freezes.
     pub spare: bool,
+    /// Closing its page would lose something (typed text, a call, an upload): it
+    /// may freeze but doesn't sleep. Forgotten when you look at the tab again.
+    pub holds: bool,
     /// Seconds since 1970 when last looked at (for closing old tabs).
     pub last_seen: u64,
     /// "Now playing": what the page says it plays (Media Session), and
@@ -105,6 +108,7 @@ impl Tab {
             keep_awake: false,
             hidden_since: None,
             spare: false,
+            holds: false,
             last_seen: crate::history::now(),
             media: Media::default(),
             window: None,

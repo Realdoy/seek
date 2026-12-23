@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Frames</title>
+<body><h1>Frames</h1>
+<script>
+  // A frame from another site, which loads its own picture; an ad company's frame.
+  const f = document.createElement("iframe"); f.src = location.origin.replace("localhost", "b.localhost") + "/inner.html"; document.body.append(f);
+  const g = document.createElement("iframe"); g.src = "https://ad.doubleclick.net/adi/x"; document.body.append(g);
+</script>

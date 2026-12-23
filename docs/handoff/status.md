@@ -2,6 +2,18 @@
 
 _Last updated: 2026-12-23 (2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Links opened in a new tab form a group (2026-12-23, branch claude/project-thread-alj9ga, NOT on main, NOT released)
+Owner: "when you are on website 1 and open a link on there and it opens a new window, it should automatically create a group for it",
+"in a separate update". So it goes to main only after the release that comes after 2.1.2 is out.
+- `Browser::add_link_tab` (browser.rs) places every tab a page opens and makes the group, named after the site. Later links join it.
+  Popups (sign-in, sized windows), VirusTotal's page and pinned pages don't make one.
+- `Group.auto`: Seek's own group goes away when one tab is left. Renaming or colouring it makes it yours, then it stays.
+- Settings > General > Tabs: "Group tabs opened from links" (groupLinkTabs, on by default). Also in Ctrl+K, and synced.
+- Fixed on the way: a tab taken out of a group could end up in the middle of it, which showed the group twice. A group of private tabs
+  is no longer written to session.json.
+- The branch contains claude/project-thread-9n01y8 (website fixes), which changes how new windows open. Merge main in again before it goes out.
+Tested: Rust tests, ui-tests; tools/smoke/sites.py has a check for it on GitHub's Windows machine. Not on the owner's PC.
+
 ## Legal gaps closed (2026-12-23): website live with the push, app part on main, NOT released
 Owner asked "could someone sue us?" and said yes to fixing what needs no name or address. They won't pay for anything (no lawyer, no trademark).
 - Microsoft's WebView2 licence asks for a notice to users while SmartScreen is on: in the welcome tour (last choices), Settings > Privacy

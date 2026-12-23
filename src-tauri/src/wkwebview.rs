@@ -1176,6 +1176,10 @@ pub fn has_draft<R: Runtime>(_: &Webview<R>, _: u64) -> bool {
     true
 }
 
+pub fn wants_to_stay<R: Runtime>(_wv: &Webview<R>, _id: u64) -> bool {
+    false
+}
+
 /// The last webview shown is on top; this puts the dock there again.
 pub fn float_on_top<R: Runtime>(wv: &Webview<R>, _: (i32, i32), _: i32) {
     let _ = wv.with_webview(|pw| {

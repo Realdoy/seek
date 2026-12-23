@@ -1016,6 +1016,7 @@ fn call_inner<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Va
             let (frame, find) = finder(args)?;
             point_at(app, agent, id, frame, &find, "clicking");
             let js = format!("(()=>{{const e={find};if(!e)throw new Error('No such element. Call read_page again for fresh refs.');e.scrollIntoView({{block:'center'}});window.__seekCursor&&window.__seekCursor.click();e.focus&&e.focus();e.click();return (e.innerText||e.value||e.getAttribute('aria-label')||e.tagName).trim().slice(0,80)}})()");
+            browser::agent_pressed(id);
             let clicked = eval_in(app, id, frame, &js)?;
             note(app, agent, id, format!("Clicking \u{201c}{}\u{201d}", label_of(&clicked)));
             std::thread::sleep(Duration::from_millis(500));
@@ -1033,6 +1034,9 @@ fn call_inner<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Va
             );
             note(app, agent, id, format!("Typing on {}", tab_info(app, id).map(|t| host_of(&t.0)).unwrap_or_default()));
             point_at(app, agent, id, frame, &find, "typing");
+            if submit {
+                browser::agent_pressed(id);
+            }
             eval_in(app, id, frame, &js)?;
             if submit {
                 std::thread::sleep(Duration::from_millis(800));
