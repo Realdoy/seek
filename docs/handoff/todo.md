@@ -8,6 +8,15 @@
 - [ ] Measure memory on both. Updates by themselves need release.yml to publish these files too.
 - [ ] Mac: an Apple Developer account (paid, yearly) if people should open it without the warning.
 
+## Less Edge (main, not released): still to look at on the PC (ask the owner first)
+- [x] Seek starts at all (every webview shares the scroll bar setting), Settings window, a popup, Island.
+- [ ] The AI window.
+- [x] Right click on: text, a link, a picture, a text box (paste), inside a frame, a PDF (engine's menu), a page at 150 %. Ask AI.
+- [ ] The menu at 125 % screen scaling.
+- [ ] No "Kennwörter importieren" in text boxes.
+- [x] Link address on hover. A misspelled address, then Try again, back, a good address. The certificate warning still shows.
+- [ ] Ctrl+F in Google Docs. The error card in split view; Wi-Fi off and on.
+
 ## Right-click items (status.md top, main, not released)
 - [ ] On the PC: select text, right-click, "Ask AI about selected text" sits under Copy; the card shows the text and takes typing
       at once; also in a text box, a frame, a split and a second window; not in a private tab or password box.

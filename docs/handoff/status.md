@@ -13,6 +13,26 @@ Owner: "sometimes you cannot save a password even when you click on it". Reprodu
 - Checked: tools/ui-tests/passwords.js (8 of its checks failed before), the other UI tests, cargo check for Windows. Not tried on the PC.
 - Known gap: sign-in boxes inside a site's own components (shadow DOM) are still not offered for saving.
 
+## Less Edge (2026-12-22): on main (owner's yes: "next version"), NOT released, tested on the owner's PC
+Owner: "Weniger Edge-Look durch WebView2, alles schick, schlicht und besser." What the engine drew in Edge's look, now Seek's (Windows):
+- **Right-click menu on pages** (pagelook.rs `menu`, scripts/pagemenu.js): the engine's own list, drawn by Seek in an isolated script
+  world (the page can't see or press it). Edge's Share, Web capture, Web select and QR code entries are left out. Other entries
+  (Ask AI, VirusTotal) are added to `args.MenuItems` before `pagelook::menu` is called; keep that call last, in one handler.
+- **Find on page**: find.js (from Linux/Mac) on Ctrl+F, F3, Ctrl+G through scripts/findkey.js. A page that uses Ctrl+F itself keeps it.
+- **Link address** in the corner: scripts/linkpill.js. **Page can't be reached**: a card in the interface (`Tab.failed`, `browser::reveal`).
+- **Scroll bars**: slim, over the page (`extensions::scroll_bars`, must be the same on every webview).
+Tested: the scripts in Chromium (tools/ui-tests/pagelook.js), the error card, all UI tests. On the owner's PC (2026-12-23, a test
+copy with its own data folder, driven over DevTools, German Windows, screen at 100 %): start, Settings, popup, Island, menu, find,
+link address, error card, certificate warning, scroll bars. Fixed there: a click outside didn't close the menu; Esc and arrows did
+nothing after a right click in a frame; "More tools" opened nothing on links; "new window" wording only changed in English; F3,
+Ctrl+G and Ctrl+F inside the find box. Twice in that test a right click showed no menu. Likely
+cause, found after and fixed: the link address going away counted as the page touching the menu, which closed it (test in pagelook.js).
+Real mouse and keys on GitHub's Windows (tools/smoke, workflow `windows`): the menu five times after resting on a link, Open link in new
+tab, the VirusTotal entry in it, Ctrl+F on a page (Seek's box) and in a PDF (Edge's box).
+Engine labels are in Windows' language, so go by an entry's name, not its label.
+Still the engine's: PDF viewer, print preview, alert/confirm boxes, the box for saved form entries, certificate warnings (on purpose),
+find in PDFs and pages that are mostly a frame, developer tools.
+
 ## Check with VirusTotal (2026-12-22, not released)
 Owner: "add a virustotal checker with right click also for downloads". virustotal.rs; Seek only opens VirusTotal's own page in a tab.
 - Link: right-click > "Check link with VirusTotal". Not offered for local addresses. A link that looks private (token, code,

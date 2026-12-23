@@ -181,6 +181,100 @@ def _():
 screen("3-end")
 
 
+if WIN:
+    # Real mouse and keys: what WebView2 draws in Edge's look is Seek's here (pagelook.rs).
+    import ctypes
+    user = ctypes.windll.user32
+
+    def ps(code):
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", "Add-Type -A UIAutomationClient,UIAutomationTypes;" + code], capture_output=True, text=True, timeout=60)
+        return r.stdout.strip()
+
+    def find(name, tries=6):
+        """The middle of the thing with this name, in screen pixels."""
+        for _ in range(tries):
+            at = ps(f"$c=New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty,'{name}');"
+                    "$e=[Windows.Automation.AutomationElement]::RootElement.FindFirst('Descendants',$c);"
+                    "if($e){$r=$e.Current.BoundingRectangle;\"$([int]($r.X+$r.Width/2)) $([int]($r.Y+$r.Height/2))\"}")
+            if at:
+                return tuple(map(int, at.split()))
+            time.sleep(1)
+
+    def move(x, y):
+        user.SetCursorPos(x, y)
+        user.mouse_event(1, 1, 0, 0, 0)
+
+    def press(right=False):
+        user.mouse_event(8 if right else 2, 0, 0, 0, 0)
+        time.sleep(.05)
+        user.mouse_event(16 if right else 4, 0, 0, 0, 0)
+
+    def keys(*codes):
+        for k in codes:
+            user.keybd_event(k, 0, 0, 0)
+        for k in reversed(codes):
+            user.keybd_event(k, 0, 2, 0)
+
+    @check("right-click after resting on a link: Seek's menu shows and stays")
+    def _():
+        call("navigate", tabId=tab, url=f"{BASE}/link.html")
+        until(lambda: "link to check" in text(tab))
+        time.sleep(2)
+        at = find("a link to check")
+        for n in range(5):
+            move(*at)
+            time.sleep(1.2)  # its address shows by now
+            if n == 0:
+                screen("5-link-address")
+            press(right=True)
+            time.sleep(1.5)
+            if n == 0:
+                screen("6-menu")
+            if not find("Check link with VirusTotal", 2):
+                screen("6-menu-missing")
+                print("no menu in round", n + 1)
+                return False
+            keys(0x1B)
+            time.sleep(.5)
+            if find("Check link with VirusTotal", 1):
+                print("Esc didn't close it")
+                return False
+        return True
+
+    @check("a click in the menu runs its entry")
+    def _():
+        before = len(call("list_tabs")["tabs"])
+        move(*find("a link to check"))
+        press(right=True)
+        time.sleep(1.5)
+        move(*find("Open link in new tab"))
+        press()
+        return until(lambda: len(call("list_tabs")["tabs"]) > before, 8)
+
+    @check("Ctrl+F with real keys: Seek's box on a page")
+    def _():
+        t = call("open_url", url=f"{BASE}/index.html", show=True)["tabId"]
+        until(lambda: "Seek smoke" in text(t))
+        time.sleep(1)
+        keys(0x11, 0x46)
+        time.sleep(1)
+        for c in "SMOKE":
+            keys(ord(c))
+        time.sleep(1)
+        screen("7-find")
+        return bool(find("Find on page", 3))
+
+    @check("Ctrl+F in a PDF opens (see the picture)")
+    def _():
+        call("open_url", url=f"{BASE}/page.pdf", show=True)
+        time.sleep(5)
+        keys(0x11, 0x46)
+        time.sleep(1.5)
+        screen("8-pdf-find")
+        keys(0x1B)
+        return True
+
+
 @check("a real website")
 def _():
     t = call("open_url", url="https://en.wikipedia.org/wiki/Luxembourg", show=True)["tabId"]

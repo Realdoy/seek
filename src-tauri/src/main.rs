@@ -28,6 +28,8 @@ mod routines;
 mod safari;
 mod region;
 mod island;
+#[cfg(windows)]
+mod pagelook;
 mod keys;
 mod sync;
 mod shortcuts;
@@ -413,7 +415,7 @@ fn main() {
             let mut ui = WebviewBuilder::new("ui", WebviewUrl::App("index.html".into()))
                 .transparent(true)
                 .disable_drag_drop_handler()
-                .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args());
+                .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars());
             if let Some(dir) = bench::webview_dir() {
                 ui = ui.data_directory(dir);
             }

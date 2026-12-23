@@ -17,6 +17,8 @@ const READER_JS: &str = include_str!("../scripts/reader.js");
 const PIP_JS: &str = include_str!("../scripts/pip.js");
 pub const FILL_JS: &str = include_str!("../scripts/fill.js");
 pub const MEDIA_JS: &str = include_str!("../scripts/media.js");
+/// Ctrl+F for Seek's own find box; WebKit's versions listen to the key in Rust.
+pub const FINDKEY_JS: &str = if cfg!(windows) { include_str!("../scripts/findkey.js") } else { "" };
 const CARDFRAME_JS: &str = include_str!("../scripts/cardframe.js");
 
 /// Each tab's main frame id (tab id -> frame id), for memory per tab.
@@ -58,6 +60,11 @@ pub fn doc_script() -> String {
     let dark = crate::settings::get().dark_pages;
     let dark_sites = serde_json::to_string(&crate::sites::dark_hosts()).unwrap_or_else(|_| "[]".into());
     format!("({DOC_JS})({map}, {dark}, {dark_sites});")
+}
+
+/// Opens the find box (find.js), or with "next" / "back" goes on in it.
+pub fn find_script(go: &str) -> String {
+    format!("({})({});", include_str!("../scripts/find.js").trim_end(), js_string(go))
 }
 
 fn js_string(s: &str) -> String {
@@ -211,6 +218,15 @@ fn page_message<R: Runtime>(app: &AppHandle<R>, id: u64, v: &serde_json::Value, 
             }
             browser::update_tab(&app, id, |t| t.media = media)
         });
+        return;
+    }
+    // Ctrl+F on the page (findkey.js).
+    #[cfg(windows)]
+    if v["seek"] == "find" {
+        if let Some(wv) = app.get_webview(&crate::tab::label(id)) {
+            let go = v["go"].as_str().filter(|g| matches!(*g, "next" | "back")).unwrap_or("");
+            run_script(&wv, find_script(go));
+        }
         return;
     }
     // The page has card fields: Seek's interface offers saved cards.
@@ -1363,7 +1379,6 @@ mod imp {
         unsafe { GetKeyState(key.0 as i32) < 0 }
     }
 
-    /// Everything a page's webview needs once, right after it is made.
     /// The built-in right-click item with this name (names don't change with the
     /// language): its place, and whether it can be picked.
     fn built_in(items: &ICoreWebView2ContextMenuItemCollection, name: &str) -> windows::core::Result<Option<(u32, bool)>> {
@@ -1423,6 +1438,7 @@ mod imp {
         Ok(())
     }
 
+    /// Everything a page's webview needs once, right after it is made.
     pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
         apply_settings(wv);
         if let (space, false) = browser::logins_of(&app, id) {
@@ -1438,6 +1454,7 @@ mod imp {
             }
         });
         set_doc_script(wv, wv.label().to_string(), doc_script());
+        crate::pagelook::prepare(wv, app.clone(), id);
         let _ = wv.with_webview(move |pw| {
             let controller = pw.controller();
             let env = pw.environment();
@@ -1783,15 +1800,18 @@ mod imp {
                     let _ = controller.add_ZoomFactorChanged(&handler, &mut token);
                 }
 
-                // The right-click menu.
+                // The right-click menu: Seek's own items go in, then Seek draws it all.
                 if let Ok(c11) = c.cast::<ICoreWebView2_11>() {
-                    let app = app.clone();
+                    let (app, ctl) = (app.clone(), controller.clone());
                     let env = pw.environment();
-                    let handler = ContextMenuRequestedEventHandler::create(Box::new(move |_sender, args| {
-                        if let Some(Err(e)) = args.map(|a| page_menu(&app, &env, id, &a)) {
+                    let handler = ContextMenuRequestedEventHandler::create(Box::new(move |sender, args| {
+                        let (Some(c), Some(args)) = (sender, args) else { return Ok(()) };
+                        if let Err(e) = page_menu(&app, &env, id, &args) {
                             eprintln!("right-click menu: {e}"); // the usual menu still opens
                         }
-                        Ok(())
+                        let mut zoom = 1.0f64;
+                        let _ = ctl.ZoomFactor(&mut zoom);
+                        crate::pagelook::menu(&app, id, &c, zoom, &args)
                     }));
                     let _ = c11.add_ContextMenuRequested(&handler, &mut token);
                 }
@@ -1942,11 +1962,6 @@ mod webkit {
             1 => STEPS.into_iter().find(|s| *s > now + 0.005).unwrap_or(5.0),
             _ => STEPS.into_iter().rev().find(|s| *s < now - 0.005).unwrap_or(0.25),
         }
-    }
-
-    /// Opens the find box (find.js), or with "next" / "back" goes on in it.
-    pub fn find_script(go: &str) -> String {
-        format!("({})({});", include_str!("../scripts/find.js").trim_end(), js_string(go))
     }
 
     // ---- permissions

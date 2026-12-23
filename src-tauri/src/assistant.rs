@@ -522,8 +522,9 @@ fn make_page<R: Runtime>(app: &AppHandle<R>, window: &Window<R>, area: (f64, f64
     let mut b = WebviewBuilder::new(tab::label(ID), WebviewUrl::External(start.parse().map_err(|e| format!("{e}"))?))
         .background_color(paper(app))
         .initialization_script(webview2::FILL_JS)
+        .initialization_script(webview2::FINDKEY_JS)
         .browser_extensions_enabled(crate::extensions::enabled())
-        .additional_browser_args(crate::extensions::browser_args())
+        .additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars())
         .on_navigation(move |url| {
             let from = STATE.lock().unwrap().page.clone();
             let ok = stays(&from, url, &home());

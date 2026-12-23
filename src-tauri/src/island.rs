@@ -60,7 +60,7 @@ fn build<R: Runtime>(app: &AppHandle<R>, win: &str, label: &str, page: &str, pos
         .transparent(true)
         .disable_drag_drop_handler()
         .browser_extensions_enabled(crate::extensions::enabled())
-        .additional_browser_args(crate::extensions::browser_args());
+        .additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars());
     if let Some(dir) = crate::bench::webview_dir() {
         b = b.data_directory(dir);
     }
