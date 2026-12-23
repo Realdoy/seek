@@ -2,6 +2,19 @@
 
 _Last updated: 2026-12-23 (2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Edit mode (2026-12-23, main, NOT released)
+Owner: "add an edit mode where u can drag every UI element and reshape/size them to make it fit your liking!!!"
+Open it: right-click an empty bit of the sidebar, the bar or the new tab; Settings › Appearance › Layout or Toolbar; Ctrl+K "Edit mode".
+- Drag any part: buttons one by one, address, pins, space name, profile, new tab, tabs, now playing, space dots, window buttons.
+  Sidebar and bar snap to lines; on the new tab screen things stay exactly where they're dropped. Pull corners, or use the sliders (width, height,
+  roundness, size). The sidebar's edge: its width, or drag it across to the other side. The bar's edge: its height.
+- Drop on the panel = put away (it waits there). Undo, redo, Cancel (all back), Reset all. Keys: Tab, arrows, Delete, Ctrl+Z, Esc.
+- Tabs, Settings and the window buttons can't be put away. Each layout keeps its own arrangement; the new tab screen is shared.
+- The Floating layout's dock is a window of its own: only its edge (top or bottom) can be chosen.
+- Files: ui/arrange.js (what's where, checks every name and number), ui/edit.js (the editor), ui/arrange.css.
+Tested: tools/ui-tests/edit.js (all layouts, made-up settings) and the other UI tests in Chromium; cargo check for Windows. NOT tried in the
+real app or on the owner's PC.
+
 ## Settings: 9 pages instead of 22 (2026-12-23, main, not released, for 2.1.2; owner said yes to the pictures)
 Owner: pleased with the settings, "but there are just A LOT". Every setting is still there; only the order changed.
 - panels.js `PAGES`: a page has parts, shown as tabs under its title. Parts keep their old keys ("passwords", "sites"), so
