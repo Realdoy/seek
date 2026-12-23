@@ -265,3 +265,9 @@
   `PARTS` there; it then finds a place in old arrangements by itself. hiddenParts stays the one list for parts Settings can hide too.
 - **Claims stay checkable** (2026-12-23): no "no ads", "nothing is sent" or statements about other browsers we can't prove; numbers name the Seek
   version they were measured with. Other companies' names and logos only to name them, with the "not connected" line.
+- **Unbreak lists: exceptions only** (2026-12-23): uBlock's list is GPL 3 and Brave's MPL 2. Seek fetches them on the user's computer like
+  EasyList and ships neither. Their own blocking rules need replacement scripts Seek doesn't have, so only `@@`, `#@#` and `badfilter` lines go in.
+- **Nothing in a page is replaced to watch it** (no wrapped getUserMedia or RTCPeerConnection): bot checks look for that and lock you out. Calls
+  are found over DevTools (`in_call`) when a tab is about to freeze.
+- **The zoom you set is also WebView2's default for the tab**: otherwise it drops it at the next page. So Ctrl+0 is Seek's own (findkey.js "zoom0").
+- **Not built on purpose** (the friend's list agrees): push messages while a page is closed, the Web Payment API. WebView2 can't do either.

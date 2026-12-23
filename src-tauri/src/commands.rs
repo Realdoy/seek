@@ -510,6 +510,17 @@ pub fn settle_permission<R: Runtime>(app: &AppHandle<R>, id: u64, choice: &str) 
 }
 
 /// The card for a page that doesn't answer: "Reload".
+/// "Website broken?": reloads without the ad blocker. Says whether it was on.
+#[tauri::command]
+pub async fn website_broken(app: AppHandle, id: u64) -> Result<bool, String> {
+    crate::trouble::reload_plain(&app, id)
+}
+
+#[tauri::command]
+pub async fn diagnosis(app: AppHandle, id: u64) -> String {
+    tauri::async_runtime::spawn_blocking(move || crate::trouble::diagnosis(&app, id)).await.unwrap_or_default()
+}
+
 #[tauri::command]
 pub async fn restart_page(app: AppHandle, id: u64) {
     browser::restart_page(&app, id);

@@ -15,6 +15,39 @@ Owner: "when you are on website 1 and open a link on there and it opens a new wi
 - The branch contains claude/project-thread-9n01y8 (website fixes), which changes how new windows open. Merge main in again before it goes out.
 Tested: Rust tests, ui-tests; tools/smoke/sites.py has a check for it on GitHub's Windows machine. Not on the owner's PC.
 
+## Websites that broke in Seek (main, 2026-12-23, NOT released, after 2.1.2)
+From a friend's list the owner forwarded (13 points; which sites broke for them wasn't filled in). Each was first reproduced on
+GitHub's Windows machine with tools/test-pages/sites and tools/smoke/sites.py: the old code failed 16 of 18 checks there.
+- Drag and drop inside pages works (Tauri's file-drop catcher swallowed it): tabs, popups, AI chat, extension windows.
+- New windows are the page's own (`SetNewWindow`, webview2.rs `new_windows`, browser.rs `window_asked`): window.opener, empty windows
+  filled later, forms sent into a new tab, blob PDFs, window.close, links inside popups. `add_beside` places every tab a page opens.
+  WebView2 doesn't run start scripts on such a window's first page: `first_page_scripts` puts them in.
+- Pop-up blocker: a window without a click stays shut, with a card "Open it / Always allow" (permission kind "popups").
+- Zoom: Ctrl+wheel, Ctrl+plus/minus/0, pinching, in tabs, popups and the AI chat; kept per site.
+- A page that hangs gets a card (Wait / Reload) that goes by itself. Only a page whose process ended counts as crashed.
+- Tabs behind: TrySuspend's answer counts now. No sleep with typed text, a page that objects to closing (only if you used it), a call
+  (connected WebRTC, asked over DevTools; or camera/microphone allowed on that page). Neither frozen nor asleep: downloads, uploads
+  over 256 KB, sites whose notifications you allowed. All others sleep as before.
+- Address field: home and test addresses (192.168..., localhost, .local, .test) over http, one http try when https is refused, file
+  names are searched, mailto: and tel: go to Windows.
+- Strict sites (Trusted Types, style-src): picker, password list, reading mode, dark pages, hidden things and ad hiding work
+  (scripts/style.js: a <style>, or an adopted sheet where that isn't allowed). Readability.js has two small changes, marked.
+- Ad blocker: frames are "subdocument" and count as their own site; uBlock's and Brave's "unbreak" lists, their exceptions only
+  (fetched like EasyList; +0.1 MB). `shield-lists.txt` says which lists shield.dat was made of.
+- "Website broken?" in the page menu (trouble.rs): loads again without the ad blocker, remembered for the site, and copies a
+  diagnosis: hosts, counts and scrubbed script errors only.
+- Passwords in sign-in fields inside open Shadow DOM: filled and saved (fill.js `all`). Accept-Language ends with "en".
+RESULTS_HERE
+
+## Column no longer goes dark when another app is in use (main, 2026-12-23, NOT released, after 2.1.2)
+Owner: "sometimes the side bar is being darkened and when i click on it again it is lighter again". With Glass (see-through window)
+on, Windows turns Acrylic/Mica into a flat colour behind any window that isn't in use. backdrop.rs tells the frame it is still in
+use (WM_NCACTIVATE); focus events in Seek are unchanged.
+- Tried on the owner's PC (6bcb073, frosted, dark), brightness of the column: 71 in use, 59 after clicking away without it; 71 all
+  the time with it, 3 rounds. Mica, light theme, two windows, minimise, maximise fine; Seek still notices losing focus.
+- Changed after it, NOT seen on Windows: glass turned on while another window is in front (Seek's own Settings window) left the
+  column dark until a click; the frame is now told once at that moment too.
+
 ## Legal gaps closed (2026-12-23): website live with the push, app part on main, NOT released
 Owner asked "could someone sue us?" and said yes to fixing what needs no name or address. They won't pay for anything (no lawyer, no trademark).
 - Microsoft's WebView2 licence asks for a notice to users while SmartScreen is on: in the welcome tour (last choices), Settings > Privacy

@@ -6,6 +6,8 @@
 // what it takes to come back (lifecycle.rs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(windows)]
+mod backdrop;
 mod agents;
 mod ask;
 mod assistant;
@@ -50,6 +52,7 @@ mod suggest;
 mod swap;
 mod tab;
 mod updater;
+mod trouble;
 mod upload;
 mod vault;
 mod virustotal;
@@ -80,6 +83,8 @@ pub fn glass<R: Runtime>(app: &AppHandle<R>, on: bool) {
             }
             let effect = if s.glass_style == "mica" { Effect::Mica } else { Effect::Acrylic };
             let _ = if on { w.set_effects(EffectsBuilder::new().effect(effect).build()) } else { w.set_effects(None) };
+            #[cfg(windows)]
+            backdrop::stay_lit(&w, on);
         }
     }
 }
@@ -395,6 +400,8 @@ fn main() {
             commands::group_delete,
             commands::readlist_add,
             commands::restart_page,
+            commands::website_broken,
+            commands::diagnosis,
             commands::is_address,
             commands::readlist_mark,
             commands::readlist_remove,

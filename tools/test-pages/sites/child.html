@@ -2,7 +2,8 @@
 <html lang="en"><meta charset="utf-8"><title>Opened window</title>
 <body style="font:18px system-ui;margin:40px">
 <h1>Opened window</h1>
-<p><input id="note" autofocus> <a id="help" href="/child.html?from-popup" target="_blank">Forgot your password?</a></p>
+<p><input id="note" autofocus> <input type="password"></p>
+<p><a id="help" href="/child.html?from-popup" target="_blank">Forgot your password?</a></p>
 <script>
   const q = location.search.slice(1);
   const log = (what) => fetch("/log?" + what);
@@ -14,5 +15,5 @@
   }
   if (q === "closes") setTimeout(() => close(), 1500);
   // The popup presses its own link once it is touched.
-  log("child-scripts-" + q + "-" + (window.__seekFill ? "yes" : "no"));
+  addEventListener("load", () => log("child-scripts-" + q + "-" + (window.__seekFill && "__seekTyped" in window ? "yes" : "no")));
 </script>

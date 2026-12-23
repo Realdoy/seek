@@ -1007,6 +1007,10 @@ pub fn has_draft<R: Runtime>(_: &Webview<R>, _: u64) -> bool {
     true
 }
 
+pub fn in_call<R: Runtime>(_: &Webview<R>) -> bool {
+    false
+}
+
 pub fn wants_to_stay<R: Runtime>(_wv: &Webview<R>, _id: u64) -> bool {
     false
 }

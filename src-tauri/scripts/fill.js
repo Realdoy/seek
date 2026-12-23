@@ -42,6 +42,51 @@
   let logins = null, auto = true, hint = "", asked = false, list = null, cardsTold = false, lastSent = "", lastUser = "";
   let typed = null; // the sign-in form's values as last typed: { user, pass }
 
+  // Web components keep their fields in shadow roots, which querySelector doesn't
+  // look into. Looking for those means going through the whole page, so that
+  // happens a few times as it loads (lookInside), and when you use such a field.
+  // (Closed ones can't be seen by anyone but the component.)
+  const roots = new Set();
+  function lookInside(root, depth = 0) {
+    for (const e of root.querySelectorAll("*")) {
+      if (!e.shadowRoot) continue;
+      if (roots.size < 2000) roots.add(e.shadowRoot);
+      if (depth < 8) lookInside(e.shadowRoot, depth + 1);
+    }
+  }
+  /** What an event is really about, also inside a component. */
+  function within(e) {
+    const path = e.composedPath();
+    for (const n of path) if (n instanceof ShadowRoot) roots.add(n);
+    return path[0];
+  }
+  const parent = (n) => n.parentNode || n.host || null;
+  function holds(box, el) {
+    for (let n = el; n; n = parent(n)) if (n === box) return true;
+    return false;
+  }
+  // The components around a field, from the outside in, and the field itself.
+  function chain(el) {
+    const out = [el];
+    for (let r = el.getRootNode(); r instanceof ShadowRoot; r = r.host.getRootNode()) out.unshift(r.host);
+    return out;
+  }
+  function order(a, b) {
+    const x = chain(a), y = chain(b);
+    let i = 0;
+    while (x[i] === y[i] && i < x.length - 1 && i < y.length - 1) i++;
+    return x[i].compareDocumentPosition(y[i]) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+  }
+  /** Everything on the page that fits, inside components too, in the page's order. */
+  function all(sel) {
+    const out = [...document.querySelectorAll(sel)], light = out.length;
+    for (const r of roots) {
+      if (r.isConnected) out.push(...r.querySelectorAll(sel));
+      else roots.delete(r);
+    }
+    return out.length > light ? out.sort(order) : out;
+  }
+
   // Shown on screen. (offsetParent is null for fixed-position fields too.)
   const visible = (el) => !el.disabled && el.type !== "hidden" && el.getClientRects().length > 0
     && getComputedStyle(el).visibility !== "hidden";
@@ -53,12 +98,12 @@
     if (i.type === "password") { wasPass.set(i, names(i)); return true; }
     return i.type === "text" && (wasPass.get(i) === names(i) || /(current|new)-password/.test(i.autocomplete));
   }
-  const passFields = () => [...document.querySelectorAll("input")].filter((i) => isPass(i) && visible(i));
+  const passFields = () => all("input").filter((i) => isPass(i) && visible(i));
   const isUserish = (i) => /^(text|email|tel)?$/.test(i.type) && visible(i);
   const USERISH = /user|mail|login|name|phone|id|account|konto|benutzer|identifiant/i;
   const attrs = (i) => (i.name || "") + " " + (i.id || "") + " " + (i.autocomplete || "") + " " + i.type;
   function userFieldFor(pass) {
-    const inputs = [...(pass ? pass.form || document : document).querySelectorAll("input")].filter(visible);
+    const inputs = (pass && pass.form ? [...pass.form.querySelectorAll("input")] : all("input")).filter(visible);
     const before = pass ? inputs.slice(0, inputs.indexOf(pass)).reverse() : inputs;
     return before.find((i) => isUserish(i) && /username/.test(i.autocomplete))
       || before.find((i) => isUserish(i) && USERISH.test(attrs(i)))
@@ -69,7 +114,7 @@
   const FIRST_STEP = /^(identifier|username|user_?name|login|loginfmt|userid|login_?id|signin|ap_email|account_?name\w*)$/i;
   function firstStepField() {
     if (passFields().length) return null;
-    return [...document.querySelectorAll("input")].find((i) => /^(text|email|tel)?$/.test(i.type)
+    return all("input").find((i) => /^(text|email|tel)?$/.test(i.type)
       && (/\busername\b/.test(i.autocomplete) || FIRST_STEP.test(i.name) || FIRST_STEP.test(i.id)) && visible(i)) || null;
   }
   // The name that goes with a password: the field before it, or a hidden one
@@ -77,7 +122,7 @@
   function userValueFor(pass) {
     const f = userFieldFor(pass);
     if (f && f.value.trim()) return f.value.trim();
-    const h = (pass && pass.form || document).querySelector("input[autocomplete~=username], input[name=username], input[name=email]");
+    const h = (pass && (pass.form || pass.getRootNode()) || document).querySelector("input[autocomplete~=username], input[name=username], input[name=email]");
     return (h && h.value.trim()) || lastUser || "";
   }
   function set(el, value) {
@@ -93,14 +138,14 @@
   // you touched it (it happens while a page starts up).
   const filled = new WeakMap(); // field -> { value, tries }
   const touched = new WeakSet();
-  addEventListener("keydown", (e) => { if (e.isTrusted && e.target && e.target.tagName === "INPUT") touched.add(e.target); }, true);
+  addEventListener("keydown", (e) => { const t = within(e); if (e.isTrusted && t && t.tagName === "INPUT") touched.add(t); }, true);
   function setRemembered(el, value) {
     if (!el || value == null) return;
     set(el, value);
     filled.set(el, { value: String(value), tries: (filled.get(el) || { tries: 0 }).tries });
   }
   function refillEmptied() {
-    for (const el of document.querySelectorAll("input[data-seek-fill]")) {
+    for (const el of all("input[data-seek-fill]")) {
       const f = filled.get(el);
       if (!f || el.value || touched.has(el) || f.tries >= 3 || !visible(el)) continue;
       f.tries++;
@@ -130,12 +175,20 @@
     const host = document.createElement("div");
     const root = host.attachShadow({ mode: "closed" });
     host.style.cssText = `position:fixed;z-index:2147483647;left:${r.left}px;top:${r.bottom + 4}px`;
-    root.innerHTML = `<style>
+    // Made piece by piece: strict sites allow neither innerHTML nor a <style>.
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`
       .l{font:13px system-ui,sans-serif;background:#fff;color:#222;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.08);padding:4px;min-width:${Math.max(200, r.width)}px}
       .h{font-size:11px;color:#888;padding:4px 8px}
       button{all:unset;display:block;width:100%;box-sizing:border-box;padding:7px 8px;border-radius:6px;cursor:default}
-      button:hover{background:#eef0ff}</style><div class="l"><div class="h">Saved in Seek</div></div>`;
-    const box = root.querySelector(".l");
+      button:hover{background:#eef0ff}`);
+    root.adoptedStyleSheets = [sheet];
+    const box = document.createElement("div"), head = document.createElement("div");
+    box.className = "l";
+    head.className = "h";
+    head.textContent = "Saved in Seek";
+    box.append(head);
+    root.append(box);
     logins.forEach((l) => {
       const b = document.createElement("button");
       b.textContent = l.user || "(no username)";
@@ -161,7 +214,7 @@
     field.addEventListener("focus", () => ask() && openList(field, pass));
     field.addEventListener("blur", () => setTimeout(closeList, 150));
     // A field that already had the cursor when the logins came.
-    if (document.activeElement === field && ask() && !field.value) openList(field, pass);
+    if (field.getRootNode().activeElement === field && ask() && !field.value) openList(field, pass);
   }
   function offer() {
     if (!logins || !logins.length) return;
@@ -198,11 +251,11 @@
     post({ seek: "pwsave", user, pass });
   }
   function captureLogin(scope) {
-    const fields = passFields().filter((p) => p.value && (!scope || scope.contains(p)));
+    const fields = passFields().filter((p) => p.value && (!scope || holds(scope, p)));
     if (!fields.length) {
       // First step of a two-step sign-in: Seek remembers the name.
       const u = firstStepField();
-      if (u && u.value.trim() && (!scope || scope.contains(u))) {
+      if (u && u.value.trim() && (!scope || holds(scope, u))) {
         lastUser = u.value.trim();
         post({ seek: "pwuser", user: lastUser });
       }
@@ -214,7 +267,7 @@
   // Keep the form's values as you type, so a sign-in that a script sends
   // (and then takes the form away) can still be saved.
   addEventListener("input", (e) => {
-    const t = e.target;
+    const t = within(e);
     if (!t || t.tagName !== "INPUT") return;
     const fields = passFields().filter((p) => p.value);
     typed = fields.length ? { user: userValueFor(fields[0]), pass: fields[fields.length - 1].value } : null;
@@ -225,17 +278,19 @@
   }, true);
   addEventListener("submit", (e) => captureLogin(e.target), true);
   addEventListener("click", (e) => {
-    const b = e.target.closest && e.target.closest("button, input[type=submit], input[type=button], [role=button], [type=submit]");
+    within(e);
+    const b = e.composedPath().find((n) => n.matches && n.matches("button, input[type=submit], input[type=button], [role=button], [type=submit]"));
     if (b) captureLogin(b.form || null);
   }, true);
   addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && e.target && e.target.tagName === "INPUT") captureLogin(e.target.form || null);
+    const t = e.key === "Enter" && within(e);
+    if (t && t.tagName === "INPUT") captureLogin(t.form || null);
   }, true);
   // The password field went away with a password in it: the script signed you in.
   // (Not when "show password" just turned it into a text field.)
   function formGone() {
     if (!typed || passFields().some((p) => p.value)) return;
-    if (![...document.querySelectorAll("input")].some((i) => i.value === typed.pass)) send(typed.user, typed.pass);
+    if (!all("input").some((i) => i.value === typed.pass)) send(typed.user, typed.pass);
     typed = null;
   }
 
@@ -248,7 +303,7 @@
     year: (i) => /cc-exp-year/.test(i.autocomplete) || /exp\w*.?(year|yy)\b|cc.?year/i.test(text(i)),
     exp: (i) => /^cc-exp$/.test(i.autocomplete) || /expir|exp.?date|mm.?\/.?yy|ablauf/i.test(text(i)),
   };
-  const formFields = () => [...document.querySelectorAll("input, select")].filter((i) => visible(i) && i.type !== "hidden");
+  const formFields = () => all("input, select").filter((i) => visible(i) && i.type !== "hidden");
   // Card boxes a payment company shows in a frame (same list as webview2.rs).
   const PAY = ["stripe.com", "braintreegateway.com", "braintree-api.com", "adyen.com", "checkout.com", "squareup.com",
     "squarecdn.com", "paypal.com", "recurly.com", "mollie.com", "worldpay.com", "authorize.net",
@@ -304,14 +359,16 @@
     if (!passFields().length && !firstStepField()) return;
     if (!asked) { asked = true; post({ seek: "pw" }); } else offer();
   }
-  addEventListener("DOMContentLoaded", check);
-  addEventListener("load", check);
+  const look = () => { lookInside(document); check(); };
+  addEventListener("DOMContentLoaded", look);
+  // Components draw themselves a little after the page is there.
+  addEventListener("load", () => { look(); if (isTop) [1000, 3000].forEach((ms) => setTimeout(look, ms)); });
   // Put in after the page loaded (a popup's first page, see webview2.rs).
-  if (document.readyState !== "loading") check();
-  // A field the page draws inside its own components: noticed when you click in it.
+  if (document.readyState !== "loading") look();
+  // A field drawn later inside a component: noticed when you click in it.
   addEventListener("focusin", (e) => {
-    const el = e.composedPath && e.composedPath()[0];
-    if (el && el !== e.target && el.tagName === "INPUT" && el.type === "password" && logins && logins.length) openList(el, el);
+    const el = within(e);
+    if (el && el !== e.target && el.tagName === "INPUT") check();
   }, true);
   if (isTop) {
     let t = 0;

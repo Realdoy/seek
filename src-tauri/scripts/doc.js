@@ -3,6 +3,7 @@
 // It is installed when the tab is made (so the first page gets it) and again
 // whenever your site styles or dark pages change. Both copies run on later
 // pages; the newest one wins and the older one does nothing.
+// seekStyle is style.js, put in front by webview2.rs.
 (function (bySite, dark, darkSites) {
   const me = (window.__seekDoc = (window.__seekDoc || 0) + 1);
   const latest = () => window.__seekDoc === me;
@@ -10,18 +11,8 @@
   // "Always dark" for this site (page menu or Settings › Sites).
   dark = dark || (darkSites || []).includes(host);
   const css = bySite[host] || "";
-  function drop(id) {
-    const old = document.getElementById(id);
-    if (old) old.remove();
-  }
-  function add(id, text) {
-    if (!latest()) return;
-    drop(id);
-    const s = document.createElement("style");
-    s.id = id;
-    s.textContent = text;
-    (document.head || document.documentElement).appendChild(s);
-  }
+  const drop = (id) => seekStyle(id, "");
+  const add = (id, text) => { if (latest()) seekStyle(id, text); };
   function later(fn) {
     if (document.documentElement) fn();
     else document.addEventListener("readystatechange", fn, { once: true });

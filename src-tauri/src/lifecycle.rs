@@ -136,7 +136,7 @@ fn next_step(t: &Tab, active_space: u64, pace: Option<(u64, u64)>, close_after: 
     let (suspend_after, sleep_after) = pace?;
     let away = quiet(t, now)?;
     match t.state {
-        State::Hidden | State::Suspended if !pinned_here && !t.holds && away >= sleep_after => Some(Step::Sleep),
+        State::Hidden | State::Suspended if !pinned_here && !t.holds && !t.live && away >= sleep_after => Some(Step::Sleep),
         State::Hidden if away >= suspend_after => Some(Step::Suspend),
         _ => None,
     }
@@ -223,8 +223,9 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
             continue;
         }
         // Asked now: a frozen page can't answer any more.
-        let draft = matches!(step, Step::Suspend) && webview2::has_draft(&wv, id);
-        let stays = cfg!(windows) && matches!(step, Step::Sleep) && webview2::wants_to_stay(&wv, id);
+        let freeze = matches!(step, Step::Suspend);
+        let draft = freeze && webview2::has_draft(&wv, id);
+        let stays = cfg!(windows) && if freeze { webview2::in_call(&wv) } else { webview2::wants_to_stay(&wv, id) };
         let still = browser::with(app, |b| {
             if b.on_screen(id) {
                 return false;
@@ -330,7 +331,7 @@ fn behind(t: &Tab, active_space: u64, now: Instant) -> Option<Behind> {
     if !t.state.has_webview() || t.keep_awake || t.plays_music() {
         return None;
     }
-    let may = t.state == State::Suspended && t.spare && !t.private && !(t.pinned && t.space == active_space);
+    let may = t.state == State::Suspended && t.spare && !t.holds && !t.live && !t.private && !(t.pinned && t.space == active_space);
     Some(Behind { id: t.id, away: quiet(t, now)?, may })
 }
 
@@ -440,6 +441,9 @@ mod step_tests {
         t.state = State::Suspended;
         assert_eq!(step(&t, t0, 5000), None);
         t.holds = false;
+        t.live = true; // had the microphone
+        assert_eq!(step(&t, t0, 5000), None);
+        t.live = false;
         assert_eq!(step(&t, t0, 5000), Some(Step::Sleep));
     }
 

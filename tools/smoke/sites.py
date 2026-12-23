@@ -248,6 +248,11 @@ def _():
 @check("a new tab's first page has Seek's scripts")
 def _():
     print([a for a in asked if "child-scripts" in a])
+    s.log.flush()
+    heard = [l.split("?")[-1].strip() for l in open(f"{OUT}/seek-windows.log", errors="replace") if l.startswith('message "pw"')]
+    print("asked for passwords:", heard)
+    if not {"opener", "other"} <= set(heard):
+        return False
     return all(logged(f"child-scripts-{n}-yes", 1) for n in ("link", "opener", "blank", "other"))
 
 
@@ -350,7 +355,8 @@ def _():
 
 @check("ads in frames: a frame's own things load, an ad company's frame doesn't")
 def _():
-    s.open("/frames.html")
+    t = s.open("/frames.html")
+    s.call("navigate", tabId=t, url=f"{BASE}/frames.html?again")
     ok = until(lambda: "/inner-call" in asked and "/inner-pixel.png" in asked)
     time.sleep(1)
     s.log.flush()
@@ -358,20 +364,24 @@ def _():
     print("".join(lines))
     inner = [l for l in lines if "inner-call" in l]
     ad = [l for l in lines if "ad.doubleclick.net/adi" in l]
-    top = [l for l in lines if "/frames.html" in l and "kind=document" in l]
+    top = [l for l in lines if "/frames.html?again " in l and "kind=document" in l]
     return ok and inner and "b.localhost" in inner[0].split("page=")[1] and ad and "kind=subdocument" in ad[0] and "block=true" in ad[0] and top
 
 
 @check("a page that hangs for a while is asked about, not closed")
 def _():
     t = s.open("/page.html?do=hang")
+    at = find("drop it here")
     s.press(t)
+    click(at)
     for _ in range(10):  # it only counts as hanging once it leaves keys unanswered
         time.sleep(1.2)
         keys(0x41)
     time.sleep(3)
     screen("sites-hanging")
     asks = find("Wait", 2)
+    s.log.flush()
+    print([l.strip() for l in open(f"{OUT}/seek-pages.log", errors="replace") if l.startswith("process failed")])
     ok = logged("hang-over", 30) and until(lambda: s.tab(t)["title"] == "back again", 5)
     time.sleep(2)
     screen("sites-hanging-after")

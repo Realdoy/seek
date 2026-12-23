@@ -12,7 +12,7 @@
     const w = Math.min(r.right, innerWidth) - Math.max(r.left, 0), h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
     return w > 0 && h > 0 && w * h > innerWidth * innerHeight * 0.3;
   });
-  const zero = (e) => (e.code === "Digit0" || e.code === "Numpad0") && e.ctrlKey && !e.shiftKey;
+  const zero = (e) => (e.keyCode === 48 || e.keyCode === 96) && e.ctrlKey && !e.shiftKey;
   let now = null;
   function last(e) {
     // Left over from a key the page stopped on its way: this one isn't it.
