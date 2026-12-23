@@ -87,6 +87,10 @@ const { chromium, start, calls, clear, settle, check, done } = require("./lib.js
     check((await calls(page, "close_tab")).map((c) => c.id).join() === "2", "a middle click closes a tab, also when the column redraws");
     await middle('#spaces [data-space="2"]');
     check(/Close .Work. and its 1 tab/.test(await page.locator("#menu").innerText()), "and asks before closing a space with a tab");
+    await page.keyboard.press("Escape"); await settle(page);
+    await page.evaluate(() => __emit("close-space", { id: 2 })); await settle(page); // a middle click in the dock
+    check(await page.locator("#menu").isVisible() && /Close .Work. and its 1 tab/.test(await page.locator("#menu").innerText()), "the dock's middle click asks the same");
+    check(!(await calls(page, "delete_space")).length, "and closes nothing by itself");
     await page.keyboard.press("Escape"); await settle(page); await clear(page);
     await page.click('#spaces [data-space="2"]', { button: "right" }); await settle(page);
     await page.getByText("Delete space and its tabs").click(); await settle(page);

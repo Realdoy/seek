@@ -1223,6 +1223,7 @@ function leftPanel() {
 listen("palette", (e) => SeekLayers.leave().then((ok) => ok && Seek.openPalette(e.payload.mode)));
 listen("start", () => SeekLayers.leave().then((ok) => { if (ok) { closeMenu(); Seek.closeOverlay(false); } }));
 listen("panel", (e) => Seek.togglePanel(e.payload.panel));
+listen("close-space", (e) => closeSpace(e.payload.id)); // middle click in the dock
 listen("toast", (e) => toast(String(e.payload)));
 listen("newtab-image", () => { Seek.ntImage = null; applyLook(); });
 listen("copy", (e) => { navigator.clipboard.writeText(e.payload); toast("Link copied"); });

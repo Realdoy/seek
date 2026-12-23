@@ -2,7 +2,7 @@
 
 Owner, 2026-12-22: "can u make it usable for linux and mac too?" On main since 2.0.1.
 **Released on the v2.0.0, v2.0.1, v2.0.2, v2.1.0, v2.1.2, v2.1.3 and v2.1.4 pages** (owner's word, 2026-12-22: "publish everything"), Windows' files unchanged:
-- Linux .deb: all of tools/smoke passes on Ubuntu 22.04 and 24.04. The .rpm is untried.
+- Linux .deb: all of tools/smoke passes on Ubuntu 22.04 and 24.04. The .rpm too, on Fedora 43 (2026-12-23, with the code for 2.2).
 - Mac beta (one .dmg for Intel and Apple chips): all of tools/smoke passes on GitHub's Macs, Intel (macOS 15) and Apple
   chip (macOS 26). Nobody has used it by hand yet.
 
@@ -73,6 +73,16 @@ Not there: their items in the right-click menu, their keyboard shortcuts, native
 
 `mac-update.yml` tries both on real Macs with debug builds (tools/smoke/update.py, tools/smoke/extensions.py).
 
+## Linux updates itself (from 2.2, `install_package` in updater.rs)
+As the Mac: the same `tools\mac-update.ps1` also signs `Seek_<version>_amd64.deb` and `Seek-<version>-1.x86_64.rpm` when they are on the
+release and adds `linux-x86_64-deb` and `linux-x86_64-rpm`. Seek knows which package it came from (Tauri writes that into the program),
+asks for your password through pkexec, installs it with apt-get or rpm and starts again. 2.1.4 and older on Linux take it too, in Tauri's own way.
+Tried with tools/smoke/update-linux.py (mac-update.yml, job "linux"): a stand-in types the password.
+
+## Trying Fedora without a Fedora PC
+`docker run fedora:43`, `dnf install` the .rpm with xorg-x11-server-Xvfb openbox dbus-x11 xdotool setxkbmap xkbcomp ImageMagick xprop wmctrl,
+then tools/smoke/smoke.py as on Ubuntu.
+
 ## Not there, compared with Windows
-- Chrome extensions on Linux; card boxes inside payment companies' iframes; reading iframes for AI agents; memory per tab;
-  music from other apps in Now playing; website notifications on the Mac; updates by itself on Linux (says "no newer Seek yet").
+- Chrome extensions on Linux (WebKitGTK has none); memory per tab; website notifications and music from other apps on the Mac;
+  "is it you?" before a password on Linux.

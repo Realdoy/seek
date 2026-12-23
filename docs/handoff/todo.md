@@ -3,9 +3,20 @@
 ## Tab groups from links (status.md, for 2.1.4)
 - [ ] On the PC after the release: open a link in a new tab (page and link form a group), close one (the group goes), Ctrl+T from it.
 
+## Release 2.2 (the owner says when; F11 goes with it)
+- [ ] Version 2.2.0 in tauri.conf.json and Cargo.toml; text: docs/release-notes-2.2.0.md.
+- [ ] release.ps1 on the PC (ask first), then Linux and Mac files through .github/publish-desktop.json (also the .app.tar.gz), then
+      `tools\mac-update.ps1 -Tag v2.2.0` on the PC: without it Macs and Linux don't update themselves.
+- [ ] Only then the website and README: Linux and the Mac update themselves, extensions on the Mac, .rpm tested, music apps on Linux,
+      VirusTotal on the Mac ("isn't there yet" lines in README.md, site/index.html, tools/de.json).
+
+## 2.2 on the PC, ask the owner first (status.md top)
+- [ ] First start: everything there (snow switch, skins' name), new tab and Settings in the right light or dark.
+- [ ] Settings > Passwords: the eye asks Windows Hello or the PIN once, Cancel shows nothing, the switch asks before it goes off.
+- [ ] Extensions still there and working after the update; popup, options, off and on, remove.
+- [ ] Memory with an empty Seek against 2.1.4 (the interface has its own profile now).
+
 ## Releases
-- [ ] tools/smoke/smoke.py "a real website" uses Wikipedia, which answers GitHub's machines with 429: use another site. A failure
-      there also skips the tab sleep and Rust test steps.
 
 ## Legal (status.md top)
 - [ ] Legal notice (Impressum) on the website: needs the owner's choice of name and address. Until then the only contact is GitHub.
@@ -58,12 +69,11 @@ None of these real sites was tried: they need accounts and the PC.
 - [ ] Two programs downloading at once: Keep on one leaves the other waiting.
 
 ## Security: known, not fixed (bigger, or the owner's choice)
-- [ ] Extensions share WebView2's profile with Seek's own interface, so a bad extension with access to all sites could
-      probably reach saved passwords. Fix: a profile of its own for the interface; needs trying on the PC.
-- [ ] Ask Windows Hello or the PIN before showing a password or card.
+- [x] Extensions shared WebView2's profile with Seek's own interface: it has its own now (interface.rs, for 2.2).
+- [x] Windows Hello or the PIN before showing a password or card (owner.rs, for 2.2). Not on Linux.
 - [ ] An agent you Connect may use every site without asking (owner's choice); an agent's name is what it calls itself.
 - [ ] A saved login is handed to its page on request, so a script running on that very site could read it (as in Chrome).
-- [ ] Extensions: Google's signature isn't checked (only the secure connection), and they never update.
+- [x] Extensions: Google's signature is checked and they update themselves (crx.rs, for 2.2).
 - [ ] Marketplace: someone can edit their skin's form between the owner's look and the `approved` label. It is checked again and
       can only hold colours, words and a picture; look at the skin once more after it goes live.
 - [ ] The public repo shows the PC's Windows user name (CLAUDE.md, bench/*.json, docs, tools/promo).
@@ -83,23 +93,22 @@ None of these real sites was tried: they need accounts and the PC.
 - [ ] A look on Windows; website text "Settings > AI agents" when it is released.
 
 ## Linux and Mac (linux-mac.md)
-- [ ] Ubuntu 22.04 (WebKit 2.50.4): Seek crashes, 5 of 5, when a page goes full screen (a video), inside WebKit's own code. 2.1.2 does it
-      too, 24.04 (WebKit 2.52.6) doesn't. Seen without a real screen only. Look: `connect_enter_fullscreen` in webkitgtk.rs; the smoke
-      test's full screen check finds it. Until then "linux and mac" stays red for Linux.
+- [x] Ubuntu 22.04: full screen crashed Seek. Fixed for 2.2 (status.md top).
+- [x] The .rpm: installed and tried on Fedora 43 (2026-12-23).
+- [ ] The .rpm updating itself was never tried (the .deb was). pkexec's real password window neither.
 - [x] Mac: Ctrl+Tab while a page is full screen left a black screen, and closing that tab then crashes Seek (3 of 3; 2.1.2 too).
       2.1.3 passes everything else, 3 of 3 (Intel Mac), so it was released. Fix in 2.1.4 (status.md).
 - [x] Released with 2.0.0 (Linux, Mac beta).
 - [ ] Import a file that Safari itself exported (only made-up ones tried so far).
 - [ ] Someone with a Mac tries it by hand: passwords, permissions, full-screen video, several windows, default browser.
 - [ ] Someone with a real Linux desktop: Wayland, default browser, keyring, full-screen video, screen scaling.
-- [ ] Measure memory on both. Updates by themselves need release.yml to publish these files too.
+- [ ] Measure memory on both.
 - [ ] Mac: an Apple Developer account (paid, yearly) if people should open it without the warning.
 
 ## Liquid Glass (status.md, main, released in 2.1.0)
 - [x] BitBoxBusiness added an MIT licence to his repo (2026-12-23), noted in ui/liquid-glass/README.md.
 - [x] BitBoxBusiness is now called Joschy186 on GitHub (his old profile link is a 404). README.md changed at his request (2026-12-23).
-- [x] The website (site/index.html, site/skins.html, tools/de.json) names and links Joschy186 too (2026-12-23). Still the old name: ui/customise.js, ui/liquid.js (BY), ui-tests/glass.js; the old repo link still forwards.
-- [ ] The old name is still in the app (About, Appearance, credits), the website footers and the licence texts.
+- [x] The website and the app name and link Joschy186 (2026-12-23). His licence text keeps the old name: it is his to change.
 - [x] His MIT notice is in ui/liquid-glass/LICENSE, so it travels with the code.
 - [x] 2.1.2 glass tried twice on the PC (status.md).
 - [ ] After the next build: no brightness flicker when Ctrl+T opens over a dark page in the light theme; scaling above 100 %; a
@@ -121,7 +130,7 @@ None of these real sites was tried: they need accounts and the PC.
 ## Right-click items (status.md top, main, released in 2.1.0)
 - [ ] On the PC: select text, right-click, "Ask AI about selected text" sits under Copy; the card shows the text and takes typing
       at once; also in a text box, a frame, a split and a second window; not in a private tab or password box.
-- [ ] The Mac has no Seek items in its right-click menu yet.
+- [x] The Mac has Seek's items in its right-click menu (for 2.2).
 
 ## Saving passwords (status.md top, released in 2.1.0)
 - [ ] On the PC: sign in with a wrong password, then the right one, click Save: the card goes and Settings › Passwords has the
@@ -135,11 +144,9 @@ None of these real sites was tried: they need accounts and the PC.
 - [x] F11 for the whole window (status.md top).
 - [ ] F11 on the PC (ask the owner first): two screens, scaling above 100 %, Island, a maximised window comes back maximised.
 - [ ] F11 on a Mac: never tried by hand (macOS may use F11 itself for "Show Desktop").
-- [ ] Linux: a popup that closes itself (window.close) stays as an empty window; seen 2026-12-23, not from F11.
-- [ ] A tab opened only for a download should close itself.
-- [ ] Dock: middle click on a space with tabs still uses confirm() and auxclick (dock.js).
+- [x] Linux: a popup that closes itself stayed as an empty window; a tab opened only for a download; the dock's middle click (for 2.2).
 - [ ] VirusTotal (status.md top): on the PC right-click a link, a finished download and a program waiting for "Keep".
-- [ ] Mac: "Check link with VirusTotal" in the page's right-click menu (WKWebView needs willOpenMenu and the link from a script).
+- [x] Mac: "Check link with VirusTotal" in the page's right-click menu (for 2.2).
 
 ## Permissions: what to look at on the PC (most of it passed in the 2.0.0 tests)
 - [ ] Camera + microphone on one page: two cards, both work. Always allow, restart Seek: no card.

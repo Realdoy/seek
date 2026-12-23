@@ -1,6 +1,36 @@
 # Status
 
-_Last updated: 2026-12-23 (2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-23 (for 2.2, not released: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+
+## For 2.2: everything on the "known, not fixed" lists that could be fixed (2026-12-23, NOT released)
+Owner: "for the 2.2 DO EVERYTHING make it so everything works", and F11 goes out with it. Nothing here was tried on the owner's PC.
+**Passwords and extensions**
+- `owner.rs`: before a password or a whole card shows (Settings > Passwords, Cards: eye, copy, edit) Windows Hello or the PIN asks, on the
+  Mac Touch ID or its password. A yes counts for 5 minutes. Switch "Ask if it's you" (`askOwner`, on); turning it off asks too. Filling in on
+  sites doesn't ask. No PIN set up: shown as before, and Settings says how to get one. Linux has no such question. Test copies skip it
+  (`SEEK_TEST_OWNER=1` to have it).
+- `interface.rs`: Seek's own windows have a WebView2 profile of their own ("seek-interface-1"), so an extension that may read every site can't
+  reach them. The few things kept in localStorage move over once (a hidden window, "ext-old-things"). Extensions are managed through an awake page of the
+  usual profile, or an unseen window made for that moment (`host` in extensions.rs). `SEEK_ONE_PROFILE=1` in a test copy: the old way.
+- `crx.rs`: a downloaded extension must carry the Web Store's own signature (as Chrome checks), for the ID that was asked.
+- Extensions update themselves: looked up once a day with "Update Seek by itself" on. A version that wants nothing new is put in place at the
+  next start (`put_in_place`, same folder: the engine knows an extension by it); one that wants more waits for a yes in Settings > Extensions.
+**Linux**
+- Full screen on Ubuntu 22.04 crashed Seek. The cause is Ubuntu's WebKit, built with GCC 11, which frees an object twice in
+  `co_await` code; every WebKitGTK app there has it. On such systems (`full_screen_breaks`: glibc older than 2.38) Seek does full screen
+  itself (`scripts/fullscreen.js`). `SEEK_OWN_FULLSCREEN=1` in a test copy tries that anywhere.
+- Seek updates itself: the .deb or .rpm after your password (`install_package` in updater.rs). Needs entries in latest.json: `tools/mac-update.ps1`.
+- Music from other apps in Now playing, pausing them and starting them again (`mpris.rs`; test: tools/smoke/player.py).
+- Fedora 43: .rpm installed and all of tools/smoke passed for the first time. Page pictures failed there (JPEG with a see-through part): fixed.
+**Linux and Mac**
+- Frames of other sites: AI agents read and click in them, and saved cards go into payment companies' boxes (`scripts/frame.js`).
+- A tab or popup whose page closes itself goes. On Linux an empty window stayed.
+**Mac**: "Ask AI" and "Check link with VirusTotal" in the page's right-click menu (`watch_menus`); websites see Safari's name (`agent`), some
+said "unsupported browser". Self-update and extensions: linux-mac.md.
+**Everywhere**: a tab opened only for a download goes by itself; middle click on a space in the dock asks in Seek's own way; Joschy186's
+new name in the app (his licence text stays word for word, with the old one).
+**Tested**: Rust tests, all UI tests, tools/smoke on Ubuntu 22.04 and 24.04 and Fedora 43, an old .deb updating itself to a newer one.
+RESULTS_HERE
 
 ## main is protected (2026-12-23)
 Owner: "Yes, protect both". Rule "Owner checks changes": others open a pull request and Realdoy approves it (`.github/CODEOWNERS`);
