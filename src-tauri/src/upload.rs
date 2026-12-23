@@ -2,7 +2,7 @@
 // (<input type="file">) without Windows' Open dialog, through the DevTools
 // Protocol (DOM.setFileInputFiles), the same way Chrome's own automation does.
 //
-// Only files inside the folders listed in Settings › AI agents › "Folders
+// Only files inside the folders listed in Settings › AI › Agents › "Folders
 // agents can upload from" (setting uploadFolders) are allowed. Hidden file
 // boxes and ones inside web components (shadow DOM, also closed ones, as on
 // YouTube Studio and TikTok Studio) are found through the DevTools DOM tree.
@@ -50,7 +50,7 @@ pub fn allowed_files(paths: &[String], folders: &[String]) -> Result<Vec<String>
         .map(|f| key(&f))
         .collect();
     if roots.is_empty() {
-        return Err("No folders are allowed for uploads yet. In Seek: Settings › AI agents › \"Folders agents can upload from\", add the folder the files are in.".into());
+        return Err("No folders are allowed for uploads yet. In Seek: Settings › AI › Agents › \"Folders agents can upload from\", add the folder the files are in.".into());
     }
     let mut out = vec![];
     for p in paths {
@@ -62,7 +62,7 @@ pub fn allowed_files(paths: &[String], folders: &[String]) -> Result<Vec<String>
         let k = key(&real);
         if !roots.iter().any(|r| k.starts_with(&format!("{r}{}", std::path::MAIN_SEPARATOR))) {
             return Err(format!(
-                "{p} isn't in a folder agents may upload from ({}). The user can add folders in Seek: Settings › AI agents.",
+                "{p} isn't in a folder agents may upload from ({}). The user can add folders in Seek: Settings › AI › Agents.",
                 folders.join("; ")
             ));
         }

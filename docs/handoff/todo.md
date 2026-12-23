@@ -1,5 +1,9 @@
 # To do
 
+## Settings in 9 pages (status.md, branch claude/project-thread-t08gav, for 2.1.2)
+- [ ] The owner says yes to the pictures, then merge into main.
+- [ ] A look on Windows; website text "Settings > AI agents" when it is released.
+
 ## Linux and Mac (linux-mac.md)
 - [x] Released with 2.0.0 (Linux, Mac beta).
 - [ ] Import a file that Safari itself exported (only made-up ones tried so far).

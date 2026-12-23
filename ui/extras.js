@@ -232,7 +232,7 @@
         dropPrompt(p);
       };
       const names = { once: "Allow once", session: p.private ? "Allow in private tabs" : "Allow for this session", always: "Always allow", block: "Block", never: "Always block", dismiss: "Not now" };
-      const tips = { once: ai ? "This one time" : "Until you leave this page", session: p.private ? "Until your last private tab closes" : "Until Seek closes", always: "Remembered. Change it in Settings \u203a Permissions", block: p.private ? "Until your last private tab closes" : "Until Seek closes", never: "Remembered. Change it in Settings \u203a Permissions" };
+      const tips = { once: ai ? "This one time" : "Until you leave this page", session: p.private ? "Until your last private tab closes" : "Until Seek closes", always: "Remembered. Change it in Settings \u203a Privacy and sites \u203a Permissions", block: p.private ? "Until your last private tab closes" : "Until Seek closes", never: "Remembered. Change it in Settings \u203a Privacy and sites \u203a Permissions" };
       const choices = ["once", "always", "session", "block", "never", "dismiss"].filter((k) => (p.choices || ["once", "session", "always", "block", "never"]).includes(k));
       // Pairs side by side; one without its pair takes the whole row.
       const wide = (k) => k === "session" || (k === "once" && !choices.includes("always")) || (k === "block" && !choices.includes("never")) || k === "dismiss";
@@ -272,7 +272,7 @@
         } catch (e) {
           // No Claude desktop app on this PC: the plugin lives there, so offer it.
           invoke("open_url", { input: "https://claude.ai/download" });
-          Seek.toast("The plugin works in the Claude desktop app. Install it, then use Settings › Claude › Connect.");
+          Seek.toast("The plugin works in the Claude desktop app. Install it, then use Settings › AI › Agents › Connect.");
         }
       });
       btn("Don't ask again", "", () => { Seek.ui.set({ askedClaudePlugin: true }); dropPrompt(p); });
@@ -872,17 +872,6 @@
   Seek.openDownloads = openDlPop;
   $("#dl") && $("#dl").addEventListener("click", () => (popLayer ? closeDlPop({ why: "toggle" }) : openDlPop()));
 
-  // ---- Settings › Downloads: only the setting, and a way to the list.
-  Seek.pages.downloads = function (body) {
-    const { head, group, opt, toggle } = U();
-    const open = el("button", "btn primary", "Open downloads");
-    open.addEventListener("click", () => Seek.openPanel("downloads"));
-    body.append(
-      head("Downloads", "Ctrl+Shift+J, or the arrow at the bottom of the column, shows what you downloaded."),
-      group("", opt("Your downloads", "", open), opt("Ask where to save each file", "Off: files go to your Downloads folder.", toggle("askWhereToSave"))),
-    );
-  };
-
   // ---- the Downloads window: by day, with search
   Seek.downloadsPage = function (body) {
     body.classList.add("dlpage");
@@ -1110,7 +1099,7 @@
 
 
   Seek.pages.music = function (body) {
-    const { head, group, opt, toggle, seg } = U();
+    const { head, group, opt, toggle, seg, more } = U();
     const go = el("button", "btn primary", "Open music");
     go.addEventListener("click", () => { invoke("open_music"); });
     body.append(
@@ -1119,26 +1108,24 @@
         opt("Service", "", seg("musicService", [["spotify", "Spotify"], ["applemusic", "Apple Music"], ["youtubemusic", "YouTube Music"], ["soundcloud", "SoundCloud"]])),
         opt("Music tab", Seek.musicNote || "", go),
       ),
-      group("Playback",
-        opt("Windowed YouTube fullscreen", "Use the entire Seek window. Turn off to fill the monitor.", toggle("youtubeWindowed")),
-      ),
       group("One thing plays at a time",
         opt("Pause other tabs", "When a tab starts playing, the others pause.", toggle("pauseOtherTabs")),
         opt("Pause music apps", "A video in Seek pauses Spotify, Apple Music and other apps that are playing.", toggle("pauseOtherApps")),
         opt("Play them again afterwards", "When Seek is quiet again, those apps carry on.", toggle("resumeOtherApps")),
       ),
-      group("Now playing",
+      group("", more("More playback options",
+        opt("Windowed YouTube fullscreen", "Use the entire Seek window. Turn off to fill the monitor.", toggle("youtubeWindowed")),
         opt("Smooth song changes", "The new cover and title glide in when the song changes.", toggle("smoothTracks")),
         opt("Soft skip", "Next and Previous fade the music out and back in instead of cutting it off. For Spotify's own blend between songs, turn on Crossfade in Spotify's Settings › Playback.", toggle("musicSoftSkip")),
-      ),
-      spotifyGroup(group, opt),
+      )),
+      spotifyGroup(group, opt, more),
     );
   };
 
   // Settings › Music › Spotify: optional, with the person's own Spotify app.
   // Spotify lets a hobby app have only five users (with Premium), so Seek
   // can't share one key; each person makes their own in two minutes.
-  function spotifyGroup(group, opt) {
+  function spotifyGroup(group, opt, more) {
     const wrap = el("div");
     const draw = (st) => {
       st = st || Seek.spotify || {};
@@ -1176,9 +1163,11 @@
       row.append(input, go);
       const body = el("div", "sp-body");
       body.append(steps, row, note);
-      wrap.replaceChildren(group("Spotify (optional)",
-        opt("Connect Spotify", "Adds a ♥ for the song playing and Up next to Now playing. Spotify only gives keys to companies, so you use a free app of your own:", el("span")),
-        body));
+      const fold = more("Connect Spotify (optional)",
+        opt("Connect Spotify", "Adds a ♥ for the song playing and Up next, in Now playing. Spotify only gives keys to companies, so you use a free app of your own:", el("span")),
+        body);
+      fold.open = !!st.error || !!wrap.querySelector("details[open]");
+      wrap.replaceChildren(group("", fold));
     };
     draw();
     spotifyPage = (st) => { if (wrap.isConnected) draw(st); else spotifyPage = null; };
@@ -1545,7 +1534,8 @@
     actions.append(mode, el("div"));
     actions.lastChild.append(reset, chrome, add);
     body.append(
-      head("New tab and shortcuts", "Tiles on the new tab screen and in the new tab bar (Ctrl+T). Right-click a tile to edit or remove it."),
+      head("New tab", "Tiles on the new tab screen and in the new tab bar (Ctrl+T). Right-click a tile to edit or remove it."),
+      group("Background", opt("New tab screen", "", Seek.newTabGallery())),
       group("", opt("Show shortcuts", "", toggle("showShortcuts", () => drawEmptyTiles()))),
       group("Shortcuts", actions, list),
       group("Just for fun",
@@ -1730,7 +1720,7 @@
   };
 
   Seek.pages.claude = function (body) {
-    const { head, group, opt, toggle, seg, set } = U();
+    const { head, group, opt, toggle, seg, set, more } = U();
     const url = el("input", "text-in");
     url.value = Seek.settings.claudeUrl || "https://claude.ai/new";
     url.addEventListener("change", () => set({ claudeUrl: url.value.trim() }));
@@ -1738,8 +1728,6 @@
     tryIt.addEventListener("click", () => { Seek.closeOverlay(false); invoke("open_claude"); });
     const keys = el("button", "btn", esc(Seek.keyFor("claude") || "No key"));
     keys.addEventListener("click", () => Seek.openPanel("settings", "keys"));
-    const agents = el("button", "btn", "AI agents…");
-    agents.addEventListener("click", () => Seek.openPanel("settings", "agents"));
     body.append(
       head("AI chat", "Open your selected chat site with Ctrl+J or the AI button."),
       group("",
@@ -1749,15 +1737,12 @@
         opt("Address", "Where Claude opens. claude.ai/new starts a fresh chat.", url),
         opt("Try it", "", tryIt),
       ),
-      group("Window",
+      group("", more("Window and shortcut",
         opt("Always on top", "The chat's window stays above your other windows.", toggle("aiOnTop")),
         opt("Press the shortcut again to hide it", "Off: the shortcut only brings the window to the front.", toggle("aiToggle")),
         opt("Side panel width", "", Seek.range(Seek.settings.aiDockWidth || 420, 320, 720, 20, (v) => v + " px", null, (v) => set({ aiDockWidth: v }))),
         opt("Shortcut", "Change the key that opens the chat.", keys),
-      ),
-      group("Let Claude use Seek",
-        opt("Claude, Codex and other agents", "Let AI agents open pages, read, click and type in Seek, in a space of their own.", agents),
-      ),
+      )),
     );
   };
 
@@ -1815,7 +1800,7 @@
   };
 
   Seek.pages.agents = function (body) {
-    const { head, group, opt, toggle } = U();
+    const { head, group, opt, toggle, more } = U();
     const control = toggle("claudeControl");
     const rows = el("div");
     const note = el("p", "lead", "");
@@ -1878,17 +1863,18 @@
     const aiBox = el("div");
     Seek.aiPicker().then((p) => aiBox.append(p));
     body.append(
-      head("AI agents", "Let AI agents such as Claude, Codex, Gemini or Cursor use Seek for you, signed in where you are. Each agent works in a space of its own, in the background, so you keep your page. A card in the column says what it's doing, with Watch, Take over and Stop, and when it needs you (to confirm, sign in or pick something) it asks on a card too. Say \u201cthis page\u201d to an agent and it sees the tab you're on and what you selected."),
+      head("Agents", "Let AI agents such as Claude, Codex, Gemini or Cursor use Seek for you, signed in where you are. A card in the column says what it's doing, with Watch, Take over and Stop, and asks when it needs you. Say \u201cthis page\u201d to an agent and it sees the tab you're on and what you selected."),
       group("",
-        opt("Let AI agents use Seek", "Agents can list, open and close tabs, read pages (frames and web components too), click, type and take screenshots. Only programs on this PC with Seek's secret key can connect; web pages can't. Private tabs, passwords and cards stay out of reach, and agents can't type into password fields.", control),
-        opt("Agents work in their own space", "Off: pages an agent opens come to the front, in the space you're in.", toggle("agentsOwnSpace")),
+        opt("Let AI agents use Seek", "Agents can open tabs, read pages, click, type and take screenshots. Only programs on this PC with Seek's secret key can connect; web pages can't. Private tabs, passwords and cards stay out of reach, and agents can't type into password fields.", control),
         opt("Agents don't ask before each step", "Agents that let Seek set this (Claude Code, Codex, Gemini CLI) run Seek's steps without an \u201cAllow?\u201d question each time. They still ask you on a card in Seek before they buy, send, post or delete something, and Stop on their card always works. Other apps decide this themselves: see each one below.", toggle("agentsAutoApprove", async () => { try { const m = await invoke("agents_apply"); if (m) Seek.toast(m); } catch (e) { Seek.toast(String(e)); } load(); })),
-        opt("Show the agent's cursor", "A small cursor in the agent's colour moves over the page to what it clicks or types in, so you can follow along when you watch.", toggle("agentCursor")),
       ),
       group("Your AI", opt("Ask with Ctrl+K", "Type a task in the command bar (Ctrl+K) and pick \u201cAsk\u201d: your AI does it in Seek and answers on a card. Change it any time.", aiBox)),
       group("Routines", routinesBox),
-      group("Uploads", opt("Folders agents can upload from", "Agents can put files from these folders (and folders inside them) into a page's upload box, for example a video on YouTube Studio. Nothing else on your PC. One folder per line.", folders)),
       group("Connect an agent", rows, opt("Another agent", "Any app that takes MCP servers (Cline, Zed, Goose, Jan...): copies the settings to paste in. The ChatGPT app can only use online connectors, not programs on your PC, so it can't use Seek; Codex (also from OpenAI) can.", other), otherBox, note),
+      group("", more("More agent options",
+        opt("Agents work in their own space", "Off: pages an agent opens come to the front, in the space you're in.", toggle("agentsOwnSpace")),
+        opt("Show the agent's cursor", "A small cursor in the agent's colour moves over the page to what it clicks or types in, so you can follow along when you watch.", toggle("agentCursor")),
+        opt("Folders agents can upload from", "Agents can put files from these folders (and folders inside them) into a page's upload box, for example a video on YouTube Studio. Nothing else on your PC. One folder per line.", folders))),
     );
     load();
     loadRoutines();

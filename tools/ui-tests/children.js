@@ -74,7 +74,7 @@ const { check, info, calls, clear, settle } = t;
   await panel("keys");
   const chip = page.locator("#overlay .keychip").first();
   await chip.click();
-  await page.locator("#overlay .body h3").click(); await settle(page);
+  await page.locator("#overlay .body h3").first().click(); await settle(page);
   check((await info(page)).panel && (await chip.textContent()) === "Ctrl+T", "click elsewhere cancels the recording");
   await chip.click(); await out();
   check((await info(page)).panel && (await chip.textContent()) === "Ctrl+T", "outside click while recording cancels only the recording");
