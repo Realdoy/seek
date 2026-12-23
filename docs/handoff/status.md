@@ -56,7 +56,7 @@ Windows, off on Linux/Mac, where WebKit can't bend what's behind). Credit: that 
   contrast 5.6 or more in light over a dark page. Bending on the bar is subtle at normal size; split view has no page picture, so nothing to bend.
 - Changed after that, NOT seen on Windows: the bar flickered in brightness while turning to glass (the library's own thin fill
   was animated to Seek's); lighter circles under black shortcut icons in dark.
-- His repo has no licence file: ask him to add one (todo.md). BridgeOne (his Claude <-> ChatGPT app) isn't needed for this.
+- His repo is MIT since 2026-12-23; the notice is in ui/liquid-glass/LICENSE. BridgeOne (his Claude <-> ChatGPT app) isn't needed for this.
 
 ## Less Edge (2026-12-22): on main (owner's yes: "next version"), NOT released, tested on the owner's PC
 Owner: "Weniger Edge-Look durch WebView2, alles schick, schlicht und besser." What the engine drew in Edge's look, now Seek's (Windows):

@@ -10,7 +10,7 @@
 
 ## Liquid Glass (status.md, main, not released)
 - [x] BitBoxBusiness added an MIT licence to his repo (2026-12-23), noted in ui/liquid-glass/README.md.
-- [ ] Copy his LICENSE file, word for word, into ui/liquid-glass/ (MIT asks for the notice to travel with the code).
+- [x] His MIT notice is in ui/liquid-glass/LICENSE, so it travels with the code.
 - [ ] After the next build: no brightness flicker when Ctrl+T opens over a dark page in the light theme; scaling above 100 %; a
       downloads card with files in it; on battery.
 
