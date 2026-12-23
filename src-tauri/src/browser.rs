@@ -177,10 +177,56 @@ impl Browser {
         session::build(&spaces, space, &self.tabs, &others, &self.groups)
     }
 
-    /// Groups with no tab left go away.
+    /// Groups with no tab left go away, and so does one Seek made itself
+    /// once a single tab is left in it (that tab stays, on its own).
     fn prune_groups(&mut self) {
-        let tabs = &self.tabs;
-        self.groups.retain(|g| tabs.iter().any(|t| t.group == Some(g.id)));
+        let tabs = &mut self.tabs;
+        self.groups.retain(|g| {
+            let left = tabs.iter().filter(|t| t.group == Some(g.id)).count();
+            if g.auto && left == 1 {
+                tabs.iter_mut().filter(|t| t.group == Some(g.id)).for_each(|t| t.group = None);
+                return false;
+            }
+            left > 0
+        });
+    }
+
+    /// Adds a group to a space, in the next colour. No name: "Group 2".
+    fn make_group(&mut self, space: u64, name: String, auto: bool) -> u64 {
+        let id = self.new_id();
+        let n = self.groups.iter().filter(|g| g.space == space).count();
+        let color = SPACE_COLORS[(n + 1) % SPACE_COLORS.len()].to_string();
+        let name = if name.trim().is_empty() { format!("Group {}", n + 1) } else { name };
+        self.groups.push(Group { id, space, name, color, collapsed: false, auto });
+        id
+    }
+
+    /// A tab for a link opened from `opener`: next to it, after the ones it
+    /// opened before, in its group. `group`: with no group yet, the two get
+    /// one, named after the site (not from a pin: pins are in no group).
+    fn add_link_tab(&mut self, opener: u64, url: String, private: bool, group: bool) -> u64 {
+        let Some(src) = self.get(opener).cloned() else { return self.add(url.clone(), url, private) };
+        let mut shared = src.group;
+        if group && shared.is_none() && !src.pinned {
+            let g = self.make_group(src.space, crate::sites::host_of(&src.url), true);
+            if let Some(t) = self.get_mut(opener) {
+                t.group = Some(g);
+            }
+            shared = Some(g);
+        }
+        let id = self.new_id();
+        let mut tab = Tab::new(id, src.space, url.clone(), url);
+        tab.private = private || src.private;
+        tab.window = src.window;
+        tab.group = shared;
+        tab.opener = Some(opener);
+        let mut at = self.tabs.iter().position(|t| t.id == opener).map_or(self.tabs.len(), |i| i + 1);
+        // Only past tabs of the same group: a group's tabs stay together.
+        while at < self.tabs.len() && self.tabs[at].opener == Some(opener) && self.tabs[at].group == shared {
+            at += 1;
+        }
+        self.tabs.insert(at, tab);
+        id
     }
 
     /// Puts a tab into a group (or out of it), keeping each group's tabs
@@ -947,32 +993,25 @@ pub fn open_start<R: Runtime>(app: &AppHandle<R>) {
 
 /// A link opened in a new tab (middle-click, Ctrl+click, "Open in new tab",
 /// target=_blank): it opens next to the tab it came from, after the ones that
-/// page opened before (so they stay in order), in the same group, and stays
-/// in the background unless Settings › Tabs says to switch to it.
+/// page opened before (so they stay in order), in the same group (a new one
+/// if there is none, unless that's off in Settings), and stays in the
+/// background unless Settings › Tabs says to switch to it.
 pub fn open_from_link<R: Runtime>(app: &AppHandle<R>, opener: u64, url: String, private: bool) -> Option<u64> {
-    open_beside(app, opener, url, private, crate::settings::get().switch_to_link_tabs)
+    let s = crate::settings::get();
+    open_link_tab(app, opener, url, private, s.switch_to_link_tabs, s.group_link_tabs)
 }
 
-/// The same, with a say in whether to switch to the new tab.
+/// The same for a tab Seek itself opens about a page: never a new group, and
+/// a say in whether to switch to it.
 pub fn open_beside<R: Runtime>(app: &AppHandle<R>, opener: u64, url: String, private: bool, switch: bool) -> Option<u64> {
+    open_link_tab(app, opener, url, private, switch, false)
+}
+
+fn open_link_tab<R: Runtime>(app: &AppHandle<R>, opener: u64, url: String, private: bool, switch: bool, group: bool) -> Option<u64> {
     if url.is_empty() {
         return None;
     }
-    let id = with(app, |b| {
-        let Some(src) = b.get(opener).cloned() else { return b.add(url.clone(), url, private) };
-        let id = b.new_id();
-        let mut tab = Tab::new(id, src.space, url.clone(), url);
-        tab.private = private || src.private;
-        tab.window = src.window.clone();
-        tab.group = src.group;
-        tab.opener = Some(opener);
-        let mut at = b.tabs.iter().position(|t| t.id == opener).map_or(b.tabs.len(), |i| i + 1);
-        while at < b.tabs.len() && b.tabs[at].opener == Some(opener) {
-            at += 1;
-        }
-        b.tabs.insert(at, tab);
-        id
-    });
+    let id = with(app, |b| b.add_link_tab(opener, url, private, group));
     if switch {
         select(app, id);
     } else {
@@ -1793,6 +1832,7 @@ pub fn move_to_window<R: Runtime>(app: &AppHandle<R>, id: u64, target: &str) -> 
         t.window = (target != MAIN).then(|| target.to_string());
         t.pinned = false;
         t.group = None;
+        b.prune_groups();
         if !was_front {
             return half.map(Some);
         }
@@ -2098,11 +2138,7 @@ pub fn move_tab<R: Runtime>(app: &AppHandle<R>, id: u64, before: Option<u64>, pi
 pub fn group_new<R: Runtime>(app: &AppHandle<R>, tab: u64, name: String) -> Option<u64> {
     let id = with(app, |b| {
         let space = b.get(tab)?.space;
-        let id = b.new_id();
-        let n = b.groups.iter().filter(|g| g.space == space).count();
-        let color = SPACE_COLORS[(n + 1) % SPACE_COLORS.len()].to_string();
-        let name = if name.trim().is_empty() { format!("Group {}", n + 1) } else { name };
-        b.groups.push(Group { id, space, name, color, collapsed: false });
+        let id = b.make_group(space, name, false);
         b.set_group(tab, Some(id));
         Some(id)
     });
@@ -2121,9 +2157,11 @@ pub fn group_edit<R: Runtime>(app: &AppHandle<R>, id: u64, name: Option<String>,
         if let Some(g) = b.groups.iter_mut().find(|g| g.id == id) {
             if let Some(n) = name.filter(|n| !n.trim().is_empty()) {
                 g.name = n;
+                g.auto = false;
             }
             if let Some(c) = color {
                 g.color = c;
+                g.auto = false;
             }
             if let Some(c) = collapsed {
                 g.collapsed = c;
@@ -2638,6 +2676,53 @@ mod tests {
         assert_eq!(popup_title("https://evil.example/x", "Sign in - Google"), "evil.example - Sign in - Google");
         assert_eq!(popup_title("about:blank", ""), "about:blank");
         assert_eq!(page_title(&"é".repeat(5000)).chars().count(), 300);
+    }
+
+    #[test]
+    fn a_page_and_its_link_tabs_form_a_group() {
+        let mut b = Browser::default();
+        b.active_space = 1;
+        b.next_id = 100;
+        for (id, url) in [(1, "https://www.one.com/a"), (2, "https://two.com/")] {
+            b.tabs.push(Tab::new(id, 1, url.into(), String::new()));
+        }
+        let ids = |b: &Browser| b.tabs.iter().map(|t| t.id).collect::<Vec<_>>();
+        // Off: no group, as before.
+        let x = b.add_link_tab(2, "https://x.com/".into(), false, false);
+        assert!(b.groups.is_empty() && ids(&b) == [1, 2, x]);
+        // The first link makes the group, the next one joins it, in order.
+        let a = b.add_link_tab(1, "https://a.com/".into(), false, true);
+        let c = b.add_link_tab(1, "https://c.com/".into(), false, true);
+        assert_eq!(ids(&b), [1, a, c, 2, x]);
+        assert_eq!(b.groups.len(), 1);
+        let g = b.groups[0].id;
+        assert_eq!(b.groups[0].name, "one.com");
+        assert!([1, a, c].iter().all(|t| b.get(*t).unwrap().group == Some(g)));
+        // A tab taken out of the group doesn't end up in the middle of it.
+        b.set_group(a, None);
+        let d = b.add_link_tab(1, "https://d.com/".into(), false, true);
+        assert_eq!(ids(&b), [1, c, d, a, 2, x]);
+        // A page with an earlier link tab outside any group: next to the page.
+        let e = b.add_link_tab(2, "https://e.com/".into(), false, true);
+        assert_eq!(ids(&b), [1, c, d, a, 2, e, x]);
+        // One tab left: Seek's own group goes, the tab stays.
+        b.tabs.retain(|t| t.id != e);
+        b.prune_groups();
+        assert_eq!(b.groups.len(), 1);
+        assert_eq!(b.get(2).unwrap().group, None);
+        // One you made stays with a single tab.
+        let mine = b.make_group(1, String::new(), false);
+        b.set_group(2, Some(mine));
+        assert!(b.groups.iter().any(|g| g.id == mine));
+        // From a pin: no group.
+        b.get_mut(x).unwrap().pinned = true;
+        let p = b.add_link_tab(x, "https://p.com/".into(), false, true);
+        assert_eq!(b.get(p).unwrap().group, None);
+        // Private: the group's name (a site) isn't written to disk.
+        b.get_mut(a).unwrap().private = true;
+        let q = b.add_link_tab(a, "https://q.com/".into(), true, true);
+        assert!(b.get(q).unwrap().private && b.get(q).unwrap().group.is_some());
+        assert!(!serde_json::to_string(&b.session()).unwrap().contains("a.com"));
     }
 
     #[test]

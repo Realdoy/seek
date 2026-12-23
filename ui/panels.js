@@ -231,6 +231,7 @@
         group("Opening and switching",
           opt("New tabs open", "", seg("newTabPosition", [["next", "Next to the current tab"], ["end", "At the end"]])),
           opt("Switch to new tabs opened from links", "Off: they wait in the background, next to the page you're on.", toggle("switchToLinkTabs")),
+          opt("Group tabs opened from links", "A page and the links you open from it in new tabs become a tab group, named after the site.", toggle("groupLinkTabs")),
           opt("Double-click to switch tabs", "Off: one click switches.", toggle("doubleClickTabs")),
         ),
       );

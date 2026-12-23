@@ -64,7 +64,7 @@
     ["look", "Theme"], ["look", "Colour of this space"], ...(SeekOS.win ? [["look", "Glass", "glass"], ["look", "Glass style"]] : []), ["look", "Corners"], ["look", "Density (compact)"],
     ["look", "Font"], ["newtab", "New tab screen"], ["tablook", "Close buttons on tabs", "showCloseButtons"], ["toolbar", "Back, forward and reload buttons", "showControls"],
     ["layout", "Tabs on the side or on top"], ["layout", "Column side"], ["layout", "Column width"], ["layout", "Fold the column away", "folded"], ["layout", "Page as a card", "pageInset"],
-    ["tabs", "Sleep (when tabs sleep)"], ["tabs", "Close old tabs"], ["tabs", "New tabs open"], ["tabs", "Switch to new tabs opened from links", "switchToLinkTabs"], ["tabs", "Double-click to switch tabs", "doubleClickTabs"],
+    ["tabs", "Sleep (when tabs sleep)"], ["tabs", "Close old tabs"], ["tabs", "New tabs open"], ["tabs", "Switch to new tabs opened from links", "switchToLinkTabs"], ["tabs", "Group tabs opened from links", "groupLinkTabs"], ["tabs", "Double-click to switch tabs", "doubleClickTabs"],
     ["tabs", "Battery saver", "batterySaver"], ["tablook", "Preview tabs on hover", "tabPreviews"], ["browsing", "Reopen last session's tabs", "restoreSession"],
     ["browsing", "Default browser"], ["browsing", "Search engine"], ["privacy", "Try HTTPS first", "httpsFirst"], ["browsing", "Page zoom"],
     ["browsing", "Dark pages", "darkPages"], ["privacy", "Clear history when Seek closes", "clearHistoryOnExit"],

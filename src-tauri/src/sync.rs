@@ -31,7 +31,7 @@ const ROUNDS: u32 = 210_000;
 const SETTINGS: &[&str] = &[
     "theme", "accent", "glass", "glassStyle", "liquidGlass", "liquidStyle", "liquidBend", "holiday", "holidayColors", "density", "corners", "font", "newTabLook", "showCloseButtons",
     "showControls", "layout", "columnWidth", "columnRight",
-    "darkPages", "sleepPace", "newTabPosition", "showShortcuts", "doubleClickTabs", "tabPreviews", "batterySaver",
+    "darkPages", "sleepPace", "newTabPosition", "groupLinkTabs", "showShortcuts", "doubleClickTabs", "tabPreviews", "batterySaver",
     "pageZoom", "showClaudeButton", "claudeBeside", "aiOpen", "aiToggle", "aiOnTop", "aiResume", "aiDockWidth",
     "darkFrom", "lightFrom", "accentMode", "bgLight", "bgDark", "fgLight", "fgDark", "iconColor", "gradient", "gradientFrom",
     "gradientTo", "gradientAngle", "tint", "seeThrough", "blur", "cornerRadius", "fontName", "fontSize", "glow", "framePattern", "ntFrom", "ntTo", "pageInset",

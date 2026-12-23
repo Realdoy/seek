@@ -222,6 +222,10 @@ pub struct Group {
     pub color: String,
     #[serde(default)]
     pub collapsed: bool,
+    /// Made by Seek for a page and the links opened from it, not by you: it
+    /// goes away once a single tab is left. Naming or colouring it keeps it.
+    #[serde(default)]
+    pub auto: bool,
 }
 
 /// A set of tabs with its own name and colour (Ctrl+1..9 / Alt+1..9).
