@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Seek test extension",
+  "version": "1.0",
+  "permissions": ["tabs", "storage", "declarativeNetRequest"],
+  "host_permissions": ["http://localhost/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["http://localhost/*"], "js": ["content.js"] }],
+  "action": { "default_popup": "popup.html" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "declarative_net_request": { "rule_resources": [{ "id": "block", "enabled": true, "path": "rules.json" }] }
+}

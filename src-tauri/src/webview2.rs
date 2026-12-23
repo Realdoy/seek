@@ -2750,7 +2750,7 @@ mod webkit {
         serde_json::json!({ "result": {}, "exceptionDetails": { "text": message } }).to_string()
     }
 
-    // ---- Chrome extensions: only WebView2 has them
+    // ---- Chrome extensions: WebView2 has them, and the Mac (macext.rs)
 
     #[derive(Debug, Clone, serde::Serialize)]
     pub struct ExtensionInfo {
@@ -2758,16 +2758,21 @@ mod webkit {
         pub name: String,
         pub enabled: bool,
     }
-    const NO_EXTENSIONS: &str = "Extensions only work in Seek for Windows.";
+    #[cfg(target_os = "linux")]
+    const NO_EXTENSIONS: &str = "Extensions only work in Seek for Windows and the Mac.";
+    #[cfg(target_os = "linux")]
     pub fn add_extension<R: Runtime>(_: &Webview<R>, _: String) -> Result<ExtensionInfo, String> {
         Err(NO_EXTENSIONS.into())
     }
+    #[cfg(target_os = "linux")]
     pub fn list_extensions<R: Runtime>(_: &Webview<R>) -> Result<Vec<ExtensionInfo>, String> {
         Ok(vec![])
     }
+    #[cfg(target_os = "linux")]
     pub fn remove_extension<R: Runtime>(_: &Webview<R>, _: String) -> Result<(), String> {
         Err(NO_EXTENSIONS.into())
     }
+    #[cfg(target_os = "linux")]
     pub fn enable_extension<R: Runtime>(_: &Webview<R>, _: String, _: bool) -> Result<(), String> {
         Err(NO_EXTENSIONS.into())
     }
@@ -2823,7 +2828,11 @@ pub fn reload_watched<R: Runtime>(wv: &Webview<R>, _: u64) {
 #[cfg(not(windows))]
 pub fn open_window<R: Runtime>(_: &AppHandle<R>, _: u64) {}
 #[cfg(not(windows))]
-pub use webkit::{add_extension, answer_permissions, drop_permissions, enable_extension, list_extensions, remove_extension};
+pub use webkit::{answer_permissions, drop_permissions, ExtensionInfo};
+#[cfg(target_os = "linux")]
+pub use webkit::{add_extension, enable_extension, list_extensions, remove_extension};
+#[cfg(target_os = "macos")]
+pub use crate::macext::{add_extension, enable_extension, list_extensions, remove_extension};
 
 #[cfg(target_os = "linux")]
 #[path = "webkitgtk.rs"]

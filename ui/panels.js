@@ -203,7 +203,7 @@
     { t: "Passwords and cards", i: "key", parts: [["passwords", "Passwords"], ["cards", "Cards"]] },
     { t: "AI", i: "claude", parts: [["claude", "Chat"], ["agents", "Agents"]] },
     { t: "Music", i: "music", parts: [["music", "Music"]] },
-    ...(SeekOS.win ? [{ t: "Extensions", i: "puzzle", parts: [["extensions", "Extensions"]] }] : []), // Chrome extensions need WebView2
+    ...(SeekOS.win || SeekOS.mac ? [{ t: "Extensions", i: "puzzle", parts: [["extensions", "Extensions"]] }] : []), // not in WebKitGTK
     { t: "Profiles and sync", i: "user", parts: [["profiles", "Profiles"], ["sync", "Sync"]] },
     { t: "About Seek", i: "info", parts: [["about", "About Seek"]] },
   ];

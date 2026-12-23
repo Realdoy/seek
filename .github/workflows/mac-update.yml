@@ -1,12 +1,13 @@
-# Tries Seek updating itself on a real Mac: an old test Seek (0.0.1) in
+# Tries, on a real Mac, Chrome extensions (tools/smoke/extensions.py) and Seek
+# updating itself: an old test Seek (0.0.1) in
 # Applications finds a newer one (0.0.2), puts it in its own place and starts it.
 # Test key, test versions, nothing is published.
-name: mac update
+name: mac update and extensions
 on:
   workflow_dispatch:
   push:
     branches: ["main", "claude/project-thread-08g298"]
-    paths: ["src-tauri/src/updater.rs", "tools/mac-update.ps1", "tools/smoke/update.py", ".github/workflows/mac-update.yml"]
+    paths: ["src-tauri/src/updater.rs", "tools/mac-update.ps1", "src-tauri/src/macext.rs", "src-tauri/src/extensions.rs", "tools/smoke/update.py", "tools/smoke/extensions.py", "tools/smoke/extension/**", ".github/workflows/mac-update.yml"]
 
 permissions:
   contents: read
@@ -49,7 +50,10 @@ jobs:
         run: |
           $env:TAURI_SIGNING_PRIVATE_KEY = Get-Content "$env:RUNNER_TEMP/key" -Raw
           ./tools/mac-update.ps1 -Tag v0.0.2 -Dir "$env:RUNNER_TEMP/new" -Base "http://127.0.0.1:8765"
+      - name: Chrome extensions
+        run: python3 tools/smoke/extensions.py "$RUNNER_TEMP/new/Seek.app/Contents/MacOS/seek" pictures
       - name: Let the old one update itself
+        if: always()
         run: python3 tools/smoke/update.py "$RUNNER_TEMP/old/Seek.app" "$RUNNER_TEMP/new" pictures
       - uses: actions/upload-artifact@v4
         if: always()

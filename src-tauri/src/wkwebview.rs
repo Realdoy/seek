@@ -36,6 +36,11 @@ thread_local! {
     static PAGES: RefCell<Vec<(Weak<WKWebView>, u64)>> = Default::default();
 }
 
+/// A tab's page, if it has one now. On the main thread.
+pub fn view_of(id: u64) -> Option<Retained<WKWebView>> {
+    PAGES.with(|p| p.borrow().iter().find(|(_, i)| *i == id).and_then(|(v, _)| v.load()))
+}
+
 fn ns(s: &str) -> Retained<NSString> {
     NSString::from_str(s)
 }
