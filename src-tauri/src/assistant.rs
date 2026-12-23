@@ -651,8 +651,8 @@ fn panel<R: Runtime>(app: &AppHandle<R>, panel: &'static str, section: Option<&'
 /// Something in the chat went full screen, or left it.
 pub fn fullscreen<R: Runtime>(app: &AppHandle<R>, on: bool) {
     // After F11 the window stays full screen when the video ends.
-    if let (true, false, Some(w)) = (standalone(), browser::is_full(WINDOW), app.get_window(WINDOW)) {
-        let _ = w.set_fullscreen(on);
+    if let (true, Some(w)) = (standalone(), app.get_window(WINDOW)) {
+        let _ = w.set_fullscreen(on || browser::is_full(WINDOW));
     }
 }
 

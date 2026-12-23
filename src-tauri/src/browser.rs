@@ -2279,8 +2279,11 @@ pub fn page_fullscreen<R: Runtime>(app: &AppHandle<R>, id: u64, on: bool) {
     }
     let inside = stays_inside(app, id);
     if let Some(w) = app.get_window(&win) {
-        // After F11 the window is full screen anyway, and stays so when the video ends.
-        if !is_full(&win) && (!inside || (!on && w.is_fullscreen().unwrap_or(false))) {
+        if is_full(&win) {
+            // After F11 the window stays full screen when the video ends. Said
+            // again: on Windows Tauri itself just ended it with the video.
+            let _ = w.set_fullscreen(true);
+        } else if !inside || (!on && w.is_fullscreen().unwrap_or(false)) {
             let _ = w.set_fullscreen(on);
         }
     }
