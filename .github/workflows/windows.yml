@@ -4,14 +4,14 @@ name: windows
 on:
   workflow_dispatch:
   push:
-    branches: ["main", "claude/project-thread-f34g1z"]
-    paths: ["src-tauri/**", "ui/**", "tools/smoke/**", ".github/workflows/windows.yml"]
+    branches: ["main", "claude/project-thread-9n01y8"]
+    paths: ["src-tauri/**", "ui/**", "tools/smoke/**", "tools/test-pages/sites/**", ".github/workflows/windows.yml"]
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.ref }}
+  group: windows-${{ github.ref == 'refs/heads/main' && 'main' || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -34,7 +34,10 @@ jobs:
           mkdir -p target/release
           [ -e target/release/seek-mcp.exe ] || touch target/release/seek-mcp.exe
           cargo build --release
+      - name: What real websites need
+        run: python tools/smoke/sites.py src-tauri/target/release/seek.exe pictures
       - name: Try it
+        if: always()
         run: python tools/smoke/smoke.py src-tauri/target/release/seek.exe pictures
       - name: Two profiles in one window
         if: always()

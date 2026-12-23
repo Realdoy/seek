@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Opens windows</title>
+<body style="font:18px system-ui;margin:40px">
+<h1>New windows</h1>
+<!-- ?do=<name> puts one button right after the box: Tab, Enter presses it for real. -->
+<p><input id="note"> <span id="at"></span></p>
+<form id="form" method="post" action="/echo" target="_blank"><input type="hidden" name="secret" value="moien"></form>
+<script>
+  const q = new URLSearchParams(location.search).get("do") || "all";
+  const log = (what) => fetch("/log?" + what);
+  const child = (name) => "/child.html?" + name;
+  const ways = {
+    // An empty window first, its address after (print pages, payments, many sign-ins).
+    blank() { const w = open(""); if (!w) return log("blank-null"); setTimeout(() => { try { w.location = child("blank"); } catch (e) { log("blank-error"); } }, 400); },
+    write() { const w = open(""); if (!w) return log("write-null"); w.document.write("<title>Written</title><p>written by its opener<script>fetch('/log?write-ok')<\/script>"); w.document.close(); },
+    opener() { addEventListener("message", (e) => { if (e.data === "hello") { log("opener-heard"); e.source.postMessage("answer", "*"); } }); open(child("opener")); },
+    other() { addEventListener("message", (e) => { if (e.data === "hello") log("other-heard"); }); open(location.origin.replace("localhost", "b.localhost") + child("other")); },
+    post() { form.submit(); },
+    link() { const a = document.createElement("a"); a.href = child("link"); a.target = "_blank"; a.click(); },
+    pdf() { fetch("/page.pdf").then((r) => r.blob()).then((b) => { const w = open(URL.createObjectURL(new Blob([b], { type: "application/pdf" }))); log(w ? "pdf-opened" : "pdf-null"); }); },
+    popup() { open(child("popup"), "p", "width=500,height=500,left=60,top=60"); },
+    closes() { open(child("closes")); },
+  };
+  for (const name of q === "all" ? Object.keys(ways) : [q]) {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.onclick = ways[name];
+    at.append(b, " ");
+  }
+  // ?do=late: nobody clicked anything.
+  if (q === "late") { at.textContent = ""; setTimeout(() => { const w = open(child("late")); log(w ? "late-window" : "late-null"); }, 300); }
+</script>
