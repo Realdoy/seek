@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-22 (2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## "Save password?" that did nothing (2026-12-23, branch claude/project-thread-3m14h5, not released)
+## "Save password?" that did nothing (2026-12-23, main, not released)
 Owner: "sometimes you cannot save a password even when you click on it". Reproduced in Chromium, then fixed:
 - A site that sent the sign-in twice (a second try, a reload) replaced the offer but not the card on screen: Save, Never here
   and the X did not close it, and a second Save saved nothing. Cards are now tied to their own offer (`putCards` in extras.js).
@@ -12,6 +12,28 @@ Owner: "sometimes you cannot save a password even when you click on it". Reprodu
   stays and says so.
 - Checked: tools/ui-tests/passwords.js (8 of its checks failed before), the other UI tests, cargo check for Windows. Not tried on the PC.
 - Known gap: sign-in boxes inside a site's own components (shadow DOM) are still not offered for saving.
+
+## Liquid Glass by BitBoxBusiness (main, 2026-12-23, NOT released)
+Owner: "My friend made this github repo add it to the browser so we have real liquid glass. Let the Users know we also use his
+plugin!" His two files are in ui/liquid-glass/, unchanged; ui/liquid.js and liquid.css put them on the command bar, menus, the
+downloads card, the tab preview, and the new tab's field and shortcuts. Setting: Appearance > Glass > Liquid Glass (on for
+Windows, off on Linux/Mac, where WebKit can't bend what's behind). Credit: that row, About ("Made together"), the
+"credits" easter egg, README, website footer.
+- Checked: tools/ui-tests/glass.js (with Seek's CSP), all other UI tests with it off and on. Chromium, no GPU here: opening the
+  command bar costs one 75-120 ms step, a menu up to 60 ms, typing nothing measurable. see below for Windows.
+- Tested on the owner's PC (release build of de0e21f, test copy, 100 % scaling): glass shows everywhere, switch and links
+  work, page always comes back. Found: page flashed grey 40-100 ms on opening (6 of 6, 0 of 6 without glass); placeholder contrast
+  1.2 over dark pages; about 100 MB more in the GPU process (262-276 -> 358-368 MB with the bar open; whole-app readings
+  wobble by 90 MB); GPU use under 0.3 % (bar), 2 % (new tab with snow, 0.5 % without); white scrollbar strip.
+- Changed after it: the surface opens plain and turns to glass only after `cover_ready`; one copy of the picture per filter
+  instead of four (`thin`); glass gets thicker over pages that go against the text (`against`, all text at least 4.5:1 in
+  glass.js); stronger bend, less blur; scrollbar; lighter shortcut circles in dark.
+- Second try on the PC (1254b51): grey flash 0 of 6; GPU process with the bar open 206-211 MB against 162-163 MB without glass
+  (one more reading without, 219, came right after other tests), given back 30 s after closing; typing about as without glass;
+  contrast 5.6 or more in light over a dark page. Bending on the bar is subtle at normal size; split view has no page picture, so nothing to bend.
+- Changed after that, NOT seen on Windows: the bar flickered in brightness while turning to glass (the library's own thin fill
+  was animated to Seek's); lighter circles under black shortcut icons in dark.
+- His repo has no licence file: ask him to add one (todo.md). BridgeOne (his Claude <-> ChatGPT app) isn't needed for this.
 
 ## Less Edge (2026-12-22): on main (owner's yes: "next version"), NOT released, tested on the owner's PC
 Owner: "Weniger Edge-Look durch WebView2, alles schick, schlicht und besser." What the engine drew in Edge's look, now Seek's (Windows):

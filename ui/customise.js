@@ -70,7 +70,7 @@
   const APPEARANCE = {
     theme: "light", darkFrom: "19:00", lightFrom: "07:00", accentMode: "space", accent: "#5b6cff",
     bgLight: "", bgDark: "", fgLight: "", fgDark: "", iconColor: "", gradient: false, gradientFrom: "", gradientTo: "",
-    gradientAngle: 160, tint: 100, glass: false, glassStyle: "acrylic", seeThrough: 55, blur: 0, corners: "rounded",
+    gradientAngle: 160, tint: 100, liquidGlass: SeekOS.win, glass: false, glassStyle: "acrylic", seeThrough: 55, blur: 0, corners: "rounded",
     cornerRadius: 10, density: "comfortable", font: "system", fontName: "", fontSize: 13,
   };
 
@@ -145,7 +145,12 @@
         opt("See-through amount", "Windows decides how strong the blur is; this is how much of it shows.", slider("seeThrough", 0, 100, 5, (v) => v + " %")),
       );
     }
-    glassRows.push(opt("Blur behind menus and search", "Frosted menus. Uses a little GPU while one is open.", slider("blur", 0, 30, 2, (v) => (v ? v + " px" : "Off"))));
+    const credit = opt("Liquid Glass", SeekOS.win ? "Menus, search and the new tab bend what's behind them, like real glass. Uses a little GPU while one is open." : "See-through menus, search and new tab. The full effect needs Windows.", toggle("liquidGlass", again));
+    const by = el("button", "cz-by", "Made with Liquid Glass by BitBoxBusiness");
+    by.addEventListener("click", () => invoke("open_url", { input: SeekGlass.BY }));
+    credit.querySelector(".l").append(by);
+    glassRows.unshift(credit);
+    glassRows.push(opt("Blur behind menus and search", S().liquidGlass ? "How soft the page behind Liquid Glass gets. Off: just enough to read." : "Frosted menus. Uses a little GPU while one is open.", slider("blur", 0, 30, 2, (v) => (v ? v + " px" : "Off"))));
 
     const shape = [opt("Corners", "", seg(S().corners, [["rounded", "Rounded"], ["square", "Square"], ["custom", "My own"]], (v) => choose({ corners: v })))];
     if (S().corners === "custom") shape.push(opt("Corner radius", "", slider("cornerRadius", 0, 18, 1, (v) => v + " px")));

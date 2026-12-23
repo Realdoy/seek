@@ -8,6 +8,11 @@
 - [ ] Measure memory on both. Updates by themselves need release.yml to publish these files too.
 - [ ] Mac: an Apple Developer account (paid, yearly) if people should open it without the warning.
 
+## Liquid Glass (status.md, main, not released)
+- [ ] BEFORE A RELEASE: BitBoxBusiness adds a licence to his repo (MIT, say), then note it in ui/liquid-glass/README.md.
+- [ ] After the next build: no brightness flicker when Ctrl+T opens over a dark page in the light theme; scaling above 100 %; a
+      downloads card with files in it; on battery.
+
 ## Less Edge (main, not released): still to look at on the PC (ask the owner first)
 - [x] Seek starts at all (every webview shares the scroll bar setting), Settings window, a popup, Island.
 - [ ] The AI window.

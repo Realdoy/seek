@@ -99,6 +99,7 @@ function applyLook() {
   for (const l of ["sidetop", "pagebar", "arc"]) root.classList.toggle(l + "-layout", s.layout === l);
   const bar = ["top", "sidetop", "pagebar", "arc"].includes(s.layout);
   root.classList.toggle("bar-tucks", !!s.barAutohide && bar);
+  SeekGlass.apply(s.liquidGlass);
   SeekToolbar.apply(s);
   placeBar();
   root.classList.toggle("folded", !!s.folded && s.layout !== "top");
@@ -636,6 +637,7 @@ $("#topbar").addEventListener("mouseleave", () => {
     card.hidden = true;
     if (covered && !Seek.overlayOpen && !Seek.menuOpen && !SeekLayers.covering()) invoke("cover", { on: false });
     covered = false;
+    delete card.dataset.over;
   }
   SeekLayers.onOpen(hide); // the card is only a tooltip: anything opening replaces it
   async function show(row) {
@@ -660,6 +662,7 @@ $("#topbar").addEventListener("mouseleave", () => {
       <div class="meta">${favicon(t)}<div class="txt"><div class="name">${esc(nameOf(t))}</div>
       <div class="site">${esc(hostOf(t.url) || t.url)}</div></div></div>
       <div class="st">${esc(t.muted ? "Muted" : t.audible ? "Playing sound" : stateText[t.state] || "")}${memText ? `<br>Memory: ${esc(memText)}` : ""}</div>`;
+    SeekGlass.put(card);
     const col = $("#column").getBoundingClientRect(), r = row.getBoundingClientRect();
     const strip = !!row.closest("#strip-tabs");
     const width = strip ? 260 : Math.max(180, col.width - 16);
@@ -669,7 +672,7 @@ $("#topbar").addEventListener("mouseleave", () => {
     const h = card.offsetHeight;
     const below = r.bottom + 6 + h < innerHeight - 8;
     card.style.top = (below ? r.bottom + 6 : Math.max(8, r.top - 6 - h)) + "px";
-    if (strip && !covered && activeTab() && !Seek.overlayOpen) { covered = true; invoke("cover", { on: true }); }
+    if (strip && !covered && activeTab() && !Seek.overlayOpen) { covered = true; card.dataset.over = ""; invoke("cover", { on: true }); }
   }
   for (const list of ["#tabs", "#pins", "#strip-tabs"]) {
     const l = $(list);
@@ -810,6 +813,7 @@ function openMenu(items, x, y, anchor) {
     b.addEventListener("click", () => { closeMenu(); it.run(); });
     m.append(b);
   }
+  SeekGlass.put(m);
   m.hidden = false;
   Seek.menuOpen = true;
   menuLayer = SeekLayers.open({
@@ -1155,7 +1159,7 @@ listen("cover-picture", async (e) => {
   try { await img.decode(); } catch {}
   if (turn !== coverTurn) return;
   img.hidden = false;
-  requestAnimationFrame(() => requestAnimationFrame(() => { if (turn === coverTurn) invoke("cover_ready", { gen: p.gen }); }));
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (turn === coverTurn) { invoke("cover_ready", { gen: p.gen }); SeekGlass.covered(); } }));
 });
 // Battery saver: no animations while the PC runs on battery.
 listen("power", (e) => root.classList.toggle("battery", !!e.payload));
