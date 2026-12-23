@@ -2117,6 +2117,7 @@ pub fn close<R: Runtime>(app: &AppHandle<R>, id: u64) {
         let _ = wv.close();
     }
     crate::preview::forget(id);
+    page_hung(app, id, false);
     match next {
         Some(n) => select(app, n),
         None => changed(app),
@@ -2233,6 +2234,7 @@ pub fn page_crashed<R: Runtime>(app: &AppHandle<R>, id: u64) {
         t.hidden_since = None;
         Some(())
     });
+    page_hung(app, id, false);
     if known.is_none() {
         return;
     }
@@ -2241,6 +2243,34 @@ pub fn page_crashed<R: Runtime>(app: &AppHandle<R>, id: u64) {
     }
     crate::preview::forget(id);
     changed(app);
+}
+
+/// Tabs whose page doesn't answer at the moment.
+static HUNG: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+
+/// A page stopped answering (`on`), or answers again. It stays: many pages only
+/// need a moment. A card asks "Wait" or "Reload". True if that is news.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn page_hung<R: Runtime>(app: &AppHandle<R>, id: u64, on: bool) -> bool {
+    let news = {
+        let mut h = HUNG.lock().unwrap();
+        let was = h.contains(&id);
+        h.retain(|t| *t != id);
+        if on {
+            h.push(id);
+        }
+        was != on
+    };
+    if on || news {
+        emit_tab(app, id, "hung", serde_json::json!({ "tabId": id, "on": on }));
+    }
+    news
+}
+
+/// "Reload" on that card. The page can't hear a reload: it gets a new webview.
+pub fn restart_page<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    page_crashed(app, id);
+    select(app, id);
 }
 
 /// Puts every tab that isn't on screen (in any window) to sleep. Returns how many.

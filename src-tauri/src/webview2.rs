@@ -2034,8 +2034,20 @@ mod imp {
                     let _ = c.add_ContainsFullScreenElementChanged(&handler, &mut token);
                 }
 
-                // The page's process crashed or hung: instead of a white page, the
-                // tab shows "This page crashed" with Reload (browser::page_crashed).
+                // window.close() in a tab a page opened.
+                if id != crate::assistant::ID {
+                    let app = app.clone();
+                    let handler = WindowCloseRequestedEventHandler::create(Box::new(move |_, _| {
+                        let app = app.clone();
+                        std::thread::spawn(move || browser::page_closed(&app, id));
+                        Ok(())
+                    }));
+                    let _ = c.add_WindowCloseRequested(&handler, &mut token);
+                }
+
+                // The page's process crashed: instead of a white page, the tab shows
+                // "This page crashed" with Reload (browser::page_crashed). One that only
+                // doesn't answer for a while stays, and a card asks.
                 {
                     let app = app.clone();
                     let handler = ProcessFailedEventHandler::create(Box::new(move |sender, args| {
@@ -2045,6 +2057,19 @@ mod imp {
                         if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED {
                             let app = app.clone();
                             tauri::async_runtime::spawn(async move { browser::page_crashed(&app, id) });
+                        } else if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE && id != crate::assistant::ID {
+                            // Comes again every few seconds. A script waits in line until
+                            // the page is back: its answer takes the card away.
+                            if browser::page_hung(&app, id, true) {
+                                let app = app.clone();
+                                let back = ExecuteScriptCompletedHandler::create(Box::new(move |_, _| {
+                                    browser::page_hung(&app, id, false);
+                                    Ok(())
+                                }));
+                                if let Some(c) = sender {
+                                    c.ExecuteScript(&HSTRING::from("0"), &back)?;
+                                }
+                            }
                         }
                         Ok(())
                     }));
@@ -2446,6 +2471,13 @@ mod webkit {
 }
 #[cfg(not(windows))]
 use webkit::*;
+/// Only WebView2's pages become another page's window (browser::window_asked).
+#[cfg(not(windows))]
+pub fn become_window<R: Runtime>(_: &Webview<R>, _: u64) -> Result<(), String> {
+    Ok(())
+}
+#[cfg(not(windows))]
+pub fn open_window<R: Runtime>(_: &AppHandle<R>, _: u64) {}
 #[cfg(not(windows))]
 pub use webkit::{add_extension, answer_permissions, drop_permissions, enable_extension, list_extensions, remove_extension};
 
@@ -2471,10 +2503,3 @@ mod tests {
         }
     }
 }
-/// Only WebView2's pages become another page's window (browser::window_asked).
-#[cfg(not(windows))]
-pub fn become_window<R: Runtime>(_: &Webview<R>, _: u64) -> Result<(), String> {
-    Ok(())
-}
-#[cfg(not(windows))]
-pub fn open_window<R: Runtime>(_: &AppHandle<R>, _: u64) {}

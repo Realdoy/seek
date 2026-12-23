@@ -254,6 +254,19 @@
         btn("OK", "primary", () => answer(pick.value));
       } else for (const k of choices) { btn(names[k], "", () => answer(k)); actions.lastChild.title = tips[k] || ""; actions.lastChild.classList.toggle("wide", wide(k)); }
       x.addEventListener("click", () => answer("dismiss"));
+    } else if (p.kind === "hung") {
+      c.append(el("div", "pt", `${icon("reload", 15)}<span>This page isn't answering</span>`));
+      c.append(el("div", "ps", "It may only need a moment. Reloading loses what you typed there."));
+      const wait = () => { waits.set(p.tabId, Date.now()); dropPrompt(p); };
+      btn("Wait", "primary", wait);
+      btn("Reload", "", () => { dropPrompt(p); invoke("restart_page", { id: p.tabId }); });
+      x.addEventListener("click", wait);
+    } else if (p.kind === "popup") {
+      c.append(el("div", "pt", `${icon("shield", 15)}<span>Blocked a pop-up from <b>${esc(p.host || "this page")}</b></span>`));
+      if (!p.url) c.append(el("div", "ps", "To see it, always allow them here and try again."));
+      if (p.url) btn("Open it", "primary", () => { dropPrompt(p); invoke("open_url", { input: p.url, private: p.private }); });
+      if (p.origin && !p.private) btn("Always allow", "", () => { dropPrompt(p); invoke("permission_set", { space: p.space, origin: p.origin, kind: "popups", value: "allow" }); if (p.url) invoke("open_url", { input: p.url }); });
+      x.addEventListener("click", () => dropPrompt(p));
     } else if (p.kind === "update") {
       c.append(el("div", "pt", `${icon("download", 15)}<span>Seek ${esc(p.version)} is ready</span>`));
       c.append(el("div", "ps", "Your tabs come back after the restart."));
@@ -428,6 +441,9 @@
   }
   function drawPrompts() {
     const active = Seek.state.active;
+    // A blocked pop-up is about the site that tried: it goes when you go.
+    const at = Seek.activeTab && Seek.activeTab();
+    for (const p of prompts.filter((p) => p.kind === "popup" && p.tabId === active && at && hostOf(at.url) !== p.host)) prompts.splice(prompts.indexOf(p), 1);
     const here = prompts.filter((p) => p.tabId == null || p.tabId === active);
     // A question waits for an answer, so it always stays in view.
     const waits = (p) => ["ask", "perm", "agentperm"].includes(p.kind);
@@ -440,10 +456,7 @@
     // hides itself comes out instead.
     const s = Seek.settings;
     const out = !Seek.windowed && (s.layout === "island" || (s.layout === "top" ? s.barAutohide : s.folded));
-    const line = !out ? [] : waiting.length ? waiting.slice(0, 1) : here.filter((p) => p.kind === "pw" || (p.kind === "agent" && p.state !== "done")).slice(-1);
-    // A blocked pop-up is about the site that tried: it goes when you go.
-    const at = Seek.activeTab && Seek.activeTab();
-    for (const p of prompts.filter((p) => p.kind === "popup" && p.tabId === active && at && hostOf(at.url) !== p.host)) prompts.splice(prompts.indexOf(p), 1);
+    const line = !out ? [] : waiting.length ? waiting.slice(0, 1) : here.filter((p) => ["pw", "hung", "popup"].includes(p.kind) || (p.kind === "agent" && p.state !== "done")).slice(-1);
     putCards("#prompts", shown);
     // The bar on top has room for one; the next comes when it's answered.
     putCards("#t-prompts", first ? [first] : [], true);
@@ -932,6 +945,16 @@
     dlDrawPage();
     setTimeout(() => search.focus(), 0);
   };
+
+  // ------------------------------------------------------------ pages that hang, pop-ups nobody asked for
+  // WebView2 says every few seconds that a page hangs: after "Wait" the card stays away for a while.
+  const waits = new Map(); // tab id -> when you said Wait
+  listen("hung", (e) => {
+    const { tabId, on } = e.payload;
+    if (!on) { waits.delete(tabId); for (const p of prompts.filter((x) => x.kind === "hung" && x.tabId === tabId)) dropPrompt(p); }
+    else if (Date.now() - (waits.get(tabId) || 0) > 30000 && !prompts.some((x) => x.kind === "hung" && x.tabId === tabId)) addPrompt({ kind: "hung", tabId });
+  });
+  listen("popup-blocked", (e) => addPrompt({ kind: "popup", ...e.payload }));
 
   // ------------------------------------------------------------ site permissions
   const mediaTabs = new Map(); // tab id -> host where camera/mic was allowed

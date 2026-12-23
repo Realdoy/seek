@@ -394,6 +394,7 @@ fn main() {
             commands::group_edit,
             commands::group_delete,
             commands::readlist_add,
+            commands::restart_page,
             commands::readlist_mark,
             commands::readlist_remove,
         ];

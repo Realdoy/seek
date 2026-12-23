@@ -509,6 +509,12 @@ pub fn settle_permission<R: Runtime>(app: &AppHandle<R>, id: u64, choice: &str) 
     }
 }
 
+/// The card for a page that doesn't answer: "Reload".
+#[tauri::command]
+pub async fn restart_page(app: AppHandle, id: u64) {
+    browser::restart_page(&app, id);
+}
+
 /// The card for an AI app: the same choices, on this site or on every site.
 #[tauri::command]
 pub async fn agent_permission_answer(app: AppHandle, id: u64, choice: String, everywhere: bool) {
