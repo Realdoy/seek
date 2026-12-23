@@ -98,6 +98,7 @@ pub struct Settings {
     pub sync_history: bool,   // also sync history
     pub island_autohide: bool, // Island layout: the dock tucks away when not used
     pub switch_to_link_tabs: bool, // a link opened in a new tab comes to the front
+    pub group_link_tabs: bool, // ...and forms a tab group with the page it's from
     pub restore_session: bool,
     pub page_zoom: f64,       // 50..200, percent, for every page
     pub clear_history_on_exit: bool,
@@ -229,6 +230,7 @@ impl Default for Settings {
             sync_history: false,
             island_autohide: true,
             switch_to_link_tabs: false,
+            group_link_tabs: true,
             restore_session: true,
             page_zoom: 100.0,
             clear_history_on_exit: false,

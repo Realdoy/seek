@@ -1,5 +1,8 @@
 # To do
 
+## Tab groups from links (status.md, for 2.1.4)
+- [ ] On the PC after the release: open a link in a new tab (page and link form a group), close one (the group goes), Ctrl+T from it.
+
 ## Releases
 - [ ] tools/smoke/smoke.py "a real website" uses Wikipedia, which answers GitHub's machines with 429: use another site. A failure
       there also skips the tab sleep and Rust test steps.
@@ -83,6 +86,8 @@ None of these real sites was tried: they need accounts and the PC.
 - [ ] Ubuntu 22.04 (WebKit 2.50.4): Seek crashes, 5 of 5, when a page goes full screen (a video), inside WebKit's own code. 2.1.2 does it
       too, 24.04 (WebKit 2.52.6) doesn't. Seen without a real screen only. Look: `connect_enter_fullscreen` in webkitgtk.rs; the smoke
       test's full screen check finds it. Until then "linux and mac" stays red for Linux.
+- [ ] Mac: Ctrl+Tab while a page is full screen leaves a black screen, and closing that tab then crashes Seek (3 of 3; 2.1.2 too).
+      2.1.3 passes everything else, 3 of 3 (Intel Mac), so it was released. Fix for 2.1.4 being tested: claude/project-thread-tea116.
 - [x] Released with 2.0.0 (Linux, Mac beta).
 - [ ] Import a file that Safari itself exported (only made-up ones tried so far).
 - [ ] Someone with a Mac tries it by hand: passwords, permissions, full-screen video, several windows, default browser.

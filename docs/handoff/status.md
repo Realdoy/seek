@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-23 (2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## 2.1.3 (2026-12-23): released for Windows and Linux, the Mac (beta) follows when its build passes, on the owner's word ("When both pass", then "if everything done publish everyhing")
+## 2.1.3 (2026-12-23): released for Windows, Linux and the Mac (beta), on the owner's word ("When both pass", then "if everything done publish everyhing")
 Everything on main; the sections below down to 2.1.2 that say "not released" are in it. Tab groups for opened links come after, on their own.
 Text: docs/release-notes-2.1.3.md. Also in it: a profile that is slow to start leaves the old one on screen for up to 12 s (was 5 s, then
 an empty see-through window). The "profiles" test failing on GitHub was those machines standing still 7 to 10 minutes after they start:
@@ -28,6 +28,20 @@ Fixed, each with a test unless it says otherwise:
 - Windows: "Keep this file?" for a renamed program could be tied to another program downloading at the same time (`renamed` in downloads.rs).
 - Spotify sign-in: any page could end the wait by calling the sign-in address; wrong answers are now passed over (no test).
 Left as they are: todo.md "Security: known, not fixed".
+
+## Links opened in a new tab form a group (2026-12-23, main, for 2.1.4)
+Owner: "when you are on website 1 and open a link on there and it opens a new window, it should automatically create a group for it",
+"in a separate update", so it was kept out of 2.1.3.
+- `Browser::add_link_tab` (browser.rs) places every tab a page opens and makes the group, named after the site. Later links join it.
+  Popups (sign-in, sized windows), VirusTotal's page and pinned pages don't make one.
+- `Group.auto`: Seek's own group goes away when one tab is left. Renaming or colouring it makes it yours, then it stays.
+  A new tab of your own (Ctrl+T) opened from such a page goes below the group, not into it (into a group you made it still does).
+- Settings > General > Tabs: "Group tabs opened from links" (groupLinkTabs, on by default). Also in Ctrl+K, and synced.
+- Fixed on the way: a tab taken out of a group could end up in the middle of it, which showed the group twice. A group of private tabs
+  is no longer written to session.json.
+- The website fixes are merged in; `add_link_tab` takes the place of their `add_beside`.
+Tested: Rust tests, ui-tests, all Windows tests at GitHub (sites.py has a check for it). Not on the owner's PC.
+profiles.py failed there twice, 9 to 10 minutes after the machine started, and passed on a rerun of the same commit: the machine stalls then.
 
 ## Websites that broke in Seek (main, 2026-12-23, NOT released, after 2.1.2)
 From a friend's list the owner forwarded (13 points; which sites broke for them wasn't filled in). Each was first reproduced on

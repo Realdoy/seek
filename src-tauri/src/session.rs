@@ -108,7 +108,7 @@ fn restores_one_space_per_agent_without_mixing_profiles() {
     }
     session.active_space = 2;
     session.windows.push(SavedWindow { active_space: 2, active: Some(2) });
-    session.groups.push(Group { id: 8, space: 2, name: String::new(), color: String::new(), collapsed: false });
+    session.groups.push(Group { id: 8, space: 2, name: String::new(), color: String::new(), collapsed: false, auto: false });
     consolidate_agents(&mut session);
     consolidate_agents(&mut session);
     assert_eq!(session.spaces.len(), 4);
@@ -140,7 +140,8 @@ pub fn build(spaces: &[Space], active_space: u64, tabs: &[Tab], windows: &[(Stri
         spaces: spaces.to_vec(),
         active_space,
         windows: windows.iter().map(|(_, s, a)| SavedWindow { active_space: *s, active: *a }).collect(),
-        groups: groups.to_vec(),
+        // A group of private tabs only isn't written down: its name can be a site's.
+        groups: groups.iter().filter(|g| tabs.iter().any(|t| t.group == Some(g.id) && !t.private)).cloned().collect(),
         tabs: tabs
             .iter()
             .filter(|t| !t.private && !t.is_start())

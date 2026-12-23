@@ -145,7 +145,7 @@
 - **Memory per tab**: ICoreWebView2_20 FrameId per tab (prepare) + Environment13.GetProcessExtendedInfos -> renderer pid -> private bytes. Keep the frame-info collection alive while iterating (dropping it first crashed).
 - **Per-site zoom**: ZoomFactorChanged (only fires for the person's own zoom) stores sites.json zoom; navigation applies zoom_for(url); the tab's zoom is noted for the field badge.
 - **Settings search (1.4.1)**: panels.js renders every section once into detached boxes to index its .opt rows (title, help); KEYWORDS find sections, ROW_KEYS add words to single rows. Keep new settings as opt(title, help, control) so they are found.
-- **Link tabs (1.4.1)**: on_new_window (no size, not sign-in) -> browser::open_from_link: after the opener and its earlier link tabs (Tab.opener), same group, background unless settings.switch_to_link_tabs.
+- **Link tabs (1.4.1)**: on_new_window (no size, not sign-in) -> browser::open_from_link: after the opener and its earlier link tabs (Tab.opener), same group, background unless settings.switch_to_link_tabs. Since the link-groups update: no group yet -> a new one (Browser::add_link_tab, Group.auto), off with groupLinkTabs.
 - **Popup first page** (WebView2): no init scripts and no chrome.webview messages on the page window.open
   loads. Seek injects fill.js with ExecuteScript and polls its outbox (popups only, 200 ms, they are
   short-lived); a sent sign-in form is read from the popup's own document request, never from a copy taken

@@ -229,6 +229,22 @@ def _():
     return len(new) == 1 and order.index(new[0]) == order.index(t) + 1 and s.tab(new[0])["title"] == "Opened: link"
 
 
+def grouped(tab):
+    """The saved session's group of a tab, and how many tabs are in it."""
+    d = json.load(open(f"{s.data}/session.json", encoding="utf-8"))
+    g = next(t for t in d["tabs"] if t["id"] == tab)["group"]
+    return next((x["name"], x["auto"], sum(t["group"] == g for t in d["tabs"])) for x in d["groups"] if x["id"] == g)
+
+
+@check("the page and its link tab are a group, named after the site")
+def _():
+    t, before = way("link")
+    new = until(lambda: [x["tabId"] for x in s.tabs() if x["tabId"] not in before])
+    ok = until(lambda: grouped(t) == grouped(new[0]) and grouped(t)[1:] == (True, 2) and grouped(t)[0] in BASE)
+    screen("sites-group")
+    return ok
+
+
 @check("a new tab's first page has Seek's scripts")
 def _():
     print([a for a in asked if "child-scripts" in a])
