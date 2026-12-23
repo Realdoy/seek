@@ -350,7 +350,7 @@ fn meta_of(id: &str, dir: &std::path::Path, manifest: &serde_json::Value) -> Met
 /// Looks for newer versions of your extensions once a day.
 pub fn start<R: Runtime>(app: AppHandle<R>) {
     #[cfg(windows)]
-    refresh(&app);
+    renew(&app);
     // (Test copies: only where a test asks for it.)
     let soon = std::env::var_os("SEEK_TEST_EXT_UPDATES").is_some();
     if crate::bench::data_dir().is_some() && !soon {
@@ -392,50 +392,54 @@ fn update_all() -> bool {
     asks
 }
 
-/// The folders put in place at this start. The engine goes on with the background
-/// part of the old version until the extension is added again (seen on Windows).
-static FRESH: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+/// Puts newer versions in place of the old ones, before anything runs them.
+/// The folder keeps its name: the engine knows an extension by it.
+pub fn put_in_place() {
+    // WebView2 would go on with the old version's background part (seen): on
+    // Windows the ones in use wait for `renew`.
+    swap(|m| cfg!(windows) && !m.off);
+}
 
+/// The same for the ones in use on Windows, a moment after the start: adding an
+/// extension again from its folder is what makes the engine take all of it.
 #[cfg(windows)]
-fn refresh<R: Runtime>(app: &AppHandle<R>) {
-    let fresh = std::mem::take(&mut *FRESH.lock().unwrap());
-    if fresh.is_empty() {
+fn renew<R: Runtime>(app: &AppHandle<R>) {
+    if !metas().values().any(|m| !m.off && !m.store_id.is_empty() && ready_dir(&m.store_id).exists()) {
         return;
     }
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(2));
+        // First a page to add them through: without one they stay as they are.
         let Ok(host) = host(&app) else { return };
-        for dir in fresh {
+        for dir in swap(|m| m.off) {
             if let Err(e) = crate::webview2::add_extension(&host.0, dir) {
                 eprintln!("extension: {e}");
             }
         }
+        crate::browser::emit_all(&app, "extensions", ());
     });
 }
 
-/// Puts newer versions in place of the old ones, before anything runs them.
-/// The folder keeps its name: the engine knows an extension by it.
-pub fn put_in_place() {
+/// The folders that hold a newer version now.
+fn swap(not: impl Fn(&Meta) -> bool) -> Vec<String> {
     let mut all = metas();
-    let mut changed = false;
+    let mut done = Vec::new();
     for m in all.values_mut() {
         let (id, dir) = (m.store_id.clone(), std::path::PathBuf::from(&m.dir));
         let ready = ready_dir(&id);
-        if id.is_empty() || !ready.exists() {
+        if id.is_empty() || !ready.exists() || not(m) {
             continue;
         }
         if let Some(new) = replace(&id, &dir, &ready, m) {
             *m = new;
-            changed = true;
-            if !m.off {
-                FRESH.lock().unwrap().push(m.dir.clone());
-            }
+            done.push(m.dir.clone());
         }
     }
-    if changed {
+    if !done.is_empty() {
         crate::store::save(FILE, &all);
     }
+    done
 }
 
 fn replace(id: &str, dir: &std::path::Path, ready: &std::path::Path, old: &Meta) -> Option<Meta> {

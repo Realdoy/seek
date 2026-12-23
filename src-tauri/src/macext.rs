@@ -374,7 +374,7 @@ fn configuration(url: &str, login: Option<[u8; 16]>) -> Option<Retained<WKWebVie
 
 // ---------------------------------------------------------------- their blocking rules
 //
-// An ad blocker's rules are a list WebKit makes from them. Before macOS 26.4
+// An ad blocker's rules are a list WebKit makes from them. Up to macOS 26.7
 // WebKit gives it only to the tabs there are at that moment, never to one opened
 // later (addUserContentController in its WebExtensionController didn't). So Seek
 // gives new tabs the same list, from the file WebKit keeps it in. It has the same
@@ -391,11 +391,6 @@ thread_local! {
     static RULES: RefCell<HashMap<String, Rules>> = RefCell::default();
 }
 
-fn forgets_new_tabs() -> bool {
-    static F: OnceLock<bool> = OnceLock::new();
-    *F.get_or_init(|| !NSProcessInfo::processInfo().isOperatingSystemAtLeastVersion(NSOperatingSystemVersion { majorVersion: 26, minorVersion: 4, patchVersion: 0 }))
-}
-
 /// Where WebKit keeps an extension's list.
 fn rules_file(id: &str) -> Option<PathBuf> {
     let app = NSBundle::mainBundle().bundleIdentifier().unwrap_or_else(|| NSProcessInfo::processInfo().processName()).to_string();
@@ -406,7 +401,7 @@ fn rules_file(id: &str) -> Option<PathBuf> {
 /// A tab was just made. Main thread.
 pub fn give_rules(view: &WKWebView) {
     // Private tabs have no extensions, so no rules of theirs.
-    if ON.load(Ordering::SeqCst) && forgets_new_tabs() && unsafe { view.configuration().webExtensionController() }.is_some() {
+    if ON.load(Ordering::SeqCst) && unsafe { view.configuration().webExtensionController() }.is_some() {
         read_rules(Some(unsafe { view.configuration().userContentController() }));
     }
 }
@@ -486,9 +481,7 @@ pub fn tabs_changed() {
 
 fn tell() {
     let Some(app) = APP.get() else { return };
-    if forgets_new_tabs() {
-        read_rules(None); // so they're at hand for the next tab
-    }
+    read_rules(None); // so they're at hand for the next tab
     let (now, active) = browser::with(app, |b| {
         let now: Vec<Seen> = b
             .tabs

@@ -193,6 +193,7 @@ def main():
     print("== a newer version, at the next start")
     extension(data, f"ready-{MINE}", "2.0")
     s = Seek(data)
+    time.sleep(6)  # it is put in place a moment after the start
     s.open(SITE + "b")
     check(until(lambda: s.run(SITE + "b", MARK) == "2.0"), "the new one runs", s.run(SITE + "b", MARK))
     check(until(lambda: s.run(SITE + "b", SW) == "2.0"), "its background part too", s.run(SITE + "b", SW))
@@ -231,6 +232,7 @@ def main():
     time.sleep(2)
     s.close()
     s = Seek(data)
+    time.sleep(6)
     s.open(SITE + "e")
     there = lambda: next((x for x in s.ask("extensions_list") if x["storeId"] == STORE), None)
     check((there() or {}).get("version") == now, "and in place at the next start", there())
