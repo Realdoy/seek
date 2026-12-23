@@ -4,7 +4,7 @@ built Seek, a test folder of its own, real keys and clicks.
 
     python3 tools/smoke/profiles.py <the seek program> <folder for pictures>
 
-Windows, or Linux with xdotool and ImageMagick (without a screen: xvfb-run and
+Windows, or Linux with xdotool, wmctrl, xwininfo and ImageMagick (without a screen: xvfb-run and
 a window manager). Uses SEEK_DATA_DIR, so your own Seek isn't touched.
 """
 import json, os, subprocess, sys, tempfile, time
@@ -113,7 +113,16 @@ else:
         return out
 
     def windows():
-        return look() or look()  # xdotool gives up when a window changes while it searches
+        # xdotool finds nothing when any window goes away while it searches, so
+        # an empty answer is checked with the windows it knew.
+        out = look()
+        if not out:
+            for pid, (i, at) in known.items():
+                if "IsViewable" in subprocess.run(["xwininfo", "-id", i], capture_output=True, text=True).stdout:
+                    out[pid] = at
+        return out
+
+    known = {}
 
     def look():
         out = {}
@@ -121,6 +130,7 @@ else:
             g = dict(v.split("=") for v in x("getwindowgeometry", "--shell", i) if "=" in v)
             if g and int(g["WIDTH"]) > 400:
                 out[pid] = tuple(int(g[k]) for k in ("X", "Y", "WIDTH", "HEIGHT"))
+                known[pid] = (i, out[pid])
         return out
 
     def front():
