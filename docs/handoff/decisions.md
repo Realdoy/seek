@@ -237,6 +237,8 @@
 - **Page menu is drawn in the page, not in a webview of its own**: no extra process or RAM. It runs in an isolated world with a closed
   shadow root, and any change to its element closes it, because "Paste" picked by a page would hand it the clipboard.
 
+- **Holiday looks are a layer, not a theme** (2026-12-23): worked out from the date each time the look is applied, never saved into your
+  own look settings. New ones go in holiday.js (dates, accent, line under the clock), holiday.css and festive.js.
 - **VirusTotal** (2026-12-22): its website in a tab, no API key: a key in Seek would be public and shared by everyone (its free
   limit is per key), and an own key means an account. Files are never uploaded; only the fingerprint goes out.
 - **Edit mode snaps, except on the new tab screen** (2026-12-23): sidebar and bar are lines of parts, so nothing can overlap the tabs or leave the

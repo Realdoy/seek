@@ -293,6 +293,6 @@
     const key = "seek-newyear-" + d.getFullYear();
     if (localStorage.getItem(key)) return;
     localStorage.setItem(key, "1");
-    setTimeout(() => { say(`Happy ${d.getFullYear()} from Seek! 🎆`); overPage(() => confetti(["#ffc83d", "#ffffff", spaceColor()], 120, 3200)); }, 1500);
+    setTimeout(() => { if (Seek.settings && Seek.settings.holiday === "off") return; say(`Happy ${d.getFullYear()} from Seek! 🎆`); overPage(() => confetti(["#ffc83d", "#ffffff", spaceColor()], 120, 3200)); }, 1500);
   })();
 })();

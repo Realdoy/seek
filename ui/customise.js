@@ -70,7 +70,7 @@
 
   // ------------------------------------------------------------ Appearance
   const APPEARANCE = {
-    theme: "light", darkFrom: "19:00", lightFrom: "07:00", accentMode: "space", accent: "#5b6cff",
+    theme: "light", holiday: "auto", holidayColors: true, darkFrom: "19:00", lightFrom: "07:00", accentMode: "space", accent: "#5b6cff",
     bgLight: "", bgDark: "", fgLight: "", fgDark: "", iconColor: "", gradient: false, gradientFrom: "", gradientTo: "",
     gradientAngle: 160, tint: 100, liquidGlass: SeekOS.win, liquidStyle: "balanced", liquidBend: 80, glass: false, glassStyle: "acrylic", seeThrough: 55, blur: 0, corners: "rounded",
     cornerRadius: 10, density: "comfortable", font: "system", fontName: "", fontSize: 13,
@@ -93,6 +93,11 @@
     const themeRows = [opt("Theme", "Pages follow it when they have a dark look of their own.",
       seg(S().theme, [["system", SeekOS.win ? "Windows" : "System"], ["light", "Light"], ["dark", "Dark"], ["time", "By time"]], (v) => choose({ theme: v })))];
     if (S().theme === "time") themeRows.push(opt("Dark from", "", time("darkFrom")), opt("Light again from", "", time("lightFrom")));
+
+    const holiday = S().holiday || "auto";
+    const holidayRows = [opt("Holiday look", "Automatic: Christmas from 1 to 26 December, then New Year until 3 January. Your own look comes back after.",
+      seg(holiday, [["auto", "Automatic"], ["christmas", "Christmas"], ["newyear", "New Year"], ["off", "Off"]], (v) => choose({ holiday: v })))];
+    if (holiday !== "off") holidayRows.push(opt("Holiday colours", S().skin ? "Your skin keeps its own colours." : "Red and green, or midnight and gold, instead of your accent colour.", toggle("holidayColors", again)));
 
     // One accent for everything, or a colour for each space.
     const accents = el("div", "swatches");
@@ -185,6 +190,7 @@
     body.append(
       U().head("Appearance", "Colours, shapes and text."),
       group("Theme", ...themeRows),
+      group("Holidays", ...holidayRows),
       group("Colour",
         opt("Accent colour for", "", seg(S().accentMode, [["space", "Each space"], ["one", "Everything"]], (v) => choose({ accentMode: v }))),
         opt("Colour", one ? "Used in every space." : `The colour of this space (${space ? space.name : ""}).`, accents),
