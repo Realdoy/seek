@@ -331,6 +331,11 @@
     extensions: (body) => Seek.pages.extensions(body),
     permissions: (body, arg) => Seek.pages.permissions(body, arg),
     privacy(body) {
+      const link = (text, url) => {
+        const b = el("button", "btn", esc(text));
+        b.addEventListener("click", () => { Seek.closeOverlay(false); invoke("open_url", { input: url }); });
+        return b;
+      };
       const refresh = el("button", "btn", "Update lists now");
       refresh.addEventListener("click", async () => {
         refresh.textContent = "Updating…";
@@ -339,7 +344,7 @@
       const clear = el("button", "btn", "Clear history");
       clear.addEventListener("click", async () => { await invoke("clear_history"); Seek.toast("History cleared"); });
       body.append(
-        head("Privacy", "Nothing you do in Seek is sent anywhere. No account, no telemetry."),
+        head("Privacy", "Seek has no account and sends no usage data. What does leave your computer is listed at the end of this page."),
         group("Ad and tracker blocker",
           opt("Block ads and trackers", `EasyList and EasyPrivacy, checked before each request is made. ${Seek.state.blocked} blocked this session.`, toggle("adblock")),
           opt("Filter lists", "Fetched once a week.", refresh),
@@ -349,6 +354,13 @@
           opt("Clear history when Seek closes", "Tabs still come back; the list of visited pages doesn't.", toggle("clearHistoryOnExit")),
         ),
         group("Connections", opt("Try HTTPS first", "Addresses typed without http:// open securely.", toggle("httpsFirst"))),
+        group("What leaves your computer",
+          // Microsoft's licence for WebView2 asks for this notice wherever SmartScreen is on.
+          ...(SeekOS.win ? [opt("Microsoft Defender SmartScreen", Seek.smartScreen, link("Microsoft's privacy statement", "https://aka.ms/privacy")),
+            opt("The engine", "Pages run in Microsoft's WebView2. It sends Microsoft the data it needs to work, and reports when it crashes. More only if Windows is set to share it: Windows Settings › Privacy & security › Diagnostics & feedback.", el("span"))] : []),
+          opt("Seek itself", "It looks for new versions, skins and ad blocker lists at GitHub and easylist.to. They see your internet address, like any website.", el("span")),
+          opt("What you use", "Searches go to your search engine, questions to the AI you picked, a link you check to VirusTotal, music controls to Spotify if you connect it.", link("All of it", "https://realdoy.github.io/seek/privacy.html")),
+        ),
       );
     },
     async sites(body, focusHost) {
@@ -769,13 +781,13 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
     claude: "claude ai assistant control plugin mcp window compact small docked side panel always on top",
     music: "music spotify apple youtube pause now playing",
     extensions: "extensions add-ons addons chrome web store ublock bitwarden",
-    privacy: "history clear https secure privacy ad blocker ads trackers block filter lists",
+    privacy: "microsoft smartscreen defender data sent telemetry history clear https secure privacy ad blocker ads trackers block filter lists",
     permissions: "permissions permission allow block camera microphone location notifications clipboard ai claude agents extensions reset revoke",
     sites: "sites site hidden css zoom dark",
     import: "import chrome edge brave firefox bookmarks history",
     sync: "sync onedrive dropbox other pc passphrase backup",
     keys: "shortcuts keyboard keys hotkeys keybinds key binds rebind change keys",
-    about: "about version update updates check welcome tour coffee donate support credits liquid glass bitboxbusiness",
+    about: "licence license open source legal about version update updates check welcome tour coffee donate support credits liquid glass bitboxbusiness",
   };
   // Extra words for single rows (the section words above only find the section).
   const ROW_KEYS = {

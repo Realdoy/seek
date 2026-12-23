@@ -4,6 +4,12 @@
 - [ ] tools/smoke/smoke.py "a real website" uses Wikipedia, which answers GitHub's machines with 429: use another site. A failure
       there also skips the tab sleep and Rust test steps.
 
+## Legal (status.md top)
+- [ ] Legal notice (Impressum) on the website: needs the owner's choice of name and address. Until then the only contact is GitHub.
+- [ ] Free check of the name "Seek" on TMview (tmdn.org/tmview): couldn't be done from the cloud.
+- [ ] Videos: YouTube Audio Library music on TikTok isn't clearly allowed; use other free music there.
+- [ ] On the PC after the next release: Settings > About > Open-source licences opens; the SmartScreen line in the welcome tour fits.
+
 ## Skins (status.md top, released in 2.1.2)
 - [ ] On the PC, ask the owner first: put on Neon Night, restart Seek (still on), take it off (old look and picture back); with Glass
       on; Island and top layouts; share one (picture shows up in Downloads, form is filled in).

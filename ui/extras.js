@@ -1193,6 +1193,21 @@
 
   // Address of the owner's Ko-fi page. While it is empty, the line isn't shown.
   Seek.coffee = "https://ko-fi.com/realdoy";
+  // Shown in the welcome tour and in Settings › Privacy (Microsoft's licence asks for it).
+  Seek.smartScreen = "Seek includes Microsoft Defender SmartScreen. To warn you about dangerous sites and downloads, it collects information about them and sends it to Microsoft.";
+  // The licences of everything built into Seek (tools/make_licences.py), read only when opened.
+  function licences() {
+    const d = el("details", "more");
+    d.append(el("summary", "opt", `<span>Open-source licences</span>${icon("forward", 14)}`));
+    d.addEventListener("toggle", async () => {
+      if (!d.open) return d.querySelector("pre")?.remove(); // half a megabyte of text isn't kept around
+      const text = await fetch("licences.txt").then((r) => r.text()).catch(() => "The licences are at https://github.com/Realdoy/seek/blob/main/ui/licences.txt");
+      const pre = el("pre", "code-box licences");
+      pre.textContent = text;
+      if (d.open && !d.querySelector("pre")) d.append(pre);
+    });
+    return d;
+  }
   Seek.pages.about = async function (body) {
     const { head, group, opt, toggle } = U();
     const st = await invoke("update_status");
@@ -1226,7 +1241,8 @@
       group("Updates", row, opt("Update Seek by itself", "New versions download in the background; you choose when to restart.", toggle("autoUpdate"))),
       group("", opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour), ...(Seek.coffee ? [opt("Like Seek?", "It's free. A coffee helps keep it going.", coffee)] : [])),
       group("Made together", collab),
-      el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy, and Mozilla's Readability."),
+      el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy, and Mozilla's Readability. Other names and logos belong to their owners, who aren't connected to Seek."),
+      licences(),
     );
   };
 

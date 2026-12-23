@@ -52,6 +52,16 @@ const PARTS = ["browsing", "tabs", "keys", "import", "look", "skins", "layout", 
   check(!(await custom.isVisible()), "no custom address for Google");
   await page.locator("#overlay .opt", { hasText: "Search engine" }).locator("select").selectOption("custom");
   check(await custom.isVisible(), "custom address when picked");
+  // Microsoft's licence asks for the SmartScreen notice; the licences of what Seek is built with travel with it.
+  await open("privacy");
+  if (await page.evaluate(() => SeekOS.win)) check(await page.locator("#overlay .opt", { hasText: "sends it to Microsoft" }).isVisible(), "Privacy says what SmartScreen sends");
+  await open("about");
+  const texts = require("fs").readFileSync(__dirname + "/../../ui/licences.txt", "utf8"); // pages from file:// can't fetch
+  await page.evaluate((x) => { window.fetch = async () => new Response(x); }, texts);
+  await page.locator("#overlay .more > summary", { hasText: "Open-source licences" }).click();
+  await page.locator("#overlay .licences").waitFor();
+  check((await page.locator("#overlay .licences").textContent()).includes("Mozilla Public License"), "About opens the licences");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/licences.png` });
   // Search opens the right part, and the fold the row is in.
   for (const [q, title, where] of [["icon colour", "Icon colour", "Appearance,Look"], ["upload", "Folders agents can upload from", "AI,Agents"], ["https", "Try HTTPS first", "Privacy and sites,Privacy"]]) {
     await page.locator(".nav-search").fill(q); await page.waitForTimeout(500);

@@ -234,3 +234,6 @@
 .opt.lay-row { display: block; }
 .lay-row > .looks { justify-content: flex-start; margin-top: 10px; }
 .lay-row .lay-cards { margin: 10px 0 2px; }
+
+/* Settings > About: the licence texts. */
+.panel .body .licences { margin: 0; max-height: 340px; overflow: auto; word-break: normal; overflow-wrap: anywhere; box-shadow: none; border-top: 1px solid var(--line); border-radius: 0; }
