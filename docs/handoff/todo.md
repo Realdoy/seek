@@ -13,6 +13,11 @@
       at once; also in a text box, a frame, a split and a second window; not in a private tab or password box.
 - [ ] The Mac has no Seek items in its right-click menu yet.
 
+## Saving passwords (status.md top, not released)
+- [ ] On the PC: sign in with a wrong password, then the right one, click Save: the card goes and Settings › Passwords has the
+      right one. Also with "show password" on.
+- [ ] fill.js doesn't see sign-in boxes in shadow DOM (some big sites): offer to save there too.
+
 ## After 2.0.0
 - [ ] Settings > About Seek > Buy us a coffee opens ko-fi.com/realdoy in a tab, also from the separate Settings window.
 - [ ] Phone preview from Ctrl+K (status.md top, not released): with a side column the list of sizes stays; pick one, then Desktop view.

@@ -7,4 +7,5 @@ test the Rust side or real web pages. Needs Node with `playwright` and its Chrom
     node tools/ui-tests/children.js   # menus, dialogs, unsaved forms, focus, command bar
     node tools/ui-tests/bars.js       # top bar and hidden toolbar
     node tools/ui-tests/welcome.js    # the welcome tour: Next does what's ticked, Safari's file
+    node tools/ui-tests/passwords.js  # the "Save password?" card, and what a sign-in page tells Seek
     node tools/ui-tests/leaks.js      # opening and closing everything leaves nothing in memory

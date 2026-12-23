@@ -2,6 +2,17 @@
 
 _Last updated: 2026-12-22 (2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## "Save password?" that did nothing (2026-12-23, branch claude/project-thread-3m14h5, not released)
+Owner: "sometimes you cannot save a password even when you click on it". Reproduced in Chromium, then fixed:
+- A site that sent the sign-in twice (a second try, a reload) replaced the offer but not the card on screen: Save, Never here
+  and the X did not close it, and a second Save saved nothing. Cards are now tied to their own offer (`putCards` in extras.js).
+- Any change to another card (an agent's next step) rebuilt all cards and lost the click being made. Only the changed one is redrawn.
+- "Show password" makes the field a text one: fill.js then sent nothing, or an earlier half-typed password. It still knows the field.
+- "Password saved" was said even when the file could not be written. `store::write` tries four times; if it still fails, the card
+  stays and says so.
+- Checked: tools/ui-tests/passwords.js (8 of its checks failed before), the other UI tests, cargo check for Windows. Not tried on the PC.
+- Known gap: sign-in boxes inside a site's own components (shadow DOM) are still not offered for saving.
+
 ## Check with VirusTotal (2026-12-22, not released)
 Owner: "add a virustotal checker with right click also for downloads". virustotal.rs; Seek only opens VirusTotal's own page in a tab.
 - Link: right-click > "Check link with VirusTotal". Not offered for local addresses. A link that looks private (token, code,
