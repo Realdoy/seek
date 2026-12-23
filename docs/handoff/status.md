@@ -12,7 +12,7 @@ Owner: "when you are on website 1 and open a link on there and it opens a new wi
 - Settings > General > Tabs: "Group tabs opened from links" (groupLinkTabs, on by default). Also in Ctrl+K, and synced.
 - Fixed on the way: a tab taken out of a group could end up in the middle of it, which showed the group twice. A group of private tabs
   is no longer written to session.json.
-- The branch contains claude/project-thread-9n01y8 (website fixes), which changes how new windows open. Merge main in again before it goes out.
+- The website fixes are merged in; `add_link_tab` takes the place of their `add_beside`. Merge main in again before it goes out.
 Tested: Rust tests, ui-tests; tools/smoke/sites.py has a check for it on GitHub's Windows machine. Not on the owner's PC.
 
 ## Websites that broke in Seek (main, 2026-12-23, NOT released, after 2.1.2)
