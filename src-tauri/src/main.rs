@@ -250,6 +250,7 @@ fn main() {
             commands::cover_ready,
             commands::focus_page,
             commands::peek,
+            commands::full_screen,
             commands::ask_bar,
             commands::suggest,
             commands::find_tabs,

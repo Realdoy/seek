@@ -1889,6 +1889,48 @@ mod imp {
         });
     }
 
+    /// The full screen key in a window that isn't Seek's own: a popup, an extension's.
+    pub fn full_screen_key<R: Runtime>(w: &tauri::WebviewWindow<R>) {
+        let (app, label) = (w.app_handle().clone(), w.label().to_string());
+        let _ = w.with_webview(move |pw| {
+            let keys = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                if let Some((crate::browser::Shortcut::FullScreen, again)) = pressed(&args)? {
+                    args.SetHandled(true)?;
+                    if !again {
+                        browser::toggle_full(&app, &label);
+                    }
+                }
+                Ok(())
+            }));
+            let mut token = 0i64;
+            let _ = unsafe { pw.controller().add_AcceleratorKeyPressed(&keys, &mut token) };
+        });
+    }
+
+    /// The shortcut (keys.rs) a key press is, and whether the key is only being held down.
+    fn pressed(args: &ICoreWebView2AcceleratorKeyPressedEventArgs) -> windows::core::Result<Option<(crate::browser::Shortcut, bool)>> {
+        let (mut kind, mut vk, mut state) = (COREWEBVIEW2_KEY_EVENT_KIND::default(), 0u32, COREWEBVIEW2_PHYSICAL_KEY_STATUS::default());
+        unsafe {
+            args.KeyEventKind(&mut kind)?;
+            args.VirtualKey(&mut vk)?;
+            args.PhysicalKeyStatus(&mut state)?;
+        }
+        // Alt combinations arrive as "system" keys.
+        if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && kind != COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN {
+            return Ok(None);
+        }
+        let mods = (down(VK_CONTROL) as u32) * crate::keys::CTRL
+            | (down(VK_SHIFT) as u32) * crate::keys::SHIFT
+            | (down(VK_MENU) as u32) * crate::keys::ALT;
+        // Your shortcuts (keys.rs); Ctrl with Alt is AltGr on many
+        // keyboards, so only exact matches are taken from the page.
+        if !crate::keys::could_be(vk, mods) {
+            return Ok(None);
+        }
+        Ok(crate::keys::lookup(vk, mods).map(|key| (key, state.WasKeyDown.as_bool())))
+    }
+
     /// Hands a message to Seek's own script in a page (fill.js).
     pub fn post_json<R: Runtime>(wv: &Webview<R>, json: String) {
         let _ = wv.with_webview(move |pw| {
@@ -2453,23 +2495,10 @@ mod imp {
                 let app_keys = app.clone();
                 let keys = AcceleratorKeyPressedEventHandler::create(Box::new(move |_sender, args| {
                     let Some(args) = args else { return Ok(()) };
-                    let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
-                    let mut vk = 0u32;
-                    args.KeyEventKind(&mut kind)?;
-                    args.VirtualKey(&mut vk)?;
-                    // Alt combinations arrive as "system" keys.
-                    if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && kind != COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN {
-                        return Ok(());
+                    let Some((key, again)) = pressed(&args)? else { return Ok(()) };
+                    if again && matches!(key, browser::Shortcut::FullScreen) {
+                        return args.SetHandled(true); // held down: once is enough
                     }
-                    let mods = (down(VK_CONTROL) as u32) * crate::keys::CTRL
-                        | (down(VK_SHIFT) as u32) * crate::keys::SHIFT
-                        | (down(VK_MENU) as u32) * crate::keys::ALT;
-                    // Your shortcuts (keys.rs); Ctrl with Alt is AltGr on many
-                    // keyboards, so only exact matches are taken from the page.
-                    if !crate::keys::could_be(vk, mods) {
-                        return Ok(());
-                    }
-                    let Some(key) = crate::keys::lookup(vk, mods) else { return Ok(()) };
                     let app = app_keys.clone();
                     if id == crate::assistant::ID {
                         // Most keys in the AI chat's own window are the chat's.

@@ -674,7 +674,7 @@
     root.classList.remove("editing");
     removeEventListener("keydown", onKey, true);
     removeEventListener("resize", refresh);
-    if (peeked && !Seek.barWanted) { root.classList.remove("peek"); invoke("peek", { on: false }); }
+    if ((peeked || Seek.full) && !Seek.barWanted) { root.classList.remove("peek"); invoke("peek", { on: false }); }
     Seek.layers.end(layer, { node: box, why, hide: () => box.remove() });
     Seek.draw();
   }

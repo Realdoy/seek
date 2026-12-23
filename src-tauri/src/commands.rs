@@ -75,7 +75,7 @@ pub fn settings_window<R: Runtime>(app: AppHandle<R>, panel: Option<String>, sec
     w.on_window_event(move |e| {
         if matches!(e, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) | tauri::WindowEvent::CloseRequested { .. }) {
             let scale = win.scale_factor().unwrap_or(1.0);
-            if let (Ok(pos), Ok(size), Ok(false)) = (win.outer_position(), win.inner_size(), win.is_minimized()) {
+            if let (Ok(pos), Ok(size), Ok(false), Ok(false)) = (win.outer_position(), win.inner_size(), win.is_minimized(), win.is_fullscreen()) {
                 let (pos, size) = (pos.to_logical::<f64>(scale), size.to_logical::<f64>(scale));
                 crate::store::save(SETTINGS_PLACE, &WindowPlace { x: pos.x, y: pos.y, w: size.width, h: size.height });
             }
@@ -1112,6 +1112,8 @@ pub async fn window_action(window: tauri::Window, action: String) {
     let w = window;
     let _ = match action.as_str() {
         "minimize" => w.minimize(),
+        // After F11 this button is the way back.
+        "maximize" if browser::is_full(w.label()) => return browser::toggle_full(w.app_handle(), w.label()),
         "maximize" => {
             if w.is_maximized().unwrap_or(false) {
                 w.unmaximize()
@@ -1122,6 +1124,12 @@ pub async fn window_action(window: tauri::Window, action: String) {
         "close" => w.close(),
         _ => Ok(()),
     };
+}
+
+/// F11 while Seek's own interface has the keyboard (any window that shows it).
+#[tauri::command]
+pub async fn full_screen(webview: tauri::Webview) {
+    browser::toggle_full(webview.app_handle(), webview.window().label());
 }
 
 /// Registers Seek with Windows and opens Default apps on Seek's own page.

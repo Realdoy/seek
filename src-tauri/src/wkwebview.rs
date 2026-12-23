@@ -367,6 +367,17 @@ fn key_pressed<R: Runtime>(app: &AppHandle<R>, e: &NSEvent) -> bool {
     let Some(vk) = vk_of(c, flags.contains(NSEventModifierFlags::NumericPad)) else { return false };
     let mods = chord(vk, flags);
     let own = crate::keys::could_be(vk, mods).then(|| crate::keys::lookup(vk, mods)).flatten();
+    if matches!(own, Some(browser::Shortcut::FullScreen)) {
+        // Popups and extensions' windows aren't in PAGES.
+        let other = app.windows().into_iter().find(|(l, w)| (l.starts_with("popup-") || l.starts_with("ext-")) && w.is_focused().unwrap_or(false));
+        if e.isARepeat() {
+            return true;
+        }
+        if let Some((label, _)) = other {
+            browser::toggle_full(app, &label);
+            return true;
+        }
+    }
     let engine = mac_engine_key(vk, mods);
     if own.is_none() && engine.is_none() {
         return false;
@@ -1132,6 +1143,9 @@ pub fn apply_settings<R: Runtime>(wv: &Webview<R>) {
 
 /// A popup window closes when its page calls window.close(): see popup_passwords.
 pub fn close_with_page<R: Runtime>(_: &tauri::WebviewWindow<R>) {}
+
+/// The full screen key in a popup: key_pressed asks which window has the keyboard.
+pub fn full_screen_key<R: Runtime>(_: &tauri::WebviewWindow<R>) {}
 
 /// Permissions in a sign-in popup: it counts as the tab that opened it. Its
 /// passwords come by themselves: WebKit gives it that tab's scripts too.

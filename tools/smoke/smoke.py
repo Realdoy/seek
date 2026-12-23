@@ -7,8 +7,10 @@ pages in it and checks what depends on the system's web engine.
 Needs a screen (on Linux without one: xvfb-run, with a window manager) and
 python only. Uses SEEK_DATA_DIR, so your own Seek isn't touched.
 """
-import base64, functools, http.server, json, os, subprocess, sys, tempfile, threading, time, traceback
+import base64, ctypes, functools, http.server, json, os, shutil, subprocess, sys, tempfile, threading, time, traceback
 import urllib.error, urllib.request
+if sys.platform == "win32":
+    import ctypes.wintypes
 
 PROGRAM, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 MAC, WIN = sys.platform == "darwin", sys.platform == "win32"
@@ -195,6 +197,111 @@ def _():
         call("close_tab", tabId=t)
     call("select_tab", tabId=tab)
     return ok
+
+
+if WIN or (not MAC and shutil.which("xdotool")):
+    def hit(*names):
+        """A real key press ("ctrl+t"), to whatever window is in front."""
+        for name in names:
+            if not WIN:
+                subprocess.run(["xdotool", "key", name], timeout=20)
+            else:
+                codes = [{"ctrl": 0x11, "comma": 0xBC, "Escape": 0x1B, "F11": 0x7A}.get(k) or ord(k.upper()) for k in name.split("+")]
+                for k in codes:
+                    ctypes.windll.user32.keybd_event(k, 0, 0, 0)
+                for k in reversed(codes):
+                    ctypes.windll.user32.keybd_event(k, 0, 2, 0)
+            time.sleep(1.5)
+
+    def front():
+        """The size of the window in front, and whether that is the whole screen."""
+        if WIN:
+            u, r = ctypes.windll.user32, ctypes.wintypes.RECT()
+            u.GetWindowRect(u.GetForegroundWindow(), ctypes.byref(r))
+            size, whole = (r.right - r.left, r.bottom - r.top), (u.GetSystemMetrics(0), u.GetSystemMetrics(1))
+        else:
+            out = lambda *a: subprocess.run(["xdotool", *a], capture_output=True, text=True, timeout=20).stdout.split()
+            size, whole = tuple(out("getwindowgeometry", out("getactivewindow")[0])[-1].split("x")), tuple(out("getdisplaygeometry"))
+        return size, size == whole
+
+    def there_and_back(what):
+        was = front()
+        hit("F11")
+        full = front()
+        screen("f11-" + what)
+        hit("F11")
+        back = front()
+        ok = not was[1] and full[1] and back == was
+        print("     ", what, was, full, back)
+        return ok
+
+    @check("F11 on a page: the page gets the screen, and gives it back")
+    def _():
+        t = call("open_url", url=f"{BASE}/full.html?f11", show=True)["tabId"]
+        until(lambda: "visible, normal" in text(t))
+        time.sleep(1)
+        high = lambda: int(text(t).split(" high")[0].split()[-1])
+        was = high()
+        hit("F11")
+        full = high()
+        hit("F11")
+        print("      page", was, full, high())
+        return there_and_back("page") and full > was and high() == was and "normal" in text(t)
+
+    @check("F11 with a video full screen: both end; a video that ends leaves F11 alone")
+    def _():
+        t = next(t["tabId"] for t in call("list_tabs")["tabs"] if t["url"].endswith("?f11"))
+        call("click", tabId=t, selector="#name")
+        call("press_key", tabId=t, key="f")
+        if not until(lambda: "visible, full" in text(t), 6):
+            print("no full screen from a key press here")
+            return True
+        time.sleep(1.5)
+        a = front()
+        hit("F11")
+        b = front(), "normal" in text(t)
+        hit("F11")
+        call("click", tabId=t, selector="#name")
+        call("press_key", tabId=t, key="f")
+        until(lambda: "visible, full" in text(t), 6)
+        time.sleep(1.5)
+        hit("Escape")
+        c = front(), "normal" in text(t)
+        hit("F11")
+        print("      video", a, b, c, front())
+        return a[1] and not b[0][1] and b[1] and c[0][1] and c[1] and not front()[1]
+
+    @check("F11 in a popup")
+    def _():
+        t = next(t["tabId"] for t in call("list_tabs")["tabs"] if t["url"].endswith("?f11"))
+        call("click", tabId=t, selector="#pop")
+        time.sleep(3)
+        if front()[0] == (0, 0) or front()[1]:
+            return False
+        ok = there_and_back("popup")
+        call("close_tab", tabId=t)
+        return ok
+
+    @check("F11 on a new tab, in the command bar and in Settings")
+    def _():
+        call("select_tab", tabId=tab)
+        ok = []
+        for what, key in (("new-tab", "ctrl+t"), ("command-bar", "ctrl+k"), ("settings", "ctrl+comma")):
+            hit("Escape", key)
+            ok.append(there_and_back(what))
+        hit("Escape")
+        call("select_tab", tabId=tab)
+        return all(ok)
+
+    @check("F11 in the Claude window")
+    def _():
+        was = front()
+        hit("ctrl+j")
+        time.sleep(4)
+        ok = front() != was and there_and_back("claude")
+        hit("ctrl+j")
+        call("select_tab", tabId=tab)
+        return ok
 
 
 @check("back and forward")

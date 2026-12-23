@@ -542,22 +542,25 @@ fn whole_page_area<R: Runtime>(app: &AppHandle<R>, win: &str) -> (f64, f64, f64,
     if has_fullscreen(app, win) {
         return (0.0, 0.0, size.width.max(1.0), size.height.max(1.0));
     }
-    let inset = if s.page_inset { 8.0 } else { 0.0 };
+    // F11: the page gets everything, but for a line at the edge to point at.
+    let full = is_full(win);
+    let inset = if s.page_inset && !full { 8.0 } else { 0.0 };
+    let strip = if full { 1.0 } else { FOLD_STRIP.max(inset) };
     // Island: the page fills the window; the dock floats over it (island.rs).
     if s.layout == "island" {
         return (inset, inset, (size.width - 2.0 * inset).max(1.0), (size.height - 2.0 * inset).max(1.0));
     }
     // A top bar that hides itself leaves only a strip to point at.
-    let tucked = s.bar_autohide && !peek;
+    let tucked = (s.bar_autohide || full) && !peek;
     if s.layout == "top" {
-        let (x, y) = (inset, if tucked { FOLD_STRIP.max(inset) } else { s.top_bar() });
+        let (x, y) = (inset, if tucked { strip } else { s.top_bar() });
         return (x, y, (size.width - 2.0 * inset).max(1.0), (size.height - y - inset).max(1.0));
     }
-    let column = if s.folded && !peek { FOLD_STRIP.max(inset) } else { s.column() };
+    let column = if (s.folded || full) && !peek { strip } else { s.column() };
     // Tabs down the side, with a bar: across the whole top (sidetop), above the
     // page only (pagebar), or a slim strip on the page card (arc).
     let y = match s.layout.as_str() {
-        "sidetop" | "pagebar" | "arc" if tucked => FOLD_STRIP.max(inset),
+        "sidetop" | "pagebar" | "arc" if tucked => strip,
         "sidetop" | "pagebar" => s.top_bar(),
         "arc" => inset + s.slim_bar(),
         _ => inset,
@@ -656,6 +659,7 @@ pub fn layout_window<R: Runtime>(app: &AppHandle<R>, win: &str) {
         }
     }
     let _ = app.emit_to(ui_label.as_str(), "layout", page_area_of(app, win));
+    check_full(app, win);
     crate::island::sync(app, win);
 }
 
@@ -1647,6 +1651,7 @@ pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url
     }
     webview2::close_with_page(&w);
     webview2::popup_passwords(&w, opener);
+    webview2::full_screen_key(&w);
     #[cfg(windows)]
     {
         webview2::new_windows(w.as_ref(), app.clone(), opener);
@@ -2272,12 +2277,10 @@ pub fn page_fullscreen<R: Runtime>(app: &AppHandle<R>, id: u64, on: bool) {
             if let Some(view)=app.get_webview(&tab::label(other)){let _=view.hide();}
         }
     }
-    let inside = crate::settings::get().youtube_windowed && with(app, |b| {
-        let host = b.get(id).map(|t| crate::sites::host_of(&t.url)).unwrap_or_default();
-        ["youtube.com", "youtube-nocookie.com"].iter().any(|d| host == *d || host.ends_with(&format!(".{d}")))
-    });
+    let inside = stays_inside(app, id);
     if let Some(w) = app.get_window(&win) {
-        if !inside || (!on && w.is_fullscreen().unwrap_or(false)) {
+        // After F11 the window is full screen anyway, and stays so when the video ends.
+        if !is_full(&win) && (!inside || (!on && w.is_fullscreen().unwrap_or(false))) {
             let _ = w.set_fullscreen(on);
         }
     }
@@ -2286,15 +2289,112 @@ pub fn page_fullscreen<R: Runtime>(app: &AppHandle<R>, id: u64, on: bool) {
     let _ = app.emit_to(ui_of(&win).as_str(), "fullscreen", on);
 }
 
+/// "Windowed YouTube fullscreen": its videos fill Seek's window, not the monitor.
+fn stays_inside<R: Runtime>(app: &AppHandle<R>, id: u64) -> bool {
+    crate::settings::get().youtube_windowed && with(app, |b| {
+        let host = b.get(id).map(|t| crate::sites::host_of(&t.url)).unwrap_or_default();
+        ["youtube.com", "youtube-nocookie.com"].iter().any(|d| host == *d || host.ends_with(&format!(".{d}")))
+    })
+}
+
+/// Windows made full screen with F11 (any of Seek's, by label). Apart from
+/// `Browser::fullscreen`, which is a page's own full screen (a video).
+static FULL: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+pub fn is_full(win: &str) -> bool {
+    FULL.lock().unwrap().iter().any(|w| w == win)
+}
+
+fn set_full(win: &str, on: bool) {
+    let mut f = FULL.lock().unwrap();
+    f.retain(|w| w != win);
+    if on {
+        f.push(win.to_string());
+    }
+}
+
+/// F11: the window you're in goes full screen, or comes back. In a Seek window
+/// the column and the bar tuck away; pointing at their edge brings them out.
+pub fn toggle_full<R: Runtime>(app: &AppHandle<R>, win: &str) {
+    let (app, win) = (app.clone(), win.to_string());
+    // Asks the window things: not from inside a key event on the main thread.
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(w) = app.get_window(&win) else { return };
+        #[cfg(target_os = "macos")]
+        for wv in w.webviews() {
+            // A video has a screen of its own there: only that ends.
+            if webview2::leave_fullscreen(&wv, || {}) {
+                return;
+            }
+        }
+        let on = !w.is_fullscreen().unwrap_or(false);
+        // Before the window changes size, which lays it out again.
+        set_full(&win, on);
+        let _ = w.set_fullscreen(on);
+        if !on {
+            // A video that has the window ends with it, unless it only ever had Seek's window.
+            let video = with(&app, |b| b.fullscreen.filter(|id| b.get(*id).is_some_and(|t| t.win() == win)));
+            match video.filter(|id| !stays_inside(&app, *id)) {
+                Some(id) => end_page_fullscreen(&app, id),
+                None => crate::assistant::left_full(&app, &win),
+            }
+        }
+        full_changed(&app, &win, on);
+    });
+}
+
+/// Back from F11, done when this returns. Off the main thread only.
+pub fn leave_full<R: Runtime>(app: &AppHandle<R>, win: &str) {
+    set_full(win, false);
+    if let Some(w) = app.get_window(win) {
+        let _ = w.set_fullscreen(false);
+    }
+    full_changed(app, win, false);
+}
+
+fn full_changed<R: Runtime>(app: &AppHandle<R>, win: &str, on: bool) {
+    if win != MAIN && !win.starts_with("win-") {
+        return;
+    }
+    crate::island::full(app, win, on);
+    set_peek(app, win, false);
+    let _ = app.emit_to(ui_of(win).as_str(), "full-screen", on);
+    layout_window(app, win);
+}
+
+/// The system can end full screen too (the Mac's green button, a Linux
+/// desktop's own key): then the column and the bar come back as well.
+fn check_full<R: Runtime>(app: &AppHandle<R>, win: &str) {
+    static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if !is_full(win) || BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let (app, win) = (app.clone(), win.to_string());
+    std::thread::spawn(move || {
+        // The window says so only once it's done moving.
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
+        if is_full(&win) && app.get_window(&win).is_some_and(|w| !w.is_fullscreen().unwrap_or(true)) {
+            set_full(&win, false);
+            full_changed(&app, &win, false);
+        }
+    });
+}
+
 /// Another tab comes to the front of a window whose page is full screen (a
 /// video, then Ctrl+Tab): that ends, or the new page would get no place.
 fn end_fullscreen<R: Runtime>(app: &AppHandle<R>, next: u64) {
     let old = with(app, |b| b.fullscreen.filter(|f| *f != next && b.get(*f).map(|t| t.win()) == b.get(next).map(|t| t.win())));
-    let Some(old) = old else { return };
-    if let Some(wv) = app.get_webview(&tab::label(old)) {
+    if let Some(old) = old {
+        end_page_fullscreen(app, old);
+    }
+}
+
+fn end_page_fullscreen<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    if let Some(wv) = app.get_webview(&tab::label(id)) {
         let _ = wv.eval("document.fullscreenElement && document.exitFullscreen()");
     }
-    page_fullscreen(app, old, false);
+    page_fullscreen(app, id, false);
 }
 
 /// A page's webview on screen again, unless its page couldn't be reached: then
@@ -2835,6 +2935,7 @@ pub enum Shortcut {
     CopyAddress,
     Mute,
     Split,
+    FullScreen,
     History,
     Settings,
     Claude,
@@ -2946,6 +3047,7 @@ pub fn shortcut<R: Runtime>(app: &AppHandle<R>, key: Shortcut) {
             let split = active.map_or(false, |a| with(app, |b| b.partner(a).is_some()));
             if split { unsplit(app) } else { split_tabs(app) }
         }
+        FullScreen => toggle_full(app, &with(app, |b| b.cur().to_string())),
     }
 }
 

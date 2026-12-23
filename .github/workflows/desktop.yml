@@ -45,7 +45,7 @@ jobs:
         if: matrix.name == 'linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev patchelf xvfb openbox imagemagick dbus-x11 bubblewrap xdg-dbus-proxy gstreamer1.0-plugins-good
+          sudo apt-get install -yq libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev patchelf xvfb openbox xdotool imagemagick dbus-x11 bubblewrap xdg-dbus-proxy gstreamer1.0-plugins-good
       - name: Tests
         working-directory: src-tauri
         run: cargo test --bin seek
