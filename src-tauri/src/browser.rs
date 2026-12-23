@@ -11,7 +11,7 @@ use serde::Serialize;
 use std::sync::Mutex;
 use std::time::Instant;
 use tauri::{
-    webview::{NewWindowResponse, PageLoadEvent},
+    webview::PageLoadEvent,
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Runtime, Webview, WebviewBuilder,
     WebviewUrl,
 };
@@ -949,6 +949,8 @@ pub fn open_start<R: Runtime>(app: &AppHandle<R>) {
 /// target=_blank): it opens next to the tab it came from, after the ones that
 /// page opened before (so they stay in order), in the same group, and stays
 /// in the background unless Settings › Tabs says to switch to it.
+/// (On Windows: window_asked.)
+#[cfg(not(windows))]
 pub fn open_from_link<R: Runtime>(app: &AppHandle<R>, opener: u64, url: String, private: bool) -> Option<u64> {
     open_beside(app, opener, url, private, crate::settings::get().switch_to_link_tabs)
 }
@@ -958,7 +960,19 @@ pub fn open_beside<R: Runtime>(app: &AppHandle<R>, opener: u64, url: String, pri
     if url.is_empty() {
         return None;
     }
-    let id = with(app, |b| {
+    let id = add_beside(app, opener, url, private);
+    if switch {
+        select(app, id);
+    } else {
+        changed(app);
+        load_behind(app, id);
+    }
+    Some(id)
+}
+
+/// Puts a new tab, still without a page, next to the one it came from.
+fn add_beside<R: Runtime>(app: &AppHandle<R>, opener: u64, url: String, private: bool) -> u64 {
+    with(app, |b| {
         let Some(src) = b.get(opener).cloned() else { return b.add(url.clone(), url, private) };
         let id = b.new_id();
         let mut tab = Tab::new(id, src.space, url.clone(), url);
@@ -972,14 +986,123 @@ pub fn open_beside<R: Runtime>(app: &AppHandle<R>, opener: u64, url: String, pri
         }
         b.tabs.insert(at, tab);
         id
-    });
-    if switch {
-        select(app, id);
-    } else {
-        changed(app);
-        load_behind(app, id);
+    })
+}
+
+/// A page opened a new window (webview2::new_windows keeps the request under
+/// `key`): a small popup window, or a tab beside it. Either one is the very
+/// window the page asked for, so window.opener, a form's data and an address
+/// that comes later all work. Not on the main thread: making a page waits on it.
+#[cfg(windows)]
+pub fn window_asked<R: Runtime>(app: &AppHandle<R>, opener: u64, key: u64, url: tauri::Url, size: Option<(f64, f64)>, at: Option<(f64, f64)>) {
+    let (profile, private) = profile_of(app, opener);
+    if size.is_some() || is_sign_in(&url) {
+        match popup_window(app, opener, url.clone(), Asked::Kept { key, at }, size, private, profile) {
+            Ok(_) => return,
+            Err(e) => eprintln!("popup: {e}"),
+        }
     }
-    Some(id)
+    let id = add_beside(app, opener, url.to_string(), private);
+    let win = with(app, |b| {
+        let t = b.get_mut(id)?;
+        // Its page is being made here: nobody else should.
+        t.state = State::Hidden;
+        t.hidden_since = Some(Instant::now());
+        t.loading = true;
+        Some(t.win().to_string())
+    })
+    .unwrap_or_else(|| MAIN.into());
+    changed(app);
+    let area = page_area_of(app, &win);
+    let off = (window_size(app, &win).width + 40.0, area.1, area.2, area.3);
+    let made = make_webview(app, id, url.as_str(), off, private, Some(key));
+    // A window without an address is a script's: it is working in it right now.
+    let front = crate::settings::get().switch_to_link_tabs || url.as_str() == "about:blank";
+    match made {
+        Ok(_) if with(app, |b| b.get(id).is_none()) => {
+            // Closed again meanwhile.
+            if let Some(wv) = app.get_webview(&tab::label(id)) {
+                let _ = wv.close();
+            }
+        }
+        Ok(_) if front || with(app, |b| b.on_screen(id)) => select(app, id),
+        Ok(wv) => rest_when_loaded(app, id, &wv),
+        Err(e) => {
+            // The plain way: its address, in that same tab.
+            eprintln!("new window: {e}");
+            webview2::drop_window(app, key);
+            with(app, |b| {
+                if let Some(t) = b.get_mut(id) {
+                    t.state = State::Unloaded;
+                    t.loading = false;
+                }
+            });
+            if front { select(app, id) } else { load_behind(app, id) }
+        }
+    }
+}
+
+/// The logins a tab's page runs with: its space's own, if it has them, and
+/// whether it is private (then they don't count).
+#[cfg(windows)]
+fn profile_of<R: Runtime>(app: &AppHandle<R>, id: u64) -> (Option<[u8; 16]>, bool) {
+    with(app, |b| {
+        let Some(t) = b.get(id) else { return (None, false) };
+        let own = b.spaces.iter().find(|s| s.id == t.space).and_then(|s| s.profile());
+        (own.filter(|_| !t.private), t.private)
+    })
+}
+
+/// A page closed its own window (window.close()): the tab goes, and you are
+/// back on the page that opened it.
+#[cfg(windows)]
+pub fn page_closed<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    let back = with(app, |b| {
+        let t = b.get(id)?;
+        let from = b.get(t.opener?)?;
+        (b.active == Some(id) && b.partner(id).is_none() && from.space == t.space && from.win() == t.win()).then_some(from.id)
+    });
+    if let Some(from) = back {
+        select(app, from);
+    }
+    close(app, id);
+}
+
+// ---- windows nobody asked for
+
+/// When an agent last pressed something in a tab: its clicks come from a
+/// script, and WebView2 doesn't count those as yours.
+static PRESSED: Mutex<Vec<(u64, Instant)>> = Mutex::new(Vec::new());
+
+pub fn agent_pressed(id: u64) {
+    let mut p = PRESSED.lock().unwrap();
+    p.retain(|(t, at)| *t != id && at.elapsed().as_secs() < 5);
+    p.push((id, Instant::now()));
+}
+
+/// May this tab's page open a window although nobody clicked?
+#[cfg(windows)]
+pub fn may_pop_up<R: Runtime>(app: &AppHandle<R>, id: u64) -> bool {
+    if PRESSED.lock().unwrap().iter().any(|(t, at)| *t == id && at.elapsed().as_secs() < 5) {
+        return true;
+    }
+    let (space, private) = logins_of(app, id);
+    let url = with(app, |b| b.get(id).map(|t| t.url.clone())).unwrap_or_default();
+    let origin = crate::permissions::origin_of(&url).unwrap_or_default();
+    crate::permissions::check(&crate::permissions::Pending { origin, kind: "popups".into(), space, private, tab: id }) == Some(true)
+}
+
+/// Says that one was blocked, unless the site is set to "Block" for good.
+#[cfg(windows)]
+pub fn popup_blocked<R: Runtime>(app: &AppHandle<R>, id: u64, url: String) {
+    let (space, private) = logins_of(app, id);
+    let page = with(app, |b| b.get(id).map(|t| t.url.clone())).unwrap_or_default();
+    let origin = crate::permissions::origin_of(&page).unwrap_or_default();
+    if crate::permissions::check(&crate::permissions::Pending { origin: origin.clone(), kind: "popups".into(), space: space.clone(), private, tab: id }) == Some(false) {
+        return;
+    }
+    let url = if url.starts_with("http") { url } else { String::new() };
+    emit_tab(app, id, "popup-blocked", serde_json::json!({ "tabId": id, "host": crate::sites::host_of(&page), "origin": origin, "space": space, "private": private, "url": url }));
 }
 
 /// A tab opened in the background starts loading at once (off screen, like an
@@ -994,18 +1117,23 @@ fn load_behind<R: Runtime>(app: &AppHandle<R>, id: u64) {
             return;
         }
         let Ok(wv) = run_behind(&app, id) else { return };
-        // Loaded: hidden like any tab in the background (so it can freeze and
-        // sleep later), unless you've switched to it meanwhile.
-        let until = Instant::now() + std::time::Duration::from_secs(30);
-        while Instant::now() < until && with(&app, |b| b.get(id).map_or(false, |t| t.loading)) {
-            std::thread::sleep(std::time::Duration::from_millis(250));
-        }
-        std::thread::sleep(std::time::Duration::from_millis(500));
-        if with(&app, |b| b.get(id).is_some() && !b.on_screen(id)) {
-            let _ = wv.hide();
-            webview2::lower(&wv);
-        }
+        rest_when_loaded(&app, id, &wv);
     });
+}
+
+/// Waits until a page in the background is loaded, then hides it like any tab
+/// there (so it can freeze and sleep later), unless you've switched to it
+/// meanwhile. Not on the main thread.
+fn rest_when_loaded<R: Runtime>(app: &AppHandle<R>, id: u64, wv: &Webview<R>) {
+    let until = Instant::now() + std::time::Duration::from_secs(30);
+    while Instant::now() < until && with(app, |b| b.get(id).map_or(false, |t| t.loading)) {
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    if with(app, |b| b.get(id).is_some() && !b.on_screen(id)) {
+        let _ = wv.hide();
+        webview2::lower(wv);
+    }
 }
 
 // ---------------------------------------------------------------- agents' spaces
@@ -1096,7 +1224,7 @@ pub fn run_behind<R: Runtime>(app: &AppHandle<R>, id: u64) -> Result<Webview<R>,
             return Ok(wv);
         }
     }
-    let wv = make_webview(app, id, &url, off, private)?;
+    let wv = make_webview(app, id, &url, off, private, None)?;
     with(app, |b| {
         if let Some(t) = b.get_mut(id) {
             t.state = State::Hidden;
@@ -1202,7 +1330,7 @@ pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
         let Some((_, wake, private)) = showing.iter().find(|(t, _, _)| *t == tid) else { continue };
         match wake {
             Some(url) => {
-                if let Err(e) = make_webview(app, tid, url, area, *private) {
+                if let Err(e) = make_webview(app, tid, url, area, *private, None) {
                     eprintln!("could not open tab {tid}: {e}");
                 }
             }
@@ -1330,15 +1458,29 @@ pub fn popup_size(_opener: u64, features: &tauri::webview::NewWindowFeatures) ->
 /// itself: on Linux and the Mac Seek handles the keys (webview2::engine_key).
 pub const PAGE_ZOOM: bool = cfg!(windows);
 
+/// How a page's request for a new window came.
+pub enum Asked {
+    /// Through Tauri, which links the new window to its page by itself.
+    Tauri(tauri::webview::NewWindowFeatures),
+    /// Kept by webview2::new_windows; `at`: the place the page wants.
+    #[cfg(windows)]
+    Kept { key: u64, at: Option<(f64, f64)> },
+}
+
 /// A popup window for window.open() that keeps its link to the page that
 /// opened it, closes when the page calls window.close(), and fills passwords.
-pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url, features: tauri::webview::NewWindowFeatures, size: Option<(f64, f64)>, private: bool, profile: Option<[u8; 16]>) -> Result<tauri::WebviewWindow<R>, String> {
+pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url, asked: Asked, size: Option<(f64, f64)>, private: bool, profile: Option<[u8; 16]>) -> Result<tauri::WebviewWindow<R>, String> {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
     if app.webview_windows().keys().filter(|l| l.starts_with("popup-")).count() >= MOST_POPUPS {
         return Err("too many popups open".into());
     }
     let label = format!("popup-{}", N.fetch_add(1, Ordering::Relaxed));
+    let place = match &asked {
+        Asked::Tauri(f) => f.position().map(|p| (p.x, p.y)),
+        #[cfg(windows)]
+        Asked::Kept { at, .. } => *at,
+    };
     let sized = size.map(|(w, h)| {
         // A side the page left out (Linux says 0 for it).
         let size = (if w < 100.0 { 520.0 } else { w }, if h < 100.0 { 680.0 } else { h });
@@ -1351,13 +1493,12 @@ pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url
                 (m.position().x as f64 / k, m.position().y as f64 / k, m.size().width as f64 / k, m.size().height as f64 / k)
             })
             .collect();
-        popup_place(size, features.position().map(|p| (p.x, p.y)), &screens)
+        popup_place(size, place, &screens)
     });
     // Where it really is, for its title.
     let page = std::sync::Arc::new(Mutex::new(url.to_string()));
     let page_now = page.clone();
     let mut b = tauri::WebviewWindowBuilder::new(app, label, WebviewUrl::External("about:blank".parse().map_err(|e| format!("{e}"))?))
-        .window_features(features)
         .title(popup_title(url.as_str(), ""))
         .on_navigation(|url| !crate::omnibox::is_internal(url))
         .incognito(private)
@@ -1377,6 +1518,22 @@ pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url
             let url = page.lock().unwrap().clone();
             let _ = w.set_title(&popup_title(&url, &title));
         });
+    #[cfg(windows)]
+    let mut kept = None;
+    b = match asked {
+        Asked::Tauri(f) => b.window_features(f),
+        #[cfg(windows)]
+        Asked::Kept { key, .. } => {
+            kept = Some(key);
+            b.with_environment(webview2::window_env(app, key)?.0)
+        }
+    };
+    // Links into new windows, in the popup itself ("Forgot your password?").
+    #[cfg(not(windows))]
+    {
+        let app = app.clone();
+        b = b.on_new_window(move |url, features| new_window_here(&app, opener, url, features, private, profile));
+    }
     b = match sized {
         Some(((w, h), Some((x, y)))) => b.inner_size(w, h).position(x, y),
         Some(((w, h), None)) => b.inner_size(w, h).center(),
@@ -1390,19 +1547,62 @@ pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url
         b = b.data_directory(dir);
     }
     let w = b.build().map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    if let Some(key) = kept {
+        if let Err(e) = webview2::become_window(w.as_ref(), key) {
+            let _ = w.close();
+            return Err(e);
+        }
+    }
     webview2::close_with_page(&w);
     webview2::popup_passwords(&w, opener);
+    #[cfg(windows)]
+    {
+        webview2::new_windows(w.as_ref(), app.clone(), opener);
+        if let Some(key) = kept {
+            webview2::open_window(app, key);
+        }
+    }
     Ok(w)
 }
 
+/// Links that ask for a new window open as a new tab beside this one.
+/// Real popups (window.open with a size) and sign-in pages (Google,
+/// Microsoft, Apple...) get a popup window instead: they need to stay
+/// tied to the page that opened them (window.opener), or "Sign in with
+/// Google" ends on a blank white page. (On Windows tabs stay tied to it too:
+/// window_asked.)
+#[cfg(not(windows))]
+use tauri::webview::NewWindowResponse;
+#[cfg(not(windows))]
+fn new_window_here<R: Runtime>(app: &AppHandle<R>, id: u64, url: tauri::Url, features: tauri::webview::NewWindowFeatures, private: bool, profile: Option<[u8; 16]>) -> NewWindowResponse<R> {
+    let app = app.clone();
+    let size = popup_size(id, &features);
+    if !may_open(id) {
+        return NewWindowResponse::Deny;
+    }
+    if size.is_some() || is_sign_in(&url) {
+        match popup_window(&app, id, url.clone(), Asked::Tauri(features), size, private, profile) {
+            Ok(window) => return NewWindowResponse::Create { window },
+            Err(e) => eprintln!("popup: {e}"),
+        }
+    }
+    tauri::async_runtime::spawn(async move {
+        open_from_link(&app, id, url.to_string(), private);
+    });
+    NewWindowResponse::Deny
+}
+
 /// The only place a page's webview is made. All share the app's one WebView2
-/// user-data folder, so they share one browser process.
+/// user-data folder, so they share one browser process. `asked`: it becomes the
+/// window another page is opening (window_asked), which brings its own address.
 fn make_webview<R: Runtime>(
     app: &AppHandle<R>,
     id: u64,
     url: &str,
     area: (f64, f64, f64, f64),
     private: bool,
+    asked: Option<u64>,
 ) -> Result<Webview<R>, String> {
     let (win, profile, muted) = with(app, |b| {
         // A new page is silent, whatever the one before it was doing.
@@ -1418,11 +1618,10 @@ fn make_webview<R: Runtime>(
     if let Some(old) = app.get_webview(&tab::label(id)) {
         let _ = old.close();
     }
-    let parsed = url.parse().map_err(|e| format!("{e}"))?;
+    let parsed = if asked.is_some() { "about:blank" } else { url }.parse().map_err(|e| format!("{e}"))?;
 
     let on_title = app.clone();
     let on_load = app.clone();
-    let on_new = app.clone();
     let builder = WebviewBuilder::new(tab::label(id), WebviewUrl::External(parsed))
         .incognito(private)
         // Tauri's file-drop catcher would take the page's own drag and drop away (Windows).
@@ -1482,29 +1681,18 @@ fn make_webview<R: Runtime>(
                 picture_soon(&on_load, id, 1200);
                 page_language(&on_load, id);
             }
-        })
-        // Links that ask for a new window open as a new tab beside this one.
-        // Real popups (window.open with a size) and sign-in pages (Google,
-        // Microsoft, Apple...) get a popup window instead: they need to stay
-        // tied to the page that opened them (window.opener), or "Sign in with
-        // Google" ends on a blank white page.
-        .on_new_window(move |url, features| {
-            let app = on_new.clone();
-            let size = popup_size(id, &features);
-            if !may_open(id) {
-                return NewWindowResponse::Deny;
-            }
-            if size.is_some() || is_sign_in(&url) {
-                match popup_window(&app, id, url.clone(), features, size, private, profile) {
-                    Ok(window) => return NewWindowResponse::Create { window },
-                    Err(e) => eprintln!("popup: {e}"),
-                }
-            }
-            tauri::async_runtime::spawn(async move {
-                open_from_link(&app, id, url.to_string(), private);
-            });
-            NewWindowResponse::Deny
         });
+    #[cfg(not(windows))]
+    let builder = {
+        let on_new = app.clone();
+        builder.on_new_window(move |url, features| new_window_here(&on_new, id, url, features, private, profile))
+    };
+    // The window another page asked for lives in that page's environment.
+    #[cfg(windows)]
+    let builder = match asked {
+        Some(key) => builder.with_environment(webview2::window_env(app, key)?.0),
+        None => builder,
+    };
 
     let builder = own_storage(builder);
     // A space with separate logins: its own WebView2 profile (same browser
@@ -1513,7 +1701,12 @@ fn make_webview<R: Runtime>(
         Some(p) => separate_logins(app, builder, p),
         None => builder,
     };
-    let wv = add_page(app, &window, builder, area, id)?;
+    let wv = add_page(app, &window, builder, area, id, asked)?;
+    #[cfg(windows)]
+    webview2::new_windows(&wv, app.clone(), id);
+    if let Some(key) = asked {
+        webview2::open_window(app, key);
+    }
     if muted {
         webview2::set_muted(&wv, true);
     }
@@ -1565,10 +1758,18 @@ pub fn separate_logins<R: Runtime>(app: &AppHandle<R>, builder: WebviewBuilder<R
 }
 
 /// Adds a page's webview to a window and gives it all of Seek's own parts.
-pub fn add_page<R: Runtime>(app: &AppHandle<R>, window: &tauri::Window<R>, builder: WebviewBuilder<R>, area: (f64, f64, f64, f64), id: u64) -> Result<Webview<R>, String> {
+pub fn add_page<R: Runtime>(app: &AppHandle<R>, window: &tauri::Window<R>, builder: WebviewBuilder<R>, area: (f64, f64, f64, f64), id: u64, asked: Option<u64>) -> Result<Webview<R>, String> {
     let (at, size) = (LogicalPosition::new(area.0, area.1), LogicalSize::new(area.2, area.3));
     if cfg!(windows) {
         let wv = window.add_child(builder, at, size).map_err(|e| e.to_string())?;
+        // Before prepare(): becoming a page's new window swaps the engine's page inside.
+        if let Some(key) = asked {
+            webview2::apply_settings(&wv);
+            if let Err(e) = webview2::become_window(&wv, key) {
+                let _ = wv.close();
+                return Err(e);
+            }
+        }
         webview2::prepare(&wv, app.clone(), id);
         return Ok(wv);
     }
@@ -2018,7 +2219,7 @@ pub fn page_failed<R: Runtime>(app: &AppHandle<R>, id: u64, why: Option<&'static
     changed(app);
 }
 
-/// A tab's page crashed (or stopped responding): its webview goes, the tab
+/// A tab's page crashed: its webview goes, the tab
 /// keeps its place and shows "This page crashed" until reloaded.
 pub fn page_crashed<R: Runtime>(app: &AppHandle<R>, id: u64) {
     if id == crate::assistant::ID {

@@ -441,6 +441,9 @@
     const s = Seek.settings;
     const out = !Seek.windowed && (s.layout === "island" || (s.layout === "top" ? s.barAutohide : s.folded));
     const line = !out ? [] : waiting.length ? waiting.slice(0, 1) : here.filter((p) => p.kind === "pw" || (p.kind === "agent" && p.state !== "done")).slice(-1);
+    // A blocked pop-up is about the site that tried: it goes when you go.
+    const at = Seek.activeTab && Seek.activeTab();
+    for (const p of prompts.filter((p) => p.kind === "popup" && p.tabId === active && at && hostOf(at.url) !== p.host)) prompts.splice(prompts.indexOf(p), 1);
     putCards("#prompts", shown);
     // The bar on top has room for one; the next comes when it's answered.
     putCards("#t-prompts", first ? [first] : [], true);
@@ -939,7 +942,7 @@
   listen("agent-perm-done", permsGone("agentperm"));
 
   // Settings › Permissions: every answer you gave, to change or take back.
-  const PERMS = { camera: "Camera", microphone: "Microphone", location: "Location", notifications: "Notifications", clipboard: "Read clipboard", sensors: "Motion sensors", downloads: "Several downloads", files: "Read and change files", midi: "MIDI devices", fonts: "Your fonts", windows: "Manage windows" };
+  const PERMS = { camera: "Camera", microphone: "Microphone", location: "Location", notifications: "Notifications", clipboard: "Read clipboard", sensors: "Motion sensors", downloads: "Several downloads", files: "Read and change files", midi: "MIDI devices", fonts: "Your fonts", windows: "Manage windows", popups: "Pop-ups" };
   const CAPS = [["read", "Read pages", "What's on a page, and screenshots of it."], ["act", "Open pages, click and type", "Never in password fields."], ["upload", "Upload files", "Only from the folders you listed in AI agents."]];
   Seek.pages.permissions = async function (body, focus) {
     const { head, group, opt } = U();

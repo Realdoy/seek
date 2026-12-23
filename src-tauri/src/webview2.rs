@@ -405,8 +405,123 @@ mod imp {
         static EARLY: std::cell::RefCell<Vec<(String, ICoreWebView2SaveFileSecurityCheckStartingEventArgs, ICoreWebView2Deferral)>> = Default::default();
         /// Permission requests waiting for Allow / Block.
         static PERMS: std::cell::RefCell<HashMap<u64, (ICoreWebView2PermissionRequestedEventArgs, ICoreWebView2Deferral)>> = Default::default();
+        /// New windows pages asked for, until their tab or popup is there.
+        static ASKED: std::cell::RefCell<HashMap<u64, AskedWindow>> = Default::default();
         /// Each tab's frames (iframes), for card boxes from payment companies.
         static FRAMES: std::cell::RefCell<HashMap<u64, Vec<Framed>>> = Default::default();
+    }
+
+    // ---- new windows (window.open, links with a target, Ctrl+click)
+
+    /// A page's request for a new window. The page has its window object already,
+    /// and goes on; the window itself loads when the deferral is completed.
+    struct AskedWindow {
+        args: ICoreWebView2NewWindowRequestedEventArgs,
+        deferral: ICoreWebView2Deferral,
+        env: ICoreWebView2Environment,
+    }
+
+    /// An environment on its way to the thread that makes the new page. It is
+    /// only handed on there, never called.
+    pub struct WindowEnv(pub ICoreWebView2Environment);
+    unsafe impl Send for WindowEnv {}
+
+    fn on_main<R: Runtime, T: Send + 'static>(app: &AppHandle<R>, f: impl FnOnce() -> T + Send + 'static) -> std::result::Result<T, String> {
+        let (tx, rx) = mpsc::channel();
+        app.run_on_main_thread(move || {
+            let _ = tx.send(f());
+        })
+        .map_err(|e| e.to_string())?;
+        rx.recv_timeout(Duration::from_secs(10)).map_err(|_| "Seek was too busy".to_string())
+    }
+
+    /// The environment of the page that asks: the new window must be in the same one.
+    pub fn window_env<R: Runtime>(app: &AppHandle<R>, key: u64) -> std::result::Result<WindowEnv, String> {
+        on_main(app, move || ASKED.with(|a| a.borrow().get(&key).map(|w| WindowEnv(w.env.clone()))))?.ok_or_else(|| "that page is gone".into())
+    }
+
+    /// Makes a new, still empty webview the window the page asked for. Scripts and
+    /// settings must be in before; request filters only work when set after.
+    /// Not on the main thread.
+    pub fn become_window<R: Runtime>(wv: &Webview<R>, key: u64) -> std::result::Result<(), String> {
+        let (tx, rx) = mpsc::channel();
+        wv.with_webview(move |pw| {
+            let done = ASKED.with(|a| {
+                let a = a.borrow();
+                let w = a.get(&key).ok_or("that page is gone")?;
+                let c = core(&pw).ok_or("no page")?;
+                unsafe { w.args.SetNewWindow(&c) }.map_err(|e| e.message())
+            });
+            let _ = tx.send(done);
+        })
+        .map_err(|e| e.to_string())?;
+        rx.recv_timeout(Duration::from_secs(10)).map_err(|_| "Seek was too busy".to_string())?
+    }
+
+    /// Everything is in place: the new window loads.
+    pub fn open_window<R: Runtime>(app: &AppHandle<R>, key: u64) {
+        let _ = app.run_on_main_thread(move || {
+            if let Some(w) = ASKED.with(|a| a.borrow_mut().remove(&key)) {
+                let _ = unsafe { w.deferral.Complete() };
+            }
+        });
+    }
+
+    /// It couldn't be made: the page is told its window is closed.
+    pub fn drop_window<R: Runtime>(app: &AppHandle<R>, key: u64) {
+        open_window(app, key);
+    }
+
+    /// Listens for the windows a page wants to open. `opener`: its tab (for a
+    /// popup, the tab that opened it).
+    pub fn new_windows<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, opener: u64) {
+        let _ = wv.with_webview(move |pw| {
+            let (Some(c), env) = (core(&pw), pw.environment()) else { return };
+            let handler = NewWindowRequestedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                // Whatever comes: never a bare window of WebView2's own.
+                unsafe { args.SetHandled(true) }?;
+                let text = read(|p| unsafe { args.Uri(p) });
+                let Ok(url) = (if text.is_empty() { "about:blank" } else { &text }).parse::<tauri::Url>() else { return Ok(()) };
+                if crate::omnibox::is_internal_str(&text) || !browser::may_open(opener) {
+                    return Ok(());
+                }
+                let mut yours = BOOL(0);
+                unsafe { args.IsUserInitiated(&mut yours) }?;
+                let app = app.clone();
+                if !yours.as_bool() && !browser::may_pop_up(&app, opener) {
+                    tauri::async_runtime::spawn(async move { browser::popup_blocked(&app, opener, url.to_string()) });
+                    return Ok(());
+                }
+                let (mut size, mut at) = (None, None);
+                if let Ok(f) = unsafe { args.WindowFeatures() } {
+                    let (mut has, mut a, mut b) = (BOOL(0), 0u32, 0u32);
+                    unsafe {
+                        if f.HasSize(&mut has).is_ok() && has.as_bool() && f.Width(&mut a).is_ok() && f.Height(&mut b).is_ok() {
+                            size = Some((a as f64, b as f64));
+                        }
+                        if f.HasPosition(&mut has).is_ok() && has.as_bool() && f.Left(&mut a).is_ok() && f.Top(&mut b).is_ok() {
+                            // Left of the main screen is a negative number.
+                            at = Some((a as i32 as f64, b as i32 as f64));
+                        }
+                    }
+                }
+                // A link in one of the AI chat's popups: a tab, with Seek's own logins.
+                if opener == crate::assistant::ID && matches!(url.scheme(), "http" | "https") {
+                    crate::assistant::to_seek(&app, url.to_string());
+                    return Ok(());
+                }
+                static KEY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                let key = KEY.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let deferral = unsafe { args.GetDeferral() }?;
+                ASKED.with(|a| a.borrow_mut().insert(key, AskedWindow { args, deferral, env: env.clone() }));
+                // Not in here: making a page inside one of WebView2's own events hangs.
+                std::thread::spawn(move || browser::window_asked(&app, opener, key, url, size, at));
+                Ok(())
+            }));
+            let mut token = 0i64;
+            let _ = unsafe { c.add_NewWindowRequested(&handler, &mut token) };
+        });
     }
 
     /// Runs one of Seek's own scripts in a page.
@@ -1923,13 +2038,11 @@ mod imp {
                 // tab shows "This page crashed" with Reload (browser::page_crashed).
                 {
                     let app = app.clone();
-                    let handler = ProcessFailedEventHandler::create(Box::new(move |_sender, args| {
+                    let handler = ProcessFailedEventHandler::create(Box::new(move |sender, args| {
                         let Some(args) = args else { return Ok(()) };
                         let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
                         args.ProcessFailedKind(&mut kind)?;
-                        if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
-                            || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE
-                        {
+                        if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED {
                             let app = app.clone();
                             tauri::async_runtime::spawn(async move { browser::page_crashed(&app, id) });
                         }
@@ -2358,3 +2471,10 @@ mod tests {
         }
     }
 }
+/// Only WebView2's pages become another page's window (browser::window_asked).
+#[cfg(not(windows))]
+pub fn become_window<R: Runtime>(_: &Webview<R>, _: u64) -> Result<(), String> {
+    Ok(())
+}
+#[cfg(not(windows))]
+pub fn open_window<R: Runtime>(_: &AppHandle<R>, _: u64) {}

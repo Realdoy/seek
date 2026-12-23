@@ -393,6 +393,17 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, which: &str) -> Result<(),
         .on_navigation(|url| !crate::omnibox::is_internal(url))
         .inner_size(w, h)
         .disable_drag_drop_handler()
+        .on_new_window({
+            // Its links into new windows: a tab in Seek.
+            let app = app.clone();
+            move |url, _| {
+                let app = app.clone();
+                if matches!(url.scheme(), "http" | "https" | "chrome-extension") && !crate::omnibox::is_internal(&url) {
+                    tauri::async_runtime::spawn(async move { crate::browser::open(&app, url.to_string(), false, false) });
+                }
+                tauri::webview::NewWindowResponse::Deny
+            }
+        })
         .initialization_script(format!("({})({front});", include_str!("../scripts/extpopup.js")))
         .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars());
     if let Some(dir) = crate::bench::webview_dir() {
