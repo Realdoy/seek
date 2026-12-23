@@ -130,12 +130,20 @@
     const host = document.createElement("div");
     const root = host.attachShadow({ mode: "closed" });
     host.style.cssText = `position:fixed;z-index:2147483647;left:${r.left}px;top:${r.bottom + 4}px`;
-    root.innerHTML = `<style>
+    // Made piece by piece: strict sites allow neither innerHTML nor a <style>.
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`
       .l{font:13px system-ui,sans-serif;background:#fff;color:#222;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.08);padding:4px;min-width:${Math.max(200, r.width)}px}
       .h{font-size:11px;color:#888;padding:4px 8px}
       button{all:unset;display:block;width:100%;box-sizing:border-box;padding:7px 8px;border-radius:6px;cursor:default}
-      button:hover{background:#eef0ff}</style><div class="l"><div class="h">Saved in Seek</div></div>`;
-    const box = root.querySelector(".l");
+      button:hover{background:#eef0ff}`);
+    root.adoptedStyleSheets = [sheet];
+    const box = document.createElement("div"), head = document.createElement("div");
+    box.className = "l";
+    head.className = "h";
+    head.textContent = "Saved in Seek";
+    box.append(head);
+    root.append(box);
     logins.forEach((l) => {
       const b = document.createElement("button");
       b.textContent = l.user || "(no username)";

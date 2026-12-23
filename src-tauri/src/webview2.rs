@@ -11,6 +11,8 @@ use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Manager, Runtime, Webview};
 
 const DOC_JS: &str = include_str!("../scripts/doc.js");
+/// `seekStyle(id, css)`: see with_style.
+const STYLE_JS: &str = include_str!("../scripts/style.js");
 const PICKER_JS: &str = include_str!("../scripts/picker.js");
 const READABILITY_JS: &str = include_str!("../scripts/Readability.js");
 const READER_JS: &str = include_str!("../scripts/reader.js");
@@ -89,7 +91,12 @@ pub fn doc_script() -> String {
     let map = serde_json::to_string(&crate::sites::css_by_host()).unwrap_or_else(|_| "{}".into());
     let dark = crate::settings::get().dark_pages;
     let dark_sites = serde_json::to_string(&crate::sites::dark_hosts()).unwrap_or_else(|_| "[]".into());
-    format!("({DOC_JS})({map}, {dark}, {dark_sites});")
+    with_style(&format!("({DOC_JS})({map}, {dark}, {dark_sites})"))
+}
+
+/// A script that uses `seekStyle` (style.js).
+fn with_style(js: &str) -> String {
+    format!("(()=>{{const seekStyle={};\n{js}}})();", STYLE_JS.trim_end())
 }
 
 /// Opens the find box (find.js), or with "next" / "back" goes on in it.
@@ -107,10 +114,7 @@ pub fn page_css<R: Runtime>(wv: &Webview<R>, url: &str) {
     if css.is_empty() {
         return;
     }
-    let _ = wv.eval(format!(
-        "(()=>{{let s=document.getElementById('seek-shield');if(!s){{s=document.createElement('style');s.id='seek-shield';(document.head||document.documentElement).appendChild(s)}}s.textContent={}}})()",
-        js_string(&css)
-    ));
+    let _ = wv.eval(with_style(&format!("seekStyle('seek-shield',{})", js_string(&css))));
 }
 
 /// Starts "hide anything" on the page in front.
@@ -119,7 +123,7 @@ pub fn start_picker<R: Runtime>(app: &AppHandle<R>) {
     // Random, and small enough for JavaScript to hold exactly.
     let key = u64::from_le_bytes(crate::sync::rand_bytes()) >> 11;
     picker_keys().lock().unwrap().insert(id, key);
-    run_script(&wv, format!("({PICKER_JS})({key})"));
+    run_script(&wv, with_style(&format!("({PICKER_JS})({key})")));
     let _ = wv.set_focus();
 }
 
@@ -155,7 +159,7 @@ pub fn refresh_site_styles<R: Runtime>(app: &AppHandle<R>) {
         let host = crate::sites::host_of(&url);
         let own: HashMap<_, _> = all.get(&host).map(|css| (host.clone(), css.clone())).into_iter().collect();
         let dark = crate::settings::get().dark_pages || dark_sites.contains(&host);
-        let _ = wv.eval(format!("({DOC_JS})({}, {dark}, []);", serde_json::to_string(&own).unwrap_or_else(|_| "{}".into())));
+        let _ = wv.eval(with_style(&format!("({DOC_JS})({}, {dark}, [])", serde_json::to_string(&own).unwrap_or_else(|_| "{}".into()))));
     }
 }
 
