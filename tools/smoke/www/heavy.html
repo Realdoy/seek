@@ -1,0 +1,14 @@
+<!doctype html><title>Heavy page</title>
+<h1>Heavy page</h1>
+<textarea id="note"></textarea>
+<button id="play">Play</button>
+<script>
+  // About 60 MB that stays in use, like a big site.
+  window.keep = Array.from({ length: 60 }, () => new Uint8Array(1 << 20).map((_, i) => i * 31));
+  // A quiet tone without an end, made here: no file needed.
+  document.querySelector("#play").onclick = () => {
+    const c = new AudioContext(), o = c.createOscillator(), g = c.createGain();
+    g.gain.value = 0.05; o.connect(g).connect(c.destination); o.start();
+    c.resume().then(() => { document.title = "Playing " + c.state; });
+  };
+</script>

@@ -67,7 +67,12 @@
     flag("dark", dark);
     flag("glass", s.glass);
 
-    const accent = (s.accentMode !== "one" && space && space.color) || s.accent || "#5b6cff";
+    // A holiday sits on top of your own look (holiday.js), and leaves with its last day.
+    const holiday = SeekHoliday.of(s), dress = SeekHoliday.accent(s, dark);
+    for (const k of SeekHoliday.KINDS) flag("hol-" + k, k === holiday);
+    flag("hol-colors", dress);
+
+    const accent = dress || (s.accentMode !== "one" && space && hex(space.color)) || hex(s.accent) || "#5b6cff";
     prop("--space", accent);
     flag("bright-accent", hex(accent) && luminance(accent) > 0.33);
 

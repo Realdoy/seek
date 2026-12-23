@@ -367,7 +367,8 @@
       next.textContent = i === 0 ? "Let's go" : i === steps.length - 1 ? "Start browsing" : "Next";
     }
     async function finish() {
-      await Seek.ui.set({ onboardingDone: VERSION, askedDefault: true });
+      // Whatever happens to the note that it's done, the tour closes.
+      try { await Seek.ui.set({ onboardingDone: VERSION, askedDefault: true }); } catch (e) { Seek.toast(String(e)); }
       box.remove();
       open = false;
       invoke("cover", { on: false });

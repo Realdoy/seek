@@ -55,12 +55,26 @@
   // most of what the glass costs in graphics memory. Two of them, mirrored
   // around the middle, look the same on Seek's surfaces.
   function thin(filter) {
-    // In a see-through window what isn't bent would show through next to what is, twice.
-    if (root.classList.contains("glass")) filter.querySelectorAll("feMergeNode[in=SourceGraphic]").forEach((n) => n.remove());
+    const moving = !!filter.querySelector("feColorMatrix"); // the lens on the tabs
+    copies(filter, moving);
+    // In a see-through window the tabs' names would show through next to their
+    // bent picture, twice: the frame's own colour goes in between.
+    if (moving || !root.classList.contains("glass")) return;
+    const make = (name, of, inside = filter) => { const n = document.createElementNS(filter.namespaceURI, name); for (const k in of) n.setAttribute(k, of[k]); inside.append(n); return n; };
+    filter.lastElementChild.setAttribute("result", "bent");
+    make("feFlood", { result: "ground", style: "flood-color: var(--base)" });
+    const both = make("feMerge", {});
+    make("feMergeNode", { in: "ground" }, both);
+    make("feMergeNode", { in: "bent" }, both);
+  }
+  function copies(filter, moving) {
+    if (moving || root.classList.contains("glass")) filter.querySelectorAll("feMergeNode[in=SourceGraphic]").forEach((n) => n.remove());
     const all = [...filter.children], [a, b] = all.filter((n) => n.localName === "feMerge");
     const from = all.indexOf(a), to = all.indexOf(b);
     const third = all.filter((n) => n.localName === "feMerge")[2];
-    if (!third || filter.querySelector("feColorMatrix")) return; // the moving lens keeps its colours
+    if (!third) return;
+    // The command bar is large and softer: one copy does.
+    if (!moving && document.querySelector(".palette > .glass-pane")) { all.forEach((n, i) => { if (i > from) n.remove(); }); return; }
     all.forEach((n, i) => { if (i > from && i <= to || i > all.indexOf(third)) n.remove(); });
     const mean = document.createElementNS(filter.namespaceURI, "feComposite");
     for (const [k, v] of Object.entries({ in: a.getAttribute("result"), in2: third.getAttribute("result"), operator: "arithmetic", k1: 0, k2: 0.5, k3: 0.5, k4: 0 })) mean.setAttribute(k, v);
@@ -126,6 +140,8 @@
     if (img.hidden) {
       const start = document.querySelector("#empty");
       img = wall.small;
+      // The New Year look (holiday.css) puts a night sky there, in the light theme too.
+      if (!img && root.classList.contains("hol-newyear") && start.contains(node)) return Array(96).fill(0.1);
       if (!img || !start.offsetWidth) return null;
       p = start.getBoundingClientRect(); // the wallpaper fills it, cut to fit
       const k = Math.max(p.width / img.width, p.height / img.height), cw = img.width * k, ch = img.height * k;
@@ -150,26 +166,55 @@
   // what's behind. As in the original it stays as clear as the text on it
   // allows, and turns dark over a dark page instead of going milky.
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-  const STYLES = { clear: { fill: -0.14, soft: 0.5 }, balanced: { fill: 0, soft: 1 }, frosted: { fill: 0.2, soft: 5 } };
+  const STYLES = { clear: { fill: -0.14, soft: 0.5 }, balanced: { fill: 0, soft: 1 }, frosted: { fill: 0.2, soft: 3 } };
   function look(node) {
     const l = glassFor(node), s = STYLES[style] || STYLES.balanced;
-    return { ...l, fill: l.need ? Math.max(l.need, l.fill + s.fill) : clamp(l.fill + s.fill, 0.08, 0.8), blur: (l.small ? 0.6 : 2) * s.soft, bend: (bend / 50) * (l.small ? 0.8 : 1) };
+    return { ...l, fill: l.need ? Math.max(l.need, l.fill + s.fill) : clamp(l.fill + s.fill, 0.08, 0.8), blur: (l.small ? 0.6 : l.bar ? 5 : 2) * s.soft, bend: (bend / 50) * (l.small ? 0.8 : 1) };
   }
   function glassFor(node) {
     const theme = tone(), tile = node.matches(".ti"), small = tile || node.matches("#big-field");
     const spots = behind(node), dim = node.matches(".palette") ? (theme === "dark" ? 0.62 : 0.86) : 1; // #overlay.dim
     // Windows' own glass is behind (a menu over the tabs): unknown, so more colour.
+    const bar = node.matches(".palette"); // much to read, over a page full of words
     if (!spots && !small && root.classList.contains("glass")) return { tone: theme, fill: 0.62, need: 0.55, small, bright: theme === "dark" ? 0.8 : 1.02 };
-    if (!spots) return { tone: theme, fill: theme === "dark" ? 0.3 : small ? 0.3 : 0.42, small, bright: theme === "dark" ? 0.8 : 1.02 };
+    if (!spots) return { tone: theme, fill: theme === "dark" ? 0.3 : small ? 0.3 : 0.42, small, bar, bright: theme === "dark" ? 0.8 : 1.02 };
     const [lo, mid, hi] = [9, 48, 86].map((i) => spots[i] * dim); // the worst tenths decide, not single spots
     const over = (ground) => (ground - lo) / (1 - Math.min(lo, 0.99)); // white needed to lift the darkest part there
     if (tile) return { tone: "light", fill: 0.22, need: clamp(over(0.52), 0.12, 0.52), small, bright: 1.02 }; // sites' own icons are often black
-    if (mid < (small ? 0.55 : 0.42) || !small && theme === "dark") return { tone: "dark", fill: small ? 0.16 : 0.27, small, bright: Math.min(small ? 0.88 : 0.72, (small ? 0.46 : 0.4) / Math.max(hi, 0.01)) };
-    return { tone: "light", fill: small ? 0.22 : 0.4, need: clamp(over(0.7), 0.12, 0.72), small, bright: 1.02 };
+    if (mid < (small ? 0.55 : 0.42) || !small && theme === "dark") return { tone: "dark", seen: true, fill: small ? 0.16 : bar ? 0.36 : 0.27, small, bar, bright: Math.min(small ? 0.88 : 0.72, (small ? 0.46 : 0.4) / Math.max(hi, 0.01)) };
+    return { tone: "light", seen: true, fill: small ? 0.22 : bar ? 0.5 : 0.4, need: clamp(over(0.7), 0.12, 0.72), small, bar, bright: 1.02 };
   }
-  // The tone a tab's page asked for last time: its surfaces open in it at once.
-  let last = {};
-  const tab = () => Seek.state && Seek.state.active;
+  // The tone each tab's page asked for: its surfaces open in it at once, not
+  // white and then dark. Not known yet: the tab's hover picture tells.
+  const tones = new Map();
+  const page = () => {
+    const t = Seek.state && Seek.state.tabs.find((x) => x.id === Seek.state.active);
+    return t && !t.start ? { id: t.id, key: `${t.url} ${tone()}` } : null;
+  };
+  const known = (p) => p && (tones.get(p.id) || {}).key === p.key && tones.get(p.id).tone;
+  function learn(p, t) {
+    if (!p) return;
+    tones.delete(p.id);
+    tones.set(p.id, { key: p.key, tone: t });
+    if (tones.size > 60) tones.delete(tones.keys().next().value);
+  }
+  function foresee(node, pane) {
+    const p = page();
+    if (!p || !node.matches(".palette, .menu") || tone() === "dark" || !overPage(node)) return;
+    if (known(p)) return wear(node, known(p));
+    window.__TAURI__.core.invoke("tab_preview", { id: p.id }).then(async (src) => {
+      if (!src || pane.isConnected === false || node.classList.contains("glassed")) return;
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const c = probe.getContext("2d", { willReadFrequently: true });
+      c.drawImage(img, 0, 0, 12, 8);
+      const d = c.getImageData(0, 0, 12, 8).data, light = [];
+      for (let i = 0; i < d.length; i += 4) light.push((0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255);
+      light.sort((a, b) => a - b);
+      if (light[48] < 0.42 && pane.isConnected && !node.classList.contains("glassed")) wear(node, "dark");
+    }).catch(() => {});
+  }
   function wear(node, t) {
     node.classList.toggle("glass-dark", t === "dark" && tone() === "light");
     node.classList.toggle("glass-light", t === "light" && tone() === "dark");
@@ -184,8 +229,9 @@
     pane.setAttribute("aria-hidden", "true");
     pane.append(glass);
     node.classList.remove("glassed");
-    wear(node, node.matches(".palette, .menu") && last.tab === tab() && last.theme === tone() && last.tone || tone());
+    wear(node, tone());
     node.append(pane);
+    queueMicrotask(() => foresee(node, pane)); // it has its place by then
     Promise.all([load(), rest(node), wallpaper()]).then(() => {
       if (!on || !pane.isConnected || !node.offsetWidth && node.matches(".palette, .menu, .dlpop, .peek-card")) return pane.remove();
       // Measured before anything changes: it lays the page out, and a half-made
@@ -197,7 +243,7 @@
       glass.style.setProperty("--lg-strength", l.bend.toFixed(2)); // the library reads a plain number
       glass.dataset.lgTone = glass.dataset.tone = l.tone;
       wear(node, l.tone);
-      if (node.matches(".palette, .menu") && !picture().hidden) last = { tab: tab(), theme: tone(), tone: l.tone };
+      if (l.seen && node.matches(".palette, .menu") && !picture().hidden) learn(page(), l.tone);
       glass.className = "lg";
       node.classList.add("glassed");
       LiquidGlass.init(pane);
@@ -207,8 +253,12 @@
   const newTab = () => document.querySelectorAll("#big-field, #tiles .ti").forEach(put);
 
   // Another tab: the highlight travels there as a lens and bends the names it
-  // passes. At rest nothing is drawn or running.
+  // passes. It carries a copy of the tabs, and the tabs themselves are cut out
+  // under it: in a see-through window anything else would show them twice.
+  // At rest nothing is drawn or running.
   let at = null, lens = null, trip = 0;
+  const GLIDE = 340; // ms
+  const eased = (t) => 1 + 1.9 * (t - 1) ** 3 + 0.9 * (t - 1) ** 2; // a little too far, then back
   function glide() {
     const row = [...document.querySelectorAll("#tabs .row.active, #strip-tabs .row.active")].find((r) => r.offsetWidth);
     const was = at, r = row && row.getBoundingClientRect();
@@ -223,20 +273,46 @@
         lens.className = "lg tab-lens";
         lens.dataset.lg = "lens";
         lens.setAttribute("aria-hidden", "true");
+        lens.append(document.createElement("span"));
       }
       const to = row.getBoundingClientRect(), all = box.getBoundingClientRect();
-      if (to.top < all.top - 4 || to.bottom > all.bottom + 4) return;
-      const y = clamp(was.y, all.top - to.height, all.bottom), far = Math.hypot(was.x - to.left, y - to.top);
-      Object.assign(lens.style, { left: to.left + "px", top: to.top + "px", width: to.width + "px", height: to.height + "px", borderRadius: getComputedStyle(row).borderRadius });
+      if (to.top < all.top - 4 || to.bottom > all.bottom + 4) return stop();
+      const from = { x: was.x, y: clamp(was.y, all.top - to.height, all.bottom) };
+      const radius = parseFloat(getComputedStyle(row).borderTopLeftRadius) || 0;
+      Object.assign(lens.style, { left: to.left + "px", top: to.top + "px", width: to.width + "px", height: to.height + "px", borderRadius: radius + "px" });
       lens.dataset.lgTone = lens.dataset.tone = tone();
+      const copy = box.cloneNode(true);
+      copy.removeAttribute("id");
+      copy.classList.add("gliding");
+      copy.inert = true;
+      for (const n of copy.querySelectorAll("[id], [data-id]")) { n.removeAttribute("id"); n.removeAttribute("data-id"); }
+      copy.style.cssText = `position:absolute;margin:0;overflow:visible;clip-path:none;width:${all.width}px;height:${all.height}px`;
+      lens.firstChild.replaceChildren(copy);
       lens.hidden = false;
       if (!lens.isConnected) { document.body.append(lens); LiquidGlass.init(lens); }
       box.classList.add("gliding");
-      const move = lens.animate([{ translate: `${was.x - to.left}px ${y - to.top}px` }, { translate: "0 0" }], { duration: Math.min(420, 260 + far / 4), easing: "cubic-bezier(.3, 1.25, .45, 1)" });
-      const end = () => { if (turn !== trip) return; box.classList.remove("gliding"); lens.hidden = true; };
-      move.onfinish = end;
-      move.oncancel = end;
+      const w = to.width, h = to.height, c = Math.min(radius, w / 2, h / 2), arc = `a${c} ${c} 0 0 1 `;
+      const start = performance.now();
+      const step = (now) => {
+        if (turn !== trip) return;
+        const t = clamp((now - start) / GLIDE, 0, 1), k = 1 - eased(t), x = to.left + (from.x - to.left) * k, y = to.top + (from.y - to.top) * k;
+        if (t >= 1 || !box.isConnected) return stop();
+        lens.style.translate = `${x - to.left}px ${y - to.top}px`;
+        copy.style.left = all.left - x - box.scrollLeft + "px";
+        copy.style.top = all.top - y - box.scrollTop + "px";
+        // Everything but the lens's own shape.
+        box.style.clipPath = `path(evenodd, "M-99 -99H9999V9999H-99ZM${x - all.left + c} ${y - all.top}h${w - 2 * c}${arc}${c} ${c}v${h - 2 * c}${arc}${-c} ${c}h${2 * c - w}${arc}${-c} ${-c}v${2 * c - h}${arc}${c} ${-c}z")`;
+        requestAnimationFrame(step);
+      };
+      step(start);
     }, () => {});
+  }
+  function stop() {
+    trip++;
+    for (const b of document.querySelectorAll("#tabs, #strip-tabs")) { b.classList.remove("gliding"); b.style.clipPath = ""; }
+    if (!lens) return;
+    lens.hidden = true;
+    lens.firstChild.replaceChildren();
   }
 
   function apply(s) {
@@ -248,14 +324,19 @@
     root.classList.toggle("liquid", on);
     if (!on) {
       document.querySelectorAll(".glass-pane").forEach((p) => p.remove());
-      if (lens) lens.hidden = true;
+      stop();
       document.querySelectorAll(".glassed").forEach((n) => n.classList.remove("glassed", "glass-dark", "glass-light"));
       return;
     }
     // Another theme or wallpaper: the glass is chosen anew.
-    const now = tone() + (root.classList.contains("look-image") ? (Seek.ntImage || "").length : "-") + tuned;
-    if (now !== made) document.querySelectorAll(".glass-pane").forEach((p) => p.remove());
-    if (now !== made) document.querySelectorAll(".glass-try").forEach(put);
+    const now = tone() + (root.classList.contains("look-image") ? (Seek.ntImage || "").length : "-") + root.classList.contains("hol-newyear") + tuned;
+    // What is open gets its new glass at once, it never stands there without any.
+    if (now !== made) document.querySelectorAll(".glass-pane").forEach((p) => {
+      const node = p.parentElement;
+      p.remove();
+      node.classList.remove("glassed");
+      if (node.offsetWidth) put(node);
+    });
     made = now;
     newTab();
   }

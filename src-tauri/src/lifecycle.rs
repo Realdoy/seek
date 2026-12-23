@@ -11,6 +11,11 @@
 // a music site that says it's playing (Tab::plays_music), one you asked to keep awake. Pins in the space on screen are
 // suspended but not put to sleep.
 //
+// Loaded pages are what costs memory, so only the few tabs you used last stay
+// loaded: with more, the oldest sleep after 5 min on Normal (3 stay), 2 min on
+// Sooner (1 stays). Only ones with nothing to lose (Tab::spare), never private
+// ones, and none while a download runs.
+//
 // Also here: closing tabs you haven't looked at for a long time, if asked
 // (Settings › Tabs › Close old tabs). Pins are never closed.
 //
@@ -124,7 +129,7 @@ fn next_step(t: &Tab, active_space: u64, pace: Option<(u64, u64)>, close_after: 
         }
     }
     let (suspend_after, sleep_after) = pace?;
-    let away = now.saturating_duration_since(t.hidden_since?).as_secs().min(since_sound.unwrap_or(u64::MAX));
+    let away = quiet(t, now)?;
     match t.state {
         State::Hidden | State::Suspended if !pinned_here && away >= sleep_after => Some(Step::Sleep),
         State::Hidden if away >= suspend_after => Some(Step::Suspend),
@@ -147,6 +152,13 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
         Some((a, b)) if saving_battery() => Some((a.min(30), b.min(300))),
         p => p,
     };
+    let low = pace.is_some() && memory_load() >= 85;
+    let keep = match s.keep_loaded() {
+        _ if override_secs("SEEK_SLEEP_SECS").is_some() => None, // a test sets its own waits
+        _ if low => Some((1, 60)),
+        k => k,
+    };
+    let keep = keep.filter(|_| !crate::downloads::list().iter().any(|d| d.state == "in_progress"));
     // Theme "By time": the window, its glass and the pages follow the clock.
     if s.theme == "time" {
         use std::sync::atomic::{AtomicU8, Ordering};
@@ -171,11 +183,19 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
     let wall = crate::history::now();
 
     let due: Vec<(u64, Step)> = browser::with(app, |b| {
+        // Pages behind that are loaded, and which of them are too many.
+        let loaded: Vec<Behind> = b
+            .tabs
+            .iter()
+            .filter(|t| !b.on_screen(t.id))
+            .filter_map(|t| behind(t, b.active_space, now))
+            .collect();
+        let extra = keep.map_or(vec![], |(n, after)| too_many(loaded, n, after));
         b.tabs
             .iter()
             // Tabs on screen in any window are never frozen, slept or closed.
             .filter(|t| !b.on_screen(t.id))
-            .filter_map(|t| next_step(t, b.active_space, pace, close_after, now, wall).map(|step| (t.id, step)))
+            .filter_map(|t| next_step(t, b.active_space, pace, close_after, now, wall).or_else(|| extra.contains(&t.id).then_some(Step::Sleep)).map(|step| (t.id, step)))
             .collect()
     });
 
@@ -187,16 +207,26 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
         }
         let Some(wv) = app.get_webview(&tab::label(id)) else { continue };
         if webview2::playing_audio(&wv) {
+            // Heard now, whatever was reported before: the wait starts over.
+            browser::with(app, |b| {
+                if let Some(t) = b.get_mut(id) {
+                    t.last_sound = Some(Instant::now());
+                }
+            });
             continue;
         }
+        // Asked now: a frozen page can't answer any more.
+        let draft = matches!(step, Step::Suspend) && webview2::has_draft(&wv, id);
         let still = browser::with(app, |b| {
             if b.on_screen(id) {
                 return false;
             }
             let Some(t) = b.get_mut(id) else { return false };
-            if !matches!(t.state, State::Hidden | State::Suspended) {
+            // Asking took a moment: the next song may have started.
+            if !matches!(t.state, State::Hidden | State::Suspended) || t.keep_awake || t.plays_music() {
                 return false;
             }
+            t.spare = false;
             t.state = match step {
                 Step::Suspend => State::Suspended,
                 _ => {
@@ -210,7 +240,14 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
             continue;
         }
         match step {
-            Step::Suspend => webview2::suspend(&wv),
+            Step::Suspend => {
+                let spare = webview2::suspend(&wv) && !draft;
+                browser::with(app, |b| {
+                    if let Some(t) = b.get_mut(id) {
+                        t.spare = spare && t.state == State::Suspended;
+                    }
+                });
+            }
             _ => {
                 let _ = wv.close();
             }
@@ -220,6 +257,38 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
     if any {
         browser::changed(app);
     }
+}
+
+/// A loaded page that isn't on screen.
+struct Behind {
+    id: u64,
+    /// Seconds since it was last on screen or made sound.
+    away: u64,
+    /// Nothing is lost if it sleeps.
+    may: bool,
+}
+
+/// Seconds since a tab was last on screen or, if later, last made sound.
+fn quiet(t: &Tab, now: Instant) -> Option<u64> {
+    let left = t.hidden_since?;
+    Some(now.saturating_duration_since(t.last_sound.map_or(left, |s| s.max(left))).as_secs())
+}
+
+/// How a tab counts for `too_many`; not at all if it plays or must stay awake
+/// (it takes no place from the others either).
+fn behind(t: &Tab, active_space: u64, now: Instant) -> Option<Behind> {
+    if !t.state.has_webview() || t.keep_awake || t.plays_music() {
+        return None;
+    }
+    let may = t.state == State::Suspended && t.spare && !t.private && !(t.pinned && t.space == active_space);
+    Some(Behind { id: t.id, away: quiet(t, now)?, may })
+}
+
+/// The pages to put to sleep so that about `keep` stay loaded: never one of the
+/// `keep` used last, nor one looked at less than `after` seconds ago.
+fn too_many(mut behind: Vec<Behind>, keep: usize, after: u64) -> Vec<u64> {
+    behind.sort_by_key(|t| t.away);
+    behind.into_iter().skip(keep).filter(|t| t.may && t.away >= after).map(|t| t.id).collect()
 }
 
 /// By hand, from the tab's menu.
@@ -241,6 +310,45 @@ pub fn sleep_now<R: Runtime>(app: &AppHandle<R>, id: u64) {
             let _ = wv.close();
         }
         browser::changed(app);
+    }
+}
+
+#[cfg(test)]
+mod room_tests {
+    use super::*;
+
+    #[test]
+    fn only_old_pages_with_nothing_to_lose_make_room() {
+        let tabs = |busy: &[u64]| (1..=6).map(|id| Behind { id, away: (7 - id) * 100, may: !busy.contains(&id) }).collect::<Vec<_>>();
+        // 6 was used last (100 s ago), 1 longest ago (600 s).
+        assert_eq!(too_many(tabs(&[]), 3, 300), vec![3, 2, 1]);
+        assert_eq!(too_many(tabs(&[]), 3, 500), vec![2, 1]);
+        // Something typed in 2: it stays, and nobody else goes in its place.
+        assert_eq!(too_many(tabs(&[2]), 3, 300), vec![3, 1]);
+        assert!(too_many(tabs(&[]), 6, 0).is_empty());
+        assert!(too_many(vec![], 1, 0).is_empty());
+    }
+
+    #[test]
+    fn music_never_makes_room() {
+        let t0 = Instant::now();
+        let at = |secs| t0 + Duration::from_secs(secs);
+        let mut t = Tab::new(1, 1, "https://open.spotify.com/".into(), String::new());
+        (t.state, t.spare, t.hidden_since) = (State::Suspended, true, Some(t0));
+        assert!(behind(&t, 1, at(600)).is_some_and(|b| b.may && b.away == 600));
+        // Between two songs: it still says it's playing.
+        t.media.state = "playing".into();
+        assert!(behind(&t, 1, at(600)).is_none());
+        // Elsewhere, and quiet since 10 s: counted from the last sound.
+        t.media.state = String::new();
+        t.last_sound = Some(at(590));
+        assert_eq!(too_many(behind(&t, 1, at(600)).into_iter().collect(), 0, 300), Vec::<u64>::new());
+        assert_eq!(too_many(behind(&t, 1, at(890)).into_iter().collect(), 0, 300), vec![1]);
+        t.audible = true;
+        assert!(behind(&t, 1, at(9000)).is_none());
+        t.audible = false;
+        t.keep_awake = true;
+        assert!(behind(&t, 1, at(9000)).is_none());
     }
 }
 

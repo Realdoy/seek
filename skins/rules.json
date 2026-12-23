@@ -7,6 +7,7 @@
   "picture": { "width": 1600, "height": 1000, "bytes": 1200000 },
   "look": {
     "theme": { "of": ["light", "dark", "system"], "yours": true },
+    "holiday": { "of": ["christmas", "newyear"], "yours": true },
     "accent": { "colour": true },
     "bgLight": { "colour": true },
     "bgDark": { "colour": true },

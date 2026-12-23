@@ -192,7 +192,12 @@ pub fn import(ids: &[String]) -> Report {
             Ok((b, h, p)) => {
                 report.bookmarks += crate::bookmarks::import(b);
                 report.history += crate::history::import(h);
-                report.passwords += crate::passwords::add(p.logins);
+                if !p.logins.is_empty() {
+                    match crate::passwords::add(p.logins) {
+                        Ok(n) => report.passwords += n,
+                        Err(e) => report.errors.push(format!("{label}: {e}")),
+                    }
+                }
                 report.locked += p.locked;
             }
             Err(e) => report.errors.push(format!("{label}: {e}")),
@@ -238,7 +243,7 @@ fn chromium(src: &Source, label: &str) -> Result<Found, String> {
     #[cfg(feature = "import-history")]
     if history.exists() {
         let copy = copy_db(&history)?;
-        let conn = rusqlite::Connection::open(&copy).map_err(|e| e.to_string())?;
+        let conn = rusqlite::Connection::open(&copy.0).map_err(|e| e.to_string())?;
         let mut stmt = conn
             .prepare("SELECT url, title, visit_count, last_visit_time FROM urls WHERE hidden = 0 ORDER BY last_visit_time DESC LIMIT 20000")
             .map_err(|e| e.to_string())?;
@@ -250,14 +255,13 @@ fn chromium(src: &Source, label: &str) -> Result<Found, String> {
                     title: r.get::<_, Option<String>>(1)?.unwrap_or_default(),
                     count: r.get::<_, i64>(2)?.max(1) as u32,
                     // Microseconds since 1601 -> seconds since 1970.
-                    last: (t / 1_000_000 - 11_644_473_600).max(0) as u64,
+                    last: (t / 1_000_000 - 11_644_473_600).max(0) as u64, retitled: 0,
                 })
             })
             .map_err(|e| e.to_string())?;
         visits.extend(rows.flatten());
         drop(stmt);
         drop(conn);
-        let _ = std::fs::remove_file(copy);
     }
     #[cfg(not(feature = "import-history"))]
     let _ = (history, label);
@@ -283,7 +287,7 @@ fn chromium_passwords(src: &Source) -> Option<Passwords> {
     let keys = locks::Keys::of(src);
     let copy = copy_db(&db).ok()?;
     let mut out = Passwords::default();
-    if let Ok(conn) = rusqlite::Connection::open(&copy) {
+    if let Ok(conn) = rusqlite::Connection::open(&copy.0) {
         if let Ok(mut stmt) = conn.prepare("SELECT origin_url, username_value, password_value FROM logins WHERE blacklisted_by_user = 0") {
             let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Vec<u8>>(2)?)));
             for (url, user, blob) in rows.into_iter().flatten().flatten() {
@@ -291,13 +295,12 @@ fn chromium_passwords(src: &Source) -> Option<Passwords> {
                     continue;
                 }
                 match keys.open(&blob) {
-                    Some(pass) => out.logins.push(Login { host: crate::sites::host_of(&url), user, pass }),
+                    Some(pass) => out.logins.push(Login { host: crate::sites::host_of(&url), user, pass, modified: 0 }),
                     None => out.locked += 1,
                 }
             }
         }
     }
-    let _ = std::fs::remove_file(copy);
     Some(out)
 }
 
@@ -483,7 +486,7 @@ fn firefox(_src: &Source, _label: &str) -> Result<Found, String> {
 #[cfg(feature = "import-history")]
 fn firefox(src: &Source, label: &str) -> Result<Found, String> {
     let copy = copy_db(&src.dir.join("places.sqlite"))?;
-    let conn = rusqlite::Connection::open(&copy).map_err(|e| e.to_string())?;
+    let conn = rusqlite::Connection::open(&copy.0).map_err(|e| e.to_string())?;
     let visits: Vec<Visit> = {
         let mut stmt = conn
             .prepare("SELECT url, title, visit_count, last_visit_date FROM moz_places WHERE last_visit_date IS NOT NULL AND hidden = 0 ORDER BY last_visit_date DESC LIMIT 20000")
@@ -494,7 +497,7 @@ fn firefox(src: &Source, label: &str) -> Result<Found, String> {
                     url: r.get(0)?,
                     title: r.get::<_, Option<String>>(1)?.unwrap_or_default(),
                     count: r.get::<_, i64>(2)?.max(1) as u32,
-                    last: (r.get::<_, i64>(3)? / 1_000_000).max(0) as u64,
+                    last: (r.get::<_, i64>(3)? / 1_000_000).max(0) as u64, retitled: 0,
                 })
             })
             .map_err(|e| e.to_string())?;
@@ -520,17 +523,27 @@ fn firefox(src: &Source, label: &str) -> Result<Found, String> {
         rows.flatten().collect()
     };
     drop(conn);
-    let _ = std::fs::remove_file(copy);
     Ok((marks, visits, Passwords::default()))
 }
 
 /// A private copy of a database another browser may have open.
 #[cfg(feature = "import-history")]
-fn copy_db(path: &Path) -> Result<PathBuf, String> {
+struct Copy(PathBuf);
+
+#[cfg(feature = "import-history")]
+impl Drop for Copy {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Made in Seek's own folder, gone when it's let go of.
+#[cfg(feature = "import-history")]
+fn copy_db(path: &Path) -> Result<Copy, String> {
     use std::sync::atomic::{AtomicU32, Ordering};
     static N: AtomicU32 = AtomicU32::new(0);
-    let copy = std::env::temp_dir().join(format!("seek-import-{}-{}.sqlite", crate::history::now(), N.fetch_add(1, Ordering::Relaxed)));
-    std::fs::copy(path, &copy).map_err(|e| format!("could not read {}: {e}", path.display()))?;
+    let copy = Copy(crate::store::path(&format!("seek-import-{}-{}.sqlite", crate::history::now(), N.fetch_add(1, Ordering::Relaxed))));
+    std::fs::copy(path, &copy.0).map_err(|e| format!("could not read {}: {e}", path.display()))?;
     Ok(copy)
 }
 

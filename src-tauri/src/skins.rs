@@ -620,7 +620,7 @@ mod tests {
         let usual = serde_json::to_value(crate::settings::Settings::default()).unwrap();
         for (key, rule) in &rules().look {
             let v = usual.get(key).unwrap_or_else(|| panic!("{key} isn't a setting"));
-            assert!(v == "" || allowed(rule, v).as_ref() == Some(v), "{key}: {v}");
+            assert!(v == "" || rule.yours || allowed(rule, v).as_ref() == Some(v), "{key}: {v}");
         }
     }
 

@@ -12,8 +12,10 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
   const CELL = 4; // px per column of settled snow
   const calm = () => root.classList.contains("battery") || matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const season = () => { const d = new Date(); return d.getMonth() === 11 && d.getDate() <= 26; };
-  // "off" | "always" (asked for, any month) | anything else: December only.
+  // The New Year look has fireworks instead, over a night sky.
+  const night = () => root.classList.contains("hol-newyear");
+  const season = () => !night() && (root.classList.contains("hol-christmas") || SeekHoliday.season() === "christmas");
+  // "off" | "always" (asked for, any month) | anything else: Christmas time only.
   const mode = () => localStorage.getItem("seek-snow");
   const enabled = () => mode() === "always" || (mode() !== "off" && season());
   const showing = () => { const e = $("#empty"); return !!e && e.style.display !== "none"; };
@@ -31,7 +33,7 @@
     return c;
   }
   // White on dark or on a photo; icy blue on light, where white would vanish.
-  const lightLook = () => !root.classList.contains("dark") && !root.classList.contains("look-image");
+  const lightLook = () => !root.classList.contains("dark") && !root.classList.contains("look-image") && !night();
   function sprites() {
     const ink = lightLook() ? "136,168,216" : "255,255,255";
     const puff = (hard) => sprite(32, (g, r) => {

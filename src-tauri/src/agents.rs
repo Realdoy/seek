@@ -72,7 +72,7 @@ fn json_has_seek(file: Option<PathBuf>, key: &str) -> bool {
 const CODEX_TABLE: &str = "[mcp_servers.seek]";
 
 fn codex_has_seek() -> bool {
-    codex_file().and_then(|f| std::fs::read_to_string(f).ok()).map_or(false, |t| t.lines().any(|l| l.trim() == CODEX_TABLE))
+    codex_file().and_then(|f| std::fs::read_to_string(f).ok()).map_or(false, |t| t.lines().any(|l| is_header(l, CODEX_TABLE)))
 }
 
 /// Claude Code's rule that allows every Seek tool without asking.
@@ -95,7 +95,7 @@ pub fn status() -> Vec<AgentStatus> {
         t.lines().any(|l| {
             let l = l.trim();
             if l.starts_with('[') {
-                inside = l == CODEX_TABLE;
+                inside = is_header(l, CODEX_TABLE);
             }
             inside && l.replace(' ', "") == "default_tools_approval_mode=\"approve\""
         })
@@ -142,7 +142,7 @@ pub fn connected_names() -> Vec<&'static str> {
 }
 
 /// Adds Seek to a JSON settings file under `key` ("mcpServers", or "servers" for VS Code).
-fn add_to_json(file: PathBuf, key: &str, entry: Value) -> Result<(), String> {
+pub(crate) fn add_to_json(file: PathBuf, key: &str, entry: Value) -> Result<(), String> {
     edit_json(file, |v| {
         if !v[key].is_object() {
             v[key] = json!({});
@@ -166,13 +166,39 @@ fn edit_json(file: PathBuf, change: impl FnOnce(&mut Value)) -> Result<(), Strin
     change(&mut v);
     if v == original { return Ok(()); }
     if file.exists() {
-        let ext = file.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
-        let _ = std::fs::copy(&file, file.with_extension(format!("{ext}.before-seek.bak")));
+        backup(&file);
     } else if let Some(dir) = file.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
     let text = serde_json::to_vec_pretty(&v).map_err(|e| e.to_string())?;
-    std::fs::write(&file, text).map_err(|e| e.to_string())
+    replace(&file, &text)
+}
+
+/// The file as it was before Seek first touched it. Later edits don't replace it.
+fn backup(file: &std::path::Path) {
+    let ext = file.extension().map(|e| e.to_string_lossy().to_string()).unwrap_or_default();
+    let bak = file.with_extension(format!("{ext}.before-seek.bak"));
+    if !bak.exists() {
+        let _ = std::fs::copy(file, bak);
+    }
+}
+
+/// Written beside it and swapped in, so the agent never reads half a file. (A
+/// link to a file kept elsewhere stays a link.)
+fn replace(file: &std::path::Path, text: &[u8]) -> Result<(), String> {
+    let real = std::fs::canonicalize(file).unwrap_or_else(|_| file.to_path_buf());
+    crate::store::try_write(&real, text).map_err(|e| e.to_string())
+}
+
+/// A TOML string: '...' keeps Windows backslashes as they are; a name with a '
+/// in it (C:\Users\O'Brien) needs the other kind.
+pub(crate) fn toml_string(s: &str) -> String {
+    if s.contains('\'') { serde_json::to_string(s).unwrap_or_default() } else { format!("'{s}'") }
+}
+
+/// Is this line that table's header? (A comment may follow it.)
+fn is_header(line: &str, table: &str) -> bool {
+    line.trim().strip_prefix(table).is_some_and(|r| r.trim_start().is_empty() || r.trim_start().starts_with('#'))
 }
 
 /// Claude Code: adds or removes the rule that lets Seek's tools run without asking.
@@ -211,14 +237,18 @@ fn claude_code_allow(on: bool) -> Result<(), String> {
 /// Adds (or replaces) Seek's table in Codex's config.toml, by plain text so
 /// the rest of the file (comments too) stays exactly as it was.
 fn add_to_codex(file: PathBuf, exe: &str, auto: bool) -> Result<(), String> {
-    let old = std::fs::read_to_string(&file).unwrap_or_default();
+    let old = match std::fs::read_to_string(&file) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(format!("Codex's settings couldn't be read, so Seek left them alone: {e}")),
+    };
     // Drop an earlier Seek table: from its header to the next table header.
     let mut kept = vec![];
     let mut skipping = false;
     for line in old.lines() {
         let t = line.trim();
         if t.starts_with('[') {
-            skipping = t == CODEX_TABLE || t.starts_with("[mcp_servers.seek.");
+            skipping = is_header(t, CODEX_TABLE) || t.starts_with("[mcp_servers.seek.");
         }
         if !skipping {
             kept.push(line);
@@ -231,16 +261,15 @@ fn add_to_codex(file: PathBuf, exe: &str, auto: bool) -> Result<(), String> {
     if !text.is_empty() {
         text.push_str("\n\n");
     }
-    // A TOML literal string ('...') keeps Windows backslashes as they are.
-    text.push_str(&format!("{CODEX_TABLE}\ncommand = '{exe}'\n"));
+    text.push_str(&format!("{CODEX_TABLE}\ncommand = {}\n", toml_string(exe)));
     // "approve": Codex runs Seek's tools without asking each time.
     if auto {
         text.push_str("default_tools_approval_mode = \"approve\"\n");
     }
     if file.exists() {
-        let _ = std::fs::copy(&file, file.with_extension("toml.before-seek.bak"));
+        backup(&file);
     }
-    std::fs::write(&file, text).map_err(|e| e.to_string())
+    replace(&file, text.as_bytes())
 }
 
 /// Connects one agent. Returns what to tell the person.

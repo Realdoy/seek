@@ -1,8 +1,8 @@
 // Puts a card you picked in Seek into a payment box that a shop shows from a
 // payment company (Stripe, Braintree, Adyen ...). Seek runs this in the shop
 // page's frames only after you pick a card, and only when the shop page itself
-// is https. Each frame checks its own address here: a frame that is not one of
-// the known payment companies gets nothing. Card number, name and expiry
+// is https. Seek only sends it to frames whose real address is one of the known
+// payment companies (webview2.rs); the check here is a second one. Card number, name and expiry
 // often sit in separate frames; each one fills what it has.
 (function (c, processors) {
   if (window.top === window || location.protocol !== "https:") return;

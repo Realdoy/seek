@@ -17,6 +17,7 @@ html, body.dock-body { background: transparent; height: 100%; overflow: hidden; 
   border-radius: 12px; background: var(--hover); color: var(--quiet); text-align: left; margin: 0 4px;
 }
 .dock .pill span { color: var(--ink); font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dock .pill span.site { direction: rtl; text-align: left; } /* too long: loses its beginning, never its end */
 .dock .pill:hover { background: var(--press); }
 .dock .favs { flex: 1; min-width: 40px; display: flex; gap: 2px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 0 2px; }
 .dock .favs::-webkit-scrollbar { display: none; }

@@ -303,30 +303,82 @@ pub fn changed<R: Runtime>(app: &AppHandle<R>) {
         open
     });
     webview2::drop_permissions(app, gone);
+    // One at a time, so an older state never lands after a newer one. If another
+    // thread is at it, it goes round once more and sends this change too (never
+    // wait here: that could be this same thread, further up).
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static NEWS: AtomicBool = AtomicBool::new(false);
+    static SENT: Mutex<Sent> = Mutex::new(Sent { states: Vec::new(), titles: Vec::new() });
+    NEWS.store(true, Ordering::SeqCst);
+    while NEWS.load(Ordering::SeqCst) {
+        let Ok(mut sent) = SENT.try_lock() else { break };
+        while NEWS.swap(false, Ordering::SeqCst) {
+            send_state(app, &mut sent);
+        }
+    }
+    let app = app.clone();
+    session::save_soon(move || with(&app, |b| b.session()));
+}
+
+/// What the interfaces and window titles show now.
+struct Sent {
+    /// webview -> its last state, as a hash.
+    states: Vec<(String, u64)>,
+    titles: Vec<(String, String)>,
+}
+
+impl Sent {
+    /// True if `label` doesn't show this state yet (and from now on it does).
+    fn news(&mut self, label: &str, json: &str) -> bool {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        json.hash(&mut h);
+        let now = (label.to_string(), h.finish());
+        if self.states.contains(&now) {
+            return false;
+        }
+        self.states.retain(|(l, _)| l != label);
+        self.states.push(now);
+        true
+    }
+}
+
+/// Sends the interfaces their state, but only to those that are there and don't
+/// have exactly this one already: many changes (a page's icon found again, a
+/// tab going to sleep in another window) are none to them.
+fn send_state<R: Runtime>(app: &AppHandle<R>, sent: &mut Sent) {
     let (cur, all): (Snapshot, Vec<Snapshot>) = with(app, |b| (b.snapshot(), b.windows().iter().map(|w| b.snapshot_for(w)).collect()));
-    let _ = app.emit_to("settings", "tabs", cur);
+    let mut send = |snap: &Snapshot, labels: &[String]| {
+        let there: Vec<&String> = labels.iter().filter(|l| app.get_webview(l).is_some()).collect();
+        // One that closed starts over: a new one by its name knows nothing.
+        sent.states.retain(|(l, _)| !labels.contains(l) || there.contains(&l));
+        if there.is_empty() {
+            return;
+        }
+        let Ok(json) = serde_json::value::to_raw_value(snap) else { return };
+        for l in there {
+            if sent.news(l, json.get()) {
+                let _ = app.emit_to(l.as_str(), "tabs", json.clone());
+            }
+        }
+    };
+    send(&cur, &["settings".into()]);
+    for snap in &all {
+        send(snap, &[crate::island::dock_label(&snap.window), ui_of(&snap.window)]);
+    }
     // Each window's title (taskbar, Alt+Tab) is its tab in front.
-    static TITLES: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
     for snap in &all {
         let front = snap.active.and_then(|a| snap.tabs.iter().find(|t| t.id == a)).map(|t| t.title.clone()).unwrap_or_default();
         let title = if front.is_empty() { "Seek".to_string() } else { format!("{front} - Seek") };
-        let mut seen = TITLES.lock().unwrap();
-        if seen.iter().any(|(w, t)| *w == snap.window && *t == title) {
+        if sent.titles.iter().any(|(w, t)| *w == snap.window && *t == title) {
             continue;
         }
-        seen.retain(|(w, _)| *w != snap.window);
-        seen.push((snap.window.clone(), title.clone()));
-        drop(seen);
+        sent.titles.retain(|(w, _)| *w != snap.window);
+        sent.titles.push((snap.window.clone(), title.clone()));
         if let Some(w) = app.get_window(&snap.window) {
             let _ = w.set_title(&title);
         }
     }
-    for snap in all {
-        let _ = app.emit_to(crate::island::dock_label(&snap.window).as_str(), "tabs", snap.clone());
-        let _ = app.emit_to(ui_of(&snap.window).as_str(), "tabs", snap);
-    }
-    let app = app.clone();
-    session::save_soon(move || with(&app, |b| b.session()));
 }
 
 /// Sends an event to every window's interface and the Settings window.
@@ -951,6 +1003,7 @@ fn load_behind<R: Runtime>(app: &AppHandle<R>, id: u64) {
         std::thread::sleep(std::time::Duration::from_millis(500));
         if with(&app, |b| b.get(id).is_some() && !b.on_screen(id)) {
             let _ = wv.hide();
+            webview2::lower(&wv);
         }
     });
 }
@@ -1069,6 +1122,8 @@ fn hide_front<R: Runtime>(app: &AppHandle<R>) {
         }
         with(app, |b| {
             if let Some(t) = b.get_mut(id) {
+                // "Close old tabs" counts from when you left it.
+                t.last_seen = crate::history::now();
                 if t.state == State::Awake {
                     t.state = State::Hidden;
                     t.hidden_since = Some(Instant::now());
@@ -1219,6 +1274,49 @@ pub fn is_sign_in(url: &tauri::Url) -> bool {
         && (url.path().contains("auth") || url.path().contains("login") || url.path().contains("signin") || url.path().contains("oauth") || host.starts_with("accounts.") || host.starts_with("login."))
 }
 
+/// Most popup windows open at once, and most windows and tabs one page may open
+/// in ten seconds: a page can't bury the screen.
+const MOST_POPUPS: usize = 8;
+const MOST_OPENS: usize = 20;
+
+/// May this page open one more window or tab now?
+pub fn may_open(opener: u64) -> bool {
+    static SEEN: Mutex<Vec<(u64, std::time::Instant)>> = Mutex::new(Vec::new());
+    let mut seen = SEEN.lock().unwrap();
+    seen.retain(|(_, at)| at.elapsed().as_secs() < 10);
+    if seen.iter().filter(|(id, _)| *id == opener).count() >= MOST_OPENS {
+        return false;
+    }
+    seen.push((opener, std::time::Instant::now()));
+    true
+}
+
+/// A popup's size and place as its page asked for them, kept usable: not tiny,
+/// not bigger than a screen, and wholly on one (None: centred). Screens are
+/// (x, y, width, height); all in the same units.
+fn popup_place(size: (f64, f64), at: Option<(f64, f64)>, screens: &[(f64, f64, f64, f64)]) -> ((f64, f64), Option<(f64, f64)>) {
+    let on = at.and_then(|(x, y)| screens.iter().find(|s| x >= s.0 && x < s.0 + s.2 && y >= s.1 && y < s.1 + s.3));
+    let (sw, sh) = on.or(screens.first()).map_or((1280.0, 720.0), |s| (s.2, s.3));
+    // Room for the title bar and the taskbar.
+    let w = size.0.min(sw - 20.0).max(260.0);
+    let h = size.1.min(sh - 90.0).max(180.0);
+    let place = on.zip(at).map(|(s, (x, y))| (x.min(s.0 + s.2 - w).max(s.0), y.min(s.1 + s.3 - h - 80.0).max(s.1)));
+    ((w, h), place)
+}
+
+/// The title a page gives itself, kept to a sane length.
+fn page_title(title: &str) -> String {
+    title.chars().take(300).collect()
+}
+
+/// A popup's title: its site first, which the page can't change, so it can't
+/// pass for another site or for a window of Windows.
+fn popup_title(url: &str, title: &str) -> String {
+    let url = tauri::Url::parse(url).ok();
+    let host = url.as_ref().and_then(|u| u.host_str()).unwrap_or("about:blank");
+    if title.trim().is_empty() { host.to_string() } else { format!("{host} - {}", page_title(title)) }
+}
+
 /// The size a page gave the window it opens: then it's a popup, not a tab.
 pub fn popup_size(_opener: u64, features: &tauri::webview::NewWindowFeatures) -> Option<(f64, f64)> {
     #[cfg(target_os = "linux")]
@@ -1233,24 +1331,50 @@ pub fn popup_size(_opener: u64, features: &tauri::webview::NewWindowFeatures) ->
 pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url, features: tauri::webview::NewWindowFeatures, size: Option<(f64, f64)>, private: bool, profile: Option<[u8; 16]>) -> Result<tauri::WebviewWindow<R>, String> {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
+    if app.webview_windows().keys().filter(|l| l.starts_with("popup-")).count() >= MOST_POPUPS {
+        return Err("too many popups open".into());
+    }
     let label = format!("popup-{}", N.fetch_add(1, Ordering::Relaxed));
+    let sized = size.map(|(w, h)| {
+        // A side the page left out (Linux says 0 for it).
+        let size = (if w < 100.0 { 520.0 } else { w }, if h < 100.0 { 680.0 } else { h });
+        let screens: Vec<_> = app
+            .available_monitors()
+            .unwrap_or_default()
+            .iter()
+            .map(|m| {
+                let k = m.scale_factor();
+                (m.position().x as f64 / k, m.position().y as f64 / k, m.size().width as f64 / k, m.size().height as f64 / k)
+            })
+            .collect();
+        popup_place(size, features.position().map(|p| (p.x, p.y)), &screens)
+    });
+    // Where it really is, for its title.
+    let page = std::sync::Arc::new(Mutex::new(url.to_string()));
+    let page_now = page.clone();
     let mut b = tauri::WebviewWindowBuilder::new(app, label, WebviewUrl::External("about:blank".parse().map_err(|e| format!("{e}"))?))
         .window_features(features)
-        .title(url.host_str().unwrap_or("Sign in"))
+        .title(popup_title(url.as_str(), ""))
+        .on_navigation(|url| !crate::omnibox::is_internal(url))
         .incognito(private)
         .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars())
         .initialization_script(webview2::FILL_JS)
-        .on_document_title_changed(|w, title| {
-            let _ = w.set_title(&title);
+        .on_page_load(move |w, load| {
+            if load.event() == PageLoadEvent::Started {
+                let url = load.url().to_string();
+                let _ = w.set_title(&popup_title(&url, ""));
+                *page_now.lock().unwrap() = url;
+            }
+        })
+        .on_document_title_changed(move |w, title| {
+            let url = page.lock().unwrap().clone();
+            let _ = w.set_title(&popup_title(&url, &title));
         });
-    match size {
-        None => b = b.inner_size(520.0, 680.0).center(),
-        // Only Linux: elsewhere window_features() has set it.
-        Some((w, h)) if cfg!(target_os = "linux") => {
-            b = b.inner_size(if w < 100.0 { 520.0 } else { w }, if h < 100.0 { 680.0 } else { h }).center();
-        }
-        Some(_) => {}
-    }
+    b = match sized {
+        Some(((w, h), Some((x, y)))) => b.inner_size(w, h).position(x, y),
+        Some(((w, h), None)) => b.inner_size(w, h).center(),
+        None => b.inner_size(520.0, 680.0).center(),
+    };
     // Same logins as the page that opened it (a space with separate logins).
     if let Some(p) = profile {
         b = b.profile_identifier(p);
@@ -1273,10 +1397,15 @@ fn make_webview<R: Runtime>(
     area: (f64, f64, f64, f64),
     private: bool,
 ) -> Result<Webview<R>, String> {
-    let (win, profile) = with(app, |b| {
+    let (win, profile, muted) = with(app, |b| {
+        // A new page is silent, whatever the one before it was doing.
+        if let Some(t) = b.get_mut(id) {
+            t.audible = false;
+            t.media = Default::default();
+        }
         let t = b.get(id);
         let profile = t.and_then(|t| b.spaces.iter().find(|s| s.id == t.space)).and_then(|s| s.profile());
-        (t.map_or(MAIN.to_string(), |t| t.win().to_string()), profile)
+        (t.map_or(MAIN.to_string(), |t| t.win().to_string()), profile, t.is_some_and(|t| t.muted))
     });
     let window = app.get_window(&win).ok_or("no window")?;
     if let Some(old) = app.get_webview(&tab::label(id)) {
@@ -1289,6 +1418,8 @@ fn make_webview<R: Runtime>(
     let on_new = app.clone();
     let builder = WebviewBuilder::new(tab::label(id), WebviewUrl::External(parsed))
         .incognito(private)
+        // Seek's own interface never opens in a tab.
+        .on_navigation(|url| !crate::omnibox::is_internal(url))
         // Set before the first page starts loading (prepare() below comes too
         // late for it), so passwords and cards work on a tab's first page too.
         .initialization_script(webview2::FILL_JS)
@@ -1299,6 +1430,7 @@ fn make_webview<R: Runtime>(
         .initialization_script(&webview2::doc_script())
         .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars())
         .on_document_title_changed(move |_wv, title| {
+            let title = page_title(&title);
             let url = with(&on_title, |b| {
                 b.get_mut(id).map(|t| {
                     t.title = title.clone();
@@ -1331,6 +1463,7 @@ fn make_webview<R: Runtime>(
             }
             webview2::page_css(&wv, &url);
             if started {
+                webview2::end_picker(id);
                 webview2::drop_permissions(&on_load, crate::permissions::left(id));
                 webview2::apply_zoom(&wv, &url);
             }
@@ -1348,6 +1481,9 @@ fn make_webview<R: Runtime>(
         .on_new_window(move |url, features| {
             let app = on_new.clone();
             let size = popup_size(id, &features);
+            if !may_open(id) {
+                return NewWindowResponse::Deny;
+            }
             if size.is_some() || is_sign_in(&url) {
                 match popup_window(&app, id, url.clone(), features, size, private, profile) {
                     Ok(window) => return NewWindowResponse::Create { window },
@@ -1367,7 +1503,11 @@ fn make_webview<R: Runtime>(
         Some(p) => separate_logins(app, builder, p),
         None => builder,
     };
-    add_page(app, &window, builder, area, id)
+    let wv = add_page(app, &window, builder, area, id)?;
+    if muted {
+        webview2::set_muted(&wv, true);
+    }
+    Ok(wv)
 }
 
 /// A page's cookies and storage: a profile (or a test copy) has its own folder.
@@ -1519,6 +1659,7 @@ pub fn new_window<R: Runtime>(app: &AppHandle<R>, at: Option<(f64, f64)>, space:
     let inner = window.inner_size().map(|s| s.to_logical::<f64>(window.scale_factor().unwrap_or(1.0))).unwrap_or(size);
     let mut ui = WebviewBuilder::new(ui_of(&label), WebviewUrl::App("index.html".into()))
         .transparent(true)
+        .on_navigation(|url| crate::omnibox::is_interface(url))
         // Tabs are dragged with the page's own drag and drop (see main.rs).
         .disable_drag_drop_handler()
         .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars());
@@ -2102,11 +2243,16 @@ pub fn unsplit<R: Runtime>(app: &AppHandle<R>) {
 fn put_away<R: Runtime>(app: &AppHandle<R>, id: u64) {
     if let Some(wv) = app.get_webview(&tab::label(id)) {
         let _ = wv.hide();
+        webview2::lower(&wv);
     }
     with(app, |b| {
         if let Some(t) = b.get_mut(id) {
-            t.state = State::Hidden;
-            t.hidden_since = Some(Instant::now());
+            t.last_seen = crate::history::now();
+            // One that crashed or sleeps has no page to hide.
+            if t.state == State::Awake {
+                t.state = State::Hidden;
+                t.hidden_since = Some(Instant::now());
+            }
         }
     });
 }
@@ -2471,4 +2617,42 @@ pub fn ui_open<R: Runtime>(app: &AppHandle<R>, what: &str, payload: serde_json::
 pub fn save_now<R: Runtime>(app: &AppHandle<R>) {
     let s = with(app, |b| b.session());
     crate::store::save("session.json", &s);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn popups_stay_on_screen_and_say_whose_they_are() {
+        let two = [(0.0, 0.0, 1920.0, 1080.0), (1920.0, 0.0, 1280.0, 720.0)];
+        // Asked for normally: left alone.
+        assert_eq!(popup_place((500.0, 600.0), Some((100.0, 100.0)), &two), ((500.0, 600.0), Some((100.0, 100.0))));
+        // Bigger than the screen, or a dot, or off to nowhere.
+        let ((w, h), at) = popup_place((9000.0, 9000.0), Some((2000.0, 50.0)), &two);
+        assert!(w <= 1280.0 && h <= 720.0 && at.unwrap().0 >= 1920.0);
+        assert_eq!(popup_place((1.0, 1.0), None, &two).0, (260.0, 180.0));
+        assert_eq!(popup_place((400.0, 400.0), Some((-9999.0, 5.0)), &two).1, None);
+        assert_eq!(popup_place((400.0, 400.0), Some((f64::NAN, 5.0)), &[]).1, None);
+
+        assert_eq!(popup_title("https://evil.example/x", "Sign in - Google"), "evil.example - Sign in - Google");
+        assert_eq!(popup_title("about:blank", ""), "about:blank");
+        assert_eq!(page_title(&"é".repeat(5000)).chars().count(), 300);
+    }
+
+    #[test]
+    fn an_interface_hears_each_state_once() {
+        let mut s = Sent { states: vec![], titles: vec![] };
+        assert!(s.news("ui", "a"));
+        assert!(!s.news("ui", "a"));
+        assert!(s.news("ui-dock-main", "a"), "each one on its own");
+        assert!(s.news("ui", "b") && s.news("ui", "a"), "back to an earlier state is news too");
+        assert_eq!(s.states.len(), 2);
+    }
+
+    #[test]
+    fn one_page_cannot_open_windows_without_end() {
+        assert_eq!((0..100).filter(|_| may_open(987_654)).count(), MOST_OPENS);
+        assert!(may_open(987_655));
+    }
 }

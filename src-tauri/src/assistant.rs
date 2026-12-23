@@ -536,6 +536,9 @@ fn make_page<R: Runtime>(app: &AppHandle<R>, window: &Window<R>, area: (f64, f64
         .browser_extensions_enabled(crate::extensions::enabled())
         .additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars())
         .on_navigation(move |url| {
+            if crate::omnibox::is_internal(url) {
+                return false;
+            }
             let from = STATE.lock().unwrap().page.clone();
             let ok = stays(&from, url, &home());
             if !ok {
@@ -550,6 +553,9 @@ fn make_page<R: Runtime>(app: &AppHandle<R>, window: &Window<R>, area: (f64, f64
             }
         })
         .on_new_window(move |url, features| {
+            if !browser::may_open(ID) {
+                return NewWindowResponse::Deny;
+            }
             // Sign-ins and real popups stay tied to the page that opened them.
             let size = browser::popup_size(ID, &features);
             if size.is_some() || !matches!(url.scheme(), "http" | "https") || sign_in_host(&url) {

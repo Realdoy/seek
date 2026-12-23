@@ -133,6 +133,8 @@
   (extensions::BROWSER_ARGS); wry's default also disabled msSmartScreenProtection.
 - **Sleep pace 1.2**: Normal = freeze 1 min, sleep 15 min (was 2/30); Sooner 30 s/5 min. 85 %+ memory in use:
   freeze at 15 s, sleep at 5 min.
+- **Few tabs stay loaded** (after 2.0.0): time alone kept every tab of the last 15 min in memory, so beyond the last 3 the
+  oldest sleep after 5 min. Freezing was not enough (~6 %). Typed text, calls, downloads and private tabs are left alone.
 - **Payment frames**: fill_card also runs cardframe.js in each first-level frame (FrameCreated, ExecuteScript);
   the script itself checks its frame's own hostname against PAYMENT_HOSTS and that it's https.
 - **UI 1.3**: refinements live in the last block of ui/theme.css ("1.3: refinement pass"); motion is transform/opacity only, on open/hover, never on redraw (rows are rebuilt on every state change, so no row enter animations). prefers-reduced-motion turns all of it off.
@@ -225,6 +227,18 @@
   stays usable. The page is shown again only after the 120 ms fade (a native page would pop over it). `cover`
   has a `focus` flag (keyboard focus back to a Seek button), and covering an already covered page keeps the old
   picture instead of photographing a hidden one. The welcome tour is deliberately not a layer (Esc/Skip only).
+- **Who may call Seek's commands** (2026-12-22): without an app manifest Tauri lets every webview on `tauri.localhost` call
+  every command, whatever the capabilities say. `own_webview()` in main.rs checks the label (ui, ui-*, settings), and
+  every page webview needs `.on_navigation(|u| !omnibox::is_internal(u))`. New webviews for pages: add that line.
+- **Passwords go to the exact host only** (2026-12-22): blogs and customer pages share a parent domain with sign-in pages.
+  Related hosts are offered from the key button. A frame from another site gets none (iCloud's Apple sign-in included).
+- **Card frames are decided in Rust** from the frame's real address (webview2.rs `Framed`): a check in the page's own
+  world can be faked by the page.
+- **locker.rs for anything encrypted that syncs** (vault.rs does the encrypting, per system): entries carry a time and deleted ones leave a mark, so newest wins. A file
+  that exists but can't be read is never saved over.
+- **The sync file's settings are not secret or signed**, so search engine, custom search, HTTPS first and ad blocking stay
+  per PC: someone who can write to the shared folder could redirect searches.
+- **Agents open http and https only**, and Gemini runs without --yolo (it may use Seek's tools, nothing else).
 - **Linux and Mac use the system's WebKit** (2026-12-22), not a bundled Chromium: same idea as WebView2 on Windows (small,
   low RAM). The price is no Chrome extensions there. Engine code stays behind `webview2.rs`'s `imp`, so Windows is unchanged.
 - **Welcome tour: Next does what's ticked** (owner, 2026-12-22): import, AI apps and default browser have no button of their
@@ -237,11 +251,14 @@
 - **Page menu is drawn in the page, not in a webview of its own**: no extra process or RAM. It runs in an isolated world with a closed
   shadow root, and any change to its element closes it, because "Paste" picked by a page would hand it the clipboard.
 
+- **Holiday looks are a layer, not a theme** (2026-12-23): worked out from the date each time the look is applied, never saved into your
+  own look settings. New ones go in holiday.js (dates, accent, line under the clock), holiday.css and festive.js.
 - **VirusTotal** (2026-12-22): its website in a tab, no API key: a key in Seek would be public and shared by everyone (its free
   limit is per key), and an own key means an account. Files are never uploaded; only the fingerprint goes out.
 - **Skins are data, not CSS** (2026-12-23): Opera GX mods carry CSS and scripts; Seek's hold only named settings with fixed choices, so a
   stranger's skin can't run, load or imitate anything, and one file of rules serves the app and GitHub. Hosted in the main
   repository (free, no server); people upload with an issue form, and the owner's label is the only way in.
+- **WebKit: never use the view's address to decide who is asking** (`view.uri()` / `WKWebView.URL`): it is the next site's while the old page still runs. Ask Seek's script in the page.
 - **Edit mode snaps, except on the new tab screen** (2026-12-23): sidebar and bar are lines of parts, so nothing can overlap the tabs or leave the
   window at another size. One setting, `arrange`; empty = Seek's own (toolbar.js), which a layout never touched keeps. Rust only checks it's an
   object under 40 KB; arrange.js trusts nothing in it (`SeekArrange.cleanAll`), so skins may carry it. A new part of the interface goes into

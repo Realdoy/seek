@@ -13,6 +13,8 @@ pub struct Settings {
     pub glass: bool,          // glass behind the column (Windows 11)
     pub glass_style: String,  // acrylic (frosted) | mica (subtle)
     pub liquid_glass: bool,   // menus, search and the new tab as liquid glass (ui/liquid.js)
+    pub holiday: String,      // auto (by date) | christmas | newyear | off (ui/holiday.js)
+    pub holiday_colors: bool, // the holiday's accent and frame colours over your own
     pub liquid_style: String, // clear | balanced | frosted
     pub liquid_bend: f64,     // how much its edge bends: 0..100
     pub density: String,      // comfortable | compact | roomy
@@ -153,6 +155,8 @@ impl Default for Settings {
             glass: false,
             glass_style: "acrylic".into(),
             liquid_glass: cfg!(windows), // WebKit can't bend what's behind: off there
+            holiday: "auto".into(),
+            holiday_colors: true,
             liquid_style: "balanced".into(),
             liquid_bend: 80.0,
             density: "comfortable".into(),
@@ -343,6 +347,16 @@ impl Settings {
             "later" => Some((15 * 60, 2 * 60 * 60)),
             // 1.2: freeze after 1 min (was 2), sleep after 15 min (was 30).
             _ => Some((60, 15 * 60)),
+        }
+    }
+
+    /// How many tabs behind stay loaded, and after how many seconds the ones
+    /// you used longest ago sleep when there are more. None: only pace() counts.
+    pub fn keep_loaded(&self) -> Option<(usize, u64)> {
+        match self.sleep_pace.as_str() {
+            "never" | "later" => None,
+            "sooner" => Some((1, 2 * 60)),
+            _ => Some((3, 5 * 60)),
         }
     }
 

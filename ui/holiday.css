@@ -1,0 +1,86 @@
+/* Christmas and New Year (holiday.js says which, festive.js adds the parts).
+   Nothing here acts unless <html> has hol-christmas or hol-newyear, and no
+   animation runs on its own: the lights change one step at a time. */
+
+/* ---- the frame: a wash of two colours, unless you have a gradient of your own */
+:root.hol-colors.hol-christmas { --h-from: #c8323c; --h-to: #1f7a4d; }
+:root.hol-colors.hol-newyear { --h-from: #3b4fd0; --h-to: #d9a22e; }
+:root.hol-colors:not(.gradient, .settings-window) body:not(.dock-body) {
+  background-image: linear-gradient(165deg, color-mix(in srgb, var(--h-from) 20%, transparent), transparent 46%, color-mix(in srgb, var(--h-to) 24%, transparent));
+}
+:root.hol-colors:not(.gradient, .dark) { --faint: #6e6e73; }
+:root.hol-colors:not(.gradient).dark { --faint: #a0a0a6; }
+/* white on gold can't be read */
+:root.hol-colors.hol-newyear.dark :is(.btn.primary, .badge, .keychip.rec, .letter, .snd, .wl-tick):not(.app) { color: #241a04; }
+:root.hol-colors.hol-newyear.dark .row .snd { color: var(--quiet); }
+
+/* ---- a string of lights: above the column's buttons, along the top bar */
+.hol-lights, .hol-garland { position: relative; pointer-events: none; background: var(--h-wire) repeat-x 50% 0; }
+.hol-lights::before, .hol-lights::after, .hol-garland::before, .hol-garland::after { content: ""; position: absolute; inset: 0; background: var(--h-a) repeat-x 50% 0; transition: opacity .5s; }
+.hol-lights::after, .hol-garland::after { background-image: var(--h-b); }
+.hol-lights.one::before, .hol-lights.two::after, .hol-garland.one::before, .hol-garland.two::after { opacity: .12; }
+:root.hol-christmas .hol-lights { --h-wire: url(holiday/lights-christmas.svg); --h-a: url(holiday/lights-christmas-a.svg); --h-b: url(holiday/lights-christmas-b.svg); }
+:root.hol-newyear :is(.hol-lights, .hol-garland) { --h-wire: url(holiday/lights-newyear.svg); --h-a: url(holiday/lights-newyear-a.svg); --h-b: url(holiday/lights-newyear-b.svg); }
+.hol-garland { --h-wire: url(holiday/garland.svg); --h-a: url(holiday/garland-a.svg); --h-b: url(holiday/garland-b.svg); }
+#column > .hol-lights { flex: none; height: 20px; margin: 0 -8px -4px; }
+.hol-lights + .foot { border-top-color: transparent; padding-top: 2px; }
+#topbar > .hol-lights { position: absolute; left: 0; right: 0; top: 0; height: 20px; z-index: -1; opacity: .9; }
+:root:not(.top-layout) #topbar > .hol-lights, :root.minimalist .hol-lights { display: none; }
+#topbar:has(> .hol-lights) { isolation: isolate; }
+
+/* ---- snow on the address field */
+:root.hol-christmas #column .address { position: relative; }
+:root.hol-christmas #column .address::before { content: ""; position: absolute; left: 6px; right: 10px; top: -6px; height: 14px; background: url(holiday/snowcap.svg) no-repeat 0 0 / 100% 100%; pointer-events: none; }
+
+/* ---- the new tab: everything sits behind the clock, the field and the tiles */
+:root:is(.hol-christmas, .hol-newyear) #empty { isolation: isolate; }
+.hol-scene { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; }
+.hol-scene > * { position: absolute; }
+.hol-garland { position: absolute; left: 0; right: 0; top: 0; height: 64px; }
+:root.hol-newyear .hol-garland { height: 34px; background-size: 204px 34px; }
+:root.hol-newyear .hol-garland::before, :root.hol-newyear .hol-garland::after { background-size: 204px 34px; }
+.hol-greeting { font-size: calc(15px * var(--fs, 1)); font-weight: 600; color: var(--space); margin: -8px 0 2px; font-variant-numeric: tabular-nums; }
+:root.minimalist .hol-greeting, :root.minimalist .hol-hat { display: none; }
+.hol-greeting.loose { position: absolute; translate: -50% 0; margin: 0; white-space: nowrap; }
+.hol-hat { position: absolute; width: 0; height: 0; line-height: 0; pointer-events: none; } /* its corner is the logo's (festive.js) */
+.hol-hat svg { position: absolute; }
+:root.hol-christmas .hol-hat svg { left: -17px; top: -25px; width: 58px; transform: rotate(-12deg); }
+:root.hol-newyear .hol-hat svg { left: 13px; top: -36px; width: 36px; transform: rotate(14deg); }
+:root.editing :is(.hol-hat, .hol-greeting) { visibility: hidden; }
+
+/* Christmas: a snowy evening */
+:root.hol-christmas:not(.look-image) #empty { background: linear-gradient(#d9e7f6, #f3f8fd 62%, #fff); }
+:root.hol-christmas.dark:not(.look-image) #empty { background: url(holiday/stars.svg) 50% 0, linear-gradient(#0b1524, #15273a 60%, #21394a); }
+.hol-far, .hol-near, .hol-hill { left: 0; right: 0; bottom: 0; }
+.hol-far { height: 120px; bottom: 30px; background: #a9c4d8; -webkit-mask: url(holiday/forest-far.svg) repeat-x 50% 100%; mask: url(holiday/forest-far.svg) repeat-x 50% 100%; }
+.hol-near { height: 150px; bottom: 8px; background: linear-gradient(#5d8c84, #7fa9a3); -webkit-mask: url(holiday/forest-near.svg) repeat-x 30% 100%; mask: url(holiday/forest-near.svg) repeat-x 30% 100%; }
+.hol-hill { height: 46px; left: -10%; right: -10%; border-radius: 50% 50% 0 0 / 70% 60% 0 0; background: linear-gradient(#f7fafe, #dbe7f5); }
+:root.dark .hol-far { background: #23424f; }
+:root.dark .hol-near { background: linear-gradient(#143a36, #0f2c2d); }
+:root.dark .hol-hill { background: linear-gradient(#dfe9f6, #a9bdd6); }
+:root.look-image :is(.hol-far, .hol-near, .hol-hill) { display: none; }
+.hol-tree { left: 6%; bottom: 10px; cursor: pointer; transform-origin: 50% 100%; transition: transform .25s var(--ease); }
+.hol-tree:hover { transform: scale(1.03); }
+.hol-tree svg { display: block; overflow: visible; }
+.hol-tree g { transition: opacity .5s; }
+.hol-tree.one .la, .hol-tree.two .lb, .hol-tree.off :is(.la, .lb, .ls) { opacity: .15; }
+.hol-sleigh { left: -260px; top: 15%; width: 230px; color: #29435a; animation: hol-fly 17s linear forwards; }
+:root.dark .hol-sleigh, :root.look-image .hol-sleigh { color: #e6eefb; opacity: .8; }
+@keyframes hol-fly { 50% { transform: translate(calc(50vw + 130px), -26px) rotate(1deg); } to { transform: translate(calc(100vw + 260px), 10px) rotate(4deg); } }
+
+/* New Year: midnight over the town, whatever the theme is */
+:root.hol-newyear:not(.look-image) #empty { background: url(holiday/stars.svg) 50% 0, linear-gradient(#070b1d, #141b42 58%, #3a2f63 88%, #6a4467); }
+:root.hol-newyear #empty :is(.clock, .hint) { color: #fff; text-shadow: 0 1px 12px rgba(0,0,0,.45); opacity: 1; }
+:root.hol-newyear #empty .hint kbd { color: #fff; background: rgba(255,255,255,.14); text-shadow: none; }
+:root.hol-newyear #empty .tile { color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,.5); }
+:root.hol-newyear #empty .tile .ti { color: var(--ink); text-shadow: none; }
+:root.hol-newyear #empty .tile .tt { color: #fff; }
+:root.hol-newyear #empty .tile:hover { background: rgba(255,255,255,.13); box-shadow: 0 0 0 1px rgba(255,255,255,.16); }
+:root.hol-newyear .hol-greeting, :root.look-image .hol-greeting { color: #ffd98a; text-shadow: 0 1px 10px rgba(0,0,0,.55); }
+.hol-town { left: 0; right: 0; bottom: 0; height: 170px; background: url(holiday/town.svg) repeat-x 50% 100%; }
+:root.look-image .hol-town { display: none; }
+.hol-fire { inset: 0; width: 100%; height: 100%; }
+
+/* small windows: the field and the tiles come first */
+@media (max-height: 560px) { .hol-scene :is(.hol-far, .hol-near, .hol-tree, .hol-town) { display: none; } .hol-garland { opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .hol-scene *, .hol-lights::before, .hol-lights::after { transition: none !important; animation: none !important; } }
