@@ -9,7 +9,7 @@ use super::*;
 use std::cell::{Cell, RefCell};
 use std::ptr::null_mut;
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use block2::{DynBlock, RcBlock};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, Bool, NSObject, ProtocolObject, Sel};
@@ -1249,20 +1249,48 @@ pub fn playing_audio<R: Runtime>(wv: &Webview<R>) -> bool {
 fn is_fullscreen<R: Runtime>(wv: &Webview<R>) -> bool {
     let (tx, rx) = mpsc::channel();
     let _ = wv.with_webview(move |pw| {
-        let _ = tx.send(unsafe { page(&pw).fullscreenState() } != WKFullscreenState::NotInFullscreen);
+        let view = page(&pw);
+        // WebKit moves the page to a window of its own a moment before it says so.
+        let away = view.window().map_or(true, |w| w.class().name().to_string_lossy().contains("FullScreen"));
+        let _ = tx.send(away || unsafe { view.fullscreenState() } != WKFullscreenState::NotInFullscreen);
     });
-    rx.recv_timeout(Duration::from_secs(2)).unwrap_or(false)
+    // No answer in time: macOS is busy, often with just that. A page that's gone isn't.
+    rx.recv_timeout(Duration::from_secs(2)).unwrap_or_else(|e| e == mpsc::RecvTimeoutError::Timeout)
+}
+
+/// A full-screen page is in WebKit's own window: giving it its place in Seek's
+/// would shrink it there. True: it is, and `then` runs when it has come back.
+pub fn away<R: Runtime>(wv: &Webview<R>, then: impl FnOnce() + Send + 'static) -> bool {
+    static WAITING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    if !is_fullscreen(wv) {
+        return false;
+    }
+    let mut waiting = WAITING.lock().unwrap();
+    if !waiting.iter().any(|l| l == wv.label()) {
+        waiting.push(wv.label().to_string());
+        let wv = wv.clone();
+        std::thread::spawn(move || {
+            while is_fullscreen(&wv) {
+                std::thread::sleep(Duration::from_secs(1));
+            }
+            WAITING.lock().unwrap().retain(|l| l != wv.label());
+            then();
+        });
+    }
+    true
 }
 
 /// If the page is full screen: ends that, runs `then` once it is back in its
-/// window (or after 3 seconds), and answers true.
+/// window (or after 20 seconds: a slow Mac can take more than
+/// 3, and closing the page before that crashes WebKit), and answers true.
 pub fn leave_fullscreen<R: Runtime>(wv: &Webview<R>, then: impl FnOnce() + Send + 'static) -> bool {
     if !is_fullscreen(wv) {
         return false;
     }
     let wv = wv.clone();
     std::thread::spawn(move || {
-        for _ in 0..30 {
+        let end = Instant::now() + Duration::from_secs(20);
+        while Instant::now() < end {
             // Again each time: one that comes while it is still opening does nothing.
             let _ = wv.eval("document.fullscreenElement && document.exitFullscreen()");
             std::thread::sleep(Duration::from_millis(100));

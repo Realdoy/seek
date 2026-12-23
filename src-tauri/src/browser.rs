@@ -574,6 +574,13 @@ fn whole_page_area<R: Runtime>(app: &AppHandle<R>, win: &str) -> (f64, f64, f64,
 }
 
 fn place<R: Runtime>(wv: &Webview<R>, area: (f64, f64, f64, f64)) {
+    #[cfg(target_os = "macos")]
+    {
+        let app = wv.app_handle().clone();
+        if webview2::away(wv, move || layout(&app)) {
+            return;
+        }
+    }
     let _ = wv.set_position(LogicalPosition::new(area.0, area.1));
     let _ = wv.set_size(LogicalSize::new(area.2, area.3));
 }

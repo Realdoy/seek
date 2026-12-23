@@ -9,6 +9,7 @@
 - Chrome extensions, on macOS 15.4 or newer.
 - "Ask AI" and "Check link with VirusTotal" when you right-click a page.
 - Websites that said "unsupported browser" work.
+- A full-screen video fills the whole screen on macOS 26, and closing its tab right away is safe.
 
 **Linux**
 - Seek updates itself, after asking for your password.

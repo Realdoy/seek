@@ -297,6 +297,18 @@ def _():
     print("again:", again, "Esc:", esc)
     if MAC or WIN:  # their engines do this themselves; Esc is theirs too
         call("close_tab", tabId=t)
+        # Closed while it is still opening: the Mac's WebKit crashes if the page goes too soon.
+        for wait in (0, 0.3, 1) if MAC else ():
+            t = call("open_url", url=f"{BASE}/box.html", show=True)["tabId"]
+            now("showing none")
+            call("click", tabId=t, selector="#name")
+            call("press_key", tabId=t, key="f")
+            time.sleep(wait)
+            call("close_tab", tabId=t)
+            gone = until(lambda: all(x["tabId"] != t for x in call("list_tabs")["tabs"]), 25)
+            print(f"closed after {wait} s:", gone)
+            again = again and gone
+        call("select_tab", tabId=tab)
         return ok and back and again
     framed = {}
     for f, want in (("frame", "full"), ("closed", "refused")):
@@ -640,6 +652,14 @@ def _():
 
 @check("still running")
 def _():
+    if app.poll() is not None and MAC:  # what macOS wrote down about it
+        import glob
+        time.sleep(10)
+        for f in glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/seek*.ips")):
+            r = json.loads(open(f).read().split("\n", 1)[1])
+            print(r.get("exception"), r.get("asi"), r.get("lastExceptionBacktrace", [])[:3])
+            for x in r["threads"][r.get("faultingThread", 0)]["frames"][:40]:
+                print("  ", r["usedImages"][x["imageIndex"]].get("name"), x.get("symbol", x["imageOffset"]))
     return app.poll() is None
 
 

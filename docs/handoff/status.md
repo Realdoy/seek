@@ -37,8 +37,11 @@ new name in the app (his licence text stays word for word, with the old one).
 **Tested**: Rust tests, all UI tests, tools/smoke on Ubuntu 22.04 and 24.04 and Fedora 43, an old .deb updating itself to a newer one.
 GitHub's Windows machines (87236d7): websites, smoke, profiles, sleeping tabs, extensions: all pass, now each on a machine of its own
 (windows.yml), so the old "stands still after 10 minutes" trouble doesn't get in the way. The interface's own profile costs 1 to 4 MB (one
-against two profiles, 4 times each: +4.4 and +0.9 MB). Macs: updates and extensions pass on macOS 15 (Apple chip and Intel). On macOS 26 the
-extensions' blocking rules failed before 87236d7; the fix hasn't been seen there yet (no free machine). The Mac's right-click items were seen in
+against two profiles, 4 times each: +4.4 and +0.9 MB). Macs: updates and extensions pass on macOS 15 (Apple chip and Intel). On macOS 26 the test's
+blocking rules came too late: WebKit makes all lists in one queue (its source, safari-7624), so at Seek's very first start an extension's
+wait behind Seek's own; the test waits for them now (c5e7bcf). Not seen passing on 26 yet (no free machine).
+Also macOS 26: `place` (browser.rs) gave a full-screen page its small place back inside WebKit's full-screen window, and closing it 3 s later
+though it was still full screen most likely crashed Seek. Now `away` (wkwebview.rs) leaves it alone until it's back, and closing waits up to 20 s. The Mac's right-click items were seen in
 pictures; the very first menu after a start missed them (fixed in d1a964e). 22.04's F11 check failed once when two test runs shared the machine.
 **Never tried**: the real Windows Hello and Touch ID questions, Keep on a program from a new tab, a real card in a real payment box, the .rpm update.
 
