@@ -40,7 +40,8 @@ Owner: "when you are on website 1 and open a link on there and it opens a new wi
 - Fixed on the way: a tab taken out of a group could end up in the middle of it, which showed the group twice. A group of private tabs
   is no longer written to session.json.
 - The website fixes are merged in; `add_link_tab` takes the place of their `add_beside`.
-Tested: Rust tests, ui-tests; tools/smoke/sites.py has a check for it on GitHub's Windows machine. Not on the owner's PC.
+Tested: Rust tests, ui-tests, all Windows tests at GitHub (sites.py has a check for it). Not on the owner's PC.
+profiles.py failed there twice, 9 to 10 minutes after the machine started, and passed on a rerun of the same commit: the machine stalls then.
 
 ## Websites that broke in Seek (main, 2026-12-23, NOT released, after 2.1.2)
 From a friend's list the owner forwarded (13 points; which sites broke for them wasn't filled in). Each was first reproduced on
