@@ -46,7 +46,22 @@ Owner: "sometimes you cannot save a password even when you click on it". Reprodu
 - Checked: tools/ui-tests/passwords.js (8 of its checks failed before), the other UI tests, cargo check for Windows. Not tried on the PC.
 - Known gap: sign-in boxes inside a site's own components (shadow DOM) are still not offered for saving.
 
-## Liquid Glass by BitBoxBusiness (main, 2026-12-23, NOT released)
+## Clearer Liquid Glass, tabs included (main, 2026-12-23, for 2.1.2, NOT released, NOT seen on Windows)
+Owner: "the liquid glass isnt working as good as in the repo.. pls fix", "add the liquid glass to this too" (the tab column),
+"make the customisation way better".
+- Why it looked worse: our glass had 50-84 % colour of its own and 3.5 px blur, his 20-46 % and 0.6-3 px. Now 27-40 % and 2 px
+  (0.6 px on the new tab). `look()` in liquid.js picks light or dark glass and how clear from what's behind (page picture or
+  wallpaper): over a dark page light glass turns dark (`.glass-dark` flips the text) instead of milky; dark glass over a white page
+  dims it instead of covering it. The tone is remembered for the tab, so its menus open in it.
+- Tabs, address field, pins, now playing: rim, depth and light in plain CSS. The window's own see-through is painted by Windows,
+  so nothing in the page can bend it. Switching tabs: the highlight slides there as his real lens (`glide()`), hidden at rest.
+- Settings: Glass look (Clear / Balanced / Frosted, `liquidStyle`), Bend (`liquidBend`), with a live sample. They replace the
+  "Blur behind menus" row while Liquid Glass is on.
+- Two copies of the picture per filter now (one before), as less blur shows jagged edges: expect more GPU memory while the command bar
+  is open than the ~45 MB measured. Not measured.
+- Checked: glass.js 39 (at 1x and 2x), and children, bars, leaks, layouts with glass on and off, welcome, pagelook; cargo check for Windows.
+
+## Liquid Glass by BitBoxBusiness (released in 2.1.0)
 Owner: "My friend made this github repo add it to the browser so we have real liquid glass. Let the Users know we also use his
 plugin!" His two files are in ui/liquid-glass/, unchanged; ui/liquid.js and liquid.css put them on the command bar, menus, the
 downloads card, the tab preview, and the new tab's field and shortcuts. Setting: Appearance > Glass > Liquid Glass (on for
