@@ -83,6 +83,8 @@ None of these real sites was tried: they need accounts and the PC.
 - [ ] A look on Windows; website text "Settings > AI agents" when it is released.
 
 ## Linux and Mac (linux-mac.md)
+- [ ] Next release: publish `Seek_<version>_mac.app.tar.gz` with the .dmg, then `tools\mac-update.ps1 -Tag v<version>` on the PC, and see a Mac take it.
+- [ ] Extensions on the Mac: their right-click items and keyboard shortcuts.
 - [ ] Ubuntu 22.04 (WebKit 2.50.4): Seek crashes, 5 of 5, when a page goes full screen (a video), inside WebKit's own code. 2.1.2 does it
       too, 24.04 (WebKit 2.52.6) doesn't. Seen without a real screen only. Look: `connect_enter_fullscreen` in webkitgtk.rs; the smoke
       test's full screen check finds it. Until then "linux and mac" stays red for Linux.
@@ -92,7 +94,7 @@ None of these real sites was tried: they need accounts and the PC.
 - [ ] Import a file that Safari itself exported (only made-up ones tried so far).
 - [ ] Someone with a Mac tries it by hand: passwords, permissions, full-screen video, several windows, default browser.
 - [ ] Someone with a real Linux desktop: Wayland, default browser, keyring, full-screen video, screen scaling.
-- [ ] Measure memory on both. Updates by themselves need release.yml to publish these files too.
+- [ ] Measure memory on both. Linux doesn't update by itself yet.
 - [ ] Mac: an Apple Developer account (paid, yearly) if people should open it without the warning.
 
 ## Liquid Glass (status.md, main, released in 2.1.0)
