@@ -5,16 +5,21 @@
 // really bends it. Nothing is loaded until the setting is on and a surface shows.
 (function () {
   const root = document.documentElement;
-  let on = false, loading = null;
+  let on = false, loading = null, made = "", style = "balanced", bend = 80;
 
+  let styled = false;
+  function styles() {
+    if (styled) return;
+    styled = true;
+    for (const href of ["liquid-glass/liquid-glass.css", "liquid.css"]) {
+      const l = document.createElement("link");
+      l.rel = "stylesheet";
+      l.href = href;
+      document.head.append(l);
+    }
+  }
   function load() {
     loading ||= new Promise((ok, no) => {
-      for (const href of ["liquid-glass/liquid-glass.css", "liquid.css"]) {
-        const l = document.createElement("link");
-        l.rel = "stylesheet";
-        l.href = href;
-        document.head.append(l);
-      }
       const s = document.createElement("script");
       s.src = "liquid-glass/liquid-glass.js";
       s.onload = () => { thinAll(); ok(); };
@@ -46,12 +51,20 @@
     glass.style.height = h + "px"; // the library redraws it from here
   }
 
-  // The library smooths the bent edge with four copies of the picture behind.
-  // Under Seek's softer glass that can't be seen, and it is most of what the
-  // glass costs in graphics memory: each filter keeps its first copy only.
+  // The library smooths the bent edge with four copies of the picture behind,
+  // most of what the glass costs in graphics memory. Two of them, mirrored
+  // around the middle, look the same on Seek's surfaces.
   function thin(filter) {
-    const end = filter.querySelector("feMerge");
-    while (end && end.nextSibling) end.nextSibling.remove();
+    // In a see-through window what isn't bent would show through next to what is, twice.
+    if (root.classList.contains("glass")) filter.querySelectorAll("feMergeNode[in=SourceGraphic]").forEach((n) => n.remove());
+    const all = [...filter.children], [a, b] = all.filter((n) => n.localName === "feMerge");
+    const from = all.indexOf(a), to = all.indexOf(b);
+    const third = all.filter((n) => n.localName === "feMerge")[2];
+    if (!third || filter.querySelector("feColorMatrix")) return; // the moving lens keeps its colours
+    all.forEach((n, i) => { if (i > from && i <= to || i > all.indexOf(third)) n.remove(); });
+    const mean = document.createElementNS(filter.namespaceURI, "feComposite");
+    for (const [k, v] of Object.entries({ in: a.getAttribute("result"), in2: third.getAttribute("result"), operator: "arithmetic", k1: 0, k2: 0.5, k3: 0.5, k4: 0 })) mean.setAttribute(k, v);
+    filter.append(mean);
   }
   const each = (list) => list.forEach((r) => r.addedNodes.forEach((n) => n.localName === "filter" && thin(n)));
   function thinAll() {
@@ -74,7 +87,7 @@
   const picture = () => document.querySelector("#cover-pic");
   const overPage = (node) => !picture().hidden || SeekLayers.covering() || "over" in node.dataset;
   function rest(node) {
-    if (node.matches("#big-field, .ti, .collab-card")) return Promise.resolve();
+    if (node.matches("#big-field, .ti, .collab-card, .glass-try")) return Promise.resolve();
     return new Promise((ok) => {
       const after = new Promise((r) => setTimeout(r, OPENS));
       // The cover is asked for just after the surface is put up.
@@ -89,27 +102,77 @@
     });
   }
 
-  // How much the page behind goes against the text on the glass, 0 to 1: a
-  // dark page under light glass, or a light one under dark. liquid.css makes
-  // the glass thicker for it.
+  // How bright it is behind a surface: 96 spots of the page's picture or of the
+  // new tab's wallpaper, darkest first. Nothing: Seek's own colours are behind.
   const probe = document.createElement("canvas");
   probe.width = 12;
   probe.height = 8;
-  function against(node) {
-    const img = picture(), dark = tone() === "dark";
-    if (img.hidden) return root.classList.contains("look-image") && node.matches(".palette") ? 1 : 0;
-    const p = img.getBoundingClientRect(), r = node.getBoundingClientRect();
-    const h = node.matches(".palette") ? 480 : r.height; // it grows as you type
-    const x0 = Math.max(p.left, r.left), y0 = Math.max(p.top, r.top), x1 = Math.min(p.right, r.right), y1 = Math.min(p.bottom, r.top + h);
-    if (x1 <= x0 || y1 <= y0) return 0; // beside the page, over Seek's own colours
+  const wall = { src: "", small: null, ready: null };
+  function wallpaper() {
+    if (!Seek.ntImage || !root.classList.contains("look-image")) return Promise.resolve(wall.small = null, wall.src = "");
+    if (wall.src === Seek.ntImage) return wall.ready;
+    const img = new Image();
+    img.src = wall.src = Seek.ntImage;
+    return wall.ready = img.decode().then(() => {
+      const c = document.createElement("canvas"), k = Math.min(1, 160 / Math.max(img.naturalWidth, img.naturalHeight));
+      c.width = Math.max(1, img.naturalWidth * k);
+      c.height = Math.max(1, img.naturalHeight * k);
+      c.getContext("2d", { willReadFrequently: true }).drawImage(img, 0, 0, c.width, c.height);
+      wall.small = c;
+    }, () => { wall.small = null; });
+  }
+  function behind(node) {
+    let img = picture(), p = img.getBoundingClientRect(), w = img.naturalWidth, h = img.naturalHeight;
+    if (img.hidden) {
+      const start = document.querySelector("#empty");
+      img = wall.small;
+      if (!img || !start.offsetWidth) return null;
+      p = start.getBoundingClientRect(); // the wallpaper fills it, cut to fit
+      const k = Math.max(p.width / img.width, p.height / img.height), cw = img.width * k, ch = img.height * k;
+      p = { left: p.left + (p.width - cw) / 2, top: p.top + (p.height - ch) / 2, width: cw, height: ch };
+      w = img.width;
+      h = img.height;
+    }
+    const r = node.getBoundingClientRect(), tall = node.matches(".palette") ? 480 : r.height; // it grows as you type
+    const x0 = Math.max(p.left, r.left), y0 = Math.max(p.top, r.top), x1 = Math.min(p.left + p.width, r.right), y1 = Math.min(p.top + p.height, r.top + tall);
+    if (x1 <= x0 || y1 <= y0) return null; // beside the page
     try {
-      const c = probe.getContext("2d", { willReadFrequently: true }), kx = img.naturalWidth / p.width, ky = img.naturalHeight / p.height;
+      const c = probe.getContext("2d", { willReadFrequently: true }), kx = w / p.width, ky = h / p.height;
+      c.clearRect(0, 0, 12, 8);
       c.drawImage(img, (x0 - p.left) * kx, (y0 - p.top) * ky, (x1 - x0) * kx, (y1 - y0) * ky, 0, 0, 12, 8);
       const d = c.getImageData(0, 0, 12, 8).data, light = [];
       for (let i = 0; i < d.length; i += 4) light.push((0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255);
-      light.sort((a, b) => a - b);
-      return dark ? light[86] : 1 - light[9]; // the worst tenth decides
-    } catch { return 1; }
+      return light.sort((a, b) => a - b);
+    } catch { return null; }
+  }
+
+  // Which glass: light or dark, how much of its own colour, how far it dims
+  // what's behind. As in the original it stays as clear as the text on it
+  // allows, and turns dark over a dark page instead of going milky.
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const STYLES = { clear: { fill: -0.14, soft: 0.5 }, balanced: { fill: 0, soft: 1 }, frosted: { fill: 0.2, soft: 5 } };
+  function look(node) {
+    const l = glassFor(node), s = STYLES[style] || STYLES.balanced;
+    return { ...l, fill: l.need ? Math.max(l.need, l.fill + s.fill) : clamp(l.fill + s.fill, 0.08, 0.8), blur: (l.small ? 0.6 : 2) * s.soft, bend: (bend / 50) * (l.small ? 0.8 : 1) };
+  }
+  function glassFor(node) {
+    const theme = tone(), tile = node.matches(".ti"), small = tile || node.matches("#big-field");
+    const spots = behind(node), dim = node.matches(".palette") ? (theme === "dark" ? 0.62 : 0.86) : 1; // #overlay.dim
+    // Windows' own glass is behind (a menu over the tabs): unknown, so more colour.
+    if (!spots && !small && root.classList.contains("glass")) return { tone: theme, fill: 0.62, need: 0.55, small, bright: theme === "dark" ? 0.8 : 1.02 };
+    if (!spots) return { tone: theme, fill: theme === "dark" ? 0.3 : small ? 0.3 : 0.42, small, bright: theme === "dark" ? 0.8 : 1.02 };
+    const [lo, mid, hi] = [9, 48, 86].map((i) => spots[i] * dim); // the worst tenths decide, not single spots
+    const over = (ground) => (ground - lo) / (1 - Math.min(lo, 0.99)); // white needed to lift the darkest part there
+    if (tile) return { tone: "light", fill: 0.22, need: clamp(over(0.52), 0.12, 0.52), small, bright: 1.02 }; // sites' own icons are often black
+    if (mid < (small ? 0.55 : 0.42) || !small && theme === "dark") return { tone: "dark", fill: small ? 0.16 : 0.27, small, bright: Math.min(small ? 0.88 : 0.72, (small ? 0.46 : 0.4) / Math.max(hi, 0.01)) };
+    return { tone: "light", fill: small ? 0.22 : 0.4, need: clamp(over(0.7), 0.12, 0.72), small, bright: 1.02 };
+  }
+  // The tone a tab's page asked for last time: its surfaces open in it at once.
+  let last = {};
+  const tab = () => Seek.state && Seek.state.active;
+  function wear(node, t) {
+    node.classList.toggle("glass-dark", t === "dark" && tone() === "light");
+    node.classList.toggle("glass-light", t === "light" && tone() === "dark");
   }
 
   // The glass is a pane of its own behind the surface's content, so its styles
@@ -121,13 +184,20 @@
     pane.setAttribute("aria-hidden", "true");
     pane.append(glass);
     node.classList.remove("glassed");
+    wear(node, node.matches(".palette, .menu") && last.tab === tab() && last.theme === tone() && last.tone || tone());
     node.append(pane);
-    Promise.all([load(), rest(node)]).then(() => {
+    Promise.all([load(), rest(node), wallpaper()]).then(() => {
       if (!on || !pane.isConnected || !node.offsetWidth && node.matches(".palette, .menu, .dlpop, .peek-card")) return pane.remove();
       // Measured before anything changes: it lays the page out, and a half-made
       // glass would show, in the wrong brightness.
-      pane.style.setProperty("--against", against(node).toFixed(2));
-      glass.dataset.lgTone = glass.dataset.tone = tone();
+      const l = look(node);
+      pane.style.setProperty("--fill", (l.fill * 100).toFixed(0) + "%");
+      pane.style.setProperty("--bright", l.bright.toFixed(2));
+      pane.style.setProperty("--soft", l.blur + "px");
+      glass.style.setProperty("--lg-strength", l.bend.toFixed(2)); // the library reads a plain number
+      glass.dataset.lgTone = glass.dataset.tone = l.tone;
+      wear(node, l.tone);
+      if (node.matches(".palette, .menu") && !picture().hidden) last = { tab: tab(), theme: tone(), tone: l.tone };
       glass.className = "lg";
       node.classList.add("glassed");
       LiquidGlass.init(pane);
@@ -136,17 +206,59 @@
   }
   const newTab = () => document.querySelectorAll("#big-field, #tiles .ti").forEach(put);
 
-  function apply(want) {
-    on = !!want;
+  // Another tab: the highlight travels there as a lens and bends the names it
+  // passes. At rest nothing is drawn or running.
+  let at = null, lens = null, trip = 0;
+  function glide() {
+    const row = [...document.querySelectorAll("#tabs .row.active, #strip-tabs .row.active")].find((r) => r.offsetWidth);
+    const was = at, r = row && row.getBoundingClientRect();
+    at = row && { id: row.dataset.id, list: row.parentElement.id, space: Seek.state.activeSpace, x: r.left, y: r.top };
+    if (!on || !row || !was || was.id === at.id || was.list !== at.list || was.space !== at.space || Seek.dragging) return;
+    if (root.matches(".battery, .still-tabs, .act-underline, .act-outline") || matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) return;
+    const box = row.closest(".tabs, .strip-tabs"), turn = ++trip;
+    load().then(() => {
+      if (turn !== trip || !row.isConnected) return;
+      if (!lens) {
+        lens = document.createElement("span");
+        lens.className = "lg tab-lens";
+        lens.dataset.lg = "lens";
+        lens.setAttribute("aria-hidden", "true");
+      }
+      const to = row.getBoundingClientRect(), all = box.getBoundingClientRect();
+      if (to.top < all.top - 4 || to.bottom > all.bottom + 4) return;
+      const y = clamp(was.y, all.top - to.height, all.bottom), far = Math.hypot(was.x - to.left, y - to.top);
+      Object.assign(lens.style, { left: to.left + "px", top: to.top + "px", width: to.width + "px", height: to.height + "px", borderRadius: getComputedStyle(row).borderRadius });
+      lens.dataset.lgTone = lens.dataset.tone = tone();
+      lens.hidden = false;
+      if (!lens.isConnected) { document.body.append(lens); LiquidGlass.init(lens); }
+      box.classList.add("gliding");
+      const move = lens.animate([{ translate: `${was.x - to.left}px ${y - to.top}px` }, { translate: "0 0" }], { duration: Math.min(420, 260 + far / 4), easing: "cubic-bezier(.3, 1.25, .45, 1)" });
+      const end = () => { if (turn !== trip) return; box.classList.remove("gliding"); lens.hidden = true; };
+      move.onfinish = end;
+      move.oncancel = end;
+    }, () => {});
+  }
+
+  function apply(s) {
+    on = !!s.liquidGlass;
+    const tuned = (s.liquidStyle || "balanced") + (s.liquidBend ?? 80);
+    style = s.liquidStyle || "balanced";
+    bend = s.liquidBend ?? 80;
+    if (on) styles();
     root.classList.toggle("liquid", on);
     if (!on) {
       document.querySelectorAll(".glass-pane").forEach((p) => p.remove());
-      document.querySelectorAll(".glassed").forEach((n) => n.classList.remove("glassed"));
+      if (lens) lens.hidden = true;
+      document.querySelectorAll(".glassed").forEach((n) => n.classList.remove("glassed", "glass-dark", "glass-light"));
       return;
     }
-    document.querySelectorAll(".glass-pane > .lg").forEach((p) => { p.dataset.lgTone = p.dataset.tone = tone(); });
+    // Another theme or wallpaper: the glass is chosen anew.
+    const now = tone() + (root.classList.contains("look-image") ? (Seek.ntImage || "").length : "-") + tuned;
+    if (now !== made) document.querySelectorAll(".glass-pane").forEach((p) => p.remove());
+    if (now !== made) document.querySelectorAll(".glass-try").forEach(put);
+    made = now;
     newTab();
   }
 
-  window.SeekGlass = { apply, put, newTab, covered, BY: "https://github.com/BitBoxBusiness/liquid-glass" };
+  window.SeekGlass = { apply, put, newTab, covered, glide, BY: "https://github.com/BitBoxBusiness/liquid-glass" };
 })();
