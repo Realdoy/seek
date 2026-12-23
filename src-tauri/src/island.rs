@@ -13,7 +13,7 @@
 use crate::browser;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Runtime, WebviewBuilder, WebviewUrl};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Runtime, WebviewBuilder, WebviewUrl};
 
 pub const DOCK_H: f64 = 58.0;
 const DOCK_MAX_W: f64 = 860.0;
@@ -38,6 +38,19 @@ fn set_away(win: &str, away: bool) {
     let mut a = AWAY.lock().unwrap();
     a.retain(|(w, _, _)| w != win);
     a.push((win.to_string(), away, Instant::now()));
+}
+
+/// F11: the dock and the window buttons go at once; both come back at its edge.
+pub fn full<R: Runtime>(app: &AppHandle<R>, win: &str, on: bool) {
+    if active() {
+        set_away(win, on);
+        let _ = app.emit_to(dock_label(win).as_str(), "full-screen", on);
+    }
+}
+
+/// Whether a window's dock tucks itself away: your setting, or F11.
+fn hides(win: &str) -> bool {
+    crate::settings::get().island_autohide || browser::is_full(win)
 }
 
 pub fn active() -> bool {
@@ -91,8 +104,8 @@ pub fn sync<R: Runtime>(app: &AppHandle<R>, win: &str) {
     let dw = (w - room).min(DOCK_MAX_W).max(320.0);
     let dock_pos = (((w - dw) / 2.0).round(), if top { 10.0 } else { (h - DOCK_H - 14.0).round() });
     let ctl_pos = ((w - CTL_W - 10.0).round(), 10.0);
-    let hide_dock = full || minimized || (is_away(win) && crate::settings::get().island_autohide);
-    let hide_ctl = full || minimized;
+    let hide_dock = full || minimized || (is_away(win) && hides(win));
+    let hide_ctl = full || minimized || (is_away(win) && browser::is_full(win));
     if let Some(d) = build(app, win, &dock_label(win), "dock.html", dock_pos, (dw, DOCK_H)) {
         if hide_dock {
             let _ = d.hide();
@@ -145,12 +158,12 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
             };
             let away = is_away(&win);
             // Reached the edge, or "Hide it when not used" was just turned off.
-            if away && (edge || !crate::settings::get().island_autohide) {
+            if away && (edge || !hides(&win)) {
                 set_away(&win, false);
                 sync(&app, &win);
             } else if !away && near {
                 touched(&win);
-            } else if !away && crate::settings::get().island_autohide {
+            } else if !away && hides(&win) {
                 let used = AWAY.lock().unwrap().iter().find(|(x, _, _)| *x == win).map(|(_, _, t)| t.elapsed());
                 let Some(since) = used else {
                     touched(&win); // just switched to Island: show the dock a while first

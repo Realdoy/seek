@@ -1,94 +1,169 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/brand/horizontal-white.svg">
-    <img src="assets/logo/brand/horizontal-black.svg" alt="Seek" height="64">
-  </picture>
+  <a href="https://realdoy.github.io/seek/"><img src="assets/banner/banner-1800x720.jpg" alt="Seek. Browse your way." width="100%"></a>
 </p>
-<p align="center"><b>Browse your way.</b></p>
 
-# Seek Browser for Windows, Linux and Mac (beta)
+<h1 align="center">Seek Browser for Windows, Linux and Mac</h1>
 
-**Website and download: [realdoy.github.io/seek](https://realdoy.github.io/seek/)** ·
-[Latest release](https://github.com/Realdoy/seek/releases/latest)
+<p align="center">
+  A small, quiet, free and open-source web browser.<br>
+  Your tabs in a column, the page beside them, and very little else.
+</p>
 
-Seek is a small, quiet, free and open-source web browser for Windows 10 and 11: a column of tabs on the left, the page on
-the right, and very little else. Built with [Tauri 2](https://tauri.app) and
-the WebView2 engine that already ships with Windows, so nothing big is
-installed and tabs you aren't using give their memory back.
+<p align="center">
+  <a href="https://github.com/Realdoy/seek/releases/latest"><img src="https://img.shields.io/github/v/release/Realdoy/seek?label=latest&color=5b6cff" alt="Latest version"></a>
+  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20Mac%20beta-19232c" alt="Windows, Linux, Mac beta">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-30a46c" alt="MIT licence"></a>
+</p>
 
-Inspired by [Search](https://github.com/driceroland/Search) for the Mac (MIT) and by
-[Arc](https://arc.net/) from The Browser Company (the Arc style layout, spaces and pinned tiles).
-No code is shared with either; they're design inspiration only.
+<p align="center">
+  <b><a href="https://github.com/Realdoy/seek/releases/latest">Download</a></b> ·
+  <a href="https://realdoy.github.io/seek/">Website</a> ·
+  <a href="https://realdoy.github.io/seek/skins.html">Skins</a> ·
+  <a href="https://discord.gg/Snkk3RZRbJ">Discord</a> ·
+  <a href="https://www.youtube.com/channel/UCx6TN0VrJSPaYgSA88eUklw">YouTube</a> ·
+  <a href="https://ko-fi.com/realdoy">Buy us a coffee</a>
+</p>
 
-**Seek × Joschy186:** the liquid glass on Seek's menus, search and new tab is
-[Liquid Glass](https://github.com/Joschy186/liquid-glass) by [Joschy186](https://github.com/Joschy186).
-Its files in `ui/liquid-glass/` are theirs, under their own MIT licence.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/shots/dark-side.webp">
+  <img src="site/shots/light-side.webp" alt="Seek with its tabs in a column on the left and a Wikipedia page on the right" width="100%">
+</picture>
 
-The licences of everything built into Seek: [licences.txt](ui/licences.txt). What leaves your computer:
-[privacy](https://realdoy.github.io/seek/privacy.html). Other names and logos belong to their owners, who aren't connected to Seek.
+## Download
 
-**Status:** in daily use, new versions often, updates itself. See the [releases](https://github.com/Realdoy/seek/releases).
+Get it from the **[latest release](https://github.com/Realdoy/seek/releases/latest)**.
 
-Seek is free. If you like it, you can [buy us a coffee](https://ko-fi.com/realdoy).
+| | File | Good to know |
+|---|---|---|
+| **Windows** 10 and 11 | `…x64-setup.exe` (about 4 MB) | Seek is new, so Windows may say "Windows protected your PC". Choose **More info**, then **Run anyway**. Updates itself. |
+| **Linux** | `…amd64.deb` or `….rpm` | The .deb is for Ubuntu 22.04 or newer. The .rpm, for Fedora, isn't tested yet. |
+| **Mac** (beta) | `…mac_beta.dmg` | macOS 14 or newer. Your Mac blocks it the first time: choose **Open Anyway** in System Settings › Privacy & Security. |
 
-## Features
+The welcome tour brings over your bookmarks, history and passwords from Chrome, Edge, Brave, Vivaldi, Opera or Firefox.
 
-- **Column of tabs** (or a top tab strip, left or right side, adjustable width),
-  pinned sites as tiles. A new tab shows the Start page (clock, search field, shortcuts); just start typing.
-- **Command bar** (`Ctrl+T` / `Ctrl+L`, `Ctrl+K` for open tabs): search, open tabs, bookmarks, history
-  and every action in one place, with suggestions as you type.
-- **Spaces**: separate sets of tabs with their own name, emoji and colour.
-  Switch with the dots at the bottom, `Ctrl+Shift+1…9`, `Ctrl+Alt+Up/Down`, or a sideways scroll.
-- **Profiles**, like Chrome's: each has its own tabs, history, bookmarks, passwords, extensions and logins.
-  Switch with the round face in the column, `Ctrl+Shift+U` or `Ctrl+K`: it opens in the
-  same window. A closed profile uses no memory.
-  Give each one a photo, avatar, emoji or initials, a colour, theme and wallpaper; reorder, favourite and duplicate them.
-- **Split view**: two tabs side by side (`Ctrl+?` or right-click a tab), drag the handle to resize.
-- **Fold the column** (`Ctrl+S`) for a full-width page; it peeks out at the edge.
-  `Ctrl+Shift+S` swaps between the column and a top tab strip.
-- **Ad and tracker blocking** built in (EasyList + EasyPrivacy, updated weekly).
-- **Hide anything on a page for good** (`Ctrl+Shift+H`): click as many things as you like,
-  arrow keys for a bigger/smaller box, Shift+click hides everything like it, undo; listed by
-  name in the page menu to show again. Plus **custom CSS per site**.
-- **Reader mode** (`Ctrl+Shift+R`), **picture in picture** (`Ctrl+Shift+P`),
-  mute a tab (`Ctrl+Shift+M`), private tabs (`Ctrl+Shift+N`).
-- **Import** bookmarks, history and passwords from Chrome, Edge, Brave, Vivaldi, Opera (also GX and Air, with Speed Dial and every profile) and Firefox.
-- **History** (`Ctrl+H` / `Ctrl+Y`) and **bookmarks** (`Ctrl+D`) panels.
-- **Settings** (`Ctrl+,`): light/dark/system theme, accent colour, Mica glass,
-  density, corners, font, layout, search engine (or your own), HTTPS first,
-  dark pages, password saving, session restore, how fast tabs sleep, closing old tabs.
-- **Liquid glass**: menus, the command bar and the new tab bend the page behind them (Settings › Appearance).
-- **Low memory**: tabs not on screen are lowered, then frozen, then put to
-  sleep (sooner / normal / later / never). Audible, pinned and "keep awake"
-  tabs are spared.
-- Can be set as your default browser (Settings › About).
+## A look around
 
-## Limitations
+<table>
+  <tr>
+    <td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/shots/dark-split.webp">
+  <img src="site/shots/light-split.webp" alt="Two pages side by side in Seek" width="100%">
+</picture>
+<br><b>Split view.</b> Two pages side by side. <code>Ctrl+Shift+/</code>
+    </td>
+    <td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/shots/dark-command-bar.webp">
+  <img src="site/shots/light-command-bar.webp" alt="The command bar with recent pages and actions" width="100%">
+</picture>
+<br><b>Command bar.</b> Search, open tabs, history and every action in one place. <code>Ctrl+T</code>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/shots/dark-groups.webp">
+  <img src="site/shots/light-groups.webp" alt="A named tab group in the column" width="100%">
+</picture>
+<br><b>Tab groups.</b> Links you open in a new tab are grouped with the page they came from.
+    </td>
+    <td valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/shots/dark-island.webp">
+  <img src="site/shots/light-island.webp" alt="Seek with one floating bar at the bottom of a full-width page" width="100%">
+</picture>
+<br><b>Your layout.</b> Tabs on the side, on top, or in one floating bar.
+    </td>
+  </tr>
+</table>
 
-- Passwords come straight over from Opera, Brave and Vivaldi (and older Chrome/Edge).
-  New Chrome and Edge lock their saved passwords to themselves ("app-bound"), so for
-  those use the browser's export file (Settings › Import › Passwords).
-  Seek keeps them encrypted for your Windows account and fills them in on sign-in pages.
-- Spaces share cookies and logins unless you turn on "Separate logins"; private tabs and profiles don't.
-- No extensions.
-- Built on Tauri's multi-webview support, which Tauri still marks unstable.
+### Make it yours
+
+Put on a skin with one click, or make your own and share it in the [marketplace](https://realdoy.github.io/seek/skins.html).
+
+<img src="assets/readme/skins.webp" alt="Six skins: Neon Night, Sakura, Deep Forest, Dunes, Stargazer and Lagoon" width="100%">
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/dark-edit.webp">
+  <img src="assets/readme/light-edit.webp" alt="Edit mode, with an outline around every part of Seek" width="100%">
+</picture>
+<br><b>Edit mode.</b> Drag and resize the parts of Seek. Right-click an empty spot in the sidebar.
+    </td>
+    <td width="50%" valign="top">
+<img src="assets/readme/christmas.webp" alt="Seek's new tab at Christmas, with lights, a tree and snow" width="100%">
+<br><b>Holidays.</b> Christmas and New Year looks come and go by date. You can turn them off.
+    </td>
+  </tr>
+</table>
+
+## What's in it
+
+**Tabs**
+- **Spaces**: separate sets of tabs, each with its own name, emoji and colour.
+- **Profiles**, like Chrome's: each has its own tabs, history, bookmarks, passwords and logins, and opens in the same window.
+- **Tabs that sleep**: ones you aren't using give their memory back. Playing, pinned and "keep awake" tabs are spared.
+- **Fold the column** (`Ctrl+S`) for a full-width page. It peeks out at the edge.
+- **Private tabs** (`Ctrl+Shift+N`).
+
+**Pages**
+- **Ad and tracker blocking** built in (EasyList and EasyPrivacy, updated weekly).
+- **Hide anything on a page for good** (`Ctrl+Shift+H`): point at it and it's gone. Plus your own CSS per site.
+- **Reading mode** (`Ctrl+Shift+R`) and **floating video** (`Ctrl+Shift+P`).
+- **Website broken?** Right-click the page and Seek loads it again without the ad blocker, and remembers that for the site.
+- **Chrome extensions** on Windows: paste a Chrome Web Store link.
+
+**Everyday**
+- **Passwords and cards**, encrypted on your computer and filled in for you.
+- **Your AI, if you want one** (`Ctrl+J`): Claude, ChatGPT, Gemini or Perplexity, in its own window or beside the page. You can turn it off.
+- **Check with VirusTotal**: right-click a link or a download (not on the Mac yet).
+- **Liquid Glass** on Windows: menus, search and the new tab bend the page behind them.
+
+## Light on memory
+
+The same ten websites open in each browser, on a real Windows 11 PC. Less is better.
+
+| | Memory, 10 tabs | Space on disk |
+|---|---:|---:|
+| **Seek 1.3.0** | **1,645 MB** | **9 MB** |
+| Chrome 158 | 2,053 MB | 525 MB |
+| Brave 158 | 2,068 MB | 1,100 MB |
+| Opera 141 | 2,177 MB | 478 MB |
+| Firefox 137 | 3,044 MB | 303 MB |
+
+<sub>Measured on 1 December 2026, with a fresh profile and no extensions. Seek and Brave block ads by default, which lowers memory on some sites.
+Seek's size leaves out Microsoft's WebView2 (about 1.1 GB), which is already part of Windows. All numbers and how they were made: [results.json](site/results.json).</sub>
 
 ## Shortcuts
 
-`Ctrl+T` new tab, `Ctrl+Shift+N` private tab, `Ctrl+W` close, `Ctrl+Shift+T` reopen,
-`Ctrl+L` address, `Ctrl+K` find a tab, `Ctrl+Tab` / `Ctrl+Shift+Tab` next / previous,
-`Ctrl+1…9` tab by number, `Ctrl+D` bookmark, `Ctrl+Shift+D` duplicate,
-`Ctrl+Shift+C` copy address, `Ctrl+,` settings. The full list is in Settings › Shortcuts.
+| | | | |
+|---|---|---|---|
+| `Ctrl+T` | New tab | `Ctrl+K` | Find a tab |
+| `Ctrl+W` | Close tab | `Ctrl+L` | Address |
+| `Ctrl+Shift+T` | Reopen closed tab | `Ctrl+D` | Bookmark |
+| `Ctrl+Tab` | Next tab | `Ctrl+H` | History |
+| `Ctrl+1…9` | Tab by number | `Ctrl+Shift+J` | Downloads |
+| `Ctrl+Shift+1…9` | Space by number | `Ctrl+Shift+U` | Switch profile |
+| `Ctrl+S` | Fold the column | `Ctrl+,` | Settings |
 
-## Update
+See them all, and change them, in Settings › General › Shortcuts. On a Mac, Ctrl is ⌘.
 
-```powershell
-git pull
-cd src-tauri
-cargo run --release
-```
+## Good to know
 
-## Build and run
+- New Chrome and Edge lock their saved passwords to themselves. For those, use the browser's export file (Settings › General › Import).
+- Spaces share cookies and logins unless you turn on "Separate logins". Profiles and private tabs don't.
+- On Linux and the Mac, Chrome extensions, Liquid Glass and updating by itself aren't there yet.
+
+## For developers
+
+Seek is written in Rust with [Tauri 2](https://tauri.app). It uses the web engine already on your computer: WebView2 on Windows, WebKit on Linux and the Mac.
+The interface is plain HTML, CSS and JavaScript.
+
+<details>
+<summary><b>Build and run it yourself</b></summary>
 
 You need [Rust](https://rustup.rs) with the MSVC toolchain (Visual Studio Build
 Tools with "Desktop development with C++"). Windows 10 or 11 already has WebView2.
@@ -106,7 +181,12 @@ then run `cargo tauri build` in `src-tauri`; it lands in `target\release\bundle\
 Linux and the Mac (beta) use the system's WebKit instead: `cargo run` in `src-tauri` works there too,
 on Linux after installing `libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev`. See [linux-mac.md](docs/handoff/linux-mac.md).
 
-## Measuring memory
+To update your copy, run `git pull` and build again.
+
+</details>
+
+<details>
+<summary><b>Measure memory</b></summary>
 
 1. Build the release: `cargo build --release` in `src-tauri`.
 2. At rest: start `target\release\seek.exe`, close any restored tabs, wait 30 s, then in
@@ -126,7 +206,10 @@ Write down: seek.exe size, installer size, total private memory at rest, with
 Targets from the plan: installer under 10 MB, under 100 MB at rest, under 600 MB
 with 19 of 20 heavy tabs asleep.
 
-## Layout
+</details>
+
+<details>
+<summary><b>Where things are in the code</b></summary>
 
 ```
 src-tauri/src/
@@ -157,3 +240,15 @@ bench/           measure.ps1, sites.txt
 
 Pages in tabs can't call into Seek: only the `ui` webview has permissions
 (`src-tauri/capabilities/default.json`).
+
+</details>
+
+## Thanks and licence
+
+- **Seek × Joschy186:** the liquid glass in Seek is [Liquid Glass](https://github.com/Joschy186/liquid-glass) by
+  [Joschy186](https://github.com/Joschy186). Its files in `ui/liquid-glass/` are theirs, under their own MIT licence.
+- Inspired by [Search](https://github.com/driceroland/Search) for the Mac (MIT) and by [Arc](https://arc.net/) from The Browser Company
+  (the Arc style layout, spaces and pinned tiles). No code is shared with either; they're design inspiration only.
+- Seek is under the [MIT licence](LICENSE). The licences of everything built into it: [licences.txt](ui/licences.txt).
+  What leaves your computer: [privacy](https://realdoy.github.io/seek/privacy.html).
+- Other names and logos belong to their owners, who aren't connected to Seek.

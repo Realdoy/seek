@@ -14,7 +14,7 @@ use block2::{DynBlock, RcBlock};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, Bool, NSObject, ProtocolObject, Sel};
 use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly, Message as _};
-use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSBitmapImageFileType, NSBitmapImageRep, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSImage, NSModalResponseOK, NSPrintInfo, NSSavePanel, NSTextField, NSWindowOrderingMode};
+use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSBitmapImageFileType, NSBitmapImageRep, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSImage, NSMenu, NSMenuItem, NSModalResponseOK, NSPrintInfo, NSSavePanel, NSTextField, NSUserInterfaceItemIdentification, NSWindowOrderingMode};
 use objc2_foundation::{NSData, NSDataBase64EncodingOptions, NSDictionary, NSError, NSHTTPURLResponse, NSNumber, NSObjectProtocol, NSPoint, NSProgressReporting, NSRect, NSSize, NSString, NSURL, NSURLResponse};
 use objc2_web_kit::*;
 
@@ -34,6 +34,9 @@ thread_local! {
     static FILTER: RefCell<Option<Retained<WKContentRuleList>>> = Default::default();
     /// The pages, to know which one a key press is for.
     static PAGES: RefCell<Vec<(Weak<WKWebView>, u64)>> = Default::default();
+    static CLICKED: RefCell<Option<Clicked>> = const { RefCell::new(None) };
+    /// Puts Seek's items in a menu (watch_menus).
+    static MENU: RefCell<Option<Box<dyn Fn(&NSMenu, Clicked)>>> = const { RefCell::new(None) };
 }
 
 fn ns(s: &str) -> Retained<NSString> {
@@ -166,6 +169,106 @@ const ICON_JS: &str = r##"(() => {
   document.readyState === "loading" ? addEventListener("DOMContentLoaded", start) : start();
 })();"##;
 
+/// Nor what a right click was on: the page says it just before the menu opens.
+const MENU_JS: &str = r##"(() => {
+  if (window.__seekMenuSay) return;
+  Object.defineProperty(window, "__seekMenuSay", { value: true });
+  addEventListener("contextmenu", (e) => {
+    if (!e.isTrusted) return;
+    const path = e.composedPath(), a = path.find((n) => n.nodeType === 1 && /^(a|area)$/i.test(n.localName) && n.href);
+    const box = path[0] && /^(input|textarea)$/.test(path[0].localName) ? path[0] : null;
+    let text = "";
+    try { text = !box ? String(getSelection()) : box.type === "password" ? "" : box.value.slice(box.selectionStart, box.selectionEnd); } catch (err) {}
+    const link = a ? new URL(typeof a.href === "string" ? a.href : a.href.baseVal, document.baseURI).href : "";
+    chrome.webview.postMessage(JSON.stringify({ seek: "menu", link, text: text.slice(0, 5000) }));
+  }, true);
+})();"##;
+
+/// What the last right click was on: the tab, a link, the selected text, when.
+struct Clicked {
+    id: u64,
+    link: String,
+    text: String,
+    at: std::time::Instant,
+}
+
+struct Runs {
+    f: Box<dyn Fn()>,
+}
+
+define_class!(
+    /// What one of Seek's own menu items does.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "SeekMenuItem"]
+    #[ivars = Runs]
+    struct Picked;
+
+    unsafe impl NSObjectProtocol for Picked {}
+
+    impl Picked {
+        #[unsafe(method(run:))]
+        fn run(&self, _from: Option<&AnyObject>) {
+            (self.ivars().f)()
+        }
+    }
+);
+
+/// Adds an item to a right-click menu under WebKit's item `after` (or on top).
+fn add_item(menu: &NSMenu, after: &str, label: &str, run: impl Fn() + 'static) {
+    let t = main_thread().alloc::<Picked>().set_ivars(Runs { f: Box::new(run) });
+    let t: Retained<Picked> = unsafe { msg_send![super(t), init] };
+    let item = NSMenuItem::new(main_thread());
+    item.setTitle(&ns(label));
+    unsafe {
+        item.setTarget(Some(&t));
+        item.setAction(Some(sel!(run:)));
+        // An item doesn't hold on to its target, but it does to this.
+        item.setRepresentedObject(Some(&t));
+    }
+    let at = menu.itemArray().iter().position(|i| i.identifier().is_some_and(|n| n.to_string() == after));
+    menu.insertItem_atIndex(&item, at.map_or(0, |i| i as isize + 1));
+}
+
+/// The right-click menu of a page is about to open.
+extern "C-unwind" fn menu_opens(view: &WKWebView, _: Sel, menu: &NSMenu, event: &NSEvent) {
+    // SAFETY: WKWebView has this from NSView; wry's class, which it is put on, adds nothing to it.
+    let _: () = unsafe { msg_send![super(view, objc2::class!(WKWebView)), willOpenMenu: menu, withEvent: event] };
+    let Some(c) = CLICKED.with(|c| c.borrow_mut().take()).filter(|c| c.at.elapsed() < Duration::from_secs(3)) else { return };
+    // A popup's menu is not the tab's.
+    if !PAGES.with(|p| p.borrow().iter().any(|(v, id)| *id == c.id && same(v, view))) {
+        return;
+    }
+    MENU.with(|m| if let Some(f) = &*m.borrow() { f(menu, c) });
+}
+
+/// Seek's own items in the right-click menu, on wry's page class: once.
+fn watch_menus<R: Runtime>(view: &WKWebView, app: &AppHandle<R>) {
+    let new = MENU.with(|m| m.borrow().is_none());
+    if !new {
+        return;
+    }
+    let app = app.clone();
+    MENU.with(|m| *m.borrow_mut() = Some(Box::new(move |menu, c| {
+        let Clicked { id, link, text, .. } = c;
+        if crate::virustotal::can_check(&link) {
+            let app = app.clone();
+            add_item(menu, "WKMenuItemIdentifierCopyLink", crate::virustotal::CHECK_LINK, move || crate::virustotal::picked(&app, id, &link));
+        }
+        if !text.trim().is_empty() && browser::can_ask_selection(&app, id) {
+            let app = app.clone();
+            add_item(menu, "WKMenuItemIdentifierCopy", ASK_SELECTION, move || browser::ask_selection(&app, id, Some(text.clone())));
+        }
+    })));
+    type Opens = extern "C-unwind" fn(&WKWebView, Sel, &NSMenu, &NSEvent);
+    // SAFETY: the method has exactly NSView's signature for it: void, two objects.
+    unsafe {
+        let imp: objc2::runtime::Imp = std::mem::transmute::<Opens, objc2::runtime::Imp>(menu_opens);
+        let class = view.class() as *const objc2::runtime::AnyClass as *mut objc2::runtime::AnyClass;
+        objc2::ffi::class_addMethod(class, sel!(willOpenMenu:withEvent:), imp, c"v@:@@".as_ptr());
+    }
+}
+
 /// Seek's scripts for passwords, cards, "hide anything" and find.
 fn seek_scripts<R: Runtime>(view: &WKWebView, app: AppHandle<R>, id: u64) {
     let tab = Weak::from(view);
@@ -182,6 +285,11 @@ fn seek_scripts<R: Runtime>(view: &WKWebView, app: AppHandle<R>, id: u64) {
                 return reply(None);
             }
             _ if popup => return reply(None),
+            Some("menu") => {
+                let text = |k: &str| m.v[k].as_str().unwrap_or("").to_string();
+                CLICKED.with(|c| *c.borrow_mut() = Some(Clicked { id, link: text("link"), text: text("text"), at: std::time::Instant::now() }));
+                return reply(None);
+            }
             Some("frame") => return frames.heard(&m, reply),
             Some("icon") => {
                 if let Some(icon) = m.v["url"].as_str().filter(|u| u.starts_with("http") || u.starts_with("data:image/")).map(String::from) {
@@ -211,7 +319,7 @@ fn seek_scripts<R: Runtime>(view: &WKWebView, app: AppHandle<R>, id: u64) {
         });
     });
     let c = controller(view);
-    unsafe { c.addUserScript(&script(&(bridged(FILL_JS) + &bridged(LINKS_JS) + &bridged(ICON_JS) + &bridged(FRAME_JS)), false, true)) }
+    unsafe { c.addUserScript(&script(&(bridged(FILL_JS) + &bridged(LINKS_JS) + &bridged(ICON_JS) + &bridged(MENU_JS) + &bridged(FRAME_JS)), false, true)) }
 }
 
 fn same(tab: &Weak<WKWebView>, view: &WKWebView) -> bool {
@@ -369,6 +477,17 @@ fn key_pressed<R: Runtime>(app: &AppHandle<R>, e: &NSEvent) -> bool {
     let Some(vk) = vk_of(c, flags.contains(NSEventModifierFlags::NumericPad)) else { return false };
     let mods = chord(vk, flags);
     let own = crate::keys::could_be(vk, mods).then(|| crate::keys::lookup(vk, mods)).flatten();
+    if matches!(own, Some(browser::Shortcut::FullScreen)) {
+        // Popups and extensions' windows aren't in PAGES.
+        let other = app.windows().into_iter().find(|(l, w)| (l.starts_with("popup-") || l.starts_with("ext-")) && w.is_focused().unwrap_or(false));
+        if e.isARepeat() {
+            return true;
+        }
+        if let Some((label, _)) = other {
+            browser::toggle_full(app, &label);
+            return true;
+        }
+    }
     let engine = mac_engine_key(vk, mods);
     if own.is_none() && engine.is_none() {
         return false;
@@ -1135,6 +1254,9 @@ pub fn apply_settings<R: Runtime>(wv: &Webview<R>) {
 /// A popup window closes when its page calls window.close(): see popup_passwords.
 pub fn close_with_page<R: Runtime>(_: &tauri::WebviewWindow<R>) {}
 
+/// The full screen key in a popup: key_pressed asks which window has the keyboard.
+pub fn full_screen_key<R: Runtime>(_: &tauri::WebviewWindow<R>) {}
+
 /// Permissions in a sign-in popup: it counts as the tab that opened it. Its
 /// passwords come by themselves: WebKit gives it that tab's scripts too.
 pub fn popup_passwords<R: Runtime>(w: &tauri::WebviewWindow<R>, opener: u64) {
@@ -1168,6 +1290,7 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
                 view.setInspectable(true);
             }
         }
+        watch_menus(&view, &app);
         seek_scripts(&view, app.clone(), id);
         media_scripts(&view, app.clone(), id);
         guard(&view, &first);

@@ -42,6 +42,7 @@
     { t: "Floating video", i: "pip", k: "Ctrl+Shift+P", key: "float", tab: true, run: () => invoke("shortcut", { name: "float" }) },
     { t: "Split view", i: "split", k: "Ctrl+Shift+/", key: "split", tab: true, run: () => invoke("shortcut", { name: "split" }) },
     { t: "Bookmark this page", i: "star", k: "Ctrl+D", key: "bookmark", tab: true, run: () => invoke("shortcut", { name: "bookmark" }) },
+    { t: "Full screen", i: "maximize", k: "F11", key: "full-screen", run: () => invoke("full_screen") },
     { t: "Fold the column", i: "sidebar", k: "Ctrl+S", key: "fold", run: () => invoke("shortcut", { name: "fold" }) },
     { t: "Tabs on the side or on top", i: "layout", k: "Ctrl+Shift+S", key: "layout", run: () => invoke("shortcut", { name: "layout" }) },
     { t: "Island layout (floating dock)", i: "layout", run: () => invoke("set_settings", { patch: { layout: "island" } }) },

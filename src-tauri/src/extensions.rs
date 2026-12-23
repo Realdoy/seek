@@ -409,8 +409,8 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, which: &str) -> Result<(),
     if let Some(dir) = crate::bench::webview_dir() {
         b = b.data_directory(dir);
     }
-    b.build()
-        .map_err(|e| e.to_string())?;
+    let w = b.build().map_err(|e| e.to_string())?;
+    crate::webview2::full_screen_key(&w);
     Ok(())
 }
 

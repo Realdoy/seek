@@ -130,6 +130,10 @@ pub fn to<R: Runtime>(app: &AppHandle<R>, win: &str, id: &str) -> Result<(), Str
     if BUSY.swap(true, Ordering::SeqCst) {
         return Ok(()); // pressed twice
     }
+    // The other profile takes this window's usual place, not the whole screen.
+    if browser::is_full(&win) {
+        browser::leave_full(app, &win);
+    }
     let came = bring(id, Place::of(&window));
     if came.is_ok() {
         leave(app, &window);
