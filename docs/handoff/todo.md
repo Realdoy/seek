@@ -1,5 +1,9 @@
 # To do
 
+## Christmas and New Year look (status.md top)
+- [ ] Owner's word on it, then main and a release (Christmas is over on 26 December).
+- [ ] On the PC (ask first): the new tab with Glass and Liquid Glass on, a wallpaper, and the Island; memory with the new tab open.
+
 ## Linux and Mac (linux-mac.md)
 - [x] Released with 2.0.0 (Linux, Mac beta).
 - [ ] Import a file that Safari itself exported (only made-up ones tried so far).

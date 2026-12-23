@@ -681,7 +681,7 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
   // by its name, its help text or a few extra words ("dark" finds Theme and
   // Dark pages), across every section.
   const KEYWORDS = {
-    look: "appearance theme dark light colour color accent glass mica acrylic blur transparency gradient tint background text icon font size corners rounded square density compact new tab wallpaper picture time schedule",
+    look: "appearance theme dark light colour color accent glass mica acrylic blur transparency gradient tint background text icon font size corners rounded square density compact new tab wallpaper picture time schedule christmas new year holiday festive lights fireworks",
     profiles: "profile profiles person people account user users work school switch guest",
     layout: "column sidebar side top tabs island floating dock fold hide width right toolbar bar height address centred arc page compact minimalist vertical",
     toolbar: "toolbar buttons drag arrange order hide show elements back forward reload customise",

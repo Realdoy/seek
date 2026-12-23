@@ -13,6 +13,8 @@ pub struct Settings {
     pub glass: bool,          // glass behind the column (Windows 11)
     pub glass_style: String,  // acrylic (frosted) | mica (subtle)
     pub liquid_glass: bool,   // menus, search and the new tab as liquid glass (ui/liquid.js)
+    pub holiday: String,      // auto (by date) | christmas | newyear | off (ui/holiday.js)
+    pub holiday_colors: bool, // the holiday's accent and frame colours over your own
     pub density: String,      // comfortable | compact | roomy
     pub corners: String,      // rounded | square | custom
     pub font: String,         // system | serif | mono | custom
@@ -143,6 +145,8 @@ impl Default for Settings {
             glass: false,
             glass_style: "acrylic".into(),
             liquid_glass: cfg!(windows), // WebKit can't bend what's behind: off there
+            holiday: "auto".into(),
+            holiday_colors: true,
             density: "comfortable".into(),
             corners: "rounded".into(),
             font: "system".into(),
