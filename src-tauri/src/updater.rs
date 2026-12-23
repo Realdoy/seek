@@ -3,6 +3,8 @@
 // downloaded in the background and the column offers "Restart to update".
 // Updates are signed; the public key is in tauri.conf.json. Off in
 // Settings › About ("Update Seek by itself").
+// Windows runs the new installer. The Mac puts the new Seek.app in place of the
+// old one (tools/mac-update.ps1 signs it and lists it in latest.json) and starts it.
 
 use serde_json::json;
 use std::sync::Mutex;
@@ -31,7 +33,15 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
         tokio_sleep(Duration::from_secs(25)).await;
         loop {
             if crate::settings::get().auto_update {
-                let _ = check(&app).await;
+                let _found = check(&app).await;
+                // Only in debug builds, for .github/workflows/mac-update.yml: nobody is there to click.
+                #[cfg(debug_assertions)]
+                if std::env::var_os("SEEK_TRY_UPDATE").is_some() {
+                    eprintln!("update: {_found:?}");
+                    if ready_version().is_some() {
+                        eprintln!("installed: {:?}", install(&app));
+                    }
+                }
             }
             tokio_sleep(Duration::from_secs(24 * 3600)).await;
         }
@@ -52,6 +62,8 @@ pub async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<Option<String>, Str
     if let Some(v) = ready_version() {
         return Ok(Some(v));
     }
+    #[cfg(target_os = "macos")]
+    replaceable()?;
     {
         let mut busy = BUSY.lock().unwrap();
         if *busy {
@@ -76,11 +88,38 @@ pub async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<Option<String>, Str
     result
 }
 
-/// Installs the downloaded version. Seek closes, the installer runs (a small
-/// progress window) and starts the new Seek, which reopens your tabs.
+/// Opened straight from the disk image, or from Downloads (macOS then runs a
+/// read-only copy), Seek can't be replaced by a newer one.
+#[cfg(target_os = "macos")]
+fn replaceable() -> Result<(), String> {
+    use std::os::unix::ffi::OsStrExt;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let path = std::ffi::CString::new(exe.as_os_str().as_bytes()).map_err(|e| e.to_string())?;
+    // SAFETY: a valid path that outlives the call, which only reads it.
+    let writable = unsafe { libc::access(path.as_ptr(), libc::W_OK) } == 0;
+    if !writable && std::io::Error::last_os_error().raw_os_error() == Some(libc::EROFS) {
+        return Err("Seek can only update itself from the Applications folder. Quit Seek, drag it there, and open it from there.".into());
+    }
+    Ok(())
+}
+
+/// Installs the downloaded version, and the new Seek reopens your tabs.
+/// Windows: Seek closes, the installer runs (a small progress window) and
+/// starts the new one. Elsewhere the files are replaced first, then Seek restarts.
 pub fn install<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     let Some((update, bytes)) = READY.lock().unwrap().take() else { return Err("No update is downloaded yet.".into()) };
-    crate::browser::save_now(app);
-    crate::control::shutdown();
-    update.install(bytes).map_err(|e| e.to_string())
+    #[cfg(windows)]
+    {
+        crate::browser::save_now(app);
+        crate::control::shutdown();
+    }
+    if let Err(e) = update.install(&bytes) {
+        // Still there for another try.
+        *READY.lock().unwrap() = Some((update, bytes));
+        return Err(e.to_string());
+    }
+    // Tabs are saved on the way out (RunEvent::Exit in main.rs).
+    #[cfg(not(windows))]
+    app.request_restart();
+    Ok(())
 }

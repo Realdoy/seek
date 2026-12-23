@@ -65,6 +65,12 @@ jobs:
             set -- --config "$RUNNER_TEMP/join.json"
           fi
           npx --yes @tauri-apps/cli@2 build ${{ matrix.args }} "$@"
+      # What installed Seeks on the Mac update from. tools/mac-update.ps1 signs it once it's on the release.
+      - name: Pack the Mac update
+        if: matrix.name != 'linux'
+        run: |
+          cd src-tauri/target/universal-apple-darwin/release/bundle/macos
+          COPYFILE_DISABLE=1 tar -czf "Seek_$(jq -r .version "$GITHUB_WORKSPACE/src-tauri/tauri.conf.json")_mac.app.tar.gz" Seek.app
       - name: Try it (Linux)
         if: matrix.name == 'linux'
         run: |
@@ -90,3 +96,4 @@ jobs:
             src-tauri/target/**/bundle/rpm/*.rpm
             src-tauri/target/**/bundle/appimage/*.AppImage
             src-tauri/target/**/bundle/dmg/*.dmg
+            src-tauri/target/**/bundle/macos/*.app.tar.gz

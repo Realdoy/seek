@@ -1,6 +1,7 @@
 # Adds Linux and Mac files, built and tried by desktop.yml, to a release that
 # exists. Which ones: .github/publish-desktop.json (changing it starts this).
 # Adds publish-desktop.md to its text. Windows' installer and latest.json are never touched.
+# Then tools/mac-update.ps1, on the owner's PC, lets Seek on the Mac update to it.
 # The owner said yes to publishing this way (2026-12-22).
 name: publish linux and mac
 on:
@@ -28,7 +29,7 @@ jobs:
             rm -rf built; gh run download "$(of .run)" -n "$(of .artifact)" -D built </dev/null
             jq -r '.files|to_entries[]|[.key,.value]|@tsv' <<<"$b" | while IFS=$'\t' read -r name as; do
               # Only Linux and Mac files: Windows' installer and latest.json are release.ps1's.
-              case "$as" in *.deb|*.rpm|*.dmg|*.AppImage) ;; *) echo "not for here: $as"; exit 1;; esac
+              case "$as" in *.deb|*.rpm|*.dmg|*.AppImage|*_mac.app.tar.gz) ;; *) echo "not for here: $as"; exit 1;; esac
               mkdir -p out; cp "$(find built -type f -name "$name")" "out/$as"
               sha256sum "out/$as"
               gh release upload "$tag" "out/$as" --clobber </dev/null
