@@ -2,6 +2,30 @@
 
 _Last updated: 2026-12-23 (2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Websites that broke in Seek (main, 2026-12-23, NOT released, after 2.1.2)
+From a friend's list the owner forwarded (13 points; which sites broke for them wasn't filled in). Each was first reproduced on
+GitHub's Windows machine with tools/test-pages/sites and tools/smoke/sites.py: the old code failed 16 of 18 checks there.
+- Drag and drop inside pages works (Tauri's file-drop catcher swallowed it): tabs, popups, AI chat, extension windows.
+- New windows are the page's own (`SetNewWindow`, webview2.rs `new_windows`, browser.rs `window_asked`): window.opener, empty windows
+  filled later, forms sent into a new tab, blob PDFs, window.close, links inside popups. `add_beside` places every tab a page opens.
+  WebView2 doesn't run start scripts on such a window's first page: `first_page_scripts` puts them in.
+- Pop-up blocker: a window without a click stays shut, with a card "Open it / Always allow" (permission kind "popups").
+- Zoom: Ctrl+wheel, Ctrl+plus/minus/0, pinching, in tabs, popups and the AI chat; kept per site.
+- A page that hangs gets a card (Wait / Reload) that goes by itself. Only a page whose process ended counts as crashed.
+- Tabs behind: TrySuspend's answer counts now. No sleep with typed text, a page that objects to closing (only if you used it), a call
+  (connected WebRTC, asked over DevTools; or camera/microphone allowed on that page). Neither frozen nor asleep: downloads, uploads
+  over 256 KB, sites whose notifications you allowed. All others sleep as before.
+- Address field: home and test addresses (192.168..., localhost, .local, .test) over http, one http try when https is refused, file
+  names are searched, mailto: and tel: go to Windows.
+- Strict sites (Trusted Types, style-src): picker, password list, reading mode, dark pages, hidden things and ad hiding work
+  (scripts/style.js: a <style>, or an adopted sheet where that isn't allowed). Readability.js has two small changes, marked.
+- Ad blocker: frames are "subdocument" and count as their own site; uBlock's and Brave's "unbreak" lists, their exceptions only
+  (fetched like EasyList; +0.1 MB). `shield-lists.txt` says which lists shield.dat was made of.
+- "Website broken?" in the page menu (trouble.rs): loads again without the ad blocker, remembered for the site, and copies a
+  diagnosis: hosts, counts and scrubbed script errors only.
+- Passwords in sign-in fields inside open Shadow DOM: filled and saved (fill.js `all`). Accept-Language ends with "en".
+RESULTS_HERE
+
 ## Column no longer goes dark when another app is in use (main, 2026-12-23, NOT released, after 2.1.2)
 Owner: "sometimes the side bar is being darkened and when i click on it again it is lighter again". With Glass (see-through window)
 on, Windows turns Acrylic/Mica into a flat colour behind any window that isn't in use. backdrop.rs tells the frame it is still in
