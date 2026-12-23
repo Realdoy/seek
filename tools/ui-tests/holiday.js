@@ -105,6 +105,18 @@ const shots = process.env.SHOTS;
     check(l.kind === "newyear" && !l.fire && l.parts > 0, "less motion: no fireworks");
     await page.close();
   }
+  { // Liquid Glass over the night sky is dark, in the light theme too, and light again after.
+    const page = await b.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.addInitScript({ path: path.join(__dirname, "stub.js") });
+    await page.addInitScript(() => { window.chrome ||= {}; window.__state.active = null; Object.assign(__settings, { theme: "light", liquidGlass: true, holiday: "newyear" }); });
+    await page.goto(UI);
+    const glass = (dark) => page.waitForFunction((d) => { const f = document.querySelector("#big-field.glassed"); return f && f.classList.contains("glass-dark") === d; }, dark, { timeout: 8000 }).then(() => true, () => false);
+    check(await glass(true), "glass on the night sky is dark, so its text can be read");
+    await page.evaluate(() => { __settings.holiday = "off"; __emit("settings", { ...__settings }); });
+    await page.waitForTimeout(400);
+    check(await glass(false), "and follows the theme again after");
+    await page.close();
+  }
   { // The settings.
     const page = await open("2026-12-23T10:00");
     await page.evaluate(() => Seek.openPanel("settings", "look"));
