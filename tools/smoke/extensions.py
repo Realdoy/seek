@@ -25,7 +25,7 @@ class Site(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.end_headers()
-        self.wfile.write(b"<!doctype html><title>Extension test</title><h1>A page</h1><img src=/ext-blocked.png><img src=/fine.png>")
+        self.wfile.write(b"<!doctype html><title>Extension test</title><h1>A page</h1><img src=" + self.path.encode() + b"-ext-blocked.png><img src=" + self.path.encode() + b"-fine.png>") if "png" not in self.path else None
 
 
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
@@ -75,9 +75,9 @@ shot = lambda n: subprocess.run(["screencapture", "-x", f"{OUT}/{n}.png"], timeo
 first = until(lambda: next(t["tabId"] for t in tabs() if t["url"].endswith("/first")), 40)
 check("the first page has the extension", first and until(lambda: "content script here, chrome-extension://" + OWN in text(first)))
 check("its background answers, and knows the tabs", first and until(lambda: '"word":"kept"' in text(first) and '"me":true' in text(first)), first and text(first))
-check("it blocks what its rules say, and only that", "/fine.png" in asked and "/ext-blocked.png" not in asked)
 second = call("open_url", url=f"{BASE}/second#options", show=True)["tabId"]
 check("it opens its own page in a tab", until(lambda: any(t["title"] == "options know kept" for t in tabs())), [(t["title"], t["url"]) for t in tabs()])
+check("it blocks what its rules say, and only that", until(lambda: "/second-fine.png" in asked) and "/second-ext-blocked.png" not in asked, asked)
 check("and is told so", until(lambda: '"opened":"number"' in text(second)), text(second))
 shot("ext-1-options")
 

@@ -119,7 +119,35 @@ pub fn install<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
         return Err(e.to_string());
     }
     // Tabs are saved on the way out (RunEvent::Exit in main.rs).
+    #[cfg(target_os = "macos")]
+    if start_when_gone() {
+        app.exit(0);
+        return Ok(());
+    }
     #[cfg(not(windows))]
     app.request_restart();
     Ok(())
+}
+
+/// Tauri's own restart opens the new Seek behind the other apps. This opens it
+/// in front, once this one is gone.
+#[cfg(target_os = "macos")]
+fn start_when_gone() -> bool {
+    use std::os::unix::process::CommandExt;
+    const WAIT: &str = r#"pid=$1 app=$2; shift 2; n=0
+while kill -0 "$pid" 2>/dev/null && [ $n -lt 100 ]; do sleep 0.2; n=$((n+1)); done
+exec /usr/bin/open -n "$app" --args "$@""#;
+    let Ok(exe) = std::env::current_exe() else { return false };
+    let Some(bundle) = exe.ancestors().nth(3).filter(|b| b.extension().is_some_and(|e| e == "app")) else { return false };
+    let null = std::process::Stdio::null;
+    std::process::Command::new("/bin/sh")
+        .args(["-c", WAIT, "sh", &std::process::id().to_string()])
+        .arg(bundle)
+        .args(std::env::args_os().skip(1))
+        .stdin(null())
+        .stdout(null())
+        .stderr(null())
+        .process_group(0)
+        .spawn()
+        .is_ok()
 }
