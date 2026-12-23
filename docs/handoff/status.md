@@ -2,6 +2,12 @@
 
 _Last updated: 2026-12-23 (2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## main is protected (2026-12-23)
+Owner: "Yes, protect both". Rule "Owner checks changes": others open a pull request and Realdoy approves it (`.github/CODEOWNERS`);
+nobody else can push to, force-push or delete main. Realdoy can still push directly. The skin marketplace
+(skins.yml) writes `skins/` to main with its own deploy key: secret `SKINS_DEPLOY_KEY` in the environment `skins`, which works
+only from main. `gh workflow run skins.yml` tries whether that key still works.
+
 ## F11: full screen from anywhere (2026-12-23, main, NOT released, for after 2.1.4)
 Owner: "make it so F11 is fullscreen in anything!"
 - `toggle_full` in browser.rs, for any of Seek's windows: a Seek window, Settings, the AI window, popups, extensions' windows. In a Seek
