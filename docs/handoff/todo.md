@@ -8,13 +8,13 @@
 - [ ] Measure memory on both. Updates by themselves need release.yml to publish these files too.
 - [ ] Mac: an Apple Developer account (paid, yearly) if people should open it without the warning.
 
-## Liquid Glass (status.md, main, not released)
+## Liquid Glass (status.md, main, released in 2.1.0)
 - [x] BitBoxBusiness added an MIT licence to his repo (2026-12-23), noted in ui/liquid-glass/README.md.
 - [x] His MIT notice is in ui/liquid-glass/LICENSE, so it travels with the code.
 - [ ] After the next build: no brightness flicker when Ctrl+T opens over a dark page in the light theme; scaling above 100 %; a
       downloads card with files in it; on battery.
 
-## Less Edge (main, not released): still to look at on the PC (ask the owner first)
+## Less Edge (main, released in 2.1.0): still to look at on the PC (ask the owner first)
 - [x] Seek starts at all (every webview shares the scroll bar setting), Settings window, a popup, Island.
 - [ ] The AI window.
 - [x] Right click on: text, a link, a picture, a text box (paste), inside a frame, a PDF (engine's menu), a page at 150 %. Ask AI.
@@ -23,16 +23,16 @@
 - [x] Link address on hover. A misspelled address, then Try again, back, a good address. The certificate warning still shows.
 - [ ] Ctrl+F in Google Docs. The error card in split view; Wi-Fi off and on.
 
-## Profiles in the same window (status.md top, not released): on the PC, ask the owner first
+## Profiles in the same window (status.md top, released in 2.1.0): on the PC, ask the owner first
 - [ ] Switch back and forth: no flicker, also at full size and on a second screen; the taskbar shows one Seek.
 - [ ] Music in one profile, switch: it plays on. New profile from Settings. "New window". Delete one that's in the background.
 
-## Right-click items (status.md top, main, not released)
+## Right-click items (status.md top, main, released in 2.1.0)
 - [ ] On the PC: select text, right-click, "Ask AI about selected text" sits under Copy; the card shows the text and takes typing
       at once; also in a text box, a frame, a split and a second window; not in a private tab or password box.
 - [ ] The Mac has no Seek items in its right-click menu yet.
 
-## Saving passwords (status.md top, not released)
+## Saving passwords (status.md top, released in 2.1.0)
 - [ ] On the PC: sign in with a wrong password, then the right one, click Save: the card goes and Settings › Passwords has the
       right one. Also with "show password" on.
 - [ ] fill.js doesn't see sign-in boxes in shadow DOM (some big sites): offer to save there too.
