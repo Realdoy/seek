@@ -301,7 +301,8 @@ if WIN or (not MAC and shutil.which("xdotool")):
         """A real key press ("ctrl+t"), to whatever window is in front."""
         for name in names:
             if not WIN:
-                subprocess.run(["xdotool", "key", name], timeout=20)
+                # F11 by its place on the keyboard: xdotool on Fedora presses Alt with it.
+                subprocess.run(["xdotool", "key", {"F11": "95"}.get(name, name)], timeout=20)
             else:
                 codes = [{"ctrl": 0x11, "alt": 0x12, "F4": 0x73, "comma": 0xBC, "Escape": 0x1B, "Return": 0x0D, "F11": 0x7A}.get(k) or ord(k.upper()) for k in name.split("+")]
                 for k in codes:

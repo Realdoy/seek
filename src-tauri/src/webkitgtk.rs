@@ -770,7 +770,17 @@ fn jpeg(surface: cairo::Surface, quality: u32) -> Option<Vec<u8>> {
     if w < 2 || h < 2 {
         return None;
     }
-    let pix = gdk::pixbuf_get_from_surface(&image, 0, 0, w, h)?;
+    // Without the see-through part, which JPEG doesn't have: newer systems
+    // (Fedora 43) refuse a picture with it.
+    let plain = cairo::ImageSurface::create(cairo::Format::Rgb24, w, h).ok()?;
+    {
+        let c = cairo::Context::new(&plain).ok()?;
+        c.set_source_rgb(1.0, 1.0, 1.0);
+        c.paint().ok()?;
+        c.set_source_surface(&image, 0.0, 0.0).ok()?;
+        c.paint().ok()?;
+    }
+    let pix = gdk::pixbuf_get_from_surface(&plain, 0, 0, w, h)?;
     pix.save_to_bufferv("jpeg", &[("quality", &quality.to_string())]).ok()
 }
 
