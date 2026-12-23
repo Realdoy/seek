@@ -105,7 +105,7 @@
   function toggle(key, after) {
     const b = el("button", "switch" + (Seek.settings[key] ? " on" : ""));
     b.setAttribute("role", "switch");
-    b.addEventListener("click", async () => { const s = await set({ [key]: !Seek.settings[key] }); b.classList.toggle("on", !!s[key]); after && after(s); });
+    b.addEventListener("click", async () => { const s = await set({ [key]: !Seek.settings[key] }).catch((e) => Seek.toast(String(e))); if (!s) return; b.classList.toggle("on", !!s[key]); after && after(s); });
     return b;
   }
   function select(key, choices) {

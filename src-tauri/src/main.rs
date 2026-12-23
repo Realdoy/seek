@@ -10,6 +10,9 @@
 mod backdrop;
 mod agents;
 mod ask;
+mod crx;
+mod interface;
+mod owner;
 mod assistant;
 mod bench;
 mod bookmarks;
@@ -295,7 +298,7 @@ fn main() {
             commands::passwords_never_remove,
             commands::fill_login,
             commands::cards_list,
-            commands::card_get,
+            commands::card_get, commands::owner_can_ask,
             commands::card_save,
             commands::card_delete,
             commands::fill_card,
@@ -467,6 +470,7 @@ fn main() {
             // (one WebView2 environment).
             // Tauri's file-drop catcher off: on Windows it swallows the page's own
             // drag and drop, and tabs are dragged with it (reorder, drag out).
+            extensions::put_in_place();
             let mut ui = WebviewBuilder::new("ui", WebviewUrl::App("index.html".into()))
                 .transparent(true)
                 .on_navigation(|url| omnibox::is_interface(url))
@@ -474,6 +478,9 @@ fn main() {
                 .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars());
             if let Some(dir) = bench::webview_dir() {
                 ui = ui.data_directory(dir);
+            }
+            if let Some(p) = interface::profile() {
+                ui = ui.profile_identifier(p);
             }
             let ui = window.add_child(
                 ui,
@@ -535,6 +542,9 @@ fn main() {
                 music::watch_apps(app.handle().clone());
                 sync::start(app.handle().clone());
             }
+            extensions::start(app.handle().clone());
+            #[cfg(windows)]
+            interface::bring_old_things(app.handle().clone());
             island::start(app.handle().clone());
             bench::start(app.handle().clone());
             Ok(())

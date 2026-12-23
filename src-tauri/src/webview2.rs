@@ -173,6 +173,11 @@ pub fn refresh_settings<R: Runtime>(app: &AppHandle<R>) {
         if label.starts_with("tab-") {
             apply_settings(&wv);
         }
+        // One for all of the interface: they share a profile.
+        #[cfg(windows)]
+        if label == "ui" {
+            apply_theme(&wv);
+        }
     }
     #[cfg(not(windows))]
     refresh_guards(app);
@@ -1282,7 +1287,7 @@ mod imp {
         });
     }
 
-    // ---- browser extensions (one WebView2 profile, shared by every tab)
+    // ---- browser extensions (the profile of your pages: interface.rs)
 
     fn profile7<R: Runtime>(wv: &Webview<R>, f: impl FnOnce(ICoreWebView2Profile7) + Send + 'static) -> std::result::Result<(), String> {
         wv.with_webview(move |pw| {
@@ -1977,16 +1982,46 @@ mod imp {
                     let _ = set.SetIsGeneralAutofillEnabled(true);
                 }
                 let _ = pw.controller().SetZoomFactor(zoom);
-                if let Ok(profile) = c.cast::<ICoreWebView2_13>().and_then(|c| c.Profile()) {
-                    let scheme = match s.effective_theme() {
-                        "dark" => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK,
-                        "light" => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT,
-                        _ => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_AUTO,
-                    };
-                    let _ = profile.SetPreferredColorScheme(scheme);
-                }
+            }
+            set_theme(&c);
+        });
+    }
+
+    /// Light or dark, for a webview's whole profile.
+    pub fn apply_theme<R: Runtime>(wv: &Webview<R>) {
+        let _ = wv.with_webview(|pw| {
+            if let Some(c) = core(&pw) {
+                set_theme(&c);
             }
         });
+    }
+
+    fn set_theme(c: &ICoreWebView2) {
+        let scheme = match crate::settings::get().effective_theme() {
+            "dark" => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK,
+            "light" => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT,
+            _ => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_AUTO,
+        };
+        unsafe {
+            if let Ok(profile) = c.cast::<ICoreWebView2_13>().and_then(|c| c.Profile()) {
+                let _ = profile.SetPreferredColorScheme(scheme);
+            }
+        }
+    }
+
+    /// What a script in one of Seek's own pages gives back. Off the main thread only.
+    pub fn script_value<R: Runtime>(wv: &Webview<R>, js: &'static str) -> Option<serde_json::Value> {
+        let (tx, rx) = mpsc::channel();
+        wv.with_webview(move |pw| {
+            let Some(c) = core(&pw) else { return };
+            let done = ExecuteScriptCompletedHandler::create(Box::new(move |_, json| {
+                let _ = tx.send(json);
+                Ok(())
+            }));
+            let _ = unsafe { c.ExecuteScript(&HSTRING::from(js), &done) };
+        })
+        .ok()?;
+        serde_json::from_str(&rx.recv_timeout(Duration::from_secs(5)).ok()?).ok()
     }
 
     fn kind(ctx: COREWEBVIEW2_WEB_RESOURCE_CONTEXT) -> &'static str {

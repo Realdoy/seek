@@ -169,6 +169,10 @@
     ], x, y);
     $("#menu").dataset.of = "card";
   };
+  // What the interface kept before it had a place of its own (interface.rs).
+  listen("old-things", (e) => {
+    for (const [k, v] of Object.entries(e.payload)) if (/^seek[-.]/.test(k) && localStorage.getItem(k) === null) localStorage.setItem(k, v);
+  });
   listen("cardfields", (e) => {
     cardTabs.set(e.payload.tabId, e.payload.host);
     Seek.draw();
@@ -1059,6 +1063,12 @@
     const b = $("#exts");
     if (b) b.hidden = Seek.windowed || !extList.some((x) => x.enabled && (x.hasPopup || x.hasOptions));
   }
+  // An update of one wants more than you agreed to.
+  listen("extensions", async () => {
+    await refreshExts();
+    const x = extList.find((x) => x.newer);
+    if (x && !Seek.windowed) Seek.toast(`An update of ${x.name} wants more access. See Settings › Extensions.`);
+  });
   $("#exts") && $("#exts").setAttribute("aria-haspopup", "menu");
   $("#exts") && $("#exts").addEventListener("click", (e) => {
     if (Seek.menuOpen && $("#menu").dataset.of === "exts") return Seek.closeMenu({ why: "toggle" });
@@ -1149,7 +1159,21 @@
           r.append(b);
         }
         r.append(sw);
-        return r;
+        if (!x.newer) return r;
+        // A newer version that wants more than you agreed to: your yes first.
+        const both = el("div"), ask = el("div", "ext-offer"), acts = el("div", "acts"), yes = el("button", "btn primary", "Allow and update");
+        ask.append(el("p", "", x.newer.access.length ? `Version ${esc(x.newer.version)} of <b>${esc(x.name)}</b> wants more than you agreed to:` : `Version ${esc(x.newer.version)} of <b>${esc(x.name)}</b> is ready.`));
+        if (x.newer.access.length) ask.append(el("ul", "", x.newer.access.map((w) => `<li>${esc(w)}</li>`).join("")));
+        else yes.textContent = "Update";
+        yes.addEventListener("click", async () => {
+          yes.disabled = true;
+          try { await invoke("extension_add", { id: x.storeId }); } catch (e) { Seek.toast(String(e)); }
+          draw();
+        });
+        acts.append(yes);
+        ask.append(acts);
+        both.append(r, ask);
+        return both;
       }));
       if (!extList.length) list.append(el("p", "lead", "None yet. Try uBlock Origin Lite: chromewebstore.google.com/detail/ddkjiahejlhfcafbddmgiahcphecmpfh"));
     }
@@ -1281,7 +1305,7 @@
     body.append(
       logo,
       head(`Seek ${st.current}`, `A small, quiet browser. It uses ${SeekOS.win ? "the WebView2 engine already on your PC" : SeekOS.mac ? "Safari's engine, already on your Mac" : "the WebKitGTK engine of your system"}, so the app itself stays tiny.`),
-      group("Updates", row, opt("Update Seek by itself", "New versions download in the background; you choose when to restart.", toggle("autoUpdate"))),
+      group("Updates", row, opt("Update Seek by itself", "New versions download in the background; you choose when to restart." + (SeekOS.win || SeekOS.mac ? " Your extensions too, at the next start." : ""), toggle("autoUpdate"))),
       group("", opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour), ...(Seek.coffee ? [opt("Like Seek?", "It's free. A coffee helps keep it going.", coffee)] : [])),
       group("Made together", collab),
       el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy (with uBlock's and Brave's lists of exceptions), and Mozilla's Readability. Other names and logos belong to their owners, who aren't connected to Seek."),
@@ -1629,6 +1653,20 @@
     draw();
   };
 
+  // "Is it you?" before a password or a whole card number shows (owner.rs).
+  function ownerRow() {
+    if (!SeekOS.win && !SeekOS.mac) return [];
+    const { opt, toggle } = U();
+    const what = SeekOS.win ? "Windows Hello or your PIN" : "Touch ID or your Mac's password";
+    const row = opt("Ask if it's you", `Before Seek shows a password or a whole card number, ${what} asks. Filling them in on their sites doesn't ask.`, toggle("askOwner"));
+    invoke("owner_can_ask").then((can) => {
+      if (!can) row.querySelector("small").textContent = SeekOS.win ? "Set up a PIN first: Windows Settings › Accounts › Sign-in options. Until then Seek can't ask before it shows a password." : "Set a password for your Mac account first. Until then Seek can't ask before it shows a password.";
+    }).catch(() => {});
+    return [row];
+  }
+  // A saved password; null when it wasn't confirmed that it's you.
+  const reveal = (entry) => invoke("password_reveal", { host: entry.host, user: entry.user }).then((p) => p || "", (e) => { Seek.toast(String(e)); return null; });
+
   Seek.pages.passwords = async function (body, focusHost) {
     const { head, group, opt, toggle, passwordsImport } = U();
     body.append(
@@ -1636,6 +1674,7 @@
       group("",
         opt("Fill in passwords", "On the site it was saved for, a login goes in by itself; with several, pick one from the list. On a related address (like accounts.example.com), pick it from the key in the address field.", toggle("fillPasswords")),
         opt("Offer to save passwords", "After you sign in somewhere new, a card in the column asks.", toggle("savePasswords")),
+        ...ownerRow(),
       ),
     );
     const search = el("input", "text-in");
@@ -1654,12 +1693,12 @@
     body.append(neverGroup);
     await passwordsImport(body, () => load());
 
-    function editor(entry) {
+    function editor(entry, known) {
       const f = el("div", "pw-edit");
       const site = el("input", "text-in"); site.placeholder = "Site, like github.com"; site.value = entry ? entry.host : "";
       const user = el("input", "text-in"); user.placeholder = "Username or email"; user.value = entry ? entry.user : "";
       const pass = el("input", "text-in"); pass.type = "password"; pass.placeholder = "Password";
-      if (entry) invoke("password_reveal", { host: entry.host, user: entry.user }).then((p) => (pass.value = p || ""));
+      if (entry) pass.value = known;
       const eye = el("button", "ib", icon("eye", 14)); eye.title = "Show";
       eye.addEventListener("click", () => (pass.type = pass.type === "password" ? "text" : "password"));
       const save = el("button", "btn primary", "Save");
@@ -1686,17 +1725,20 @@
       const eye = el("button", "ib", icon("eye", 14)); eye.title = "Show password";
       eye.addEventListener("click", async () => {
         if (dots.dataset.on) { dots.textContent = "••••••••"; delete dots.dataset.on; return; }
-        dots.textContent = (await invoke("password_reveal", { host: entry.host, user: entry.user })) || "";
+        const p = await reveal(entry);
+        if (p === null) return;
+        dots.textContent = p;
         dots.dataset.on = "1";
       });
       const copy = el("button", "ib", icon("copy", 14)); copy.title = "Copy password";
       copy.addEventListener("click", async () => {
-        const p = await invoke("password_reveal", { host: entry.host, user: entry.user });
-        await navigator.clipboard.writeText(p || "");
+        const p = await reveal(entry);
+        if (p === null) return;
+        await navigator.clipboard.writeText(p);
         Seek.toast("Password copied");
       });
       const ed = el("button", "ib", icon("edit", 14)); ed.title = "Edit";
-      ed.addEventListener("click", () => r.replaceWith(editor(entry)));
+      ed.addEventListener("click", async () => { const p = await reveal(entry); if (p !== null) r.replaceWith(editor(entry, p)); });
       const rm = el("button", "ib", icon("trash", 14)); rm.title = "Delete";
       rm.addEventListener("click", async () => {
         if (!confirm(`Delete the password for ${entry.user || "(no username)"} on ${entry.host}?`)) return;
@@ -1740,7 +1782,7 @@
     const { head, group, opt, toggle } = U();
     body.append(
       head("Payment cards", `Kept on this PC, encrypted with ${Seek.vaultName}. The security code (CVV) is never saved: you type it each time.`),
-      group("", opt("Offer saved cards", "On a payment page, a card button appears in the address field. Click it and pick a card.", toggle("offerCards"))),
+      group("", opt("Offer saved cards", "On a payment page, a card button appears in the address field. Click it and pick a card.", toggle("offerCards")), ...ownerRow()),
     );
     const list = el("div", "list-rows");
     const add = el("button", "btn primary", "Add card");
@@ -1777,7 +1819,10 @@
       list.replaceChildren(...cardList.map((c) => {
         const r = el("div", "lrow", `<span class="fav">${icon("card", 16)}</span><span class="t">${esc(c.label)}</span><span class="u">${esc(c.name)}</span><span class="when">${esc(c.exp)}</span>`);
         const ed = el("button", "ib", icon("edit", 14)); ed.title = "Edit";
-        ed.addEventListener("click", async () => r.replaceWith(editor(await invoke("card_get", { id: c.id }))));
+        ed.addEventListener("click", async () => {
+          const card = await invoke("card_get", { id: c.id }).catch((e) => Seek.toast(String(e)));
+          if (card) r.replaceWith(editor(card));
+        });
         const rm = el("button", "ib", icon("trash", 14)); rm.title = "Delete";
         rm.addEventListener("click", async () => { if (confirm(`Delete ${c.label}?`)) { try { await invoke("card_delete", { id: c.id }); } catch (e) { Seek.toast(String(e)); } load(); } });
         r.append(ed, rm);

@@ -91,6 +91,7 @@ pub struct Settings {
     pub dark_pages: bool,
     pub save_passwords: bool, // ask "Save password?" after signing in
     pub fill_passwords: bool, // fill saved passwords on sign-in pages
+    pub ask_owner: bool, // Windows Hello before showing a password or card (owner.rs)
     pub offer_cards: bool,    // offer saved cards on payment forms
     pub tab_previews: bool,   // a picture card when you hover a tab
     pub battery_saver: bool,  // on battery: tabs sleep sooner, no animations
@@ -223,6 +224,7 @@ impl Default for Settings {
             dark_pages: false,
             save_passwords: true,
             fill_passwords: true,
+            ask_owner: true,
             offer_cards: true,
             tab_previews: true,
             battery_saver: true,

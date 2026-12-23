@@ -50,6 +50,51 @@ const FILL = fs.readFileSync(path.join(__dirname, "../../src-tauri/scripts/fill.
   check(!errors.length, "no errors: " + errors[0]);
   await page.close();
 
+  console.log("== is it you?");
+  const { page: own } = await t.start(browser, { settings: { askOwner: true } });
+  own.setDefaultTimeout(3000);
+  await own.evaluate(() => {
+    __answers.passwords_list = () => [{ host: "site1.example", user: "me" }];
+    __answers.cards_list = () => [{ id: 1, label: "Visa 1234", name: "Me", exp: "01/30" }];
+    __answers.owner_can_ask = () => true;
+    __answers.password_reveal = __answers.card_get = () => { if (window.__no) throw "Not shown"; return window.__card || "hunter2"; };
+    window.__no = true;
+    Seek.openPanel("settings", "passwords");
+  });
+  await settle(own);
+  const row = own.locator(".list-rows .lrow", { hasText: "site1.example" });
+  const said = async (what) => { check(/Not shown/.test(await own.evaluate(() => document.querySelector("#toast").textContent)), `${what}: says why`); await own.evaluate(() => (document.querySelector("#toast").textContent = "")); };
+  await row.locator("[title='Show password']").click(); await settle(own);
+  check(/•/.test(await row.locator(".pw-dots").textContent()), "a no: the dots stay"); await said("eye");
+  await row.locator("[title=Edit]").click(); await settle(own);
+  check((await own.locator(".pw-edit").count()) === 0, "a no: no form"); await said("edit");
+  await own.evaluate(() => (window.__no = false));
+  await row.locator("[title='Show password']").click(); await settle(own);
+  check((await row.locator(".pw-dots").textContent()) === "hunter2", "a yes: the password");
+  await row.locator("[title=Edit]").click(); await settle(own);
+  check((await own.locator(".pw-edit input[type=password]").inputValue()) === "hunter2", "a yes: the form has it");
+  await own.evaluate(() => { __answers.set_settings = () => { throw "Not shown"; }; });
+  const sw = own.locator(".opt", { hasText: "Ask if it's you" }).locator(".switch").first();
+  await sw.click(); await settle(own);
+  check(await sw.evaluate((b) => b.classList.contains("on")), "turning it off needs a yes too"); await said("switch");
+  await own.evaluate(() => { __answers.owner_can_ask = () => false; window.__no = true; Seek.openPanel("settings", "passwords", null); });
+  await own.evaluate(() => Seek.openPanel("settings", "cards")); await settle(own);
+  check(/Set up a PIN/.test(await own.locator(".opt", { hasText: "Ask if it's you" }).last().textContent()), "no PIN: it says how to get one");
+  await own.locator(".lrow", { hasText: "Visa 1234" }).locator("[title=Edit]").click(); await settle(own);
+  check((await own.locator(".card-edit").count()) === 0, "a card: a no keeps it closed"); await said("card");
+
+  console.log("== an extension's update that wants more");
+  await own.evaluate(() => {
+    __answers.extensions_list = () => [{ id: "x", storeId: "s", name: "uBlock", version: "1", enabled: true, access: [], newer: { version: "2", access: ["Read and change cookies"] } }];
+    Seek.openPanel("settings", "extensions"); __emit("extensions", null);
+  });
+  await settle(own);
+  check(/uBlock wants more/.test(await own.evaluate(() => document.querySelector("#toast").textContent)), "a word about it");
+  check(/Read and change cookies/.test(await own.locator(".ext-offer").textContent()), "what it wants");
+  await own.locator(".ext-offer button").click(); await settle(own);
+  check((await calls(own, "extension_add"))[0]?.id === "s", "and a yes adds it");
+  await own.close();
+
   console.log("== what the page sends");
   const site = async (html) => {
     const p = await browser.newPage();

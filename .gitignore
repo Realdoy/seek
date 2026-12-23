@@ -2,3 +2,4 @@
 /src-tauri/gen/
 *.tmp
 site/de/
+__pycache__/

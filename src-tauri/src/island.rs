@@ -78,6 +78,9 @@ fn build<R: Runtime>(app: &AppHandle<R>, win: &str, label: &str, page: &str, pos
     if let Some(dir) = crate::bench::webview_dir() {
         b = b.data_directory(dir);
     }
+    if let Some(p) = crate::interface::profile() {
+        b = b.profile_identifier(p);
+    }
     window.add_child(b, LogicalPosition::new(pos.0, pos.1), LogicalSize::new(size.0, size.1)).ok()
 }
 

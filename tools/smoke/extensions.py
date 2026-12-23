@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Chrome extensions in a built Seek for Windows, with a test folder of its own:
+they run on pages but never on Seek's interface, update themselves, and what the
+interface kept in the old shared profile comes along.
+
+    pip install websocket-client
+    python tools/smoke/extensions.py <seek.exe> [memory]
+
+"memory": only compares the memory of one shared profile with two.
+"""
+import http.server, json, os, shutil, subprocess, sys, tempfile, threading, time, urllib.request
+import websocket
+
+PROGRAM = os.path.abspath(sys.argv[1])
+PORT = 9377
+MINE = "abcdefghijklmnopabcdefghijklmnop"
+STORE = "ddkjiahejlhfcafbddmgiahcphecmpfh"  # uBlock Origin Lite
+failed = []
+
+
+def check(ok, what, more=""):
+    print(("ok    " if ok else "FAIL  ") + what + (f"  ({more})" if more != "" and not ok else ""), flush=True)
+    if not ok:
+        failed.append(what)
+
+
+class Page(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("content-type", "text/html")
+        self.end_headers()
+        self.wfile.write(b"<title>plain page</title><p>Hello")
+
+    def log_message(self, *_):
+        pass
+
+
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+SITE = f"http://127.0.0.1:{server.server_port}/"
+
+
+def data_folder():
+    data = tempfile.mkdtemp(prefix="seek-ext-")
+    json.dump({"onboardingDone": "99", "askedDefault": True, "askedClaudePlugin": True, "holiday": "off"}, open(f"{data}/settings.json", "w"))
+    return data
+
+
+class Seek:
+    def __init__(self, data, **env):
+        env = dict(os.environ, SEEK_DATA_DIR=data, SEEK_BROWSER_ARGS=f"--remote-debugging-port={PORT}", **env)
+        self.p = subprocess.Popen([PROGRAM], env=env)
+        self.ui()
+
+    def targets(self):
+        try:
+            return json.load(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/list", timeout=5))
+        except OSError:
+            return []
+
+    def run(self, wanted, js, wait=30):
+        """A script's answer from the first target whose address has `wanted` in it."""
+        until, last = time.time() + wait, "not there"
+        while time.time() < until:
+            for t in self.targets():
+                if wanted in t["url"] and t.get("webSocketDebuggerUrl"):
+                    try:
+                        ws = websocket.create_connection(t["webSocketDebuggerUrl"], timeout=wait, suppress_origin=True)
+                        ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": js, "awaitPromise": True, "returnByValue": True}}))
+                        while (m := json.loads(ws.recv())).get("id") != 1:
+                            pass
+                        ws.close()
+                        if "exceptionDetails" in m.get("result", {}):
+                            return "failed: " + str(m["result"]["exceptionDetails"].get("exception", {}).get("value") or m["result"]["exceptionDetails"])
+                        return m["result"]["result"].get("value")
+                    except (OSError, KeyError, websocket.WebSocketException) as e:
+                        last = str(e)
+            time.sleep(0.5)
+        return "no answer: " + last
+
+    def ui(self, js="!!(window.Seek && Seek.settings && Seek.settings.layout)"):
+        return self.run("tauri.localhost/index.html", js)
+
+    def ask(self, command, **args):
+        return self.ui(f"window.__TAURI__.core.invoke({json.dumps(command)}, {json.dumps(args)})")
+
+    def open(self, url):
+        self.ask("open_url", input=url)
+
+    def close(self):
+        subprocess.run(["taskkill", "/pid", str(self.p.pid)], capture_output=True)
+        try:
+            self.p.wait(15)
+        except subprocess.TimeoutExpired:
+            print("(had to be stopped)")
+            subprocess.run(["taskkill", "/f", "/t", "/pid", str(self.p.pid)], capture_output=True)
+        for _ in range(40):  # the browser process ends a little later
+            if not self.targets():
+                break
+            time.sleep(0.25)
+        time.sleep(1.5)
+
+
+def until(f, secs=20):
+    end = time.time() + secs
+    while not (r := f()) and time.time() < end:
+        time.sleep(0.5)
+    return r
+
+
+def extension(data, folder, version, permissions=("storage",)):
+    d = f"{data}/extensions/{folder}"
+    os.makedirs(d, exist_ok=True)
+    json.dump({"manifest_version": 3, "name": "Marker", "version": version, "permissions": list(permissions),
+               "background": {"service_worker": "sw.js"}, "action": {"default_popup": "p.html"},
+               "content_scripts": [{"matches": ["<all_urls>"], "js": ["c.js"], "all_frames": True}]}, open(f"{d}/manifest.json", "w"))
+    open(f"{d}/sw.js", "w").write(f"chrome.runtime.onMessage.addListener((m, s, answer) => answer('{version}'));")
+    open(f"{d}/c.js", "w").write(f"document.documentElement.dataset.ext = '{version}'; chrome.runtime.sendMessage('x').then((v) => (document.documentElement.dataset.sw = v));")
+    open(f"{d}/p.html", "w").write("popup")
+
+
+MARK = "document.documentElement.dataset.ext || ''"
+SW = "document.documentElement.dataset.sw || ''"
+
+
+def mine(s):
+    return next((x for x in s.ask("extensions_list") or [] if x["storeId"] == MINE), None)
+
+
+def memory():
+    """MB only Seek's own processes use (private working set), a page open."""
+    def of(shared):
+        data = data_folder()
+        s = Seek(data, **({"SEEK_ONE_PROFILE": "1"} if shared else {}))
+        s.open(SITE)
+        time.sleep(14)
+        q = f"""$all = Get-CimInstance Win32_Process | Select ProcessId, ParentProcessId
+$ids = @({s.p.pid}); do {{ $n = $ids.Count; $ids = @($ids + ($all | ? {{ $ids -contains $_.ParentProcessId }} | % ProcessId) | Sort -Unique) }} while ($ids.Count -ne $n)
+$m = 0; $c = 0; Get-CimInstance Win32_PerfRawData_PerfProc_Process | ? {{ $ids -contains $_.IDProcess }} | % {{ $m += $_.WorkingSetPrivate; $c++ }}; "$([math]::Round($m/1MB,1)) $c" """
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", q], capture_output=True, text=True).stdout.split()
+        s.close()
+        shutil.rmtree(data, ignore_errors=True)
+        return float(out[0]), int(out[1])
+    of(True)  # warm up
+    one, two = [], []
+    for _ in range(4):
+        one.append(of(True))
+        two.append(of(False))
+    print("one profile:", one)
+    print("two profiles:", two)
+    mid = lambda v: sorted(x[0] for x in v)[len(v) // 2]
+    print(f"difference of the middle values: {mid(two) - mid(one):+.1f} MB")
+
+
+def main():
+    print("== the old way, for comparison: one profile")
+    data = data_folder()
+    s = Seek(data, SEEK_ONE_PROFILE="1")
+    s.open(SITE)
+    extension(data, f"new-{MINE}", "1.0")
+    added = s.ask("extension_add", id=MINE)
+    check(isinstance(added, dict) and added["name"] == "Marker", "an extension is added", added)
+    s.ui("localStorage.setItem('seek-snow', 'off'); localStorage.setItem('seek.skins.by', 'Test')")
+    time.sleep(3)
+    s.close()
+    s = Seek(data, SEEK_ONE_PROFILE="1")
+    check(until(lambda: s.ui(MARK) == "1.0", 10), "there the extension does run on the interface (so this test sees it)")
+    s.close()
+
+    print("== a profile of its own")
+    s = Seek(data)
+    s.open(SITE + "a")
+    check(until(lambda: s.run(SITE + "a", MARK) == "1.0"), "the extension runs on a page")
+    check(until(lambda: s.run(SITE + "a", SW) == "1.0"), "and its background part answers")
+    s.ui("setTimeout(() => location.reload(), 100)")
+    time.sleep(3)
+    check(s.ui(MARK) == "", "never on the interface", s.ui(MARK))
+    s.ask("open_settings_window", panel="settings", section="passwords")
+    check(until(lambda: s.run("window=settings", "!!document.querySelector('.panel')", 15)) is True, "the Settings window opens")
+    check(s.run("window=settings", MARK) == "", "never on Settings")
+    check(until(lambda: s.ui("localStorage.getItem('seek-snow') + localStorage.getItem('seek.skins.by')") == "offTest", 20), "what the interface kept came along")
+    check((mine(s) or {}).get("enabled") is True, "it is listed", mine(s))
+    s.ask("extension_enable", id=mine(s)["id"], on=False)
+    time.sleep(1)
+    check(mine(s)["enabled"] is False, "turned off")
+    s.ask("extension_enable", id=mine(s)["id"], on=True)
+    time.sleep(1)
+    s.close()
+
+    print("== a newer version, at the next start")
+    extension(data, f"ready-{MINE}", "2.0")
+    s = Seek(data)
+    s.open(SITE + "b")
+    check(until(lambda: s.run(SITE + "b", MARK) == "2.0"), "the new one runs", s.run(SITE + "b", MARK))
+    check(until(lambda: s.run(SITE + "b", SW) == "2.0"), "its background part too", s.run(SITE + "b", SW))
+    check(mine(s)["version"] == "2.0" and not os.path.exists(f"{data}/extensions/ready-{MINE}"), "listed as the new one", mine(s))
+    s.close()
+    extension(data, f"new-{MINE}", "3.0", ["storage", "cookies"])
+    s = Seek(data)
+    s.open(SITE + "c")
+    check(until(lambda: s.run(SITE + "c", MARK) == "2.0"), "one that wants more waits")
+    check(mine(s)["newer"] == {"version": "3.0", "access": ["Read and change cookies"]}, "and says what it wants", mine(s))
+    s.ask("extension_add", id=MINE)
+    time.sleep(1)
+    check(mine(s)["version"] == "3.0" and mine(s)["newer"] is None, "a yes puts it in", mine(s))
+    s.open(SITE + "d")
+    check(until(lambda: s.run(SITE + "d", MARK) == "3.0"), "and it runs")
+
+    print("== the real store")
+    offer = s.ask("extension_check", input=f"https://chromewebstore.google.com/detail/x/{STORE}")
+    check(isinstance(offer, dict) and offer["id"] == STORE, "uBlock Origin Lite: looked up", offer)
+    added = s.ask("extension_add", id=STORE)
+    check(isinstance(added, dict) and added["enabled"], "added", added)
+    s.close()
+    # As if it had been added long ago.
+    f = f"{data}/extensions/{STORE}/manifest.json"
+    m = json.load(open(f, encoding="utf-8-sig"))
+    now, m["version"] = m["version"], "1.0"
+    json.dump(m, open(f, "w"))
+    metas = json.load(open(f"{data}/extensions.json"))
+    for x in metas.values():
+        if x["storeId"] == STORE:
+            x["version"] = "1.0"
+    json.dump(metas, open(f"{data}/extensions.json", "w"))
+    s = Seek(data, SEEK_TEST_EXT_UPDATES="1")
+    check(until(lambda: os.path.exists(f"{data}/extensions/ready-{STORE}/manifest.json"), 40), "its newer version is fetched", os.listdir(f"{data}/extensions"))
+    time.sleep(2)
+    s.close()
+    s = Seek(data)
+    s.open(SITE + "e")
+    there = lambda: next((x for x in s.ask("extensions_list") if x["storeId"] == STORE), None)
+    check((there() or {}).get("version") == now, "and in place at the next start", there())
+
+    print("== no page awake")
+    for x in [x["id"] for x in s.ask("extensions_list")]:
+        s.ask("extension_remove", id=x)
+    time.sleep(1)
+    check(s.ask("extensions_list") == [], "both removed")
+    s.close()
+    shutil.rmtree(data, ignore_errors=True)
+    data = data_folder()
+    s = Seek(data)
+    extension(data, f"new-{MINE}", "1.0")
+    added = s.ask("extension_add", id=MINE)
+    check(isinstance(added, dict) and added["enabled"], "added on an empty new tab", added)
+    s.ask("extension_enable", id=mine(s)["id"], on=False)
+    time.sleep(1)
+    check(mine(s)["enabled"] is False, "turned off there")
+    time.sleep(4)
+    check(not [t for t in s.targets() if t["url"] == "about:blank"], "and nothing stays behind", [t["url"] for t in s.targets()])
+    s.close()
+    s = Seek(data)
+    s.open(SITE)
+    check(until(lambda: s.run(SITE, "document.title") == "plain page") and s.run(SITE, MARK) == "", "still off at the next start")
+    s.close()
+    shutil.rmtree(data, ignore_errors=True)
+
+
+memory() if "memory" in sys.argv else main()
+print("all good" if not failed else f"{len(failed)} failed: {failed}")
+sys.exit(bool(failed))

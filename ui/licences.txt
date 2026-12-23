@@ -41,6 +41,7 @@ PACKAGES
   atk 0.19.0  [MIT]  https://github.com/gtk-rs/gtk3-rs
   atk-sys 0.19.0  [MIT]  https://github.com/gtk-rs/gtk3-rs
   atomic-waker 1.1.2  [Apache-2.0 OR MIT]  https://github.com/smol-rs/atomic-waker
+  base16ct 0.2.0  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/formats/tree/master/base16ct
   base64 0.21.7  [MIT OR Apache-2.0]  https://github.com/marshallpierce/rust-base64
   base64 0.23.1  [MIT OR Apache-2.0]  https://github.com/marshallpierce/rust-base64
   base64ct 1.8.3  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/formats
@@ -71,6 +72,7 @@ PACKAGES
   cmov 0.5.4  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/utils
   concurrent-queue 2.5.0  [Apache-2.0 OR MIT]  https://github.com/smol-rs/concurrent-queue
   const-oid 0.10.3  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/formats
+  const-oid 0.9.6  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/formats/tree/master/const-oid
   cookie 0.18.3  [MIT OR Apache-2.0]  https://github.com/SergioBenitez/cookie-rs
   core-foundation 0.10.1  [MIT OR Apache-2.0]  https://github.com/servo/core-foundation-rs
   core-foundation-sys 0.8.7  [MIT OR Apache-2.0]  https://github.com/servo/core-foundation-rs
@@ -82,6 +84,7 @@ PACKAGES
   crc32fast 1.5.6  [MIT OR Apache-2.0]  https://github.com/srijs/rust-crc32fast
   crossbeam-channel 0.5.17  [MIT OR Apache-2.0]  https://github.com/crossbeam-rs/crossbeam
   crossbeam-utils 0.8.23  [MIT OR Apache-2.0]  https://github.com/crossbeam-rs/crossbeam
+  crypto-bigint 0.5.5  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/crypto-bigint
   crypto-common 0.1.7  [MIT OR Apache-2.0]  https://github.com/RustCrypto/traits
   crypto-common 0.2.2  [MIT OR Apache-2.0]  https://github.com/RustCrypto/traits
   cssparser 0.38.0  [MPL-2.0]  https://github.com/servo/rust-cssparser
@@ -93,6 +96,7 @@ PACKAGES
   darling_core 0.24.1  [MIT]  https://github.com/TedDriggs/darling
   darling_macro 0.24.1  [MIT]  https://github.com/TedDriggs/darling
   dbus 0.9.12  [Apache-2.0/MIT]  https://github.com/diwic/dbus-rs
+  der 0.7.10  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/formats/tree/master/der
   der 0.8.3  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/formats
   deranged 0.5.9  [MIT OR Apache-2.0]  https://github.com/jhpratt/deranged
   derive_more 2.1.1  [MIT]  https://github.com/JelteF/derive_more
@@ -111,7 +115,9 @@ PACKAGES
   dtoa-short 0.3.5  [MPL-2.0]  https://github.com/upsuper/dtoa-short
   dunce 1.0.5  [CC0-1.0 OR MIT-0 OR Apache-2.0]  https://gitlab.com/kornelski/dunce
   dyn-clone 1.0.20  [MIT OR Apache-2.0]  https://github.com/dtolnay/dyn-clone
+  ecdsa 0.16.9  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/signatures/tree/master/ecdsa
   either 1.19.0  [MIT OR Apache-2.0]  https://github.com/rayon-rs/either
+  elliptic-curve 0.13.8  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/traits/tree/master/elliptic-curve
   embed_plist 1.2.2  [MIT OR Apache-2.0]  https://github.com/nvzqz/embed-plist-rs
   endi 1.1.1  [MIT]  https://github.com/zeenix/endi
   enumflags2 0.7.12  [MIT OR Apache-2.0]  https://github.com/meithecatte/enumflags2
@@ -125,6 +131,7 @@ PACKAGES
   fallible-streaming-iterator 0.1.9  [MIT/Apache-2.0]  https://github.com/sfackler/fallible-streaming-iterator
   fastrand 2.5.0  [Apache-2.0 OR MIT]  https://github.com/smol-rs/fastrand
   fdeflate 0.3.7  [MIT OR Apache-2.0]  https://github.com/image-rs/fdeflate
+  ff 0.13.1  [MIT/Apache-2.0]  https://github.com/zkcrypto/ff
   field-offset 0.3.6  [MIT OR Apache-2.0]  https://github.com/Diggsey/rust-field-offset
   filetime 0.2.30  [MIT/Apache-2.0]  https://github.com/alexcrichton/filetime
   flatbuffers 25.12.19  [Apache-2.0]  https://github.com/google/flatbuffers
@@ -165,6 +172,7 @@ PACKAGES
   glib-sys 0.22.11  [MIT]  https://github.com/gtk-rs/gtk-rs-core
   glob 0.3.4  [MIT OR Apache-2.0]  https://github.com/rust-lang/glob
   gobject-sys 0.22.9  [MIT]  https://github.com/gtk-rs/gtk-rs-core
+  group 0.13.0  [MIT/Apache-2.0]  https://github.com/zkcrypto/group
   gtk 0.19.0  [MIT]  https://github.com/gtk-rs/gtk3-rs
   gtk-sys 0.19.0  [MIT]  https://github.com/gtk-rs/gtk3-rs
   gtk3-macros 0.19.0  [MIT]  https://github.com/gtk-rs/gtk3-rs
@@ -261,6 +269,7 @@ PACKAGES
   objc2-foundation 0.3.2  [MIT]  https://github.com/madsmtm/objc2
   objc2-io-surface 0.3.2  [Zlib OR Apache-2.0 OR MIT]  https://github.com/madsmtm/objc2
   objc2-javascript-core 0.3.2  [Zlib OR Apache-2.0 OR MIT]  https://github.com/madsmtm/objc2
+  objc2-local-authentication 0.3.2  [Zlib OR Apache-2.0 OR MIT]  https://github.com/madsmtm/objc2
   objc2-osa-kit 0.3.2  [Zlib OR Apache-2.0 OR MIT]  https://github.com/madsmtm/objc2
   objc2-quartz-core 0.3.2  [Zlib OR Apache-2.0 OR MIT]  https://github.com/madsmtm/objc2
   objc2-security 0.3.2  [Zlib OR Apache-2.0 OR MIT]  https://github.com/madsmtm/objc2
@@ -274,6 +283,7 @@ PACKAGES
   option-ext 0.2.0  [MPL-2.0]  https://github.com/soc/option-ext.git
   ordered-stream 0.2.0  [MIT OR Apache-2.0]  https://github.com/danieldg/ordered-stream
   osakit 0.3.1  [MIT OR Apache-2.0]  https://github.com/mdevils/rust-osakit
+  p256 0.13.2  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/elliptic-curves/tree/master/p256
   pango 0.22.9  [MIT]  https://github.com/gtk-rs/gtk-rs-core
   pango-sys 0.22.11  [MIT]  https://github.com/gtk-rs/gtk-rs-core
   parking 2.2.1  [Apache-2.0 OR MIT]  https://github.com/smol-rs/parking
@@ -288,6 +298,7 @@ PACKAGES
   phf_shared 0.14.0  [MIT]  https://github.com/rust-phf/rust-phf
   pin-project-lite 0.2.18  [Apache-2.0 OR MIT]  https://github.com/taiki-e/pin-project-lite
   piper 0.2.5  [MIT OR Apache-2.0]  https://github.com/smol-rs/piper
+  pkcs8 0.10.2  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/formats/tree/master/pkcs8
   plist 1.10.5  [MIT]  https://github.com/ebarnard/rust-plist/
   png 0.18.1  [MIT OR Apache-2.0]  https://github.com/image-rs/image-png
   polling 3.11.0  [Apache-2.0 OR MIT]  https://github.com/smol-rs/polling
@@ -295,6 +306,7 @@ PACKAGES
   potential_utf 0.1.6  [Unicode-3.0]  https://github.com/unicode-org/icu4x
   powerfmt 0.2.1  [MIT OR Apache-2.0]  https://github.com/jhpratt/powerfmt
   precomputed-hash 0.1.1  [MIT]  https://github.com/emilio/precomputed-hash
+  primeorder 0.13.6  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/elliptic-curves/tree/master/primeorder
   proc-macro-crate 3.5.0  [MIT OR Apache-2.0]  https://github.com/bkchr/proc-macro-crate
   proc-macro2 1.0.107  [MIT OR Apache-2.0]  https://github.com/dtolnay/proc-macro2
   psl 2.1.267  [MIT/Apache-2.0]  https://github.com/addr-rs/psl
@@ -309,6 +321,7 @@ PACKAGES
   regex-automata 0.4.19  [MIT OR Apache-2.0]  https://github.com/rust-lang/regex
   regex-syntax 0.8.12  [MIT OR Apache-2.0]  https://github.com/rust-lang/regex
   reqwest 0.13.5  [MIT OR Apache-2.0]  https://github.com/seanmonstar/reqwest
+  rfc6979 0.4.0  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/signatures/tree/master/rfc6979
   rusqlite 0.43.0  [MIT]  https://github.com/rusqlite/rusqlite
   rustc-hash 2.1.3  [Apache-2.0 OR MIT]  https://github.com/rust-lang/rustc-hash
   rustix 1.1.6  [Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT]  https://github.com/bytecodealliance/rustix
@@ -321,6 +334,7 @@ PACKAGES
   schemars_derive 0.8.22  [MIT]  https://github.com/GREsau/schemars
   scopeguard 1.2.0  [MIT OR Apache-2.0]  https://github.com/bluss/scopeguard
   seahash 4.1.0  [MIT]  https://gitlab.redox-os.org/redox-os/seahash
+  sec1 0.7.3  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/formats/tree/master/sec1
   secret-service 6.0.0  [MIT OR Apache-2.0]  https://github.com/open-source-cooperative/secret-service-rs.git
   security-framework 3.7.0  [MIT OR Apache-2.0]  https://github.com/kornelski/rust-security-framework
   security-framework-sys 2.17.0  [MIT OR Apache-2.0]  https://github.com/kornelski/rust-security-framework
@@ -343,6 +357,7 @@ PACKAGES
   sha2 0.10.9  [MIT OR Apache-2.0]  https://github.com/RustCrypto/hashes
   sha2 0.11.2  [MIT OR Apache-2.0]  https://github.com/RustCrypto/hashes
   signal-hook-registry 1.4.8  [MIT OR Apache-2.0]  https://github.com/vorner/signal-hook
+  signature 2.2.0  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/traits/tree/master/signature
   simd-adler32 0.3.10  [MIT]  https://github.com/mcountryman/simd-adler32
   siphasher 1.0.4  [MIT OR Apache-2.0]  https://github.com/jedisct1/rust-siphash
   slab 0.4.12  [MIT]  https://github.com/tokio-rs/slab
@@ -351,6 +366,7 @@ PACKAGES
   softbuffer 0.4.8  [MIT OR Apache-2.0]  https://github.com/rust-windowing/softbuffer
   soup3 0.9.0  [MIT]  https://gitlab.gnome.org/World/Rust/soup3-rs
   soup3-sys 0.9.0  [MIT]  https://gitlab.gnome.org/World/Rust/soup3-rs
+  spki 0.7.3  [Apache-2.0 OR MIT]  https://github.com/RustCrypto/formats/tree/master/spki
   stable_deref_trait 1.2.1  [MIT OR Apache-2.0]  https://github.com/storyyeller/stable_deref_trait
   string_cache 0.11.0  [MIT OR Apache-2.0]  https://github.com/servo/string-cache
   strsim 0.11.1  [MIT]  https://github.com/rapidfuzz/strsim-rs
@@ -1401,7 +1417,7 @@ limitations under the License.
 
 
 ==============================================================================
-adler2 2.0.1, anyhow 1.0.105, async-channel 2.5.0, async-executor 1.14.1, async-io 2.6.0, async-lock 3.5.0, async-process 2.5.0, async-recursion 1.2.0, async-signal 0.2.14, async-task 4.7.1, async-trait 0.1.92, atk 0.19.0, atk-sys 0.19.0, atomic-waker 1.1.2, blocking 1.7.0, cairo-rs 0.22.11, cairo-sys-rs 0.22.9, camino 1.2.6, cargo-platform 0.3.3, cargo_metadata 0.23.1, concurrent-queue 2.5.0, ctor 1.0.14, displaydoc 0.2.7, dtoa 1.0.11, dyn-clone 1.0.20, endi 1.1.1, erased-serde 0.4.11, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, futures-lite 2.6.1, gdk 0.19.0, gdk-pixbuf 0.22.11, gdk-pixbuf-sys 0.22.9, gdk-sys 0.19.0, gdkwayland-sys 0.19.0, gdkx11 0.19.0, gdkx11-sys 0.19.0, gio 0.22.11, gio-sys 0.22.11, glib 0.22.11, glib-macros 0.22.11, glib-sys 0.22.11, gobject-sys 0.22.9, gtk 0.19.0, gtk-sys 0.19.0, gtk3-macros 0.19.0, itoa 1.0.19, linux-raw-sys 0.12.1, once_cell 1.21.4, ordered-stream 0.2.0, pango 0.22.9, pango-sys 0.22.11, parking 2.2.1, pin-project-lite 0.2.18, piper 0.2.5, polling 3.11.0, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, ref-cast 1.0.27, ref-cast-impl 1.0.27, rustc-hash 2.1.3, rustix 1.1.6, semver 1.0.28, serde 1.0.229, serde-untagged 0.1.9, serde_core 1.0.229, serde_derive 1.0.229, serde_derive_internals 0.29.1, serde_json 1.0.154, serde_repr 0.1.21, servo_arc 0.5.0, siphasher 1.0.4, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, tinyvec 1.13.3, typeid 1.0.3, unicode-ident 1.0.27, utf8-zero 0.8.1, winnow 1.0.5, x11 2.21.0, x11-dl 2.21.0, zmij 1.0.23, zvariant_utils 4.2.0
+adler2 2.0.1, anyhow 1.0.105, async-channel 2.5.0, async-executor 1.14.1, async-io 2.6.0, async-lock 3.5.0, async-process 2.5.0, async-recursion 1.2.0, async-signal 0.2.14, async-task 4.7.1, async-trait 0.1.92, atk 0.19.0, atk-sys 0.19.0, atomic-waker 1.1.2, blocking 1.7.0, cairo-rs 0.22.11, cairo-sys-rs 0.22.9, camino 1.2.6, cargo-platform 0.3.3, cargo_metadata 0.23.1, concurrent-queue 2.5.0, ctor 1.0.14, displaydoc 0.2.7, dtoa 1.0.11, dyn-clone 1.0.20, endi 1.1.1, erased-serde 0.4.11, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, futures-lite 2.6.1, gdk 0.19.0, gdk-pixbuf 0.22.11, gdk-pixbuf-sys 0.22.9, gdk-sys 0.19.0, gdkwayland-sys 0.19.0, gdkx11 0.19.0, gdkx11-sys 0.19.0, gio 0.22.11, gio-sys 0.22.11, glib 0.22.11, glib-macros 0.22.11, glib-sys 0.22.11, gobject-sys 0.22.9, group 0.13.0, gtk 0.19.0, gtk-sys 0.19.0, gtk3-macros 0.19.0, itoa 1.0.19, linux-raw-sys 0.12.1, once_cell 1.21.4, ordered-stream 0.2.0, pango 0.22.9, pango-sys 0.22.11, parking 2.2.1, pin-project-lite 0.2.18, piper 0.2.5, polling 3.11.0, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, ref-cast 1.0.27, ref-cast-impl 1.0.27, rustc-hash 2.1.3, rustix 1.1.6, semver 1.0.28, serde 1.0.229, serde-untagged 0.1.9, serde_core 1.0.229, serde_derive 1.0.229, serde_derive_internals 0.29.1, serde_json 1.0.154, serde_repr 0.1.21, servo_arc 0.5.0, siphasher 1.0.4, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, tinyvec 1.13.3, typeid 1.0.3, unicode-ident 1.0.27, utf8-zero 0.8.1, winnow 1.0.5, x11 2.21.0, x11-dl 2.21.0, zmij 1.0.23, zvariant_utils 4.2.0
 ==============================================================================
 
 Permission is hereby granted, free of charge, to any
@@ -1679,6 +1695,38 @@ library.
 
 
 ==============================================================================
+base16ct 0.2.0
+==============================================================================
+
+Copyright (c) 2014 Steve "Sc00bz" Thomas (steve at tobtu dot com)
+Copyright (c) 2022 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+==============================================================================
 base64 0.21.7
 ==============================================================================
 
@@ -1889,7 +1937,7 @@ DEALINGS IN THE SOFTWARE.
 
 
 ==============================================================================
-block2 0.6.2, dispatch2 0.3.1, objc2 0.6.5, objc2-app-kit 0.3.2, objc2-cloud-kit 0.3.2, objc2-core-data 0.3.2, objc2-core-foundation 0.3.2, objc2-core-graphics 0.3.2, objc2-core-image 0.3.2, objc2-core-text 0.3.2, objc2-core-video 0.3.2, objc2-encode 4.1.0, objc2-exception-helper 0.1.1, objc2-foundation 0.3.2, objc2-io-surface 0.3.2, objc2-javascript-core 0.3.2, objc2-osa-kit 0.3.2, objc2-quartz-core 0.3.2, objc2-security 0.3.2, objc2-web-kit 0.3.2
+block2 0.6.2, dispatch2 0.3.1, objc2 0.6.5, objc2-app-kit 0.3.2, objc2-cloud-kit 0.3.2, objc2-core-data 0.3.2, objc2-core-foundation 0.3.2, objc2-core-graphics 0.3.2, objc2-core-image 0.3.2, objc2-core-text 0.3.2, objc2-core-video 0.3.2, objc2-encode 4.1.0, objc2-exception-helper 0.1.1, objc2-foundation 0.3.2, objc2-io-surface 0.3.2, objc2-javascript-core 0.3.2, objc2-local-authentication 0.3.2, objc2-osa-kit 0.3.2, objc2-quartz-core 0.3.2, objc2-security 0.3.2, objc2-web-kit 0.3.2
 ==============================================================================
 
 Copyright 2026 Mads Marquart
@@ -2461,6 +2509,37 @@ DEALINGS IN THE SOFTWARE.
 
 
 ==============================================================================
+const-oid 0.9.6
+==============================================================================
+
+Copyright (c) 2020-2022 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+==============================================================================
 cookie 0.18.3
 ==============================================================================
 
@@ -2630,6 +2709,37 @@ crossbeam-channel 0.5.17, crossbeam-utils 0.8.23
 The MIT License (MIT)
 
 Copyright (c) 2019 The Crossbeam Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+==============================================================================
+crypto-bigint 0.5.5
+==============================================================================
+
+Copyright (c) 2021 The RustCrypto Project Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -3178,6 +3288,37 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+==============================================================================
+der 0.7.10, pkcs8 0.10.2
+==============================================================================
+
+Copyright (c) 2020-2023 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 
 
 ==============================================================================
@@ -3774,10 +3915,72 @@ express Statement of Purpose.
 
 
 ==============================================================================
+ecdsa 0.16.9, rfc6979 0.4.0
+==============================================================================
+
+Copyright (c) 2018-2022 RustCrypto Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+==============================================================================
 either 1.19.0, itertools 0.14.0, serde_with 3.25.0, serde_with_macros 3.25.0
 ==============================================================================
 
 Copyright (c) 2015
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+==============================================================================
+elliptic-curve 0.13.8
+==============================================================================
+
+Copyright (c) 2020-2022 RustCrypto Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -4034,6 +4237,33 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+
+==============================================================================
+ff 0.13.1
+==============================================================================
+
+The MIT License (MIT)
+
+Copyright (c) 2017 Sean Bowe
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 
 ==============================================================================
@@ -4390,6 +4620,26 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+
+==============================================================================
+group 0.13.0
+==============================================================================
+
+Copyrights in the "group" library are retained by their contributors. No
+copyright assignment is required to contribute to the "group" library.
+
+The "group" library is licensed under either of
+
+ * Apache License, Version 2.0, (see ./LICENSE-APACHE or http://www.apache.org/licenses/LICENSE-2.0)
+ * MIT license (see ./LICENSE-MIT or http://opensource.org/licenses/MIT)
+
+at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally
+submitted for inclusion in the work by you, as defined in the Apache-2.0
+license, shall be dual licensed as above, without any additional terms or
+conditions.
 
 
 ==============================================================================
@@ -5733,6 +5983,37 @@ DEALINGS IN THE SOFTWARE.
 
 
 ==============================================================================
+p256 0.13.2, primeorder 0.13.6
+==============================================================================
+
+Copyright (c) 2020-2023 RustCrypto Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+==============================================================================
 pbkdf2 0.12.2
 ==============================================================================
 
@@ -6314,6 +6595,37 @@ DEALINGS IN THE SOFTWARE.
 
 
 ==============================================================================
+sec1 0.7.3
+==============================================================================
+
+Copyright (c) 2021-2022 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+==============================================================================
 secret-service 6.0.0
 ==============================================================================
 
@@ -6521,6 +6833,37 @@ DEALINGS IN THE SOFTWARE.
 
 
 ==============================================================================
+signature 2.2.0
+==============================================================================
+
+Copyright (c) 2018-2023 RustCrypto Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+==============================================================================
 simd-adler32 0.3.10
 ==============================================================================
 
@@ -6632,6 +6975,37 @@ THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+==============================================================================
+spki 0.7.3
+==============================================================================
+
+Copyright (c) 2021-2023 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 
 
 ==============================================================================

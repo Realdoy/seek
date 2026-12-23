@@ -3,6 +3,10 @@
 name: windows
 on:
   workflow_dispatch:
+    inputs:
+      memory:
+        description: Compare the memory with the interface in its own profile
+        type: boolean
   push:
     branches: ["main", "claude/project-thread-9n01y8"]
     paths: ["src-tauri/**", "ui/**", "tools/smoke/**", "tools/test-pages/sites/**", ".github/workflows/windows.yml"]
@@ -45,6 +49,14 @@ jobs:
       - name: Tabs sleep, but not one that plays
         if: always()
         run: python tools/smoke/sleep.py src-tauri/target/release/seek.exe
+      - name: Extensions, away from the interface
+        if: always()
+        run: |
+          pip install websocket-client
+          python tools/smoke/extensions.py src-tauri/target/release/seek.exe
+      - name: Memory of the interface's own profile
+        if: always() && inputs.memory
+        run: python tools/smoke/extensions.py src-tauri/target/release/seek.exe memory
       - name: Tests
         if: always()
         working-directory: src-tauri

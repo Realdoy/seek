@@ -1841,6 +1841,19 @@ pub fn frame<'a, R: Runtime, M: Manager<R>>(wb: tauri::window::WindowBuilder<'a,
 pub fn interface_made<R: Runtime>(_wv: &Webview<R>) {
     #[cfg(target_os = "macos")]
     webview2::prepare_interface(_wv);
+    #[cfg(windows)]
+    webview2::apply_theme(_wv);
+}
+
+#[cfg(windows)]
+/// A page on your everyday logins that is awake, where extensions run (a
+/// private tab and a space with its own logins have none).
+pub fn plain_page<R: Runtime>(app: &AppHandle<R>) -> Option<Webview<R>> {
+    let ids = with(app, |b| {
+        let apart = |t: &tab::Tab| t.private || b.spaces.iter().any(|s| s.id == t.space && s.profile().is_some());
+        b.tabs.iter().filter(|t| !apart(t)).map(|t| t.id).collect::<Vec<_>>()
+    });
+    ids.into_iter().find_map(|id| app.get_webview(&tab::label(id)))
 }
 
 /// Puts a page's webview on its own cookies and storage.
@@ -1975,6 +1988,9 @@ pub fn new_window<R: Runtime>(app: &AppHandle<R>, at: Option<(f64, f64)>, space:
         .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars());
     if let Some(dir) = crate::bench::webview_dir() {
         ui = ui.data_directory(dir);
+    }
+    if let Some(p) = crate::interface::profile() {
+        ui = ui.profile_identifier(p);
     }
     let ui = window
         .add_child(ui, LogicalPosition::new(0.0, 0.0), LogicalSize::new(inner.width, inner.height))

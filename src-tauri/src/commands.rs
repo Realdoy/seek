@@ -68,6 +68,9 @@ pub fn settings_window<R: Runtime>(app: AppHandle<R>, panel: Option<String>, sec
     if let Some(dir) = crate::bench::webview_dir() {
         b = b.data_directory(dir);
     }
+    if let Some(p) = crate::interface::profile() {
+        b = b.profile_identifier(p);
+    }
     let w = b.build().map_err(|e| e.to_string())?;
     browser::interface_made(w.as_ref());
     crate::glass(&app, crate::settings::get().glass); // its title bar follows Seek's theme
@@ -640,8 +643,23 @@ pub async fn get_settings() -> Settings {
 }
 
 #[tauri::command]
-pub async fn set_settings(app: AppHandle, patch: Value) -> Settings {
-    apply_settings(&app, patch)
+pub async fn set_settings(app: AppHandle, webview: tauri::Webview, patch: Value) -> Res<Settings> {
+    // Whoever may turn the question off could as well see the passwords.
+    if patch["askOwner"] == false && crate::settings::get().ask_owner {
+        ask_owner(webview, true, "stop asking before it shows passwords").await?;
+    }
+    Ok(apply_settings(&app, patch))
+}
+
+async fn ask_owner(webview: tauri::Webview, always: bool, why: &'static str) -> Res<()> {
+    let window = webview.window();
+    aside(move || if always { crate::owner::asked(&window, why) } else { crate::owner::confirm(&window, why) }).await
+}
+
+/// Whether this computer can ask if it's you (Settings, Passwords).
+#[tauri::command]
+pub async fn owner_can_ask() -> bool {
+    tauri::async_runtime::spawn_blocking(crate::owner::can_ask).await.unwrap_or(false)
 }
 
 #[tauri::command]
@@ -1144,8 +1162,9 @@ pub async fn passwords_list() -> Vec<crate::passwords::Entry> {
 }
 
 #[tauri::command]
-pub async fn password_reveal(host: String, user: String) -> Option<String> {
-    crate::passwords::reveal(&host, &user)
+pub async fn password_reveal(webview: tauri::Webview, host: String, user: String) -> Res<Option<String>> {
+    ask_owner(webview, false, "show a saved password").await?;
+    Ok(crate::passwords::reveal(&host, &user))
 }
 
 #[tauri::command]
@@ -1203,8 +1222,9 @@ pub async fn cards_list() -> Vec<crate::cards::CardView> {
 
 /// The whole card, for editing it on the Settings page.
 #[tauri::command]
-pub async fn card_get(id: u64) -> Option<crate::cards::Card> {
-    crate::cards::get(id)
+pub async fn card_get(webview: tauri::Webview, id: u64) -> Res<Option<crate::cards::Card>> {
+    ask_owner(webview, false, "show a saved card").await?;
+    Ok(crate::cards::get(id))
 }
 
 #[tauri::command]
