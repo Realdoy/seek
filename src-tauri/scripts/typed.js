@@ -1,8 +1,14 @@
-// Notes that something was typed or picked on this page (draft.js asks later).
+// Notes what draft.js and leave.js ask later: was something typed or picked on
+// this page (__seekTyped), was it used at all (__seekUsed)? The engine's own
+// answer to that (navigator.userActivation) is "yes" as soon as Seek asks a page
+// something. Clicks count whoever makes them: an agent's come from a script.
 (function () {
   if ("__seekTyped" in window) return;
-  let typed = false;
-  Object.defineProperty(window, "__seekTyped", { get: () => typed });
-  const on = () => { typed = true; };
-  for (const t of ["input", "change"]) addEventListener(t, on, { capture: true, once: true, passive: true });
+  const notes = { __seekTyped: false, __seekUsed: false };
+  const when = (name, types) => {
+    Object.defineProperty(window, name, { get: () => notes[name] });
+    for (const t of types) addEventListener(t, () => { notes[name] = true; }, { capture: true, once: true, passive: true });
+  };
+  when("__seekTyped", ["input", "change"]);
+  when("__seekUsed", ["pointerdown", "keydown", "click", "input"]);
 })();

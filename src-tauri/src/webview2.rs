@@ -381,6 +381,11 @@ fn reset_zoom<R: Runtime>(app: &AppHandle<R>, id: u64, page: &str) {
 /// Camera or microphone allowed for a tab: the field shows an icon.
 fn media_in_use<R: Runtime>(app: &AppHandle<R>, tab: u64, host: &str, kind: &str) {
     if kind == "camera" || kind == "microphone" {
+        browser::with(app, |b| {
+            if let Some(t) = b.get_mut(tab) {
+                t.live = true;
+            }
+        });
         browser::emit_tab(app, tab, "media", serde_json::json!({ "tabId": tab, "host": host, "kind": kind }));
     }
 }
@@ -1383,8 +1388,36 @@ mod imp {
         ask_page(wv, id, DRAFT_JS)
     }
 
+    /// Is a call going on (WebRTC)? Windows freezes some of them all the same.
+    /// Many sites make a connection and never use it, to tell browsers apart:
+    /// only ones that are connected count. A page can't notice being asked.
+    /// Never call on the main thread.
+    pub fn in_call<R: Runtime>(wv: &Webview<R>) -> bool {
+        let ask = |method: &str, params: serde_json::Value| -> Option<serde_json::Value> {
+            serde_json::from_str(&cdp(wv, method, params.to_string(), Duration::from_secs(3)).ok()?).ok()
+        };
+        let none = serde_json::json!({});
+        let _ = ask("Performance.enable", none.clone());
+        let counts = ask("Performance.getMetrics", none.clone());
+        let _ = ask("Performance.disable", none);
+        let any = counts.and_then(|c| c["metrics"].as_array()?.iter().find(|m| m["name"] == "RTCPeerConnections")?["value"].as_f64());
+        if any.unwrap_or(0.0) < 1.0 {
+            return false;
+        }
+        let group = serde_json::json!({ "objectGroup": "seek-call" });
+        let connected = (|| {
+            let kind = ask("Runtime.evaluate", serde_json::json!({ "expression": "RTCPeerConnection.prototype", "objectGroup": "seek-call" }))?;
+            let all = ask("Runtime.queryObjects", serde_json::json!({ "prototypeObjectId": kind["result"]["objectId"], "objectGroup": "seek-call" }))?;
+            let said = ask("Runtime.callFunctionOn", serde_json::json!({ "objectId": all["objects"]["objectId"], "returnByValue": true,
+                "functionDeclaration": "function(){return this.some((c)=>c.connectionState==='connected'||c.connectionState==='connecting')}" }))?;
+            said["result"]["value"].as_bool()
+        })();
+        let _ = ask("Runtime.releaseObjectGroup", group);
+        connected.unwrap_or(false)
+    }
+
     /// Whether closing the page would lose something: typed text, or the page
-    /// itself objects (beforeunload). Wakes a frozen page to ask it.
+    /// itself objects (beforeunload), or a call. Wakes a frozen page to ask it.
     /// Never call on the main thread.
     pub fn wants_to_stay<R: Runtime>(wv: &Webview<R>, id: u64) -> bool {
         let _ = wv.with_webview(|pw| {
@@ -1392,7 +1425,7 @@ mod imp {
                 let _ = unsafe { c3.Resume() };
             }
         });
-        ask_page(wv, id, DRAFT_JS) || ask_page(wv, id, LEAVE_JS)
+        ask_page(wv, id, DRAFT_JS) || ask_page(wv, id, LEAVE_JS) || in_call(wv)
     }
 
     /// Asks the page and its frames a yes-or-no question; no answer counts as yes.
@@ -1416,28 +1449,17 @@ mod imp {
     /// Loads the page again and notes what goes wrong on it, for as long as this
     /// webview lives (trouble.rs).
     pub fn reload_watched<R: Runtime>(wv: &Webview<R>, id: u64) {
-        thread_local!(static WATCHED: std::cell::RefCell<HashMap<u64, isize>> = Default::default());
         let _ = wv.with_webview(move |pw| {
             let Some(c) = core(&pw) else { return };
-            // Once for each webview: a tab that slept has a new one.
-            let this = windows::core::Interface::as_raw(&c) as isize;
-            if WATCHED.with(|w| w.borrow_mut().insert(id, this)) == Some(this) {
-                let _ = unsafe { c.Reload() };
-                return;
-            }
-            let mut token = 0i64;
-            if let Ok(c2) = c.cast::<ICoreWebView2_2>() {
-                let answered = WebResourceResponseReceivedEventHandler::create(Box::new(move |sender, args| {
-                    let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
-                    let mut status = 0;
-                    unsafe { args.Response()?.StatusCode(&mut status) }?;
-                    if status >= 400 {
-                        let url = read(|p| unsafe { args.Request()?.Uri(p) });
-                        crate::trouble::failed(id, &read(|p| unsafe { sender.Source(p) }), &url, status);
-                    }
-                    Ok(())
-                }));
-                let _ = unsafe { c2.add_WebResourceResponseReceived(&answered, &mut token) };
+            let me = (id, this(&c));
+            {
+                let mut w = WATCHED.lock().unwrap();
+                if w.contains(&me) {
+                    let _ = unsafe { c.Reload() };
+                    return;
+                }
+                w.retain(|(t, _)| *t != id);
+                w.push(me);
             }
             let c3 = c.clone();
             let ready = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |_, _| unsafe { c3.Reload() }));
@@ -1542,25 +1564,58 @@ mod imp {
         if unsafe { body.Stat(&mut st, STATFLAG_NONAME) }.is_ok() { st.cbSize as i64 } else { 0 }
     }
 
-    /// Notes a big request, and listens for its answer (only pages that send
-    /// something get that listener: it costs a call for each answer).
-    fn note_upload(c: &ICoreWebView2, id: u64, url: &str, listening: &std::cell::Cell<bool>) -> windows::core::Result<()> {
+    /// Notes a big request.
+    fn note_upload(id: u64, url: &str) {
         SENDING.lock().unwrap().push((id, url.to_string(), std::time::Instant::now()));
-        if listening.replace(true) {
-            return Ok(());
-        }
-        let c2 = c.cast::<ICoreWebView2_2>()?;
-        let answered = WebResourceResponseReceivedEventHandler::create(Box::new(move |_, args| {
-            let Some(args) = args else { return Ok(()) };
+    }
+
+    /// Tabs whose failed requests are noted (trouble.rs), with their webview: a
+    /// tab that slept has a new one.
+    static WATCHED: Mutex<Vec<(u64, isize)>> = Mutex::new(Vec::new());
+
+    fn this(c: &ICoreWebView2) -> isize {
+        windows::core::Interface::as_raw(c) as isize
+    }
+
+    /// Hears every answer a page gets: an upload is through, or something failed.
+    /// (There from the start: the answer to a request that is already on its way
+    /// never comes to a listener added later.)
+    fn hear_answers(c: &ICoreWebView2, id: u64) {
+        let Ok(c2) = c.cast::<ICoreWebView2_2>() else { return };
+        let me = this(c);
+        let answered = WebResourceResponseReceivedEventHandler::create(Box::new(move |sender, args| {
+            let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
+            let sends = SENDING.lock().unwrap().iter().any(|(t, ..)| *t == id);
+            let watched = WATCHED.lock().unwrap().contains(&(id, me));
+            if !sends && !watched {
+                return Ok(());
+            }
             let url = read(|p| unsafe { args.Request()?.Uri(p) });
-            let mut s = SENDING.lock().unwrap();
-            if let Some(i) = s.iter().position(|(t, u, _)| *t == id && *u == url) {
-                s.remove(i);
+            if sends {
+                let mut s = SENDING.lock().unwrap();
+                if let Some(i) = s.iter().position(|(t, u, _)| *t == id && *u == url) {
+                    s.remove(i);
+                }
+            }
+            if watched {
+                let mut status = 0;
+                unsafe { args.Response()?.StatusCode(&mut status) }?;
+                if status >= 400 {
+                    crate::trouble::failed(id, &read(|p| unsafe { sender.Source(p) }), &url, status);
+                }
             }
             Ok(())
         }));
+        // Another page: the old one's uploads are over, however they ended.
+        let left = ContentLoadingEventHandler::create(Box::new(move |_, _| {
+            SENDING.lock().unwrap().retain(|(t, ..)| *t != id);
+            Ok(())
+        }));
         let mut token = 0i64;
-        unsafe { c2.add_WebResourceResponseReceived(&answered, &mut token) }
+        unsafe {
+            let _ = c2.add_WebResourceResponseReceived(&answered, &mut token);
+            let _ = c.add_ContentLoading(&left, &mut token);
+        }
     }
 
     pub fn playing_audio<R: Runtime>(wv: &Webview<R>) -> bool {
@@ -1959,7 +2014,7 @@ mod imp {
                     }
                 }
                 let frames = watch_frames(&c);
-                let listening = std::cell::Cell::new(false);
+                hear_answers(&c, id);
                 let blocker = WebResourceRequestedEventHandler::create(Box::new(move |sender, args| {
                     let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
                     let req = args.Request()?;
@@ -1969,7 +2024,7 @@ mod imp {
                     let page = read(|p| sender.Source(p));
                     let sent = if matches!(read(|p| req.Method(p)).as_str(), "POST" | "PUT" | "PATCH") { body_size(&req) } else { 0 };
                     if sent >= BIG {
-                        note_upload(&sender, id, &url, &listening)?;
+                        note_upload(id, &url);
                     }
                     let mut kind = kind(ctx);
                     let mut from = page.clone();
