@@ -26,7 +26,7 @@
     shortcuts_get: () => ({ list: [] }), sites: () => ({}), suggest: () => [{ kind: "tab", tabId: 2, title: "Second page", url: "https://site2.example/" }], power_saving: () => false,
     selected_text: () => "some selected words", update_status: () => ({}), spotify_status: () => ({}), sync_status: () => ({}),
     permissions_list: () => ({ sites: [{ origin: "https://a-long-site-name.example", space: "", kind: "camera", value: "allow", saved: true }], agents: [{ name: "Claude", rules: [{ origin: "*", cap: "read", value: "allow", saved: true }] }], spaces: {} }), routines_list: () => [], agents_status: () => [], ai_choices: () => ({ list: [], chosen: "" }), import_sources: () => [],
-    default_browser_status: () => ({}), passwords_count: () => 0, claude_app_connected: () => false, all_tabs: () => state.tabs.map((x) => ({ ...x, window: "main" })),
+    default_browser_status: () => ({}), passwords_count: () => 0, claude_app_connected: () => false, find_tabs: ({ query }) => ({ tabs: state.tabs.filter((x) => (x.title + " " + x.url).toLowerCase().includes(query.toLowerCase())).map((x) => ({ ...x, window: 1 })), bookmarks: [], history: [] }),
   };
   window.__TAURI__ = {
     core: { invoke: (cmd, args = {}) => { log.push({ cmd, args, at: performance.now() }); return new Promise((ok) => setTimeout(ok, 1)).then(() => (answers[cmd] ? answers[cmd](args) : null)); } },

@@ -24,10 +24,17 @@
     if (run) b.addEventListener("click", (e) => { e.stopPropagation(); run(e); });
     return b;
   };
+  // A link or file dropped here must not open in place of the dock.
+  for (const ev of ["dragover", "drop"]) addEventListener(ev, (e) => e.preventDefault());
+  // A site icon that fails to load becomes the site's first letter.
+  document.addEventListener("error", (e) => {
+    const img = e.target;
+    if (img.tagName === "IMG" && img.dataset.letter) img.replaceWith(Object.assign(document.createElement("span"), { className: "letter", textContent: img.dataset.letter }));
+  }, true);
   function fav(t) {
     if (t.start) return `<img src="logo.png" alt="">`;
     const letter = esc((hostOf(t.url) || "?")[0].toUpperCase());
-    if (t.favicon && /^(https?:|data:)/.test(t.favicon)) return `<img src="${esc(t.favicon)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'letter',textContent:'${letter}'}))">`;
+    if (t.favicon && /^(https?:|data:)/.test(t.favicon)) return `<img src="${esc(t.favicon)}" alt="" data-letter="${letter}">`;
     return `<span class="letter">${letter}</span>`;
   }
 
@@ -53,7 +60,7 @@
     items.push(logo);
     items.push(btn("ib", icon("back", 16), "Back", () => invoke("go", { to: "back" })));
     items.push(btn("ib", icon("forward", 16), "Forward", () => invoke("go", { to: "forward" })));
-    const pill = btn("pill", `${icon(active ? (active.url.startsWith("https:") ? "lock" : "globe") : "search", 13)}<span>${esc(active ? hostOf(active.url) || active.url : "Search or enter address")}</span>`,
+    const pill = btn("pill", `${icon(active ? (active.url.startsWith("https:") ? "lock" : "globe") : "search", 13)}<span${active && hostOf(active.url) ? ` class="site"` : ""}><bdi>${esc(active ? hostOf(active.url) || active.url : "Search or enter address")}</bdi></span>`,
       "Ctrl+L", () => invoke("shortcut", { name: "field" }));
     items.push(pill);
     const strip = document.createElement("div");

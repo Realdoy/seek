@@ -58,6 +58,7 @@ fn build<R: Runtime>(app: &AppHandle<R>, win: &str, label: &str, page: &str, pos
     let window = app.get_window(win)?;
     let mut b = WebviewBuilder::new(label, WebviewUrl::App(page.into()))
         .transparent(true)
+        .on_navigation(|url| crate::omnibox::is_interface(url))
         .disable_drag_drop_handler()
         .browser_extensions_enabled(crate::extensions::enabled())
         .additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars());

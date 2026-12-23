@@ -324,7 +324,13 @@ function draw() {
   const tab = activeTab();
   for (const a of [$("#address"), $("#t-address")]) {
     const host = $(".host", a);
-    host.textContent = tab ? (hostOf(tab.url) || tab.url) : "Search or enter address";
+    // Too long to fit: a site loses its beginning, never its end (the part
+    // that says whose it is).
+    const site = tab ? hostOf(tab.url) : "";
+    const text = el("bdi");
+    text.textContent = tab ? (site || tab.url) : "Search or enter address";
+    host.replaceChildren(text);
+    host.classList.toggle("site", !!site);
     host.classList.toggle("placeholder", !tab);
     $(".lock", a).innerHTML = icon(tab ? (tab.url.startsWith("https:") ? "lock" : "globe") : "search", 14);
     // A page in another language: a Translate button (only on a click does
@@ -604,6 +610,16 @@ $("#topbar").addEventListener("mouseleave", () => {
   if (root.classList.contains("bar-tucks") && root.classList.contains("peek") && !Seek.menuOpen && !Seek.barWanted && !Seek.editing) { root.classList.remove("peek"); invoke("peek", { on: false }); }
 });
 
+// A link or file dropped on Seek's own interface must not open in place of it.
+// (Tabs being moved carry plain text; a file for the profile editor and text
+// for a field still land.)
+for (const ev of ["dragover", "drop"]) addEventListener(ev, (e) => {
+  const types = e.dataTransfer ? [...e.dataTransfer.types] : [];
+  if (e.defaultPrevented || (!types.includes("Files") && !types.includes("text/uri-list"))) return;
+  if (!types.includes("Files") && e.target.closest && e.target.closest("input, textarea")) return;
+  e.preventDefault();
+});
+
 // Split view divider.
 (function splitDrag() {
   const h = $("#split-handle");
@@ -614,9 +630,10 @@ $("#topbar").addEventListener("mouseleave", () => {
       h.style.left = Math.round(ev.clientX - Seek.area[0] - 3) + "px";
       invoke("split_share", { share });
     };
-    const up = () => { h.removeEventListener("pointermove", move); h.removeEventListener("pointerup", up); };
+    const up = () => { h.removeEventListener("pointermove", move); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", up); };
     h.addEventListener("pointermove", move);
     h.addEventListener("pointerup", up);
+    h.addEventListener("pointercancel", up);
   });
 })();
 
@@ -661,7 +678,7 @@ $("#topbar").addEventListener("mouseleave", () => {
     ]);
     if (shown !== id) return;
     const memText = mem ? `${mem.mb} MB${mem.shared > 1 ? ` (shared by ${mem.shared} tabs of this site)` : ""}` : "";
-    card.innerHTML = `${pic ? `<img class="shot" src="${pic}" alt="">` : ""}
+    card.innerHTML = `${pic ? `<img class="shot" src="${esc(pic)}" alt="">` : ""}
       <div class="meta">${favicon(t)}<div class="txt"><div class="name">${esc(nameOf(t))}</div>
       <div class="site">${esc(hostOf(t.url) || t.url)}</div></div></div>
       <div class="st">${esc(t.muted ? "Muted" : t.audible ? "Playing sound" : stateText[t.state] || "")}${memText ? `<br>Memory: ${esc(memText)}` : ""}</div>`;

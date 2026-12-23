@@ -56,7 +56,7 @@
     for (const k of SeekHoliday.KINDS) flag("hol-" + k, k === holiday);
     flag("hol-colors", dress);
 
-    const accent = dress || (s.accentMode !== "one" && space && space.color) || s.accent || "#5b6cff";
+    const accent = dress || (s.accentMode !== "one" && space && hex(space.color)) || hex(s.accent) || "#5b6cff";
     prop("--space", accent);
 
     flag("own-bg", bg);

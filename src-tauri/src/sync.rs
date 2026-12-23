@@ -8,6 +8,9 @@
 // AES-256-GCM). Windows' own protection (DPAPI) only works on this PC, so
 // it can't carry them. The passphrase itself is kept on each PC with DPAPI.
 //
+// The file itself isn't protected (only the passwords and cards in it are), so
+// nothing in it may decide what is searched where, or switch off a protection.
+//
 // Deletions travel too: Seek remembers what both sides had at the last sync,
 // so a bookmark removed here is removed there, not brought back.
 
@@ -27,7 +30,7 @@ const ROUNDS: u32 = 210_000;
 /// Settings that follow you (looks and browsing), not this PC's own ones.
 const SETTINGS: &[&str] = &[
     "theme", "accent", "glass", "glassStyle", "liquidGlass", "liquidStyle", "liquidBend", "holiday", "holidayColors", "density", "corners", "font", "newTabLook", "showCloseButtons",
-    "showControls", "layout", "columnWidth", "columnRight", "searchEngine", "customSearch", "httpsFirst", "adblock",
+    "showControls", "layout", "columnWidth", "columnRight",
     "darkPages", "sleepPace", "newTabPosition", "showShortcuts", "doubleClickTabs", "tabPreviews", "batterySaver",
     "pageZoom", "showClaudeButton", "claudeBeside", "aiOpen", "aiToggle", "aiOnTop", "aiResume", "aiDockWidth",
     "darkFrom", "lightFrom", "accentMode", "bgLight", "bgDark", "fgLight", "fgDark", "iconColor", "gradient", "gradientFrom",
@@ -62,9 +65,12 @@ struct Secret {
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 struct Secrets {
     logins: Vec<crate::passwords::Login>,
     cards: Vec<crate::cards::Card>,
+    gone_logins: Vec<crate::locker::Gone>,
+    gone_cards: Vec<crate::locker::Gone>,
 }
 
 /// What both sides had after the last sync, to tell deletions from additions.
@@ -171,10 +177,10 @@ fn open(pass: &str, s: &Secret) -> Result<Vec<u8>, String> {
     let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&k));
     cipher
         .decrypt(Nonce::from_slice(&nonce), data.as_ref())
-        .map_err(|_| "Passwords and cards weren't synced: the passphrase is different on the other PC.".into())
+        .map_err(|_| "Passwords and cards weren't synced: the passphrase is different on the other PC. The rest was.".into())
 }
 
-fn rand_bytes<const N: usize>() -> [u8; N] {
+pub(crate) fn rand_bytes<const N: usize>() -> [u8; N] {
     use aes_gcm::aead::rand_core::RngCore;
     let mut b = [0u8; N];
     OsRng.fill_bytes(&mut b);
@@ -241,13 +247,27 @@ pub fn sync_now() -> Result<String, String> {
 fn run(dir: &std::path::Path) -> Result<String, String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("Can't use that folder: {e}"))?;
     let file = dir.join(FILE);
-    let theirs: Shared = match std::fs::read(&file) {
+    let mut st: State = crate::store::load(STATE);
+    let mut theirs: Shared = match std::fs::read(&file) {
         // (A file saved by a text editor may start with a byte-order mark.)
         Ok(b) => serde_json::from_slice(b.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&b)).map_err(|_| "The sync file there is damaged.".to_string())?,
-        Err(_) => Shared::default(),
+        // No file (a new folder, or someone deleted it): start one from what is
+        // here. Nothing counts as deleted by the other PC.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            st.bookmarks.clear();
+            st.readlist.clear();
+            Shared::default()
+        }
+        // There but unreadable (locked, or OneDrive is offline): try again later.
+        Err(e) => return Err(format!("Can't read the sync file right now: {e}")),
     };
-    let mut st: State = crate::store::load(STATE);
     let now = crate::history::now();
+    // A PC with a wrong clock must not win forever.
+    theirs.settings_updated = theirs.settings_updated.min(now);
+    theirs.shortcuts_updated = theirs.shortcuts_updated.min(now);
+    for v in theirs.history.iter_mut() {
+        v.last = v.last.min(now);
+    }
     let s = crate::settings::get();
     let mut notes = Vec::new();
 
@@ -313,21 +333,20 @@ fn run(dir: &std::path::Path) -> Result<String, String> {
     };
 
     // Passwords and cards, with the passphrase.
-    let mut secrets = None;
+    // If they can't be merged, the ones in the file stay as they are and the
+    // rest still syncs; the problem is told at the end.
+    let mut secrets = theirs.secrets.clone();
+    let mut problem = None;
     if let Some(pass) = passphrase() {
-        if let Some(sec) = &theirs.secrets {
-            let plain = open(&pass, sec)?;
-            let got: Secrets = serde_json::from_slice(&plain).map_err(|_| "The sync file is damaged.".to_string())?;
-            let n = crate::passwords::merge(got.logins) + crate::cards::merge(got.cards);
-            if n > 0 {
-                notes.push("passwords");
+        match merge_secrets(&pass, theirs.secrets.as_ref()) {
+            Ok((sealed, n)) => {
+                secrets = Some(sealed);
+                if n > 0 {
+                    notes.push("passwords");
+                }
             }
+            Err(e) => problem = Some(e),
         }
-        let mine = Secrets { logins: crate::passwords::all_logins(), cards: crate::cards::all_cards() };
-        secrets = seal(&pass, &serde_json::to_vec(&mine).unwrap_or_default());
-    } else if theirs.secrets.is_some() {
-        // Keep the other PC's encrypted passwords in the file untouched.
-        secrets = theirs.secrets.clone();
     }
 
     let out = Shared {
@@ -352,7 +371,26 @@ fn run(dir: &std::path::Path) -> Result<String, String> {
     st.readlist = reading.iter().map(|i| i.url.clone()).collect();
     st.last = now;
     crate::store::save(STATE, &st);
+    if let Some(e) = problem {
+        return Err(e);
+    }
     Ok(if notes.is_empty() { "Synced".into() } else { format!("Synced (new {} from your other PC)", notes.join(" and ")) })
+}
+
+/// Merges the passwords and cards in the file with this PC's. Returns what to
+/// put in the file, and how many changed here.
+fn merge_secrets(pass: &str, theirs: Option<&Secret>) -> Result<(Secret, usize), String> {
+    crate::passwords::ready()?;
+    crate::cards::ready()?;
+    let mut n = 0;
+    if let Some(sec) = theirs {
+        let got: Secrets = serde_json::from_slice(&open(pass, sec)?).map_err(|_| "The passwords in the sync file are damaged.".to_string())?;
+        n = crate::passwords::merge(got.logins, got.gone_logins)? + crate::cards::merge(got.cards, got.gone_cards)?;
+    }
+    let (logins, gone_logins) = crate::passwords::for_sync();
+    let (cards, gone_cards) = crate::cards::for_sync();
+    let json = serde_json::to_vec(&Secrets { logins, cards, gone_logins, gone_cards }).map_err(|e| e.to_string())?;
+    Ok((seal(pass, &json).ok_or("Passwords and cards couldn't be encrypted.")?, n))
 }
 
 /// Every minute while a folder is set (and once soon after start).

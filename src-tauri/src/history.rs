@@ -17,6 +17,10 @@ pub struct Visit {
     pub count: u32,
     /// Seconds since 1970.
     pub last: u64,
+    /// Titles written to disk since the last visit (a page can blink its title
+    /// for hours).
+    #[serde(skip)]
+    pub retitled: u8,
 }
 
 #[derive(Default)]
@@ -77,7 +81,7 @@ fn append(h: &mut History, v: &Visit) {
 }
 
 fn worth_keeping(url: &str) -> bool {
-    url.starts_with("http://") || url.starts_with("https://")
+    (url.starts_with("http://") || url.starts_with("https://")) && url.len() <= 8192
 }
 
 /// A page finished loading.
@@ -92,9 +96,11 @@ pub fn visit(url: &str, title: &str) {
             title: String::new(),
             count: 0,
             last: 0,
+            retitled: 0,
         });
         e.count += 1;
         e.last = now();
+        e.retitled = 0;
         if !title.is_empty() && title != url {
             e.title = title.to_string();
         }
@@ -114,6 +120,10 @@ pub fn retitle(url: &str, title: &str) {
         return;
     }
     e.title = title.to_string();
+    if e.retitled >= 10 {
+        return;
+    }
+    e.retitled += 1;
     let v = e.clone();
     append(&mut h, &v);
 }
@@ -123,6 +133,30 @@ pub fn all() -> Vec<Visit> {
     let mut v: Vec<Visit> = h.by_url.values().cloned().collect();
     v.sort_by(|a, b| b.last.cmp(&a.last));
     v
+}
+
+/// The newest `limit` visits that `keep` accepts, newest first. Sorts
+/// references only and copies just what is returned (the whole history can be
+/// 20,000 entries, and this runs on every key typed).
+pub fn recent(limit: usize, keep: impl FnMut(&Visit) -> bool) -> Vec<Visit> {
+    top(limit, |a, b| b.last.cmp(&a.last), keep)
+}
+
+/// The first `limit` visits in `order` that `keep` accepts (`keep` sees them
+/// in that order). Copies only what is returned.
+pub fn top(limit: usize, order: impl Fn(&Visit, &Visit) -> std::cmp::Ordering, mut keep: impl FnMut(&Visit) -> bool) -> Vec<Visit> {
+    let h = cell().lock().unwrap();
+    let mut v: Vec<&Visit> = h.by_url.values().collect();
+    v.sort_unstable_by(|a, b| order(a, b));
+    v.into_iter().filter(|x| keep(x)).take(limit).cloned().collect()
+}
+
+/// Looks at every visit in place, without copying the history.
+pub fn for_each(mut f: impl FnMut(&Visit)) {
+    let h = cell().lock().unwrap();
+    for v in h.by_url.values() {
+        f(v);
+    }
 }
 
 pub fn remove(url: &str) {
@@ -141,10 +175,12 @@ pub fn clear() {
 pub fn import(visits: Vec<Visit>) -> usize {
     let mut h = cell().lock().unwrap();
     let mut n = 0;
+    let mut changed = false;
     for v in visits.into_iter().filter(|v| worth_keeping(&v.url)) {
         n += 1;
         match h.by_url.get_mut(&v.url) {
             Some(e) => {
+                changed |= v.count > e.count || v.last > e.last || (e.title.is_empty() && !v.title.is_empty());
                 e.count = e.count.max(v.count);
                 e.last = e.last.max(v.last);
                 if e.title.is_empty() {
@@ -152,10 +188,14 @@ pub fn import(visits: Vec<Visit>) -> usize {
                 }
             }
             None => {
+                changed = true;
                 h.by_url.insert(v.url.clone(), v);
             }
         }
     }
-    compact(&mut h);
+    // Sync calls this every minute, mostly with nothing new: no need to write.
+    if changed {
+        compact(&mut h);
+    }
     n
 }

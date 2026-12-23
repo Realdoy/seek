@@ -57,6 +57,7 @@ const { chromium, start, calls, clear, settle, check, done } = require("./lib.js
     const box = await page.locator("#ask-bar .prompt").boundingBox();
     check(box && (under ? box.y >= 506 : box.y + box.height <= 54) && box.y >= 0 && box.y + box.height <= 560, `${name}: it is in sight (${JSON.stringify(box)})`);
     if (layout === "island") check(box.x + box.width <= 820 - 122, `${name}: clear of the window buttons`);
+    await page.waitForTimeout(400); // a card takes no click in its first half second
     await page.click("#ask-bar .btn.primary"); await settle(page);
     check((await calls(page, "permission_answer")).length === 1, `${name}: and can be answered`);
     check((await calls(page, "ask_bar")).at(-1).on === false && await page.locator("#ask-bar").isHidden(), `${name}: then the page has its room back`);

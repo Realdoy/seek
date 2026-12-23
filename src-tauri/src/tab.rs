@@ -45,6 +45,9 @@ pub struct Tab {
     pub keep_awake: bool,
     /// When it last left the screen (for suspend and sleep).
     pub hidden_since: Option<Instant>,
+    /// Frozen with nothing to lose (no call, nothing typed): may sleep early
+    /// when newer tabs need the room. Found out each time it freezes.
+    pub spare: bool,
     /// Seconds since 1970 when last looked at (for closing old tabs).
     pub last_seen: u64,
     /// "Now playing": what the page says it plays (Media Session), and
@@ -101,6 +104,7 @@ impl Tab {
             reader: false,
             keep_awake: false,
             hidden_since: None,
+            spare: false,
             last_seen: crate::history::now(),
             media: Media::default(),
             window: None,
@@ -185,7 +189,9 @@ impl From<&Tab> for TabView {
             space: t.space,
             url: t.url.clone(),
             title: t.title.clone(),
-            favicon: t.favicon.clone(),
+            // The interface isn't private: a private page's icon or cover asked
+            // for from there would leave a trace (one inside the page's own data is fine).
+            favicon: if t.private && !t.favicon.starts_with("data:") { String::new() } else { t.favicon.clone() },
             pinned: t.pinned,
             private: t.private,
             state: t.state,
@@ -195,7 +201,7 @@ impl From<&Tab> for TabView {
             reader: t.reader,
             keep_awake: t.keep_awake,
             bookmarked: crate::bookmarks::has(&t.url),
-            media: t.media.clone(),
+            media: Media { art: if t.private { String::new() } else { t.media.art.clone() }, ..t.media.clone() },
             group: t.group,
             zoom: t.zoom,
             crashed: t.crashed,

@@ -1,6 +1,22 @@
 # Status
 
-_Last updated: 2026-12-23 (2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-23 (security fixes, less memory with many tabs and the search speed work joined into main, not released; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+
+## Security, memory and speed work on main (2026-12-23, NOT released; goes out with the next version, when the owner says so)
+Owner: "add those". Two branches joined with 2.1.0: claude/exciting-meitner-bqqynb (sections "Branch joined with main", "Less memory"
+and "Security and bug check" below) and claude/project-thread-shed7g (speed).
+- Decided while joining: a "Save password?" card takes a click at once (only permission cards wait half a second, counted from when
+  they come on screen); saving a password tries again while another program holds the file, and the offer stays if it fails.
+- Speed, kept: typing in Ctrl+K and the address field no longer copies the whole history; tab search is ranked in Rust
+  (`find_tabs`); an interface that already shows a state isn't sent it again (`changed` in browser.rs).
+- Speed, changed: the branch sent tab changes 12 ms later from a thread of their own. An older state could then land last and stay on
+  screen, and the interface could get a command's answer before the change it made. Now sent at once, one at a time.
+- Measured on Linux, release build, 20,000 history entries, same results: suggestions 13 -> 12 ms per key ("g": 26 -> 19), tab
+  search's history part 4.0 -> 1.2 ms. A small gain, not one you'd notice on a fast PC.
+- `SEEK_BROWSER_ARGS` (bench/flags.ps1) only works in a test copy (SEEK_DATA_DIR).
+- Tested: 82 Rust tests, all interface tests, tools/smoke/smoke.py and steal.py with the real Linux app. On GitHub's Windows machine: tools/smoke/smoke.py,
+  profiles.py and sleep.py and 76 Rust tests. Six heavy tabs there, on "Sooner": 690 MB, 495 MB after three minutes. Linux passed too.
+- Not tried: the owner's PC (they said no to speed tests there). The list is in todo.md.
 
 ## Christmas and New Year look (2026-12-23, main, NOT released; owner said yes to the pictures)
 Owner: "make the browser more christmas themed, and also new years themed when the time has come".
@@ -175,6 +191,63 @@ Owner: select text, right-click, a button that takes the text to my AI. It opens
   (`selected_text`), which doesn't see frames.
 - Fixed with it: after Ctrl+Shift+A the keyboard stayed in the page, so the question couldn't be typed without a click.
 Tested in the real app on Linux (entry, card, typing, Esc, password box). Windows: compiles only, see todo.md.
+
+## Branch joined with main, checked again (2026-12-22, on main since 2026-12-23, NOT released)
+Owner: "fix everything, make tabs with sounds not go asleep, update it so it fits for newer stuff", "check for security issues and other bugs".
+- main (2.0.2, Linux, Mac, music stays awake) is merged in. The security fixes now hold in the Linux and Mac engines too.
+  `locker.rs` is the synced list of passwords and cards; `vault.rs` is the encrypting per system.
+- Sound: the early sleep counts from the last sound, skips a tab that plays (or a music site that says so) and one set to
+  stay awake; those don't take one of the kept places either (lifecycle.rs `quiet`, `behind`).
+- Bugs fixed: "Close old tabs" counted from when you opened a tab, not when you left it; a muted tab came back loud after
+  sleeping; a tab that crashed while playing never slept again; a crashed split half came back blank; a slow frame's typed text
+  was missed; the Mac kept history on Cmd+Q with "clear on exit"; Safari import hid what had worked if one part failed.
+- **Security, Linux and Mac (also in the released 2.0.x there): a page could get another site's saved password.** It sent the tab on
+  to that site and asked while it was still loading: Seek believed the address of the view, which is the next site's by then.
+  Shown with the real Linux app, and gone now: every message says itself where it came from, in Seek's own script world
+  (webview2.rs `Message`), and permissions ask the page too. Windows never had it (WebView2 names the sender; now also checked
+  when you fill a login or card by hand, `post_secret`). Test: tools/smoke/steal.py.
+- Smaller ones: "now playing" goes by the view's address (a page could name Spotify and wear out your Spotify access); a popup's card fields and icon no longer count as its tab's; Seek's folder is only readable by you (Linux, Mac);
+  another browser's data is copied into that folder and not the shared temp one; a Mac page without an address can't look like
+  Seek asking; web pages can't open your files in a tab; a zip can't fill the memory; "Save as" on the Mac keeps the old file
+  until the new one is there; two Seeks starting together keep one password key; a private download on the Mac stays out of the
+  list; the job with the signing key runs only GitHub's own steps.
+- Windows at GitHub (real app, this branch): everything passed. Six pages of 60 MB+ on "Sooner": 678 MB, after three minutes 487 MB;
+  again with the final code (673 to 484 MB): the playing tab was never frozen, the one with typed text stayed. Linux and Intel Mac
+  passed too; GitHub had no Apple-chip Mac free. No real sites or the owner's PC measured yet.
+- New: tools/smoke/sleep.py opens six real pages, plays a tone in one, types in another, waits three minutes and looks who sleeps.
+  It runs in the `windows` workflow and prints the memory before and after.
+
+## Less memory with many tabs (2026-12-22, on main since 2026-12-23, NOT released)
+Owner: "make it so the browser uses less ram". Loaded background pages are most of it (10 frozen tabs ~1.65 GB, 9 of 10
+asleep 1.05 GB), so tabs used longest ago sleep sooner when many are loaded (lifecycle.rs `too_many`, settings.rs `keep_loaded`):
+- Normal: the last 3 behind stay, older ones sleep after 5 min (all still after 15). Sooner: last 1, 2 min. Later and Never:
+  as before. PC memory 85 %+ full (not on Never): last 1, 1 min.
+- Only when nothing is lost: WebView2 agreed to freeze the page (it refuses for calls and other busy pages), nothing typed
+  in it or its frames (scripts/draft.js, asked just before freezing), not private, no download running. A page with typed
+  text still sleeps after the normal 15 min, as before.
+- Pages leaving split view or opened in the background now also get WebView2's low memory target (they didn't).
+- Checked on Linux: cargo check for Windows, 59 + 1 Rust tests, all interface tests, draft.js in Chromium (13 cases).
+  Expected ~400 MB less with 10 tabs after 5 min (about 6 asleep x 70 MB, from the older numbers): an estimate, not a measurement.
+
+## Security and bug check (2026-12-22, on main since 2026-12-23, NOT released)
+Owner: "Debug check for security breaches or any other problems". All the code was read; what was found is fixed below.
+Checked on Linux only: builds for Windows (cargo check, without import-history), 58 Rust tests, all interface tests
+(new: tools/ui-tests/guards.js). **Nothing was run on Windows**: do the PC list at the top of todo.md before a release.
+- Seek's own interface (`http://tauri.localhost`) could be opened in a tab, where every command worked: a page could aim
+  clicks at it and an AI agent could read saved passwords through it. No tab or popup opens it now, and main.rs refuses
+  commands from any webview that isn't Seek's own.
+- AI agents: could open `file:///C:/...` and read files; now web pages only. A malformed call crashed all of Seek. Values of
+  card, code and password fields are left out of what they read. Gemini ran with --yolo (any command on the PC); not any more.
+  Stop now ends the whole program. Their config files are backed up once, and never overwritten when they can't be read.
+- Passwords: a page got the logins of its parent site too, and a frame from another site got its own. Now only the exact
+  site; related ones from the key button. Cards: Rust decides which frames are a payment company's, not the frame.
+- Lost data: a changed or deleted password came back at the next sync; a missing sync file emptied bookmarks and the reading
+  list; a vault that couldn't be read was replaced by an empty one (vault.rs, sync.rs, store.rs).
+- Pages: at most 8 popups and 20 new windows or tabs per 10 s; popups stay on screen and carry their site in the title; long
+  titles, icons and addresses are capped; permission cards take no click in their first half second and wait in order; a
+  long address loses its beginning, not its end. Private tabs no longer leave zoom, hidden elements or downloads on disk.
+- Small ones: the tour closes even if saving fails; one failed list no longer hides the start-up cards; Esc while dragging a
+  tab outside the window doesn't tear it off; settings search with &; icons that don't load in the dock.
 
 ## 2.0.2 (2026-12-22): released for Windows, Linux and the Mac (beta) on the owner's word ("push to release! now"). Music stays awake
 Owner: "my spotify should never go to sleep when musi is running". Cause (from the code, not seen on the PC): the wait before
