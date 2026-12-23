@@ -13,7 +13,7 @@ fenster geöffnet wird". Switching (face menu, Ctrl+Shift+U, Ctrl+K, Settings, a
 - Settings > Profiles: Switch, and "New window" for two profiles side by side. If a profile already shows in a window of its
   own, switching to it brings that window forward instead.
 - Known: an AI app connected to a profile can only reach it while that profile runs, so about 5 minutes after you switch away.
-Tested: tools/smoke/profiles.py with real clicks (one window, place, full size, keyboard, closes by itself, starts again).
+Tested on Linux and on GitHub's Windows machine: tools/smoke/profiles.py with real clicks (one window, place, full size, keyboard, closes by itself, starts again). Not tried on the owner's PC, nor: making or deleting a profile, music, two screens.
 
 ## Less Edge (2026-12-22): on main (owner's yes: "next version"), NOT released, tested on the owner's PC
 Owner: "Weniger Edge-Look durch WebView2, alles schick, schlicht und besser." What the engine drew in Edge's look, now Seek's (Windows):

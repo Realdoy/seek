@@ -120,7 +120,7 @@ else:
             for pid, (i, at) in known.items():
                 if "IsViewable" in subprocess.run(["xwininfo", "-id", i], capture_output=True, text=True).stdout:
                     out[pid] = at
-        return out
+        return out or look()
 
     known = {}
 
@@ -260,7 +260,7 @@ finally:
     else:
         for p in filter(str.isdigit, os.listdir("/proc")):
             try:
-                if os.readlink(f"/proc/{p}/exe") == PROGRAM:
+                if os.readlink(f"/proc/{p}/exe") == PROGRAM and data.encode() in open(f"/proc/{p}/environ", "rb").read():
                     os.kill(int(p), 15)
             except OSError:
                 pass
