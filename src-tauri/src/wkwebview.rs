@@ -1193,6 +1193,7 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
         seek_scripts(&view, app.clone(), id);
         media_scripts(&view, app.clone(), id);
         guard(&view, &first);
+        crate::macext::give_rules(&view);
         questions(&view, asker(app.clone(), id), Box::new(|| ()));
 
         let did = move |view: &WKWebView, what: Did| {
