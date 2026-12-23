@@ -119,7 +119,7 @@ Put on a skin with one click, or make your own and share it in the [marketplace]
 **Everyday**
 - **Passwords and cards**, encrypted on your computer and filled in for you.
 - **Your AI, if you want one** (`Ctrl+J`): Claude, ChatGPT, Gemini or Perplexity, in its own window or beside the page. You can turn it off.
-- **Check with VirusTotal**: right-click a link or a download.
+- **Check with VirusTotal**: right-click a link or a download (not on the Mac yet).
 - **Liquid Glass** on Windows: menus, search and the new tab bend the page behind them.
 
 ## Light on memory
