@@ -583,11 +583,15 @@ fn save_dialog(parent: Option<gtk::Window>, dir: &std::path::Path, name: &str) -
 /// Tauri always answers "where to?" itself, before Seek is asked: the folder
 /// Seek was started from. Takes that answer off this download.
 fn take_over(d: &webkit2gtk::Download) {
+    unhook(d.upcast_ref(), c"decide-destination");
+}
+
+/// Takes away what Tauri does on one of an object's signals.
+fn unhook(d: &glib::Object, signal: &std::ffi::CStr) {
     use glib::gobject_ffi as g;
-    let d = d.upcast_ref::<glib::Object>();
     unsafe {
-        let signal = g::g_signal_lookup(c"decide-destination".as_ptr(), glib::translate::IntoGlib::into_glib(d.type_()));
-// One at a time: GLib before 2.78 (Ubuntu 22.04) takes nothing off when asked for all of a signal's.
+        let signal = g::g_signal_lookup(signal.as_ptr(), glib::translate::IntoGlib::into_glib(d.type_()));
+        // One at a time: GLib before 2.78 (Ubuntu 22.04) takes nothing off when asked for all of a signal's.
         loop {
             let id = g::g_signal_handler_find(d.as_ptr(), g::G_SIGNAL_MATCH_ID, signal, 0, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut());
             if id == 0 {
@@ -905,6 +909,8 @@ pub fn apply_settings<R: Runtime>(wv: &Webview<R>) {
 pub fn close_with_page<R: Runtime>(w: &tauri::WebviewWindow<R>) {
     let win = w.clone();
     let _ = w.with_webview(move |pw| {
+        // Tauri throws the page away first, and an empty window stayed.
+        unhook(pw.inner().upcast_ref(), c"close");
         pw.inner().connect_close(move |_| {
             let _ = win.close();
         });
@@ -994,6 +1000,15 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
             p.retain(|(v, other)| *other != id && v.upgrade().is_some());
             p.push((view.downgrade(), id));
         });
+        // window.close() in a tab a page opened.
+        unhook(view.upcast_ref(), c"close");
+        if id != crate::assistant::ID {
+            let app = app.clone();
+            view.connect_close(move |_| {
+                let app = app.clone();
+                std::thread::spawn(move || browser::page_closed(&app, id));
+            });
+        }
         follow_downloads(&view, &app);
         guard(&view, &first);
 

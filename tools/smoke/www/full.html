@@ -7,7 +7,10 @@
 <p><input id="name"></p>
 <p id="now"></p>
 <button id="pop" onclick="window.open('full.html?pop', 'pop', 'width=420,height=360')">Popup</button>
+<button id="tab" onclick="window.open('full.html?self')">A tab that closes itself</button>
 <script>
+  if (location.search === "?self") setTimeout(() => window.close(), 3000);
+  if (location.search === "?pop") addEventListener("keydown", (e) => e.key === "q" && window.close());
   document.getElementById("name").addEventListener("keydown", () => document.documentElement.requestFullscreen().catch((e) => (document.title = String(e))));
   setInterval(() => (now.textContent = `${document.visibilityState}, ${document.fullscreenElement ? "full" : "normal"}, ${innerHeight} high.`), 100);
 </script>

@@ -1338,7 +1338,14 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
         seek_scripts(&view, app.clone(), id);
         media_scripts(&view, app.clone(), id);
         guard(&view, &first);
-        questions(&view, asker(app.clone(), id), Box::new(|| ()));
+        let a = app.clone();
+        questions(&view, asker(app.clone(), id), Box::new(move || {
+            // window.close() in a tab a page opened.
+            if id != crate::assistant::ID {
+                let a = a.clone();
+                std::thread::spawn(move || browser::page_closed(&a, id));
+            }
+        }));
 
         let did = move |view: &WKWebView, what: Did| {
             let (a, url) = (app.clone(), address(view));

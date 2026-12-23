@@ -390,8 +390,25 @@ if WIN or (not MAC and shutil.which("xdotool")):
             hit("Return")
             time.sleep(1.5)
         ok = front() != was and there_and_back("popup")
-        hit("alt+F4")
-        ok = ok and front() == was
+        hit("q")  # its page closes itself
+        if front() != was:
+            print("the popup stays when its page closes itself")
+            hit("alt+F4")
+            ok = False
+        call("close_tab", tabId=t)
+        return ok
+
+    @check("a tab whose page closes itself goes, and you're back")
+    def _():
+        t = call("open_url", url=f"{BASE}/full.html?a", show=True)["tabId"]
+        until(lambda: "visible" in text(t))
+        tabs = lambda: [x["tabId"] for x in call("list_tabs")["tabs"]]
+        before = tabs()
+        call("click", tabId=t, selector="#tab")
+        time.sleep(1)
+        if tabs() == before:  # an agent's click isn't yours
+            hit("Return")
+        ok = until(lambda: len(tabs()) == len(before) + 1, 5) and until(lambda: tabs() == before, 8) and until(lambda: "visible" in text(t), 4)
         call("close_tab", tabId=t)
         return ok
 
