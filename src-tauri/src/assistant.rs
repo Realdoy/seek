@@ -624,6 +624,7 @@ pub fn key<R: Runtime>(app: &AppHandle<R>, key: Shortcut) -> bool {
                 browser::shortcut(&app, key)
             });
         }
+        (FullScreen, None) => browser::toggle_full(&app, WINDOW),
         (Downloads, None) => panel(&app, "downloads", None),
         (Settings, None) => panel(&app, "settings", Some("claude")),
         (NewTab | NewWindow, None) => {
@@ -649,8 +650,16 @@ fn panel<R: Runtime>(app: &AppHandle<R>, panel: &'static str, section: Option<&'
 
 /// Something in the chat went full screen, or left it.
 pub fn fullscreen<R: Runtime>(app: &AppHandle<R>, on: bool) {
+    // After F11 the window stays full screen when the video ends.
     if let (true, Some(w)) = (standalone(), app.get_window(WINDOW)) {
-        let _ = w.set_fullscreen(on);
+        let _ = w.set_fullscreen(on || browser::is_full(WINDOW));
+    }
+}
+
+/// F11 ended full screen: a video in the chat's own window ends with it.
+pub fn left_full<R: Runtime>(app: &AppHandle<R>, win: &str) {
+    if let Some(wv) = view(app).filter(|_| win == WINDOW) {
+        let _ = wv.eval("document.fullscreenElement && document.exitFullscreen()");
     }
 }
 
@@ -740,6 +749,9 @@ fn reachable(p: &Place, scale: f64, screens: &[(i32, i32, i32, i32)]) -> bool {
 fn put<R: Runtime>(app: &AppHandle<R>, w: &Window<R>, compact: bool) {
     let saved: Saved = crate::store::load(FILE);
     let p = if compact { saved.compact } else { saved.window };
+    if w.is_fullscreen().unwrap_or(false) {
+        let _ = w.set_fullscreen(false);
+    }
     let _ = w.unmaximize();
     let _ = w.set_min_size(Some(if compact { LogicalSize::new(320.0, 380.0) } else { LogicalSize::new(480.0, 420.0) }));
     let screens = w.available_monitors().unwrap_or_default();

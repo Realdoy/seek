@@ -117,6 +117,18 @@
   listen("profiles", (e) => { setProfile(e.payload); draw(); });
   if (part === "dock") invoke("profiles").then((v) => { setProfile(v); draw(); }).catch(() => {});
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyLook(); });
+  // Full screen (F11) also after a click in the dock.
+  let keys = null;
+  invoke("keys_get").then((k) => { keys = k; }).catch(() => {});
+  listen("keys", (e) => { keys = e.payload; });
+  // The dock's empty bits move the window, but not then.
+  listen("full-screen", (e) => dock.toggleAttribute("data-tauri-drag-region", !e.payload));
+  addEventListener("keydown", (e) => {
+    const code = e.keyCode | (((e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0)) << 8);
+    if (!keys || keys.map[code] !== "full-screen") return;
+    e.preventDefault();
+    if (!e.repeat) invoke("full_screen");
+  });
   Promise.all([invoke("snapshot"), invoke("get_settings")]).then(([s, st]) => { state = s; settings = st; applyLook(); draw(); });
   // Middle button on a tab closes it. Press and release by id: a redraw in
   // between (Seek getting the keyboard) loses a click.

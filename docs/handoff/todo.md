@@ -131,7 +131,11 @@ None of these real sites was tried: they need accounts and the PC.
 - [ ] Phone preview from Ctrl+K (status.md top, not released): with a side column the list of sizes stays; pick one, then Desktop view.
 - [ ] Music stays awake (status.md top): Spotify in the back for 20+ minutes over several songs: never stops. Paused: it sleeps after 15 min.
 - [ ] Owner checks: Claude signed in and its microphone question, a profile picture from a file, a screen scaled above 100 %.
-- [ ] F11 for the whole window. A tab opened only for a download should close itself.
+- [x] F11 for the whole window (status.md top).
+- [ ] F11 on the PC (ask the owner first): two screens, scaling above 100 %, Island, a maximised window comes back maximised.
+- [ ] F11 on a Mac: never tried by hand (macOS may use F11 itself for "Show Desktop").
+- [ ] Linux: a popup that closes itself (window.close) stays as an empty window; seen 2026-12-23, not from F11.
+- [ ] A tab opened only for a download should close itself.
 - [ ] Dock: middle click on a space with tabs still uses confirm() and auxclick (dock.js).
 - [ ] VirusTotal (status.md top): on the PC right-click a link, a finished download and a program waiting for "Keep".
 - [ ] Mac: "Check link with VirusTotal" in the page's right-click menu (WKWebView needs willOpenMenu and the link from a script).

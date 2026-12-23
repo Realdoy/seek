@@ -19,6 +19,7 @@ const Seek = (window.Seek = {
   // This page also runs in the Settings window (index.html?window=settings),
   // where only the panel shows.
   windowed: new URLSearchParams(location.search).get("window") === "settings",
+  full: false, // F11 (browser.rs: toggle_full)
 });
 root.classList.toggle("settings-window", Seek.windowed);
 
@@ -98,13 +99,14 @@ function applyLook() {
   root.classList.toggle("island-layout", s.layout === "island");
   for (const l of ["sidetop", "pagebar", "arc"]) root.classList.toggle(l + "-layout", s.layout === l);
   const bar = ["top", "sidetop", "pagebar", "arc"].includes(s.layout);
-  root.classList.toggle("bar-tucks", !!s.barAutohide && bar);
+  // F11: both tuck away, whatever the settings say.
+  root.classList.toggle("bar-tucks", (!!s.barAutohide || Seek.full) && bar);
   SeekGlass.apply(s);
   SeekArrange.apply(s); // your own arrangement (edit mode), or Seek's: toolbar.js
   placeBar();
-  root.classList.toggle("folded", !!s.folded && s.layout !== "top");
+  root.classList.toggle("folded", (!!s.folded || Seek.full) && s.layout !== "top");
   root.classList.toggle("right", !!s.columnRight);
-  root.classList.toggle("no-inset", !s.pageInset);
+  root.classList.toggle("no-inset", !s.pageInset || Seek.full);
   for (const look of ["plain", "gradient", "dots", "aurora", "sunset", "paper", "own", "image"]) root.classList.toggle("look-" + look, s.newTabLook === look);
   // Your own picture: read once from Seek's folder, then kept.
   if (s.newTabLook === "image" && !Seek.ntImage) {
@@ -589,6 +591,13 @@ document.querySelectorAll("[data-win]").forEach(b=>b.addEventListener("click",()
 for (const sel of ["body", "#column", "#pins", "#tabs", ".foot", "#spaces", "#topbar", "#strip-tabs", "#t-spaces", "#t-prompts", "#fold-strip", ".top", ".top .nav", ".top .win", "#topbar .nav"]) {
   document.querySelectorAll(sel).forEach((d) => d.setAttribute("data-tauri-drag-region", ""));
 }
+// Not while full screen (F11): the window would slide off the screen.
+document.addEventListener("mousedown", (e) => {
+  if (Seek.full && e.target.hasAttribute?.("data-tauri-drag-region")) {
+    e.target.removeAttribute("data-tauri-drag-region");
+    setTimeout(() => e.target.setAttribute("data-tauri-drag-region", ""));
+  }
+}, true);
 
 // Folded column: the strip at the edge brings it out while the pointer is there.
 let peekTimer;
@@ -1092,6 +1101,23 @@ function doKey(id, tab) {
 Seek.keyFor = (id) => ((Seek.keys && Seek.keys.rows.find((r) => r.id === id)) || { keys: [] }).keys[0] || "";
 listen("keys", (e) => { Seek.keys = e.payload; });
 
+const keyId = (e) => Seek.keys && Seek.keys.map[String(e.keyCode | (((e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0)) << 8))];
+// Full screen (F11) works whatever is open: the command bar, a dialog, edit
+// mode, the Settings window. Not while Settings waits for a new key.
+addEventListener("keydown", (e) => {
+  if (keyId(e) !== "full-screen" || document.querySelector(".keychip.rec")) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (!e.repeat) invoke("full_screen");
+}, true);
+// The window went full screen with it, or came back (browser.rs).
+listen("full-screen", (e) => {
+  Seek.full = !!e.payload;
+  clearTimeout(peekTimer); clearTimeout(barTimer);
+  const out = !!(Seek.barWanted || Seek.editing); // a question in the bar, or edit mode
+  if (out !== root.classList.contains("peek") || out) { root.classList.toggle("peek", out); invoke("peek", { on: out }); }
+  draw(); if (Seek.onState) Seek.onState();
+});
+
 document.addEventListener("keydown", (e) => {
   // Esc on anything open was taken by dismiss.js, which runs first.
   if (e.key === "Escape" && e.defaultPrevented) return;
@@ -1109,8 +1135,7 @@ document.addEventListener("keydown", (e) => {
   if (Seek.overlayOpen === "palette") return; // the palette handles its own keys
   const tab = activeTab();
   // Your shortcuts (Settings › Shortcuts): the same table the pages use, from keys.rs.
-  const mods = (e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0);
-  const id = Seek.keys && (mods & 5 || (e.keyCode >= 112 && e.keyCode <= 135)) && Seek.keys.map[String(e.keyCode | (mods << 8))];
+  const id = (e.ctrlKey || e.altKey || (e.keyCode >= 112 && e.keyCode <= 135)) && keyId(e);
   if (id) { e.preventDefault(); runKey(id, tab); return; }
   if (e.ctrlKey && !e.altKey) {
     const k = e.key.toLowerCase();

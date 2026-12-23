@@ -293,20 +293,22 @@ fn vk_of(key: gdk::keys::Key) -> Option<u32> {
     })
 }
 
+/// A key press that could be a shortcut, as keys.rs has them.
+fn chord(e: &gdk::EventKey) -> Option<(u32, u32)> {
+    let held = |m: gdk::ModifierType| e.state().contains(m) as u32;
+    let mods = held(gdk::ModifierType::CONTROL_MASK) * crate::keys::CTRL
+        | held(gdk::ModifierType::SHIFT_MASK) * crate::keys::SHIFT
+        | held(gdk::ModifierType::MOD1_MASK) * crate::keys::ALT;
+    key_code(e).filter(|vk| crate::keys::could_be(*vk, mods)).map(|vk| (vk, mods))
+}
+
 /// Seek's shortcuts, and the ones Windows' engine has built in (find, reload,
 /// zoom, back and forward, print, developer tools). true: the page doesn't get it.
 fn key_pressed<R: Runtime>(view: &WebView, app: &AppHandle<R>, id: u64, e: &gdk::EventKey) -> bool {
     if AGENT_KEY.with(Cell::get) {
         return false;
     }
-    let held = |m: gdk::ModifierType| e.state().contains(m) as u32;
-    let mods = held(gdk::ModifierType::CONTROL_MASK) * crate::keys::CTRL
-        | held(gdk::ModifierType::SHIFT_MASK) * crate::keys::SHIFT
-        | held(gdk::ModifierType::MOD1_MASK) * crate::keys::ALT;
-    let Some(vk) = key_code(e) else { return false };
-    if !crate::keys::could_be(vk, mods) {
-        return false;
-    }
+    let Some((vk, mods)) = chord(e) else { return false };
     if let Some(key) = crate::keys::lookup(vk, mods) {
         if id == crate::assistant::ID {
             return crate::assistant::key(app, key);
@@ -815,6 +817,20 @@ pub fn close_with_page<R: Runtime>(w: &tauri::WebviewWindow<R>) {
     let _ = w.with_webview(move |pw| {
         pw.inner().connect_close(move |_| {
             let _ = win.close();
+        });
+    });
+}
+
+/// The full screen key in a window that isn't Seek's own: a popup, an extension's.
+pub fn full_screen_key<R: Runtime>(w: &tauri::WebviewWindow<R>) {
+    let (app, label) = (w.app_handle().clone(), w.label().to_string());
+    let _ = w.with_webview(move |pw| {
+        pw.inner().connect_key_press_event(move |_, e| {
+            let full = matches!(chord(e).and_then(|(vk, mods)| crate::keys::lookup(vk, mods)), Some(browser::Shortcut::FullScreen));
+            if full {
+                browser::toggle_full(&app, &label);
+            }
+            if full { glib::Propagation::Stop } else { glib::Propagation::Proceed }
         });
     });
 }

@@ -467,7 +467,7 @@
     // column) what needs you gets a line of its own by the page. A top bar that
     // hides itself comes out instead.
     const s = Seek.settings;
-    const out = !Seek.windowed && (s.layout === "island" || (s.layout === "top" ? s.barAutohide : s.folded));
+    const out = !Seek.windowed && (s.layout === "island" || Seek.full || (s.layout === "top" ? s.barAutohide : s.folded));
     const line = !out ? [] : waiting.length ? waiting.slice(0, 1) : here.filter((p) => ["pw", "hung", "popup", "broken"].includes(p.kind) || (p.kind === "agent" && p.state !== "done")).slice(-1);
     putCards("#prompts", shown);
     // The bar on top has room for one; the next comes when it's answered.

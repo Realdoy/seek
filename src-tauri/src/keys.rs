@@ -30,6 +30,7 @@ const ACTIONS: &[(&str, &str, &str, &[&str])] = &[
     ("fold", "Fold the column", "Spaces and layout", &["Ctrl+S"]),
     ("layout", "Tabs on the side or on top", "Spaces and layout", &["Ctrl+Shift+S"]),
     ("split", "Split view", "Spaces and layout", &["Ctrl+Shift+/"]),
+    ("full-screen", "Full screen", "Spaces and layout", &["F11"]),
     ("field", "Address and search", "Search and pages", &["Ctrl+L"]),
     ("switcher", "Search or switch tabs", "Search and pages", &["Ctrl+K"]),
     ("bookmark", "Bookmark this page", "Search and pages", &["Ctrl+D"]),
@@ -174,6 +175,7 @@ fn shortcut_of_index(i: usize) -> Shortcut {
         "fold" => Fold,
         "layout" => Layout,
         "split" => Split,
+        "full-screen" => FullScreen,
         "field" => Field,
         "switcher" => Switcher,
         "bookmark" => Bookmark,
@@ -244,7 +246,10 @@ fn rebuild(s: &mut State) {
         map.insert((0x30 + n) | (CTRL | SHIFT) << 8, Target::Space(n as usize - 1));
     }
     // Your keys win over the numbered ones.
-    for i in 0..ACTIONS.len() {
+    // A key you gave wins over the same key as another action's default (F11 is
+    // newer than some people's own keys).
+    let yours = |i: &usize| s.saved.changed.contains_key(ACTIONS[*i].0);
+    for i in (0..ACTIONS.len()).filter(|i| !yours(i)).chain((0..ACTIONS.len()).filter(yours)) {
         for k in keys_of(&s.saved, i) {
             map.insert(k, Target::Action(i));
         }
