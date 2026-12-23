@@ -1896,7 +1896,7 @@ mod imp {
             let keys = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
                 let Some(args) = args else { return Ok(()) };
                 if let Some((crate::browser::Shortcut::FullScreen, again)) = pressed(&args)? {
-                    args.SetHandled(true)?;
+                    unsafe { args.SetHandled(true)? };
                     if !again {
                         browser::toggle_full(&app, &label);
                     }

@@ -19,6 +19,7 @@ const Seek = (window.Seek = {
   // This page also runs in the Settings window (index.html?window=settings),
   // where only the panel shows.
   windowed: new URLSearchParams(location.search).get("window") === "settings",
+  full: false, // F11 (browser.rs: toggle_full)
 });
 root.classList.toggle("settings-window", Seek.windowed);
 

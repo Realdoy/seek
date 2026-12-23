@@ -34,7 +34,7 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 BASE = f"http://localhost:{server.server_port}"
 
 data = tempfile.mkdtemp(prefix="seek-smoke-")
-json.dump({"onboardingDone": "99", "claudeControl": True, "askedDefault": True, "askedClaudePlugin": True}, open(f"{data}/settings.json", "w"))
+json.dump({"onboardingDone": "99", "claudeControl": True, "askedDefault": True, "askedClaudePlugin": True, "claudeUrl": f"{BASE}/link.html"}, open(f"{data}/settings.json", "w"))
 everything = {"read": "allow", "act": "allow", "upload": "allow"}
 json.dump({"version": 1, "agents": {"Claude": {"*": everything}}, "sites": {}}, open(f"{data}/permissions.json", "w"))
 log = open(f"{OUT}/seek.log", "w")
@@ -206,7 +206,7 @@ if WIN or (not MAC and shutil.which("xdotool")):
             if not WIN:
                 subprocess.run(["xdotool", "key", name], timeout=20)
             else:
-                codes = [{"ctrl": 0x11, "comma": 0xBC, "Escape": 0x1B, "F11": 0x7A}.get(k) or ord(k.upper()) for k in name.split("+")]
+                codes = [{"ctrl": 0x11, "comma": 0xBC, "Escape": 0x1B, "Return": 0x0D, "F11": 0x7A}.get(k) or ord(k.upper()) for k in name.split("+")]
                 for k in codes:
                     ctypes.windll.user32.keybd_event(k, 0, 0, 0)
                 for k in reversed(codes):
@@ -274,11 +274,15 @@ if WIN or (not MAC and shutil.which("xdotool")):
     @check("F11 in a popup")
     def _():
         t = next(t["tabId"] for t in call("list_tabs")["tabs"] if t["url"].endswith("?f11"))
+        was = front()
         call("click", tabId=t, selector="#pop")
-        time.sleep(3)
-        if front()[0] == (0, 0) or front()[1]:
-            return False
-        ok = there_and_back("popup")
+        time.sleep(1)
+        if front() == was:  # an agent's click isn't yours: no popup from it
+            hit("Return")
+            time.sleep(1.5)
+        ok = front() != was and there_and_back("popup")
+        hit("x")  # closes itself
+        ok = ok and front() == was
         call("close_tab", tabId=t)
         return ok
 
@@ -297,7 +301,9 @@ if WIN or (not MAC and shutil.which("xdotool")):
     def _():
         was = front()
         hit("ctrl+j")
-        time.sleep(4)
+        until(lambda: front() != was, 10)
+        time.sleep(2)
+        screen("claude")
         ok = front() != was and there_and_back("claude")
         hit("ctrl+j")
         call("select_tab", tabId=tab)
