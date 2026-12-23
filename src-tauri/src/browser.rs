@@ -1357,6 +1357,8 @@ pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url
         .title(popup_title(url.as_str(), ""))
         .on_navigation(|url| !crate::omnibox::is_internal(url))
         .incognito(private)
+        // Tauri's file-drop catcher would take the page's own drag and drop away (Windows).
+        .disable_drag_drop_handler()
         .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars())
         .initialization_script(webview2::FILL_JS)
         .on_page_load(move |w, load| {
@@ -1418,6 +1420,8 @@ fn make_webview<R: Runtime>(
     let on_new = app.clone();
     let builder = WebviewBuilder::new(tab::label(id), WebviewUrl::External(parsed))
         .incognito(private)
+        // Tauri's file-drop catcher would take the page's own drag and drop away (Windows).
+        .disable_drag_drop_handler()
         // Seek's own interface never opens in a tab.
         .on_navigation(|url| !crate::omnibox::is_internal(url))
         // Set before the first page starts loading (prepare() below comes too
