@@ -1413,6 +1413,38 @@ mod imp {
         !all || answers.iter().any(|(_, a)| a != "false")
     }
 
+    /// Loads the page again and notes what goes wrong on it, for as long as this
+    /// webview lives (trouble.rs).
+    pub fn reload_watched<R: Runtime>(wv: &Webview<R>, id: u64) {
+        thread_local!(static WATCHED: std::cell::RefCell<HashMap<u64, isize>> = Default::default());
+        let _ = wv.with_webview(move |pw| {
+            let Some(c) = core(&pw) else { return };
+            // Once for each webview: a tab that slept has a new one.
+            let this = windows::core::Interface::as_raw(&c) as isize;
+            if WATCHED.with(|w| w.borrow_mut().insert(id, this)) == Some(this) {
+                let _ = unsafe { c.Reload() };
+                return;
+            }
+            let mut token = 0i64;
+            if let Ok(c2) = c.cast::<ICoreWebView2_2>() {
+                let answered = WebResourceResponseReceivedEventHandler::create(Box::new(move |sender, args| {
+                    let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
+                    let mut status = 0;
+                    unsafe { args.Response()?.StatusCode(&mut status) }?;
+                    if status >= 400 {
+                        let url = read(|p| unsafe { args.Request()?.Uri(p) });
+                        crate::trouble::failed(id, &read(|p| unsafe { sender.Source(p) }), &url, status);
+                    }
+                    Ok(())
+                }));
+                let _ = unsafe { c2.add_WebResourceResponseReceived(&answered, &mut token) };
+            }
+            let c3 = c.clone();
+            let ready = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |_, _| unsafe { c3.Reload() }));
+            let _ = unsafe { c.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(include_str!("../scripts/trouble.js")), &ready) };
+        });
+    }
+
     // ---- the ad blocker: which page a request belongs to
 
     /// WebView2 tells neither which frame a request comes from nor whether a
@@ -1959,6 +1991,7 @@ mod imp {
                         eprintln!("req {url} sent={sent} kind={kind} page={from} block={block}");
                     }
                     if block {
+                        crate::trouble::blocked(id, &page, &url);
                         let empty = env.CreateWebResourceResponse(None, 403, &HSTRING::from("Blocked"), &HSTRING::new())?;
                         args.SetResponse(&empty)?;
                     }
@@ -2685,6 +2718,11 @@ use webkit::*;
 #[cfg(not(windows))]
 pub fn become_window<R: Runtime>(_: &Webview<R>, _: u64) -> Result<(), String> {
     Ok(())
+}
+/// (What goes wrong on it is only noted on Windows.)
+#[cfg(not(windows))]
+pub fn reload_watched<R: Runtime>(wv: &Webview<R>, _: u64) {
+    go(wv, Nav::Reload);
 }
 #[cfg(not(windows))]
 pub fn open_window<R: Runtime>(_: &AppHandle<R>, _: u64) {}

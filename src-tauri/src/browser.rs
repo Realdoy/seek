@@ -2138,6 +2138,7 @@ pub fn close<R: Runtime>(app: &AppHandle<R>, id: u64) {
     }
     crate::preview::forget(id);
     page_hung(app, id, false);
+    crate::trouble::forget(id);
     match next {
         Some(n) => select(app, n),
         None => changed(app),

@@ -267,6 +267,18 @@
       if (p.url) btn("Open it", "primary", () => { dropPrompt(p); invoke("open_url", { input: p.url, private: p.private }); });
       if (p.origin && !p.private) btn("Always allow", "", () => { dropPrompt(p); invoke("permission_set", { space: p.space, origin: p.origin, kind: "popups", value: "allow" }); if (p.url) invoke("open_url", { input: p.url }); });
       x.addEventListener("click", () => dropPrompt(p));
+    } else if (p.kind === "broken") {
+      c.append(el("div", "pt", `${icon("reload", 15)}<span>${p.wasOn ? "Loaded again without the ad blocker" : "Loaded again"}</span>`));
+      c.append(el("div", "ps", p.wasOn ? `It stays off on <b>${esc(p.host)}</b>. Still broken? Copy the diagnosis for whoever helps you.` : `The ad blocker was already off here. Copy the diagnosis for whoever helps you.`));
+      btn("Copy diagnosis", "primary", async () => {
+        try { await navigator.clipboard.writeText(await invoke("diagnosis", { id: p.tabId })); Seek.toast("Diagnosis copied"); } catch (e) { Seek.toast("Couldn't copy it"); }
+      });
+      if (p.wasOn) btn("Block ads again", "", async () => {
+        dropPrompt(p);
+        await invoke("edit_site", { host: p.host, adblockOff: false });
+        invoke("go", { to: "reload" });
+      });
+      x.addEventListener("click", () => dropPrompt(p));
     } else if (p.kind === "update") {
       c.append(el("div", "pt", `${icon("download", 15)}<span>Seek ${esc(p.version)} is ready</span>`));
       c.append(el("div", "ps", "Your tabs come back after the restart."));
@@ -443,7 +455,7 @@
     const active = Seek.state.active;
     // A blocked pop-up is about the site that tried: it goes when you go.
     const at = Seek.activeTab && Seek.activeTab();
-    for (const p of prompts.filter((p) => p.kind === "popup" && p.tabId === active && at && hostOf(at.url) !== p.host)) prompts.splice(prompts.indexOf(p), 1);
+    for (const p of prompts.filter((p) => ["popup", "broken"].includes(p.kind) && p.tabId === active && at && hostOf(at.url) !== p.host)) prompts.splice(prompts.indexOf(p), 1);
     const here = prompts.filter((p) => p.tabId == null || p.tabId === active);
     // A question waits for an answer, so it always stays in view.
     const waits = (p) => ["ask", "perm", "agentperm"].includes(p.kind);
@@ -456,7 +468,7 @@
     // hides itself comes out instead.
     const s = Seek.settings;
     const out = !Seek.windowed && (s.layout === "island" || (s.layout === "top" ? s.barAutohide : s.folded));
-    const line = !out ? [] : waiting.length ? waiting.slice(0, 1) : here.filter((p) => ["pw", "hung", "popup"].includes(p.kind) || (p.kind === "agent" && p.state !== "done")).slice(-1);
+    const line = !out ? [] : waiting.length ? waiting.slice(0, 1) : here.filter((p) => ["pw", "hung", "popup", "broken"].includes(p.kind) || (p.kind === "agent" && p.state !== "done")).slice(-1);
     putCards("#prompts", shown);
     // The bar on top has room for one; the next comes when it's answered.
     putCards("#t-prompts", first ? [first] : [], true);
@@ -954,6 +966,11 @@
     if (!on) { waits.delete(tabId); for (const p of prompts.filter((x) => x.kind === "hung" && x.tabId === tabId)) dropPrompt(p); }
     else if (Date.now() - (waits.get(tabId) || 0) > 30000 && !prompts.some((x) => x.kind === "hung" && x.tabId === tabId)) addPrompt({ kind: "hung", tabId });
   });
+  Seek.websiteBroken = async (t) => {
+    const host = hostOf(t.url);
+    for (const p of prompts.filter((p) => p.kind === "broken" && p.tabId === t.id)) dropPrompt(p);
+    try { addPrompt({ kind: "broken", tabId: t.id, host, wasOn: await invoke("website_broken", { id: t.id }) }); } catch (e) { Seek.toast(String(e)); }
+  };
   listen("popup-blocked", (e) => addPrompt({ kind: "popup", ...e.payload }));
 
   // ------------------------------------------------------------ site permissions
