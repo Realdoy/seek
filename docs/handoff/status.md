@@ -14,7 +14,6 @@ Owner: "make it so F11 is fullscreen in anything!"
 - Windows: Tauri itself ends full screen when a video does, so `page_fullscreen` says it again when F11 is on.
 - Tests: tools/ui-tests/full.js, and real key presses in tools/smoke/smoke.py (Windows and Linux; not the Mac).
 
-## 2.1.4 (2026-12-23): tab groups for opened links, on the owner's word ("make this in in a seperate updadte!", "if everything done publish everyhing"), being tested
 ## README with pictures (2026-12-23)
 Owner: "improve the README maybe add images". Rewritten: banner, download table, real screenshots (light or dark follows the reader's GitHub
 theme), measured memory table; build steps and code map are folded under "For developers". Pictures: `site/shots/` (shared with the website:
