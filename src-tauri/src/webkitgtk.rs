@@ -25,6 +25,8 @@ use webkit2gtk::{UserContentInjectedFrames, UserScript, UserScriptInjectionTime,
 
 /// Seek's own script world in each page.
 const WORLD: &str = "seek";
+/// Full screen's messages (own_full_screen), from among the page's scripts.
+const FULL_BRIDGE: &str = "seekFull";
 const NOBODY: Option<&gio::Cancellable> = None;
 
 thread_local! {
@@ -38,6 +40,8 @@ thread_local! {
     static FILTER: RefCell<Option<Filter>> = Default::default();
     /// Pages that just called window.open with a size: the tab, the size, when.
     static POPUPS: RefCell<HashMap<u64, ((f64, f64), std::time::Instant)>> = Default::default();
+    /// When a tab last got a key press or a click (own_full_screen).
+    static TOUCHED: RefCell<HashMap<u64, std::time::Instant>> = Default::default();
     /// A key press an AI agent made: never one of Seek's shortcuts.
     static AGENT_KEY: Cell<bool> = const { Cell::new(false) };
 }
@@ -185,6 +189,61 @@ fn media_scripts<R: Runtime>(view: &WebView, app: AppHandle<R>, id: u64) {
     if let Some(m) = view.user_content_manager() {
         m.add_script(&UserScript::new(&bridged(POPUP_JS), UserContentInjectedFrames::AllFrames, UserScriptInjectionTime::Start, &[], &[]));
         m.add_script(&UserScript::new(&bridged(MEDIA_JS), UserContentInjectedFrames::TopFrame, UserScriptInjectionTime::Start, &[], &[]));
+    }
+}
+
+const FULL_JS: &str = include_str!("../scripts/fullscreen.js");
+
+/// WebKit's own full screen ends the whole of Seek where WebKit was built with
+/// GCC 11 or 12 (Ubuntu 22.04, Debian 12; any program that uses it): those lose
+/// count of who uses an object in WebFullScreenManagerProxy::enterFullScreen
+/// (a lambda in a co_await is taken apart twice), and WebKit then stops itself.
+/// GCC 13 came to systems together with glibc 2.38.
+fn full_screen_breaks() -> bool {
+    // SAFETY: a fixed text of the C library's.
+    let v = unsafe { std::ffi::CStr::from_ptr(libc::gnu_get_libc_version()) }.to_string_lossy().to_string();
+    older_libc(&v) || std::env::var_os("SEEK_DATA_DIR").is_some() && std::env::var_os("SEEK_OWN_FULLSCREEN").is_some()
+}
+
+fn older_libc(version: &str) -> bool {
+    let mut n = version.split('.').map(|x| x.parse::<u32>().unwrap_or(0));
+    (n.next().unwrap_or(0), n.next().unwrap_or(0)) < (2, 38)
+}
+
+/// There, WebKit's is off and Seek does it (fullscreen.js); `change` makes the
+/// window follow. Only just after a key press or a click: a page can say it too.
+fn own_full_screen(view: &WebView, id: u64, change: impl Fn(&WebView, bool) + 'static) {
+    if !full_screen_breaks() {
+        return;
+    }
+    if let Some(s) = WebViewExt::settings(view) {
+        s.set_enable_fullscreen(false);
+    }
+    let touched = move || TOUCHED.with(|t| t.borrow_mut().insert(id, std::time::Instant::now()));
+    view.connect_key_press_event(move |_, _| { touched(); glib::Propagation::Proceed });
+    view.connect_button_press_event(move |_, _| { touched(); glib::Propagation::Proceed });
+    view.connect_button_release_event(move |_, _| { touched(); glib::Propagation::Proceed });
+    view.connect_touch_event(move |_, _| { touched(); glib::Propagation::Proceed });
+    let full = Rc::new(Cell::new(false));
+    let set = Rc::new(move |v: &WebView, on: bool| if full.replace(on) != on { change(v, on) });
+    // The page that was full screen is gone.
+    let gone = set.clone();
+    view.connect_load_changed(move |v, e| if e == webkit2gtk::LoadEvent::Committed { gone(v, false) });
+    let gone = set.clone();
+    view.connect_web_process_terminated(move |v, _| gone(v, false));
+    let weak = view.downgrade();
+    on_message(view, None, FULL_BRIDGE, move |outer, reply| {
+        reply(None);
+        let (Some(v), Some(m)) = (weak.upgrade(), Message::read(&outer).filter(|m| m.top && m.v["seek"] == "full")) else { return };
+        let on = m.v["on"] == true;
+        if !on || TOUCHED.with(|t| t.borrow().get(&id).is_some_and(|t| t.elapsed() < Duration::from_secs(6))) {
+            set(&v, on);
+        }
+    });
+    if let Some(m) = view.user_content_manager() {
+        // Its own name for messages: a page that isn't the tab's (a popup) has it too.
+        let js = bridged(FULL_JS).replace("(to.seek || to.seekPage)", "to.seekFull").replace("__seekBridge", "__seekFullBridge").replace("\"__seekGet\"", "\"__seekFullGet\"");
+        m.add_script(&UserScript::new(&js, UserContentInjectedFrames::AllFrames, UserScriptInjectionTime::Start, &[], &[]));
     }
 }
 
@@ -824,6 +883,11 @@ pub fn popup_passwords<R: Runtime>(w: &tauri::WebviewWindow<R>, opener: u64) {
     let app = w.app_handle().clone();
     let _ = w.with_webview(move |pw| {
         let view = pw.inner();
+        own_full_screen(&view, u64::MAX, |v, on| {
+            if let Some(w) = v.toplevel().and_then(|t| t.downcast::<gtk::Window>().ok()) {
+                if on { w.fullscreen() } else { w.unfullscreen() }
+            }
+        });
         seek_scripts(&view, app.clone(), opener, true);
         follow_permissions(&view, app, opener);
     });
@@ -958,6 +1022,11 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
             };
             if on { view.connect_enter_fullscreen(f) } else { view.connect_leave_fullscreen(f) };
         }
+        let a = app.clone();
+        own_full_screen(&view, id, move |_, on| {
+            let a = a.clone();
+            tauri::async_runtime::spawn(async move { browser::page_fullscreen(&a, id, on) });
+        });
 
         let a = app.clone();
         view.connect_web_process_terminated(move |_, why| {
@@ -1042,6 +1111,13 @@ pub fn eval_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String, _: Option<usiz
 mod tests {
     use super::*;
     use gdk::keys::constants as k;
+
+    #[test]
+    fn knows_a_libc_from_before_gcc_13() {
+        for (v, old) in [("2.35", true), ("2.36", true), ("2.38", false), ("2.39", false), ("2.41.9000", false), ("3.0", false)] {
+            assert_eq!(older_libc(v), old, "{v}");
+        }
+    }
 
     #[test]
     fn keys_are_windows_codes() {

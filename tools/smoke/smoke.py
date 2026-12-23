@@ -197,6 +197,47 @@ def _():
     return ok
 
 
+@check("full screen of one part of a page, and of a frame")
+def _():
+    t = call("open_url", url=f"{BASE}/box.html", show=True)["tabId"]
+    now = lambda *words: until(lambda: all(w in text(t) for w in words), 6)
+    if not now("showing none"):
+        return False
+    call("click", tabId=t, selector="#name")
+    call("press_key", tabId=t, key="f")
+    ok = now("showing box, whole", "1 events", "rgb(1, 2, 3)", "screen true")
+    screen("3-box-full")
+    print("a box:", ok, text(t).split("showing")[1])
+    call("press_key", tabId=t, key="o")
+    back = now("showing none", "2 events", "rgb(255, 255, 255)", "screen false")
+    print("back:", back, text(t).split("showing")[1])
+    call("press_key", tabId=t, key="f")
+    again = now("showing box, whole")
+    call("press_key", tabId=t, key="Escape")
+    esc = MAC or WIN or now("showing none", "screen false")
+    print("again:", again, "Esc:", esc)
+    if MAC or WIN:  # their engines do this themselves; Esc is theirs too
+        call("close_tab", tabId=t)
+        return ok and back and again
+    framed = {}
+    for f, want in (("frame", "full"), ("closed", "refused")):
+        # Into the frame with Tab: its page is another site's.
+        call("navigate", tabId=t, url=f"{BASE}/box.html?{f}")
+        now("showing none", "frame: nothing")
+        call("click", tabId=t, selector="#name")
+        call("press_key", tabId=t, key="Tab")
+        call("press_key", tabId=t, key="x")
+        framed[f] = now(f"frame: {f} {want}") and (f == "closed" or now("showing frame, whole", "screen true"))
+        print(f, framed[f], text(t).split("showing")[1])
+        if f == "frame":
+            screen("3-frame-full")
+            call("press_key", tabId=t, key="Escape")
+            framed["esc"] = now("showing none", "frame: frame normal", "screen false")
+    call("close_tab", tabId=t)
+    call("select_tab", tabId=tab)
+    return ok and back and again and esc and all(framed.values())
+
+
 @check("back and forward")
 def _():
     call("navigate", tabId=tab, url=f"{BASE}/two.html")
@@ -326,10 +367,11 @@ if WIN:
         return True
 
 
+# (Not Wikipedia: it turns GitHub's machines away.)
 @check("a real website")
 def _():
-    t = call("open_url", url="https://en.wikipedia.org/wiki/Luxembourg", show=True)["tabId"]
-    ok = until(lambda: "Grand Duchy" in call("read_page", tabId=t)["page"]["text"], 30)
+    t = call("open_url", url="https://docs.python.org/3/", show=True)["tabId"]
+    ok = until(lambda: "Library reference" in call("read_page", tabId=t)["page"]["text"], 30)
     time.sleep(2)
     screen("4-website")
     return ok

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Full screen parts</title>
+<style>
+  #around { transform: translate(40px, 30px); width: 320px; height: 200px; overflow: hidden }
+  #box { background: #248; color: #fff; width: 300px; height: 150px; padding: 5px }
+  #box:fullscreen { color: rgb(1, 2, 3) }
+</style>
+<body style="font: 18px system-ui; margin: 40px">
+<div id="around"><div id="box">A box. <input id="name"></div></div>
+<iframe id="frame" width="300" height="120"></iframe>
+<p id="now"></p>
+<script>
+  const box = document.getElementById("box"), now = document.getElementById("now");
+  const other = "http://" + (location.hostname === "localhost" ? "127.0.0.1" : "localhost") + ":" + location.port + "/frame.html?";
+  // "?closed": the frame may not go full screen.
+  const closed = location.search === "?closed", frame = document.getElementById("frame");
+  if (!closed) frame.allowFullscreen = true;
+  frame.src = other + (closed ? "closed" : "frame");
+  document.getElementById("name").addEventListener("keydown", (e) => { if (e.key === "f") box.requestFullscreen().catch((x) => (document.title = String(x))); if (e.key === "o") document.exitFullscreen(); });
+  let events = 0, heard = "nothing";
+  document.addEventListener("fullscreenchange", () => events++);
+  addEventListener("message", (e) => { if (typeof e.data === "string") heard = e.data; });
+  setInterval(() => {
+    const f = document.fullscreenElement, r = f && f.getBoundingClientRect();
+    now.textContent = `showing ${f ? f.id : "none"}, ${r && r.left === 0 && r.top === 0 && Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight ? "whole" : "part"}, ${events} events, ${getComputedStyle(box).color}, frame: ${heard}, screen ${innerWidth === screen.width && innerHeight === screen.height}.`;
+  }, 100);
+</script>

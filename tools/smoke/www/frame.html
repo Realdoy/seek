@@ -1,0 +1,11 @@
+<!doctype html>
+<title>A frame</title>
+<body style="background: #fda">
+<input id="name"><button id="go">button in a frame</button> <span id="s">still</span>
+<script>
+  const me = location.search.slice(1);
+  const say = (t) => { document.getElementById("s").textContent = t; parent.postMessage(me + " " + t, "*"); };
+  document.getElementById("go").onclick = () => say("clicked");
+  document.getElementById("name").onkeydown = (e) => e.key === "x" && document.body.requestFullscreen().catch(() => say("refused"));
+  document.addEventListener("fullscreenchange", () => say(document.fullscreenElement ? "full" : "normal"));
+</script>
