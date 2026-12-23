@@ -4,8 +4,9 @@ _Last updated: 2026-12-23 (2.1.4 released: tab groups for opened links; 2.1.3 re
 
 ## main is protected (2026-12-23)
 Owner: "Yes, protect both". Rule "Owner checks changes": others open a pull request and Realdoy approves it (`.github/CODEOWNERS`);
-nobody else can push to, force-push or delete main. Realdoy can still push directly, and so can GitHub Actions, because the
-skin marketplace (skins.yml) writes `skins/` to main.
+nobody else can push to, force-push or delete main. Realdoy can still push directly. The skin marketplace
+(skins.yml) writes `skins/` to main with its own deploy key: secret `SKINS_DEPLOY_KEY` in the environment `skins`, which works
+only from main. `gh workflow run skins.yml` tries whether that key still works.
 
 ## F11: full screen from anywhere (2026-12-23, main, NOT released, for after 2.1.4)
 Owner: "make it so F11 is fullscreen in anything!"
