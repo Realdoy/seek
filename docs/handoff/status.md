@@ -1,10 +1,12 @@
 # Status
 
-_Last updated: 2026-12-23 (2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-23 (2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## 2.1.4 (2026-12-23): tab groups for opened links, on the owner's word ("make this in in a seperate updadte!", "if everything done publish everyhing"), being tested
+## 2.1.4 (2026-12-23): tab groups for opened links, on the owner's word ("make this in in a seperate updadte!", "if everything done publish everyhing"), released for Windows, Linux and the Mac (beta)
 Text: docs/release-notes-2.1.4.md. Also in it, Mac only: `leave_fullscreen` (wkwebview.rs). WebKit gives a full-screen page a screen of its own;
 hiding or closing the page there left it black, or crashed Seek. Now `select` and `close` (browser.rs) first bring it back, then go on.
+Tested: Windows green on 7a9ea94; profile switching 97 of 97 on three machines (12 s twice, both about 11 minutes after the machine started);
+Linux .deb all good on Ubuntu 24.04, 22.04 still has the full-screen crash; Mac full screen 6 of 6, Intel and Apple chip.
 
 ## 2.1.3 (2026-12-23): released for Windows, Linux and the Mac (beta), on the owner's word ("When both pass", then "if everything done publish everyhing")
 Everything on main; the sections below down to 2.1.2 that say "not released" are in it. Tab groups for opened links come after, on their own.
@@ -33,7 +35,7 @@ Fixed, each with a test unless it says otherwise:
 - Spotify sign-in: any page could end the wait by calling the sign-in address; wrong answers are now passed over (no test).
 Left as they are: todo.md "Security: known, not fixed".
 
-## Links opened in a new tab form a group (2026-12-23, main, for 2.1.4)
+## Links opened in a new tab form a group (2026-12-23, released in 2.1.4)
 Owner: "when you are on website 1 and open a link on there and it opens a new window, it should automatically create a group for it",
 "in a separate update", so it was kept out of 2.1.3.
 - `Browser::add_link_tab` (browser.rs) places every tab a page opens and makes the group, named after the site. Later links join it.
@@ -1137,7 +1139,7 @@ Results go here when the owner reports back.
   Linux PC the Linux button comes first. app.js asks GitHub's API and takes each file from the newest of the last 30
   releases that has it ; tools/bake_downloads.py also writes direct links at
   every deploy (and daily), so a click downloads even when that API fails. Phones: the top button scrolls to the choice. After a release the backup links
-  follow at the next deploy; home/index.html has its own by hand (now 2.1.3). The mini home page (home/) has the same two buttons.
+  follow at the next deploy; home/index.html has its own by hand (now 2.1.4). The mini home page (home/) has the same two buttons.
   Since 2026-12-22 the Mac beta (.dmg,
   macOS 14+, blocked until "Open Anyway") is a real button too, first and black on a Mac. When it leaves beta or gets
   signed, change the buttons, the small line, the Linux/Mac question (page + JSON-LD + tools/de.json) and home/. The compare table is about Windows (Linux, Mac: WebKit, no extensions).
