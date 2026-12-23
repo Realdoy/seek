@@ -463,12 +463,13 @@ mod imp {
     /// Not on the main thread.
     pub fn become_window<R: Runtime>(wv: &Webview<R>, key: u64) -> std::result::Result<(), String> {
         let (tx, rx) = mpsc::channel();
+        let tab = wv.label().strip_prefix("tab-").and_then(|n| n.parse::<u64>().ok()).map(|id| (wv.app_handle().clone(), id));
         wv.with_webview(move |pw| {
             let done = ASKED.with(|a| {
                 let a = a.borrow();
                 let w = a.get(&key).ok_or("that page is gone")?;
                 let c = core(&pw).ok_or("no page")?;
-                first_page_scripts(&c);
+                first_page_scripts(&c, tab);
                 unsafe { w.args.SetNewWindow(&c) }.map_err(|e| e.message())
             });
             let _ = tx.send(done);
@@ -551,23 +552,76 @@ mod imp {
 
     /// WebView2 doesn't run Seek's scripts on the page an opened window starts
     /// with (only on a blank one, and on every page after it), so they're put in
-    /// as it begins to load.
-    fn first_page_scripts(c: &ICoreWebView2) {
+    /// once it is there. (As it begins to load they'd still land in the blank one.)
+    /// `tab`: it became this tab (a popup window has drain_popup for its messages).
+    fn first_page_scripts<R: Runtime>(c: &ICoreWebView2, tab: Option<(AppHandle<R>, u64)>) {
         let first = std::cell::Cell::new(true);
-        let loading = ContentLoadingEventHandler::create(Box::new(move |sender, _| {
+        let ready = DOMContentLoadedEventHandler::create(Box::new(move |sender, _| {
             let Some(c) = sender.filter(|_| first.get()) else { return Ok(()) };
             if read(|p| unsafe { c.Source(p) }).starts_with("about:") {
                 return Ok(());
             }
             first.set(false);
-            // At once and not only if they're missing: asking first takes longer than a
-            // small page needs to load. Each one stops if it is there already.
-            let all = [FILL_JS, MEDIA_JS, FINDKEY_JS, TYPED_JS, &own_doc_script(&read(|p| unsafe { c.Source(p) }))].join("\n;\n");
-            let none = ExecuteScriptCompletedHandler::create(Box::new(|_, _| Ok(())));
-            unsafe { c.ExecuteScript(&HSTRING::from(all), &none) }
+            // Each one stops if it is there already.
+            let line = if tab.is_some() { include_str!("../scripts/firstpage.js") } else { "" };
+            let all = [line, FILL_JS, MEDIA_JS, FINDKEY_JS, TYPED_JS, &own_doc_script(&read(|p| unsafe { c.Source(p) }))].join("\n;\n");
+            let (tab, c2) = (tab.clone(), c.clone());
+            let there = ExecuteScriptCompletedHandler::create(Box::new(move |_, _| {
+                if let Some((app, id)) = tab {
+                    listen_first_page(&c2, app, id);
+                }
+                Ok(())
+            }));
+            unsafe { c.ExecuteScript(&HSTRING::from(all), &there) }
         }));
         let mut token = 0i64;
-        let _ = unsafe { c.add_ContentLoading(&loading, &mut token) };
+        if let Ok(c2) = c.cast::<ICoreWebView2_2>() {
+            let _ = unsafe { c2.add_DOMContentLoaded(&ready, &mut token) };
+        }
+    }
+
+    /// Waits for the next message of a tab's first page (firstpage.js), without
+    /// asking again and again. Leaving the page ends it.
+    fn listen_first_page<R: Runtime>(c: &ICoreWebView2, app: AppHandle<R>, id: u64) {
+        let c2 = c.clone();
+        let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |res, json| {
+            let v = serde_json::from_str::<serde_json::Value>(&json).unwrap_or_default();
+            let Some(said) = v["result"]["value"].as_str().filter(|_| res.is_ok()) else { return Ok(()) };
+            let said = serde_json::from_str::<serde_json::Value>(said).unwrap_or_default();
+            // Only for the page that shows: the tab may have left it just now.
+            let shown = read(|p| unsafe { c2.Source(p) });
+            let at = said["at"].as_str().unwrap_or("").to_string();
+            let same = crate::permissions::origin_of(&at).is_some_and(|o| Some(o) == crate::permissions::origin_of(&shown));
+            if !same {
+                return Ok(());
+            }
+            for m in said["m"].as_array().into_iter().flatten() {
+                let Some(v) = m.as_str().and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()) else { continue };
+                if let Some(reply) = heard(&app, id, &v, &at) {
+                    let js = format!("chrome.webview.dispatchEvent(new MessageEvent('message',{{data:{reply}}}))");
+                    let none = ExecuteScriptCompletedHandler::create(Box::new(|_, _| Ok(())));
+                    unsafe { c2.ExecuteScript(&HSTRING::from(js), &none) }?;
+                }
+            }
+            listen_first_page(&c2, app, id);
+            Ok(())
+        }));
+        let ask = serde_json::json!({ "expression": "window.__seekLine&&__seekLine()", "awaitPromise": true, "returnByValue": true }).to_string();
+        let _ = unsafe { c.CallDevToolsProtocolMethod(&HSTRING::from("Runtime.evaluate"), &HSTRING::from(ask), &done) };
+    }
+
+    /// A message from the page a tab shows. What to answer, if anything (JSON).
+    fn heard<R: Runtime>(app: &AppHandle<R>, id: u64, v: &serde_json::Value, page: &str) -> Option<String> {
+        if debug() {
+            eprintln!("message {} from {page}", v["seek"]);
+        }
+        // Saved passwords, for the site really showing (the tab's own
+        // address, never one the page names), and only over https.
+        if let Some(reply) = password_message(app, id, v, page, page) {
+            return reply;
+        }
+        page_message(app, id, v, page);
+        None
     }
 
     /// Runs one of Seek's own scripts in a page.
@@ -2024,14 +2078,14 @@ mod imp {
                     let mut kind = kind(ctx);
                     let mut from = page.clone();
                     {
-                        let frames = frames.borrow();
-                        if kind == "document" && frames.loads(&url) {
+                        if kind == "document" && frames.borrow().loads(&url) {
                             kind = "subdocument";
                         }
                         // Without frames it can only be the page itself.
-                        if !frames.sites.is_empty() && kind != "document" {
+                        let framed = !frames.borrow().sites.is_empty();
+                        if framed && kind != "document" {
                             let sender = req.Headers().map(|h| read(|p| h.GetHeader(windows::core::w!("Referer"), p))).unwrap_or_default();
-                            if crate::permissions::origin_of(&sender).is_some_and(|o| frames.sites.contains(&o)) {
+                            if crate::permissions::origin_of(&sender).is_some_and(|o| frames.borrow().sites.contains(&o)) {
                                 from = sender;
                             }
                         }
@@ -2270,19 +2324,10 @@ mod imp {
                     if let Some(inner) = v.as_str().and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()) {
                         v = inner;
                     }
-                    if debug() {
-                        eprintln!("message {} from {}", v["seek"], read(|p| args.Source(p)));
-                    }
                     let Some(page) = sender_page(&sender, &args) else { return Ok(()) };
-                    // Saved passwords, for the site really showing (the tab's own
-                    // address, never one the page names), and only over https.
-                    if let Some(reply) = password_message(&app_msg, id, &v, &page, &page) {
-                        if let Some(r) = reply {
-                            let _ = sender.PostWebMessageAsJson(&HSTRING::from(r));
-                        }
-                        return Ok(());
+                    if let Some(r) = heard(&app_msg, id, &v, &page) {
+                        let _ = sender.PostWebMessageAsJson(&HSTRING::from(r));
                     }
-                    page_message(&app_msg, id, &v, &page);
                     Ok(())
                 }));
                 let _ = c.add_WebMessageReceived(&messages, &mut token);

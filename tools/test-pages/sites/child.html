@@ -15,5 +15,5 @@
   }
   if (q === "closes") setTimeout(() => close(), 1500);
   // The popup presses its own link once it is touched.
-  addEventListener("load", () => log("child-scripts-" + q + "-" + (window.__seekFill && "__seekTyped" in window ? "yes" : "no")));
+  addEventListener("load", () => setTimeout(() => log("child-scripts-" + q + "-" + ((window.__seekFill || q === "other") && "__seekTyped" in window ? "yes" : "no")), 600));
 </script>
