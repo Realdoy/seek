@@ -258,10 +258,16 @@ impl Browser {
                 .map(|i| (i + 1).max(self.tabs.iter().take_while(|t| t.pinned).count()))
                 .unwrap_or(self.tabs.len())
         };
-        // Opened right after a tab in a group: it joins that group.
+        // Opened right after a tab in a group: it joins that group. Not one
+        // Seek made for a page and its links: then it goes below that group.
+        let mut at = at;
         if !at_end {
             if let Some(g) = self.active.and_then(|a| self.get(a)).filter(|a| a.space == tab.space).and_then(|a| a.group) {
-                tab.group = Some(g);
+                if self.groups.iter().any(|x| x.id == g && x.auto) {
+                    at = self.tabs.iter().rposition(|t| t.group == Some(g)).map_or(at, |i| i + 1);
+                } else {
+                    tab.group = Some(g);
+                }
             }
         }
         self.tabs.insert(at, tab);
@@ -2955,6 +2961,12 @@ mod tests {
         let g = b.groups[0].id;
         assert_eq!(b.groups[0].name, "one.com");
         assert!([1, a, c].iter().all(|t| b.get(*t).unwrap().group == Some(g)));
+        // A new tab of your own isn't one of the page's links: below the group.
+        b.active = Some(1);
+        let own = b.add("https://own.com/".into(), String::new(), false);
+        assert_eq!(ids(&b), [1, a, c, own, 2, x]);
+        assert_eq!(b.get(own).unwrap().group, None);
+        b.tabs.retain(|t| t.id != own);
         // A tab taken out of the group doesn't end up in the middle of it.
         b.set_group(a, None);
         let d = b.add_link_tab(1, "https://d.com/".into(), false, true);

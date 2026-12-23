@@ -8,6 +8,7 @@ Owner: "when you are on website 1 and open a link on there and it opens a new wi
 - `Browser::add_link_tab` (browser.rs) places every tab a page opens and makes the group, named after the site. Later links join it.
   Popups (sign-in, sized windows), VirusTotal's page and pinned pages don't make one.
 - `Group.auto`: Seek's own group goes away when one tab is left. Renaming or colouring it makes it yours, then it stays.
+  A new tab of your own (Ctrl+T) opened from such a page goes below the group, not into it (into a group you made it still does).
 - Settings > General > Tabs: "Group tabs opened from links" (groupLinkTabs, on by default). Also in Ctrl+K, and synced.
 - Fixed on the way: a tab taken out of a group could end up in the middle of it, which showed the group twice. A group of private tabs
   is no longer written to session.json.
