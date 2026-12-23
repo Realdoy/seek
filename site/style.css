@@ -30,13 +30,14 @@ kbd { font: 500 11px/1 var(--mono); padding: 3px 5px; border-radius: 5px; backgr
 .nav.scrolled { box-shadow: 0 1px 0 var(--line); }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
 .brand .mark { display: block; width: auto; }
-/* Brand lockup: arrow + Seek | Browse your way. (mint dot, as in the brand art) */
+/* The banner: logo and "Browse your way." over the dunes. Pictures of it: tools/make_banner.js */
 :root { --mint: #1fe0a0; }
-.lockup { display: flex; width: fit-content; align-items: center; gap: 22px; margin: 0 auto 26px; color: var(--ink); }
-.lockup .mark { display: block; width: auto; height: 48px; }
-.lockup i { width: 2px; height: 34px; border-radius: 2px; background: var(--soft-2); }
-.lockup span { white-space: nowrap; font-size: 34px; font-weight: 500; letter-spacing: -.03em; line-height: 1; }
-.lockup b, .tag-line b { color: var(--mint); font-weight: 700; }
+.banner { display: flex; justify-content: center; height: 400px; max-width: 1180px; margin: 0 auto 36px; padding-top: 88px; border-radius: 30px; }
+.banner.art { background-size: 1200px auto; background-position: 50% -190px; }
+.banner img { display: block; width: 340px; height: auto; align-self: start; margin: 0; filter: none; }
+.end .banner img { margin: 0; filter: none; }
+.end .banner { margin: 88px auto 0; }
+.tag-line b { color: var(--mint); font-weight: 700; }
 .tag-line { color: var(--grey); font-weight: 500; margin-left: 4px; }
 .links { display: flex; gap: 4px; margin: 0 auto; }
 .links a { padding: 6px 11px; border-radius: 8px; color: var(--grey); font-size: 14px; transition: color .2s, background .2s; }
@@ -62,7 +63,7 @@ h2 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2
 .note { color: var(--grey); font-size: 12.5px; margin-top: 14px; }
 
 /* hero */
-.hero { text-align: center; padding: 96px 20px 0; max-width: 1240px; margin: 0 auto; }
+.hero { text-align: center; padding: 20px 20px 0; max-width: 1240px; margin: 0 auto; }
 .news { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 999px; background: var(--soft); font-size: 13px; color: var(--ink-2); margin-bottom: 28px; transition: background .2s; }
 .news:hover { background: var(--soft-2); }
 .news em { font-style: normal; }
@@ -319,8 +320,9 @@ footer .brand { color: var(--ink); font-size: 13.5px; } footer a:hover { color: 
 }
 @media (max-width: 640px) {
   .sec { padding-top: 90px; }
-  .hero { padding-top: 64px; }
-  .lockup { gap: 12px; } .lockup .mark { height: 30px; } .lockup i { height: 22px; } .lockup span { font-size: 21px; }
+  .hero { padding-top: 10px; }
+  .banner { height: 220px; padding-top: 40px; border-radius: 22px; margin-bottom: 28px; } .banner.art { background-size: 560px auto; background-position: 50% -80px; } .banner img { width: 220px; }
+  .end .banner { margin-top: 64px; }
   .stage { padding: 40px 16px 0; border-radius: 22px; margin-top: 44px; }
   .win.big { grid-template-columns: 1fr; height: auto; padding: 0; }
   .win.big .np { margin-top: 10px; }

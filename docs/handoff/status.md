@@ -2,6 +2,13 @@
 
 _Last updated: 2026-12-22 (2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## The dunes banner (2026-12-23): live on the website
+Owner: loves the banner with the logo and "Browse your way." over the dunes, wants it on YouTube and more on the website.
+- Website: top of the page and above the footer (`.banner`, style.css; site/art/lockup.svg over art/dunes.svg), dunes behind
+  the first screenshot, and the share picture og.jpg. home/ (realdoy.github.io) still has the old share picture.
+- Pictures for other places: `node tools/make_banner.js` writes og.jpg and assets/banner/ (YouTube size, 1800x720).
+- The logo with the tagline under it, as outlines: assets/logo/brand/stacked-tagline-black.svg.
+
 ## Less Edge (2026-12-22): on main (owner's yes: "next version"), NOT released, tested on the owner's PC
 Owner: "Weniger Edge-Look durch WebView2, alles schick, schlicht und besser." What the engine drew in Edge's look, now Seek's (Windows):
 - **Right-click menu on pages** (pagelook.rs `menu`, scripts/pagemenu.js): the engine's own list, drawn by Seek in an isolated script
