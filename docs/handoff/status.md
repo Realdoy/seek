@@ -2,6 +2,11 @@
 
 _Last updated: 2026-12-23 (2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## README with pictures (2026-12-23)
+Owner: "improve the README maybe add images". Rewritten: banner, download table, real screenshots (light or dark follows the reader's GitHub
+theme), measured memory table; build steps and code map are folded under "For developers". Pictures: `site/shots/` (shared with the website:
+renaming one there breaks the README) and `assets/readme/`. Corrected: it still said "No extensions" and the old split view key.
+
 ## 2.1.4 (2026-12-23): tab groups for opened links, on the owner's word ("make this in in a seperate updadte!", "if everything done publish everyhing"), released for Windows, Linux and the Mac (beta)
 Text: docs/release-notes-2.1.4.md. Also in it, Mac only: `leave_fullscreen` (wkwebview.rs). WebKit gives a full-screen page a screen of its own;
 hiding or closing the page there left it black, or crashed Seek. Now `select` and `close` (browser.rs) first bring it back, then go on.
