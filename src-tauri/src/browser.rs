@@ -1210,8 +1210,16 @@ pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
             None => {
                 if let Some(wv) = app.get_webview(&tab::label(tid)) {
                     place(&wv, area);
-                    reveal(app, &wv, tid);
-                    webview2::wake(&wv);
+                    // Waking makes it visible, so a page that stays hidden under
+                    // the "can't reach" card is hidden after that: else showing
+                    // it later changes nothing for WebView2 and it stays white.
+                    if failed_card(app, tid) {
+                        webview2::wake(&wv);
+                        reveal(app, &wv, tid);
+                    } else {
+                        reveal(app, &wv, tid);
+                        webview2::wake(&wv);
+                    }
                 }
             }
         }

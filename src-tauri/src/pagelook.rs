@@ -163,7 +163,9 @@ pub fn menu<R: Runtime>(app: &AppHandle<R>, id: u64, c: &ICoreWebView2, zoom: f6
 // ---------------------------------------------------------------- links and pages that don't open
 
 /// Why a page didn't open, for the card; None: the engine's own page stays
-/// (certificate warnings above all: those are never hidden).
+/// (certificate warnings above all: those are never hidden). A link that turns
+/// out to be a download ends as "connection aborted" with its page still
+/// there, so that one is no reason.
 fn reason(e: COREWEBVIEW2_WEB_ERROR_STATUS) -> Option<&'static str> {
     Some(match e {
         COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED => "name",
@@ -171,7 +173,6 @@ fn reason(e: COREWEBVIEW2_WEB_ERROR_STATUS) -> Option<&'static str> {
         COREWEBVIEW2_WEB_ERROR_STATUS_TIMEOUT => "slow",
         COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT
         | COREWEBVIEW2_WEB_ERROR_STATUS_SERVER_UNREACHABLE
-        | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED
         | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_RESET => "refused",
         _ => return None,
     })
@@ -232,6 +233,13 @@ mod tests {
     fn menu_letters() {
         assert_eq!(super::plain("Copy &link"), "Copy link");
         assert_eq!(super::plain("Save && quit"), "Save & quit");
+    }
+
+    #[test]
+    fn a_download_is_no_lost_page() {
+        use webview2_com::Microsoft::Web::WebView2::Win32::*;
+        assert_eq!(super::reason(COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED), None);
+        assert_eq!(super::reason(COREWEBVIEW2_WEB_ERROR_STATUS_CANNOT_CONNECT), Some("refused"));
     }
 
     #[test]
