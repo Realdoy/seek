@@ -25,7 +25,7 @@ use crate::webview2;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, Runtime};
 
-fn override_secs(var: &str) -> Option<u64> {
+pub fn override_secs(var: &str) -> Option<u64> {
     std::env::var(var).ok().and_then(|v| v.parse().ok())
 }
 
@@ -72,7 +72,7 @@ pub fn saving_battery() -> bool {
 }
 
 /// How full the PC's memory is, in percent (0 if unknown).
-fn memory_load() -> u32 {
+pub fn memory_load() -> u32 {
     #[cfg(windows)]
     {
         use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};

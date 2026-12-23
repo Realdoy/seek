@@ -532,9 +532,9 @@ pub fn layout_window<R: Runtime>(app: &AppHandle<R>, win: &str) {
         let _ = ui.set_size(room);
     }
     let st = with(app, |b| b.state_of(win));
-    // Minimized: its pages and interface stop drawing (no graphics work for
+    // Minimized, or another profile has its place: its pages and interface stop drawing (no graphics work for
     // a window nobody sees); they come back with the window.
-    let minimized = app.get_window(win).and_then(|w| w.is_minimized().ok()).unwrap_or(false);
+    let minimized = crate::swap::is_hidden(win) || app.get_window(win).and_then(|w| w.is_minimized().ok()).unwrap_or(false);
     if let Some(ui) = app.get_webview(&ui_label) {
         let _ = if minimized { ui.hide() } else { ui.show() };
     }

@@ -72,7 +72,7 @@ fn build<R: Runtime>(app: &AppHandle<R>, win: &str, label: &str, page: &str, pos
 /// what's on top (a page shown, resize, full screen, settings).
 pub fn sync<R: Runtime>(app: &AppHandle<R>, win: &str) {
     let full = browser::with(app, |b| b.fullscreen.map_or(false, |id| b.get(id).map_or(false, |t| t.win() == win)));
-    let minimized = app.get_window(win).and_then(|w| w.is_minimized().ok()).unwrap_or(false);
+    let minimized = crate::swap::is_hidden(win) || app.get_window(win).and_then(|w| w.is_minimized().ok()).unwrap_or(false);
     if !active() {
         for l in [dock_label(win), ctl_label(win)] {
             if let Some(wv) = app.get_webview(&l) {

@@ -2,6 +2,19 @@
 
 _Last updated: 2026-12-22 (2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Profiles open in the same window (2026-12-23): NOT released
+Owner: "mache auch, dass die einzelnen profiles innerhalb des selben fensters geöffnet werden anstelle dass ein ganz neues
+fenster geöffnet wird". Switching (face menu, Ctrl+Shift+U, Ctrl+K, Settings, a new profile) now changes the window you're in:
+- swap.rs: the other profile's window comes up unseen, at the same place and size (also full size), shows once its interface is
+  drawn, then the old one hides. Each profile is still its own process and folders, so nothing is shared.
+- The profile you left stays ready for 5 minutes (going back is instant, half-typed forms survive), then closes; sooner when
+  memory is short, never if tabs never sleep. Music, downloads, a working agent, private and kept-awake tabs hold it open.
+  Closing the window you see closes the ones out of sight too.
+- Settings > Profiles: Switch, and "New window" for two profiles side by side. If a profile already shows in a window of its
+  own, switching to it brings that window forward instead.
+- Known: an AI app connected to a profile can only reach it while that profile runs, so about 5 minutes after you switch away.
+Tested: tools/smoke/profiles.py with real clicks (one window, place, full size, keyboard, closes by itself, starts again).
+
 ## Less Edge (2026-12-22): on main (owner's yes: "next version"), NOT released, tested on the owner's PC
 Owner: "Weniger Edge-Look durch WebView2, alles schick, schlicht und besser." What the engine drew in Edge's look, now Seek's (Windows):
 - **Right-click menu on pages** (pagelook.rs `menu`, scripts/pagemenu.js): the engine's own list, drawn by Seek in an isolated script

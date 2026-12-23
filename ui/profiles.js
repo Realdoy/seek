@@ -1,6 +1,6 @@
 // Profiles (profiles.rs): the little face in the column, its menu, and
-// Settings › Profiles. Each profile is a Seek of its own, so switching opens
-// (or brings forward) that profile's window.
+// Settings › Profiles. Each profile is a Seek of its own; switching puts it
+// in this window's place (swap.rs).
 (function () {
   const { invoke } = window.__TAURI__.core;
   const { el, esc, toast, face } = Seek;
@@ -25,7 +25,12 @@
     }
   }
 
-  const switchTo = (id) => invoke("profile_open", { id }).catch((e) => toast(String(e)));
+  const switchTo = (id) => {
+    const p = Seek.profiles.list.find((p) => p.id === id);
+    if (p && !p.open) toast(`Opening ${p.name}…`); // the first time takes a moment
+    return invoke("profile_open", { id }).catch((e) => toast(String(e), 4000));
+  };
+  const beside = (id) => invoke("profile_open", { id, separate: true }).catch((e) => toast(String(e), 4000));
 
   // Where the menu hangs from: the face in the column or the top bar; in the
   // Island the dock's (a webview of its own, so worked out: keep in step with
@@ -333,8 +338,9 @@
       if (!fresh && d.newTabLook === look.newTabLook) draft.newTabLook = null;
       try {
         if (fresh) {
-          await invoke("profile_add", { draft });
+          const id = await invoke("profile_add", { draft });
           toast("Opening your new profile…");
+          switchTo(id);
         } else {
           await invoke("profile_edit", { id: p.id, draft });
           toast("Profile saved");
@@ -461,20 +467,21 @@
       const grip = el("button", "ib pf-grip", "⠿");
       grip.title = "Drag to reorder (Alt+Up or Down)";
       grip.setAttribute("aria-label", `Reorder ${p.name}`);
-      const text = el("div", "pf-text", `<b>${esc(p.name)}</b>${p.about ? `<span>${esc(p.about)}</span>` : ""}<small class="pf-state">${here ? "Active now" : p.open ? "Open in another window" : "Not open"}</small>`);
+      const text = el("div", "pf-text", `<b>${esc(p.name)}</b>${p.about ? `<span>${esc(p.about)}</span>` : ""}<small class="pf-state">${here ? "Active now" : p.away ? "Ready in the background" : p.open ? "Open in another window" : "Not open"}</small>`);
       const star = el("button", "ib pf-star" + (p.favorite ? " on" : ""), icon("star", 16));
       star.title = p.favorite ? "Remove from favourites" : "Add to favourites";
       star.setAttribute("aria-pressed", String(!!p.favorite));
       star.addEventListener("click", () => invoke("profile_favorite", { id: p.id, on: !p.favorite }).catch((e) => toast(String(e))));
       const acts = el("div", "pf-acts");
-      if (!here) acts.append(button(p.open ? "Show" : "Open", () => switchTo(p.id), "btn small primary"));
+      if (!here) acts.append(button(p.open && !p.away ? "Show" : "Switch", () => switchTo(p.id), "btn small primary"));
+      if (!here && (!p.open || p.away)) acts.append(button("New window", () => beside(p.id), "btn small ghost"));
       acts.append(
         button("Edit", () => edit(p), "btn small"),
         button("Duplicate", () => invoke("profile_duplicate", { id: p.id }).then(() => toast(`Copied ${p.name}'s setup, without its data`, 3000)).catch((e) => toast(String(e), 4000)), "btn small ghost"),
       );
       if (!here && p.id !== "main") {
         const del = button("Delete", () => confirmDelete(p, () => load().then(draw)), "btn small ghost pf-del");
-        if (p.open) { del.disabled = true; del.title = "Close its window first"; }
+        if (p.open && !p.away) { del.disabled = true; del.title = "Close its window first"; }
         acts.append(del);
       }
       row.append(grip, face(p, "large"), text, star, acts);

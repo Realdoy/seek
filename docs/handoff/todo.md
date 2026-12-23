@@ -17,6 +17,10 @@
 - [x] Link address on hover. A misspelled address, then Try again, back, a good address. The certificate warning still shows.
 - [ ] Ctrl+F in Google Docs. The error card in split view; Wi-Fi off and on.
 
+## Profiles in the same window (status.md top, not released): on the PC, ask the owner first
+- [ ] Switch back and forth: no flicker, also at full size and on a second screen; the taskbar shows one Seek.
+- [ ] Music in one profile, switch: it plays on. New profile from Settings. "New window". Delete one that's in the background.
+
 ## Right-click items (status.md top, main, not released)
 - [ ] On the PC: select text, right-click, "Ask AI about selected text" sits under Copy; the card shows the text and takes typing
       at once; also in a text box, a frame, a split and a second window; not in a private tab or password box.

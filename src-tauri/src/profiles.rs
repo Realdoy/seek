@@ -3,7 +3,7 @@
 //
 // A profile is a separate seek.exe (`--profile <id>`) with its own data and
 // WebView2 folders, so nothing can leak from one into another, and a profile
-// that isn't open costs no memory at all. The first profile ("main") keeps
+// that isn't open costs no memory at all. They take turns in one window (swap.rs). The first profile ("main") keeps
 // using the folders Seek always had, so nothing moves for existing users.
 //
 //   %APPDATA%\app.seek.browser\profiles.json        the list, shared by all
@@ -23,6 +23,10 @@ const LIST: &str = "profiles.json";
 const LAST: &str = "profile-last.txt";
 /// Held open for as long as a profile runs, so the others can tell.
 const LOCK: &str = "profile.lock";
+/// Small files the profiles leave each other when they change places (swap.rs).
+const HERE_NOW: &str = "window-here.txt";
+const AWAY: &str = "window-away.txt";
+const LEAVE: &str = "window-leave.txt";
 const MAX: usize = 20;
 /// The new-tab picture inside a profile's data folder (commands::newtab_image_set).
 const WALLPAPER: &str = "newtab-image.txt";
@@ -85,6 +89,8 @@ pub struct Row {
     #[serde(flatten)]
     pub profile: Profile,
     pub open: bool,
+    /// Open, but no window of it can be seen.
+    pub away: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub photo: Option<String>,
 }
@@ -291,6 +297,61 @@ fn is_open(h: &Here, id: &str) -> bool {
     dir.join(LOCK).exists() && lock(&dir).is_none()
 }
 
+fn all_away(h: &Here, id: &str) -> bool {
+    std::fs::read_to_string(dirs(h, id).0.join(AWAY)).is_ok_and(|t| t == "all")
+}
+
+pub fn runs(id: &str) -> bool {
+    here().is_ok_and(|h| is_open(h, id))
+}
+
+/// Open, with every window where you left it.
+pub fn shows(id: &str) -> bool {
+    here().is_ok_and(|h| !dirs(h, id).0.join(AWAY).exists() && is_open(h, id))
+}
+
+/// Another profile has a window you can see.
+pub fn others_show() -> bool {
+    here().is_ok_and(|h| read(&h.roaming).list.iter().any(|p| p.id != h.id && is_open(h, &p.id) && !all_away(h, &p.id)))
+}
+
+/// This profile has windows out of sight: all of them, or some still show (true).
+pub fn set_away(some_show: Option<bool>) {
+    let Ok(h) = here() else { return };
+    let file = dirs(h, &h.id).0.join(AWAY);
+    match some_show {
+        None => drop(std::fs::remove_file(file)),
+        Some(some) => {
+            let text = if some { "some" } else { "all" };
+            if std::fs::read_to_string(&file).ok().as_deref() != Some(text) {
+                let _ = std::fs::write(file, text);
+            }
+        }
+    }
+}
+
+/// This profile's window is on screen, for the one that asked for it.
+pub fn set_here() {
+    if let Ok(h) = here() {
+        let _ = std::fs::write(dirs(h, &h.id).0.join(HERE_NOW), "");
+    }
+}
+
+pub fn clear_here(id: &str) {
+    if let Ok(h) = here() {
+        let _ = std::fs::remove_file(dirs(h, id).0.join(HERE_NOW));
+    }
+}
+
+pub fn is_here(id: &str) -> bool {
+    here().is_ok_and(|h| dirs(h, id).0.join(HERE_NOW).exists())
+}
+
+/// Another profile asked this one, out of sight, to close. True once.
+pub fn take_leave() -> bool {
+    here().is_ok_and(|h| std::fs::remove_file(dirs(h, &h.id).0.join(LEAVE)).is_ok())
+}
+
 /// After single-instance let this Seek start: marks the profile as open and
 /// clears away what deleted profiles left behind.
 pub fn started() {
@@ -298,6 +359,7 @@ pub fn started() {
         return;
     }
     let Some(h) = HERE.get() else { return };
+    set_away(None); // left by a crash
     std::thread::spawn(move || {
         static HELD: Mutex<Option<File>> = Mutex::new(None);
         let dir = dirs(h, &h.id).0;
@@ -356,28 +418,34 @@ fn here() -> Result<&'static Here, String> {
 
 pub fn view() -> View {
     let Ok(h) = here() else {
-        return View { current: MAIN.into(), list: vec![Row { profile: Profile::default(), open: true, photo: None }] };
+        return View { current: MAIN.into(), list: vec![Row { profile: Profile::default(), open: true, away: false, photo: None }] };
     };
     let list = read(&h.roaming)
         .list
         .into_iter()
         .map(|profile| {
             let photo = (profile.avatar == "photo").then(|| photo_of(&h.roaming, &profile.id)).flatten();
-            Row { open: is_open(h, &profile.id), photo, profile }
+            let open = is_open(h, &profile.id);
+            Row { open, away: open && all_away(h, &profile.id), photo, profile }
         })
         .collect();
     View { current: h.id.clone(), list }
 }
 
 /// Opens a profile's Seek, or brings it forward when it's already open
-/// (its own single-instance does that).
-pub fn open(id: &str) -> Result<(), String> {
+/// (its own single-instance does that). `place`: where its window goes.
+pub fn open(id: &str, place: Option<crate::swap::Place>) -> Result<(), String> {
     let h = here()?;
     if !read(&h.roaming).list.iter().any(|p| p.id == id) {
         return Err("That profile doesn't exist any more.".into());
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    std::process::Command::new(exe).args(["--profile", id]).spawn().map(|_| ()).map_err(|e| format!("Couldn't open it: {e}"))
+    let mut seek = std::process::Command::new(exe);
+    seek.args(["--profile", id]);
+    if let Some(p) = place {
+        seek.args(["--place", &p.text()]);
+    }
+    seek.spawn().map(|_| ()).map_err(|e| format!("Couldn't open it: {e}"))
 }
 
 fn tidy(text: &str, max: usize) -> String {
@@ -691,10 +759,20 @@ pub fn delete(id: &str) -> Result<(), String> {
     if id == h.id {
         return Err("You're using this profile. Delete it from another one.".into());
     }
+    let dir = dirs(h, id).0;
+    // Only waiting out of sight: it closes first.
+    if valid(id) && is_open(h, id) && all_away(h, id) {
+        let _ = std::fs::write(dir.join(LEAVE), "");
+        for _ in 0..80 {
+            if !is_open(h, id) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    }
     let _edit = EDIT.lock().unwrap();
     let mut s = read(&h.roaming);
     let at = s.list.iter().position(|p| p.id == id).ok_or("That profile doesn't exist any more.")?;
-    let dir = dirs(h, id).0;
     // Held until it's off the list, so it can't be started in between.
     let held = lock(&dir);
     if held.is_none() && dir.exists() {

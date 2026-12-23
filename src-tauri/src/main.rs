@@ -45,6 +45,7 @@ mod shield;
 mod sites;
 mod store;
 mod suggest;
+mod swap;
 mod tab;
 mod updater;
 mod upload;
@@ -183,7 +184,9 @@ fn main() {
         // A link clicked elsewhere while Seek is open becomes a tab here,
         // not a second Seek.
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if let Some(w) = app.get_window("main") {
+            // Out of sight because another profile had its place: back again.
+            if swap::back(app, swap::Place::asked(&args)) {
+            } else if let Some(w) = app.get_window("main") {
                 let _ = w.unminimize();
                 let _ = w.set_focus();
             }
@@ -394,11 +397,16 @@ fn main() {
 
             #[cfg(target_os = "macos")]
             menu(app)?;
+            let place = swap::Place::asked(&args);
             let window = browser::frame(WindowBuilder::new(app, "main"))
                 .title("Seek")
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(640.0, 420.0)
+                .visible(place.is_none())
                 .build()?;
+            if let Some(place) = place {
+                swap::coming(app.handle(), &window, place);
+            }
             bench::mark("window built");
             // Always: also sets the window's light/dark theme to Seek's.
             glass(app.handle(), s.glass);

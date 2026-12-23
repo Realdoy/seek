@@ -202,6 +202,11 @@ fn note<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64, doing: String) {
     }
 }
 
+/// An agent did something here a moment ago.
+pub fn working() -> bool {
+    LAST_CALL.lock().unwrap().is_some()
+}
+
 /// The card's buttons.
 pub fn stop_claude<R: Runtime>(app: &AppHandle<R>) {
     STOPPED.store(true, Ordering::SeqCst);

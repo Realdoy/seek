@@ -36,6 +36,9 @@ jobs:
           cargo build --release
       - name: Try it
         run: python tools/smoke/smoke.py src-tauri/target/release/seek.exe pictures
+      - name: Two profiles in one window
+        if: always()
+        run: python tools/smoke/profiles.py src-tauri/target/release/seek.exe pictures
       - uses: actions/upload-artifact@v4
         if: always()
         with:

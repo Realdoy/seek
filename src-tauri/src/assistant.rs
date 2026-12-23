@@ -425,6 +425,16 @@ fn hide<R: Runtime>(app: &AppHandle<R>, w: &Window<R>) {
     close_later(app);
 }
 
+/// Another profile takes this one's place: its own window goes too (Ctrl+J
+/// brings it back). The side panel is part of the window it's in.
+pub fn out_of_sight<R: Runtime>(app: &AppHandle<R>) {
+    run(app, |app| {
+        if let Some(w) = app.get_window(WINDOW).filter(|w| w.is_visible().unwrap_or(false)) {
+            hide(app, &w);
+        }
+    });
+}
+
 /// The same for the side panel.
 fn tuck<R: Runtime>(app: &AppHandle<R>, win: &str) {
     remember(app);

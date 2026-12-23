@@ -548,6 +548,9 @@ pub async fn set_settings(app: AppHandle, patch: Value) -> Settings {
 
 #[tauri::command]
 pub async fn page_area(app: AppHandle, webview: tauri::Webview) -> (f64, f64, f64, f64) {
+    if webview.label() == "ui" {
+        crate::swap::drawn(&app);
+    }
     browser::page_area_of(&app, webview.window().label())
 }
 
@@ -669,17 +672,23 @@ pub async fn profiles() -> crate::profiles::View {
     crate::profiles::view()
 }
 
+/// Puts a profile in this window's place, or (`separate`) in a window beside it.
 #[tauri::command]
-pub async fn profile_open(id: String) -> Res<()> {
-    crate::profiles::open(&id)
+pub async fn profile_open(app: AppHandle, webview: tauri::Webview, id: String, separate: Option<bool>) -> Res<()> {
+    if separate == Some(true) {
+        return crate::profiles::open(&id, None);
+    }
+    let win = webview.window().label().to_string();
+    // It waits for the other window to be there.
+    tauri::async_runtime::spawn_blocking(move || crate::swap::to(&app, &win, &id)).await.map_err(|e| e.to_string())?
 }
 
-/// Makes a profile and opens it.
+/// Makes a profile; its id, to open it with.
 #[tauri::command]
-pub async fn profile_add(app: AppHandle, draft: crate::profiles::Draft) -> Res<()> {
+pub async fn profile_add(app: AppHandle, draft: crate::profiles::Draft) -> Res<String> {
     let p = crate::profiles::add(&draft)?;
     browser::emit_all(&app, "profiles", crate::profiles::view());
-    crate::profiles::open(&p.id)
+    Ok(p.id)
 }
 
 #[tauri::command]

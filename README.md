@@ -33,7 +33,8 @@ Seek is free. If you like it, you can [buy us a coffee](https://ko-fi.com/realdo
 - **Spaces**: separate sets of tabs with their own name, emoji and colour.
   Switch with the dots at the bottom, `Ctrl+Shift+1…9`, `Ctrl+Alt+Up/Down`, or a sideways scroll.
 - **Profiles**, like Chrome's: each has its own tabs, history, bookmarks, passwords, extensions and logins.
-  Switch with the round face in the column, `Ctrl+Shift+U` or `Ctrl+K`. A closed profile uses no memory.
+  Switch with the round face in the column, `Ctrl+Shift+U` or `Ctrl+K`: it opens in the
+  same window. A closed profile uses no memory.
   Give each one a photo, avatar, emoji or initials, a colour, theme and wallpaper; reorder, favourite and duplicate them.
 - **Split view**: two tabs side by side (`Ctrl+?` or right-click a tab), drag the handle to resize.
 - **Fold the column** (`Ctrl+S`) for a full-width page; it peeks out at the edge.
@@ -132,6 +133,7 @@ src-tauri/src/
   session.rs     session.json
   settings.rs    settings.json
   profiles.rs    profiles: one seek.exe and one set of folders each
+  swap.rs        profiles taking turns in one window
   history.rs, bookmarks.rs, sites.rs   your data, as JSON in the app folder
   permissions.rs                        what websites and AI apps may do
   shield.rs      ad and tracker blocking
