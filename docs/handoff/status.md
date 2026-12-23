@@ -24,7 +24,11 @@ GitHub's Windows machine with tools/test-pages/sites and tools/smoke/sites.py: t
 - "Website broken?" in the page menu (trouble.rs): loads again without the ad blocker, remembered for the site, and copies a
   diagnosis: hosts, counts and scrubbed script errors only.
 - Passwords in sign-in fields inside open Shadow DOM: filled and saved (fill.js `all`). Accept-Language ends with "en".
-RESULTS_HERE
+- On the first page of a tab another page opened, WebView2 loses the scripts' messages: firstpage.js and `listen_first_page` carry them.
+Tested on GitHub's Windows machine (run for 9a3cbe0, all green): sites.py, smoke.py, profiles.py, sleep.py, Rust tests; interface tests in
+Chromium incl. new strict.js, broken.js and Shadow DOM in passwords.js. Memory with six heavy tabs: 690 MB, 497 MB after three minutes (main
+before: 699 and 501). The address field and "Website broken?" have no run on Windows of their own (Rust and interface tests only).
+Not tested: the owner's PC, and every real site that needs an account (list in todo.md). Linux and the Mac: compiled on Linux, not run.
 
 ## Column no longer goes dark when another app is in use (main, 2026-12-23, NOT released, after 2.1.2)
 Owner: "sometimes the side bar is being darkened and when i click on it again it is lighter again". With Glass (see-through window)
