@@ -303,30 +303,82 @@ pub fn changed<R: Runtime>(app: &AppHandle<R>) {
         open
     });
     webview2::drop_permissions(app, gone);
+    // One at a time, so an older state never lands after a newer one. If another
+    // thread is at it, it goes round once more and sends this change too (never
+    // wait here: that could be this same thread, further up).
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static NEWS: AtomicBool = AtomicBool::new(false);
+    static SENT: Mutex<Sent> = Mutex::new(Sent { states: Vec::new(), titles: Vec::new() });
+    NEWS.store(true, Ordering::SeqCst);
+    while NEWS.load(Ordering::SeqCst) {
+        let Ok(mut sent) = SENT.try_lock() else { break };
+        while NEWS.swap(false, Ordering::SeqCst) {
+            send_state(app, &mut sent);
+        }
+    }
+    let app = app.clone();
+    session::save_soon(move || with(&app, |b| b.session()));
+}
+
+/// What the interfaces and window titles show now.
+struct Sent {
+    /// webview -> its last state, as a hash.
+    states: Vec<(String, u64)>,
+    titles: Vec<(String, String)>,
+}
+
+impl Sent {
+    /// True if `label` doesn't show this state yet (and from now on it does).
+    fn news(&mut self, label: &str, json: &str) -> bool {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        json.hash(&mut h);
+        let now = (label.to_string(), h.finish());
+        if self.states.contains(&now) {
+            return false;
+        }
+        self.states.retain(|(l, _)| l != label);
+        self.states.push(now);
+        true
+    }
+}
+
+/// Sends the interfaces their state, but only to those that are there and don't
+/// have exactly this one already: many changes (a page's icon found again, a
+/// tab going to sleep in another window) are none to them.
+fn send_state<R: Runtime>(app: &AppHandle<R>, sent: &mut Sent) {
     let (cur, all): (Snapshot, Vec<Snapshot>) = with(app, |b| (b.snapshot(), b.windows().iter().map(|w| b.snapshot_for(w)).collect()));
-    let _ = app.emit_to("settings", "tabs", cur);
+    let mut send = |snap: &Snapshot, labels: &[String]| {
+        let there: Vec<&String> = labels.iter().filter(|l| app.get_webview(l).is_some()).collect();
+        // One that closed starts over: a new one by its name knows nothing.
+        sent.states.retain(|(l, _)| !labels.contains(l) || there.contains(&l));
+        if there.is_empty() {
+            return;
+        }
+        let Ok(json) = serde_json::value::to_raw_value(snap) else { return };
+        for l in there {
+            if sent.news(l, json.get()) {
+                let _ = app.emit_to(l.as_str(), "tabs", json.clone());
+            }
+        }
+    };
+    send(&cur, &["settings".into()]);
+    for snap in &all {
+        send(snap, &[crate::island::dock_label(&snap.window), ui_of(&snap.window)]);
+    }
     // Each window's title (taskbar, Alt+Tab) is its tab in front.
-    static TITLES: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
     for snap in &all {
         let front = snap.active.and_then(|a| snap.tabs.iter().find(|t| t.id == a)).map(|t| t.title.clone()).unwrap_or_default();
         let title = if front.is_empty() { "Seek".to_string() } else { format!("{front} - Seek") };
-        let mut seen = TITLES.lock().unwrap();
-        if seen.iter().any(|(w, t)| *w == snap.window && *t == title) {
+        if sent.titles.iter().any(|(w, t)| *w == snap.window && *t == title) {
             continue;
         }
-        seen.retain(|(w, _)| *w != snap.window);
-        seen.push((snap.window.clone(), title.clone()));
-        drop(seen);
+        sent.titles.retain(|(w, _)| *w != snap.window);
+        sent.titles.push((snap.window.clone(), title.clone()));
         if let Some(w) = app.get_window(&snap.window) {
             let _ = w.set_title(&title);
         }
     }
-    for snap in all {
-        let _ = app.emit_to(crate::island::dock_label(&snap.window).as_str(), "tabs", snap.clone());
-        let _ = app.emit_to(ui_of(&snap.window).as_str(), "tabs", snap);
-    }
-    let app = app.clone();
-    session::save_soon(move || with(&app, |b| b.session()));
 }
 
 /// Sends an event to every window's interface and the Settings window.
@@ -2586,6 +2638,16 @@ mod tests {
         assert_eq!(popup_title("https://evil.example/x", "Sign in - Google"), "evil.example - Sign in - Google");
         assert_eq!(popup_title("about:blank", ""), "about:blank");
         assert_eq!(page_title(&"é".repeat(5000)).chars().count(), 300);
+    }
+
+    #[test]
+    fn an_interface_hears_each_state_once() {
+        let mut s = Sent { states: vec![], titles: vec![] };
+        assert!(s.news("ui", "a"));
+        assert!(!s.news("ui", "a"));
+        assert!(s.news("ui-dock-main", "a"), "each one on its own");
+        assert!(s.news("ui", "b") && s.news("ui", "a"), "back to an earlier state is news too");
+        assert_eq!(s.states.len(), 2);
     }
 
     #[test]

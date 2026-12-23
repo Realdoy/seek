@@ -40,7 +40,37 @@ pub fn scroll_bars() -> tauri::webview::ScrollBarStyle {
 pub fn browser_args() -> &'static str {
     use std::sync::OnceLock;
     static ARGS: OnceLock<String> = OnceLock::new();
-    ARGS.get_or_init(|| format!("--disable-features=msWebOOUI,msPdfOOUI --accept-lang={}", crate::region::accept_lang()))
+    ARGS.get_or_init(|| {
+        let base = format!("--disable-features=msWebOOUI,msPdfOOUI --accept-lang={}", crate::region::accept_lang());
+        // Extra switches to try with bench/flags.ps1, only in a test copy: every
+        // webview must agree on them, and some trade safety.
+        match std::env::var_os("SEEK_DATA_DIR") {
+            Some(_) => merge_args(&base, &std::env::var("SEEK_BROWSER_ARGS").unwrap_or_default()),
+            None => base,
+        }
+    })
+}
+
+/// Joins two switch lists. Chromium only reads the last --enable-features and
+/// --disable-features, so those lists are merged into one each.
+pub fn merge_args(base: &str, extra: &str) -> String {
+    let mut lists: Vec<(&str, Vec<String>)> = vec![("--enable-features=", vec![]), ("--disable-features=", vec![])];
+    let mut rest: Vec<String> = Vec::new();
+    for arg in base.split_whitespace().chain(extra.split_whitespace()) {
+        match lists.iter_mut().find(|(k, _)| arg.starts_with(*k)) {
+            Some((k, v)) => {
+                for f in arg[k.len()..].split(',').filter(|f| !f.is_empty()) {
+                    if !v.iter().any(|x| x == f) {
+                        v.push(f.to_string());
+                    }
+                }
+            }
+            None => rest.push(arg.to_string()),
+        }
+    }
+    let mut out: Vec<String> = lists.into_iter().filter(|(_, v)| !v.is_empty()).map(|(k, v)| format!("{k}{}", v.join(","))).collect();
+    out.extend(rest);
+    out.join(" ")
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -389,5 +419,12 @@ mod tests {
         assert_eq!(super::store_id(&format!("https://chromewebstore.google.com/detail/ublock-origin-lite/{id}")).as_deref(), Some(id));
         assert_eq!(super::store_id(id).as_deref(), Some(id));
         assert_eq!(super::store_id("hello"), None);
+    }
+
+    #[test]
+    fn merges_feature_lists() {
+        let a = super::merge_args("--disable-features=A,B --accept-lang=de-LU,de", "--disable-features=C,A --enable-features=X --foo");
+        assert_eq!(a, "--enable-features=X --disable-features=A,B,C --accept-lang=de-LU,de --foo");
+        assert_eq!(super::merge_args("--disable-features=A --x", ""), "--disable-features=A --x");
     }
 }

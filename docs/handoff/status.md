@@ -1,6 +1,21 @@
 # Status
 
-_Last updated: 2026-12-23 (2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-23 (security fixes, less memory with many tabs and the search speed work joined into main, not released, planned as 2.1.1; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+
+## Security, memory and speed work on main (2026-12-23, NOT released; planned as 2.1.1 when the owner says so)
+Owner: "add those". Two branches joined with 2.1.0: claude/exciting-meitner-bqqynb (sections "Branch joined with main", "Less memory"
+and "Security and bug check" below) and claude/project-thread-shed7g (speed).
+- Decided while joining: a "Save password?" card takes a click at once (only permission cards wait half a second, counted from when
+  they come on screen); saving a password tries again while another program holds the file, and the offer stays if it fails.
+- Speed, kept: typing in Ctrl+K and the address field no longer copies the whole history; tab search is ranked in Rust
+  (`find_tabs`); an interface that already shows a state isn't sent it again (`changed` in browser.rs).
+- Speed, changed: the branch sent tab changes 12 ms later from a thread of their own. An older state could then land last and stay on
+  screen, and the interface could get a command's answer before the change it made. Now sent at once, one at a time.
+- Measured on Linux, release build, 20,000 history entries, same results: suggestions 13 -> 12 ms per key ("g": 26 -> 19), tab
+  search's history part 4.0 -> 1.2 ms. A small gain, not one you'd notice on a fast PC.
+- `SEEK_BROWSER_ARGS` (bench/flags.ps1) only works in a test copy (SEEK_DATA_DIR).
+- Tested: 82 Rust tests, all interface tests, tools/smoke/smoke.py and steal.py with the real Linux app. RESULTS_HERE
+- Not tried: the owner's PC (they said no to speed tests there). The list is in todo.md.
 
 ## 2.1.0 (2026-12-23): released for Windows, Linux and the Mac (beta), on the owner's word ("publish ALL")
 Everything on main. The sections below down to 2.0.2 that say "not released" are in it. Text: docs/release-notes-2.1.0.md.
@@ -113,7 +128,7 @@ Owner: select text, right-click, a button that takes the text to my AI. It opens
 - Fixed with it: after Ctrl+Shift+A the keyboard stayed in the page, so the question couldn't be typed without a click.
 Tested in the real app on Linux (entry, card, typing, Esc, password box). Windows: compiles only, see todo.md.
 
-## Branch joined with main, checked again (2026-12-22, branch claude/exciting-meitner-bqqynb, NOT released)
+## Branch joined with main, checked again (2026-12-22, on main since 2026-12-23, NOT released)
 Owner: "fix everything, make tabs with sounds not go asleep, update it so it fits for newer stuff", "check for security issues and other bugs".
 - main (2.0.2, Linux, Mac, music stays awake) is merged in. The security fixes now hold in the Linux and Mac engines too.
   `locker.rs` is the synced list of passwords and cards; `vault.rs` is the encrypting per system.
@@ -138,7 +153,7 @@ Owner: "fix everything, make tabs with sounds not go asleep, update it so it fit
 - New: tools/smoke/sleep.py opens six real pages, plays a tone in one, types in another, waits three minutes and looks who sleeps.
   It runs in the `windows` workflow and prints the memory before and after.
 
-## Less memory with many tabs (2026-12-22, same branch, NOT on main, NOT released, NOT measured)
+## Less memory with many tabs (2026-12-22, on main since 2026-12-23, NOT released)
 Owner: "make it so the browser uses less ram". Loaded background pages are most of it (10 frozen tabs ~1.65 GB, 9 of 10
 asleep 1.05 GB), so tabs used longest ago sleep sooner when many are loaded (lifecycle.rs `too_many`, settings.rs `keep_loaded`):
 - Normal: the last 3 behind stay, older ones sleep after 5 min (all still after 15). Sooner: last 1, 2 min. Later and Never:
@@ -150,7 +165,7 @@ asleep 1.05 GB), so tabs used longest ago sleep sooner when many are loaded (lif
 - Checked on Linux: cargo check for Windows, 59 + 1 Rust tests, all interface tests, draft.js in Chromium (13 cases).
   Expected ~400 MB less with 10 tabs after 5 min (about 6 asleep x 70 MB, from the older numbers): an estimate, not a measurement.
 
-## Security and bug check (2026-12-22, branch claude/exciting-meitner-bqqynb, NOT on main, NOT released)
+## Security and bug check (2026-12-22, on main since 2026-12-23, NOT released)
 Owner: "Debug check for security breaches or any other problems". All the code was read; what was found is fixed below.
 Checked on Linux only: builds for Windows (cargo check, without import-history), 58 Rust tests, all interface tests
 (new: tools/ui-tests/guards.js). **Nothing was run on Windows**: do the PC list at the top of todo.md before a release.

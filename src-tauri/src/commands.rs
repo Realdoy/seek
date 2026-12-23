@@ -117,23 +117,6 @@ pub async fn tab_memory(app: AppHandle, id: u64) -> Option<serde_json::Value> {
     .flatten()
 }
 
-/// Every open tab in every window and space, for tab search (Ctrl+K).
-/// Private tabs are left out.
-#[tauri::command]
-pub async fn all_tabs(app: AppHandle) -> Vec<serde_json::Value> {
-    browser::with(&app, |b| {
-        let wins = b.windows();
-        b.tabs
-            .iter()
-            .filter(|t| !t.private && !t.is_start())
-            .map(|t| {
-                let n = wins.iter().position(|w| w == t.win()).unwrap_or(0) + 1;
-                serde_json::json!({ "id": t.id, "title": t.title, "url": t.url, "favicon": t.favicon, "space": t.space, "window": n, "state": t.state })
-            })
-            .collect()
-    })
-}
-
 // ---- new-tab picture
 
 /// Your new-tab picture (made small by the interface first), kept in Seek's folder.
@@ -901,11 +884,30 @@ pub async fn remove_bookmark(app: AppHandle, url: String) {
 #[tauri::command]
 pub async fn history(query: String, limit: usize) -> Vec<crate::history::Visit> {
     let q = query.to_lowercase();
-    crate::history::all()
-        .into_iter()
-        .filter(|v| q.is_empty() || v.url.to_lowercase().contains(&q) || v.title.to_lowercase().contains(&q))
-        .take(limit.min(2000))
-        .collect()
+    crate::history::recent(limit.min(2000), |v| q.is_empty() || crate::suggest::contains_lower(&v.url, &q) || crate::suggest::contains_lower(&v.title, &q))
+}
+
+/// Ctrl+K's tab search: open tabs (every window and space; not private or
+/// empty ones), bookmarks and history matched
+/// loosely and ranked here, so only the few results cross to the interface.
+#[tauri::command]
+pub async fn find_tabs(app: AppHandle, query: String) -> serde_json::Value {
+    let tabs: Vec<crate::suggest::OpenTab> = browser::with(&app, |b| {
+        let wins = b.windows();
+        b.tabs
+            .iter()
+            .filter(|t| !t.private && !t.is_start())
+            .map(|t| crate::suggest::OpenTab {
+                id: t.id,
+                title: t.title.clone(),
+                url: t.url.clone(),
+                favicon: t.favicon.clone(),
+                space: t.space,
+                window: wins.iter().position(|w| w == t.win()).unwrap_or(0) + 1,
+            })
+            .collect()
+    });
+    crate::suggest::find_tabs(&query, tabs)
 }
 
 #[tauri::command]

@@ -1,8 +1,8 @@
 # To do
 
-## Before this branch can be released (looked at 2026-12-22: not released, owner said "only if you are sure")
+## Before 2.1.1 (security, memory, speed: on main, not released; the owner says when)
 - [ ] The PC lists below (saved passwords first): only the owner's PC can show them.
-- [ ] Release Linux and Mac again soon after: 2.0.x there can give a saved password to the wrong site (status.md top).
+- [ ] Release Linux and Mac again soon after: 2.0.x and 2.1.0 there can give a saved password to the wrong site (status.md top).
 - [ ] New version number, then release.ps1 on the owner's PC (the signing key is only there).
 
 ## Less memory: measure and try on the PC (status.md top)
@@ -107,7 +107,7 @@
       Settings › Appearance colour picker and a drop-down, then click beside them (Settings should stay); Island:
       the dock's settings button toggles, a dock tab closes Settings; a full-screen video then Ctrl+,; Ctrl+K ›
       Settings (no blank picture behind). Then release.
-- [ ] Unmerged: claude/project-thread-shed7g (speed work, search in Rust); ask the owner first.
+- [ ] Speed work (search in Rust) is on main since 2026-12-23. No speed tests on the PC: the owner said no.
       New panels should use SeekLayers (dismiss.js).
 - [ ] Customisation overhaul (status.md, on main, IN 2.0.0 at the owner's word; pull main before building,
       an earlier build doesn't have it). On the PC build and check before release.ps1: first start looks as

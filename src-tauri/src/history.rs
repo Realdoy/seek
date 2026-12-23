@@ -135,6 +135,30 @@ pub fn all() -> Vec<Visit> {
     v
 }
 
+/// The newest `limit` visits that `keep` accepts, newest first. Sorts
+/// references only and copies just what is returned (the whole history can be
+/// 20,000 entries, and this runs on every key typed).
+pub fn recent(limit: usize, keep: impl FnMut(&Visit) -> bool) -> Vec<Visit> {
+    top(limit, |a, b| b.last.cmp(&a.last), keep)
+}
+
+/// The first `limit` visits in `order` that `keep` accepts (`keep` sees them
+/// in that order). Copies only what is returned.
+pub fn top(limit: usize, order: impl Fn(&Visit, &Visit) -> std::cmp::Ordering, mut keep: impl FnMut(&Visit) -> bool) -> Vec<Visit> {
+    let h = cell().lock().unwrap();
+    let mut v: Vec<&Visit> = h.by_url.values().collect();
+    v.sort_unstable_by(|a, b| order(a, b));
+    v.into_iter().filter(|x| keep(x)).take(limit).cloned().collect()
+}
+
+/// Looks at every visit in place, without copying the history.
+pub fn for_each(mut f: impl FnMut(&Visit)) {
+    let h = cell().lock().unwrap();
+    for v in h.by_url.values() {
+        f(v);
+    }
+}
+
 pub fn remove(url: &str) {
     let mut h = cell().lock().unwrap();
     h.by_url.remove(url);
