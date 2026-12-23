@@ -20,8 +20,8 @@ Inspired by [Search](https://github.com/driceroland/Search) for the Mac (MIT) an
 [Arc](https://arc.net/) from The Browser Company (the Arc style layout, spaces and pinned tiles).
 No code is shared with either; they're design inspiration only.
 
-**Seek × BitBoxBusiness:** the liquid glass on Seek's menus, search and new tab is
-[Liquid Glass](https://github.com/BitBoxBusiness/liquid-glass) by [BitBoxBusiness](https://github.com/BitBoxBusiness).
+**Seek × Joschy186:** the liquid glass on Seek's menus, search and new tab is
+[Liquid Glass](https://github.com/Joschy186/liquid-glass) by [Joschy186](https://github.com/Joschy186).
 Its files in `ui/liquid-glass/` are theirs, under their own MIT licence.
 
 The licences of everything built into Seek: [licences.txt](ui/licences.txt). What leaves your computer:
