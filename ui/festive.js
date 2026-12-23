@@ -18,7 +18,7 @@
   const add = (cls, tag = "div") => Object.assign(document.createElement(tag), { className: cls });
 
   // ------------------------------------------------------------ pictures
-  const SANTA = `<svg viewBox="0 0 64 50" aria-hidden="true"><path d="M10 38C12 18 24 5 39 7c9 1 14 8 17 18l-6 3c-3-6-6-8-10-8 5 5 8 11 9 18z" fill="#d9303b"/><path d="M39 7c-7 3-10 16-9 31h19c-1-7-4-13-9-18 4 0 7 2 10 8l6-3C53 15 48 8 39 7z" fill="#000" opacity=".1"/><rect x="5" y="34" width="50" height="12" rx="6" fill="#fff"/><rect x="5" y="41" width="50" height="5" rx="2.500" fill="#d7e1ee"/><circle cx="55" cy="29" r="6" fill="#fff"/><circle cx="56" cy="31" r="4" fill="#e3eaf4"/></svg>`;
+  const SANTA = `<svg viewBox="0 0 76 52" aria-hidden="true"><path d="M8 40C9 20 19 4 35 3c15-1 27 9 32 25l-9 4C55 25 52 21 48 20c3 6 5 13 5 20z" fill="#dc2f3b"/><path d="M48 20c-5-5-11-7-17-6 9 3 15 13 16 26h6c0-7-2-14-5-20z" fill="#a91d2a"/><path d="M14 32c2-11 7-19 15-23" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round" opacity=".28"/><rect x="3" y="35" width="56" height="13" rx="6.500" fill="#fff"/><path d="M3.200 43q28 5 55.600 0a6.500 6.500 0 0 1-6.300 5h-43a6.500 6.500 0 0 1-6.300-5z" fill="#d3deec"/><circle cx="63" cy="33" r="7" fill="#fff"/><path d="M57 36.500a7 7 0 0 0 12.900-2q-5 5-12.900 2z" fill="#d3deec"/></svg>`;
   const PARTY = `<svg viewBox="0 0 44 52" aria-hidden="true"><path d="M22 8 40 46Q22 53 4 46z" fill="#5b6cff"/><path d="M17.500 17.500 32 29l3 6.500L14.500 24zM11 31l24.500 15.500q-5 2-11 2.500L8 37.500z" fill="#ffd76a"/><path d="M22 8 40 46q-7 3-14 3z" fill="#000" opacity=".12"/><path d="M22 9 15 3l5 1 2-4 2 4 5-1z" fill="#ffd76a"/><circle cx="22" cy="8" r="4" fill="#fff"/></svg>`;
   function tree() {
     const ball = (x, y, c) => `<circle cx="${x}" cy="${y}" r="4.200" fill="${c}"/><circle cx="${x - 1.4}" cy="${y - 1.4}" r="1.100" fill="#fff" opacity=".8"/>`;
@@ -271,10 +271,39 @@
     };
   })();
 
+  // ------------------------------------------------------------ the switch
+  // On the new tab all season, also in the right-click menu and Ctrl+K. Off
+  // stays off; on again goes by the date, or takes the one it was before.
+  let before = "";
+  const NAMES = { christmas: "Christmas", newyear: "New Year" };
+  const pick = add("hol-switch", "button");
+  pick.setAttribute("role", "switch");
+  pick.innerHTML = `<span></span><i class="switch"></i>`;
+  pick.addEventListener("click", () => toggle());
+  const which = () => on || SeekHoliday.season() || before;
+  function toggle() {
+    const kind = which(), off = !!on;
+    if (!kind) return;
+    if (off) before = kind;
+    Seek.ui.set({ holiday: off ? "off" : SeekHoliday.season() === kind ? "auto" : kind });
+    Seek.toast(`${NAMES[kind]} look ${off ? "off" : "on"}`);
+  }
+  function drawSwitch() {
+    const kind = which();
+    if (!kind) return pick.remove();
+    pick.firstChild.textContent = NAMES[kind];
+    pick.lastChild.classList.toggle("on", !!on);
+    pick.setAttribute("aria-checked", !!on);
+    pick.setAttribute("aria-label", NAMES[kind] + " look");
+    if (!pick.isConnected) $("#empty").append(pick);
+  }
+  Seek.holiday = { toggle, label: () => which() && `Turn ${on ? "off" : "on"} the ${NAMES[which()]} look` };
+
   // ------------------------------------------------------------ on and off
   function check() {
     const kind = kindNow();
     if (kind !== on) { dress(kind); if (kind) hello(kind); }
+    drawSwitch();
     if (!on) return;
     // Edit mode takes the column apart and puts it back: the lights go above the buttons again.
     const foot = $("#column .foot");
@@ -294,7 +323,7 @@
     setTimeout(() => {
       if (on !== kind || !showing() || Seek.overlayOpen) return; // over a page it couldn't be seen: next time
       localStorage.setItem(key, "1");
-      Seek.toast((kind === "christmas" ? "Seek is dressed up for Christmas 🎄" : "Seek is ready for New Year 🎆") + "  Change it in Settings, Appearance", 6000);
+      Seek.toast((kind === "christmas" ? "Seek is dressed up for Christmas 🎄" : "Seek is ready for New Year 🎆") + "  The switch is in the corner", 6000);
     }, 2500);
   }
   // The season may turn while Seek stays open, or the PC was asleep at midnight.

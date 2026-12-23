@@ -44,7 +44,7 @@
 .hol-greeting.loose { position: absolute; translate: -50% 0; margin: 0; white-space: nowrap; }
 .hol-hat { position: absolute; width: 0; height: 0; line-height: 0; pointer-events: none; } /* its corner is the logo's (festive.js) */
 .hol-hat svg { position: absolute; }
-:root.hol-christmas .hol-hat svg { left: -17px; top: -25px; width: 58px; transform: rotate(-12deg); }
+:root.hol-christmas .hol-hat svg { left: -6px; top: -36px; width: 68px; transform: rotate(-7deg); transform-origin: 40% 80%; }
 :root.hol-newyear .hol-hat svg { left: 13px; top: -36px; width: 36px; transform: rotate(14deg); }
 :root.editing :is(.hol-hat, .hol-greeting) { visibility: hidden; }
 
@@ -77,6 +77,8 @@
 :root.hol-newyear #empty .tile .tt { color: #fff; }
 :root.hol-newyear #empty .tile:hover { background: rgba(255,255,255,.13); box-shadow: 0 0 0 1px rgba(255,255,255,.16); }
 :root.hol-newyear .hol-greeting, :root.look-image .hol-greeting { color: #ffd98a; text-shadow: 0 1px 10px rgba(0,0,0,.55); }
+/* over a picture gold can drown: as white as the clock */
+:root.look-image .hol-greeting { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.45), 0 0 14px rgba(0,0,0,.45); }
 .hol-town { left: 0; right: 0; bottom: 0; height: 170px; background: url(holiday/town.svg) repeat-x 50% 100%; }
 :root.look-image .hol-town { display: none; }
 .hol-fire { inset: 0; width: 100%; height: 100%; }
@@ -84,3 +86,10 @@
 /* small windows: the field and the tiles come first */
 @media (max-height: 560px) { .hol-scene :is(.hol-far, .hol-near, .hol-tree, .hol-town) { display: none; } .hol-garland { opacity: .7; } }
 @media (prefers-reduced-motion: reduce) { .hol-scene *, .hol-lights::before, .hol-lights::after { transition: none !important; animation: none !important; } }
+
+/* on and off, in the new tab's corner all season */
+.hol-switch { position: absolute; right: 14px; bottom: 14px; z-index: 3; display: flex; align-items: center; gap: 9px; height: 34px; padding: 0 8px 0 14px; border-radius: 17px; background: var(--raise); color: var(--ink); box-shadow: var(--lift); font-size: calc(12px * var(--fs, 1)); font-weight: 600; }
+.hol-switch:focus-visible { outline: 2px solid var(--space); outline-offset: 2px; }
+.hol-switch .switch:not(.on) { background: color-mix(in srgb, var(--ink) 28%, transparent); }
+:root:is(.minimalist, .editing) .hol-switch { display: none; }
+:root:is(.hol-christmas, .hol-newyear) .snowman { right: calc(7% + 90px); }

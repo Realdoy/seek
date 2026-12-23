@@ -1172,11 +1172,11 @@
         opt("Pause music apps", "A video in Seek pauses Spotify, Apple Music and other apps that are playing.", toggle("pauseOtherApps")),
         opt("Play them again afterwards", "When Seek is quiet again, those apps carry on.", toggle("resumeOtherApps")),
       ),
-      group("", more("More playback options",
+      group("Playback",
         opt("Windowed YouTube fullscreen", "Use the entire Seek window. Turn off to fill the monitor.", toggle("youtubeWindowed")),
         opt("Smooth song changes", "The new cover and title glide in when the song changes.", toggle("smoothTracks")),
         opt("Soft skip", "Next and Previous fade the music out and back in instead of cutting it off. For Spotify's own blend between songs, turn on Crossfade in Spotify's Settings › Playback.", toggle("musicSoftSkip")),
-      )),
+      ),
       spotifyGroup(group, opt, more),
     );
   };
@@ -1236,6 +1236,21 @@
 
   // Address of the owner's Ko-fi page. While it is empty, the line isn't shown.
   Seek.coffee = "https://ko-fi.com/realdoy";
+  // Shown in the welcome tour and in Settings › Privacy (Microsoft's licence asks for it).
+  Seek.smartScreen = "Seek includes Microsoft Defender SmartScreen. To warn you about dangerous sites and downloads, it collects information about them and sends it to Microsoft.";
+  // The licences of everything built into Seek (tools/make_licences.py), read only when opened.
+  function licences() {
+    const d = el("details", "more");
+    d.append(el("summary", "opt", `<span>Open-source licences</span>${icon("forward", 14)}`));
+    d.addEventListener("toggle", async () => {
+      if (!d.open) return d.querySelector("pre")?.remove(); // half a megabyte of text isn't kept around
+      const text = await fetch("licences.txt").then((r) => r.text()).catch(() => "The licences are at https://github.com/Realdoy/seek/blob/main/ui/licences.txt");
+      const pre = el("pre", "code-box licences");
+      pre.textContent = text;
+      if (d.open && !d.querySelector("pre")) d.append(pre);
+    });
+    return d;
+  }
   Seek.pages.about = async function (body) {
     const { head, group, opt, toggle } = U();
     const st = await invoke("update_status");
@@ -1269,7 +1284,8 @@
       group("Updates", row, opt("Update Seek by itself", "New versions download in the background; you choose when to restart.", toggle("autoUpdate"))),
       group("", opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour), ...(Seek.coffee ? [opt("Like Seek?", "It's free. A coffee helps keep it going.", coffee)] : [])),
       group("Made together", collab),
-      el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy (with uBlock's and Brave's lists of exceptions), and Mozilla's Readability."),
+      el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy (with uBlock's and Brave's lists of exceptions), and Mozilla's Readability. Other names and logos belong to their owners, who aren't connected to Seek."),
+      licences(),
     );
   };
 
@@ -1605,7 +1621,7 @@
       group("", opt("Show shortcuts", "", toggle("showShortcuts", () => drawEmptyTiles()))),
       group("Shortcuts", actions, list),
       group("Just for fun",
-        opt("Snow", "Falls on the new tab screen from 1 to 26 December. Turned on in another month, it snows all year.", flip(Seek.snow)),
+        opt("Snow", "Falls on the new tab screen with the Christmas look. Turned on without it, it snows all year.", flip(Seek.snow)),
         opt("Little surprises", "Someone may peek over the search field. Be nice to them.", flip(Seek.cute))),
     );
     // Redraw this list when a tile is edited from the menu.
@@ -1786,7 +1802,7 @@
   };
 
   Seek.pages.claude = function (body) {
-    const { head, group, opt, toggle, seg, set, more } = U();
+    const { head, group, opt, toggle, seg, set } = U();
     const url = el("input", "text-in");
     url.value = Seek.settings.claudeUrl || "https://claude.ai/new";
     url.addEventListener("change", () => set({ claudeUrl: url.value.trim() }));
@@ -1803,12 +1819,12 @@
         opt("Address", "Where Claude opens. claude.ai/new starts a fresh chat.", url),
         opt("Try it", "", tryIt),
       ),
-      group("", more("Window and shortcut",
+      group("Window and shortcut",
         opt("Always on top", "The chat's window stays above your other windows.", toggle("aiOnTop")),
         opt("Press the shortcut again to hide it", "Off: the shortcut only brings the window to the front.", toggle("aiToggle")),
         opt("Side panel width", "", Seek.range(Seek.settings.aiDockWidth || 420, 320, 720, 20, (v) => v + " px", null, (v) => set({ aiDockWidth: v }))),
         opt("Shortcut", "Change the key that opens the chat.", keys),
-      )),
+      ),
     );
   };
 

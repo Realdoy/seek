@@ -263,3 +263,5 @@
   window at another size. One setting, `arrange`; empty = Seek's own (toolbar.js), which a layout never touched keeps. Rust only checks it's an
   object under 40 KB; arrange.js trusts nothing in it (`SeekArrange.cleanAll`), so skins may carry it. A new part of the interface goes into
   `PARTS` there; it then finds a place in old arrangements by itself. hiddenParts stays the one list for parts Settings can hide too.
+- **Claims stay checkable** (2026-12-23): no "no ads", "nothing is sent" or statements about other browsers we can't prove; numbers name the Seek
+  version they were measured with. Other companies' names and logos only to name them, with the "not connected" line.

@@ -270,9 +270,38 @@
       showCustom();
       const downloads = el("button", "btn", "Open downloads");
       downloads.addEventListener("click", () => Seek.openPanel("downloads"));
+      // What most people look for first, also on its own page. Search leaves
+      // these copies out, so each setting is found once.
+      const copy = (row) => { row.dataset.copy = "1"; return row; };
+      const go = (text, key) => {
+        const b = el("button", "btn", esc(text));
+        b.addEventListener("click", () => Seek.openPanel("settings", key));
+        return b;
+      };
+      const layout = el("div", "opt lay-row");
+      layout.append(el("div", "l", "<span>Where your tabs go</span>"), Seek.layoutCards());
+      const looks = opt("New tab background", "", newTabGallery());
+      looks.classList.add("lay-row");
       body.append(
         head("Basics", ""),
-        group("", defaultRow, opt("Reopen last session's tabs", "Restored tabs cost nothing until you click them.", toggle("restoreSession"))),
+        group("",
+          defaultRow,
+          copy(opt("Bring your things over", "Bookmarks, history and passwords from Chrome, Edge, Firefox and others.", go("Import…", "import"))),
+          opt("Reopen last session's tabs", "Restored tabs cost nothing until you click them.", toggle("restoreSession")),
+        ),
+        group("Look",
+          copy(opt("Theme", "", seg("theme", [["system", SeekOS.win ? "Windows" : "System"], ["light", "Light"], ["dark", "Dark"], ["time", "By time"]]))),
+          copy(layout),
+          copy(looks),
+          copy(opt("Text size", "In Seek itself, not on pages.", Seek.range(Seek.settings.fontSize || 13, 11, 17, 0.5, (v) => v + " px", null, (v) => set({ fontSize: v })))),
+          copy(opt("More looks", "Colours, glass, skins, toolbar buttons and how tabs look.", go("Appearance", "look"))),
+        ),
+        group("Everyday",
+          copy(opt("Block ads and trackers", "", toggle("adblock"))),
+          copy(opt("Offer to save passwords", "", toggle("savePasswords"))),
+          copy(opt("Put unused tabs to sleep", "Saves memory. They wake up when you click them.", seg("sleepPace", [["sooner", "Sooner"], ["normal", "Normal"], ["later", "Later"], ["never", "Never"]]))),
+          copy(opt("Keyboard shortcuts", "See them all, and change any key.", go("Shortcuts", "keys"))),
+        ),
         group("Searching",
           opt("Search engine", "", engine),
           customRow,
@@ -302,6 +331,11 @@
     extensions: (body) => Seek.pages.extensions(body),
     permissions: (body, arg) => Seek.pages.permissions(body, arg),
     privacy(body) {
+      const link = (text, url) => {
+        const b = el("button", "btn", esc(text));
+        b.addEventListener("click", () => { Seek.closeOverlay(false); invoke("open_url", { input: url }); });
+        return b;
+      };
       const refresh = el("button", "btn", "Update lists now");
       refresh.addEventListener("click", async () => {
         refresh.textContent = "Updating…";
@@ -310,7 +344,7 @@
       const clear = el("button", "btn", "Clear history");
       clear.addEventListener("click", async () => { await invoke("clear_history"); Seek.toast("History cleared"); });
       body.append(
-        head("Privacy", "Nothing you do in Seek is sent anywhere. No account, no telemetry."),
+        head("Privacy", "Seek has no account and sends no usage data. What does leave your computer is listed at the end of this page."),
         group("Ad and tracker blocker",
           opt("Block ads and trackers", `EasyList and EasyPrivacy, checked before each request is made. ${Seek.state.blocked} blocked this session.`, toggle("adblock")),
           opt("Filter lists", "Fetched once a week.", refresh),
@@ -320,6 +354,13 @@
           opt("Clear history when Seek closes", "Tabs still come back; the list of visited pages doesn't.", toggle("clearHistoryOnExit")),
         ),
         group("Connections", opt("Try HTTPS first", "Addresses typed without http:// open securely.", toggle("httpsFirst"))),
+        group("What leaves your computer",
+          // Microsoft's licence for WebView2 asks for this notice wherever SmartScreen is on.
+          ...(SeekOS.win ? [opt("Microsoft Defender SmartScreen", Seek.smartScreen, link("Microsoft's privacy statement", "https://aka.ms/privacy")),
+            opt("The engine", "Pages run in Microsoft's WebView2. It sends Microsoft the data it needs to work, and reports when it crashes. More only if Windows is set to share it: Windows Settings › Privacy & security › Diagnostics & feedback.", el("span"))] : []),
+          opt("Seek itself", "It looks for new versions, skins and ad blocker lists at GitHub and easylist.to. They see your internet address, like any website.", el("span")),
+          opt("What you use", "Searches go to your search engine, questions to the AI you picked, a link you check to VirusTotal, music controls to Spotify if you connect it.", link("All of it", "https://realdoy.github.io/seek/privacy.html")),
+        ),
       );
     },
     async sites(body, focusHost) {
@@ -740,13 +781,13 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
     claude: "claude ai assistant control plugin mcp window compact small docked side panel always on top",
     music: "music spotify apple youtube pause now playing",
     extensions: "extensions add-ons addons chrome web store ublock bitwarden",
-    privacy: "history clear https secure privacy ad blocker ads trackers block filter lists",
+    privacy: "microsoft smartscreen defender data sent telemetry history clear https secure privacy ad blocker ads trackers block filter lists",
     permissions: "permissions permission allow block camera microphone location notifications clipboard ai claude agents extensions reset revoke",
     sites: "sites site hidden css zoom dark",
     import: "import chrome edge brave firefox bookmarks history",
     sync: "sync onedrive dropbox other pc passphrase backup",
     keys: "shortcuts keyboard keys hotkeys keybinds key binds rebind change keys",
-    about: "about version update updates check welcome tour coffee donate support credits liquid glass bitboxbusiness",
+    about: "licence license open source legal about version update updates check welcome tour coffee donate support credits liquid glass bitboxbusiness",
   };
   // Extra words for single rows (the section words above only find the section).
   const ROW_KEYS = {
@@ -765,7 +806,7 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
       try { await draw[key](box); } catch (e) { continue; }
       for (const row of box.querySelectorAll(".opt")) {
         const title = (row.querySelector(".l > span") || {}).textContent || "";
-        if (!title.trim() || row.hidden) continue;
+        if (!title.trim() || row.hidden || row.dataset.copy) continue;
         const help = (row.querySelector(".l > small") || {}).textContent || "";
         out.push({ key, title, help, section: sec.path, words: ROW_KEYS[title] || "" });
       }
