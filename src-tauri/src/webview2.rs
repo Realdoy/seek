@@ -560,16 +560,11 @@ mod imp {
                 return Ok(());
             }
             first.set(false);
-            let c2 = c.clone();
-            let missing = ExecuteScriptCompletedHandler::create(Box::new(move |_, json| {
-                if json == "true" {
-                    let none = ExecuteScriptCompletedHandler::create(Box::new(|_, _| Ok(())));
-                    let all = [FILL_JS, MEDIA_JS, FINDKEY_JS, TYPED_JS, &own_doc_script(&read(|p| unsafe { c2.Source(p) }))].join("\n;\n");
-                    unsafe { c2.ExecuteScript(&HSTRING::from(all), &none) }?;
-                }
-                Ok(())
-            }));
-            unsafe { c.ExecuteScript(&HSTRING::from("!('__seekTyped' in window)"), &missing) }
+            // At once and not only if they're missing: asking first takes longer than a
+            // small page needs to load. Each one stops if it is there already.
+            let all = [FILL_JS, MEDIA_JS, FINDKEY_JS, TYPED_JS, &own_doc_script(&read(|p| unsafe { c.Source(p) }))].join("\n;\n");
+            let none = ExecuteScriptCompletedHandler::create(Box::new(|_, _| Ok(())));
+            unsafe { c.ExecuteScript(&HSTRING::from(all), &none) }
         }));
         let mut token = 0i64;
         let _ = unsafe { c.add_ContentLoading(&loading, &mut token) };
@@ -2275,6 +2270,9 @@ mod imp {
                     if let Some(inner) = v.as_str().and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()) {
                         v = inner;
                     }
+                    if debug() {
+                        eprintln!("message {} from {}", v["seek"], read(|p| args.Source(p)));
+                    }
                     let Some(page) = sender_page(&sender, &args) else { return Ok(()) };
                     // Saved passwords, for the site really showing (the tab's own
                     // address, never one the page names), and only over https.
@@ -2283,9 +2281,6 @@ mod imp {
                             let _ = sender.PostWebMessageAsJson(&HSTRING::from(r));
                         }
                         return Ok(());
-                    }
-                    if debug() {
-                        eprintln!("message {} from {page}", v["seek"]);
                     }
                     page_message(&app_msg, id, &v, &page);
                     Ok(())
