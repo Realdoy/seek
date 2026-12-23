@@ -256,20 +256,20 @@
       x.addEventListener("click", () => answer("dismiss"));
     } else if (p.kind === "hung") {
       c.append(el("div", "pt", `${icon("reload", 15)}<span>This page isn't answering</span>`));
-      c.append(el("div", "ps", "It may only need a moment. Reloading loses what you typed there."));
+      c.append(el("div", "ps note", "It may only need a moment. Reloading loses what you typed there."));
       const wait = () => { waits.set(p.tabId, Date.now()); dropPrompt(p); };
       btn("Wait", "primary", wait);
       btn("Reload", "", () => { dropPrompt(p); invoke("restart_page", { id: p.tabId }); });
       x.addEventListener("click", wait);
     } else if (p.kind === "popup") {
       c.append(el("div", "pt", `${icon("shield", 15)}<span>Blocked a pop-up from <b>${esc(p.host || "this page")}</b></span>`));
-      if (!p.url) c.append(el("div", "ps", "To see it, always allow them here and try again."));
+      if (!p.url) c.append(el("div", "ps note", "To see it, always allow them here and try again."));
       if (p.url) btn("Open it", "primary", () => { dropPrompt(p); invoke("open_url", { input: p.url, private: p.private }); });
       if (p.origin && !p.private) btn("Always allow", "", () => { dropPrompt(p); invoke("permission_set", { space: p.space, origin: p.origin, kind: "popups", value: "allow" }); if (p.url) invoke("open_url", { input: p.url }); });
       x.addEventListener("click", () => dropPrompt(p));
     } else if (p.kind === "broken") {
       c.append(el("div", "pt", `${icon("reload", 15)}<span>${p.wasOn ? "Loaded again without the ad blocker" : "Loaded again"}</span>`));
-      c.append(el("div", "ps", p.wasOn ? `It stays off on <b>${esc(p.host)}</b>. Still broken? Copy the diagnosis for whoever helps you.` : `The ad blocker was already off here. Copy the diagnosis for whoever helps you.`));
+      c.append(el("div", "ps note", p.wasOn ? `It stays off on <b>${esc(p.host)}</b>. Still broken? Copy the diagnosis for whoever helps you.` : `The ad blocker was already off here. Copy the diagnosis for whoever helps you.`));
       btn("Copy diagnosis", "primary", async () => {
         try { await navigator.clipboard.writeText(await invoke("diagnosis", { id: p.tabId })); Seek.toast("Diagnosis copied"); } catch (e) { Seek.toast("Couldn't copy it"); }
       });
