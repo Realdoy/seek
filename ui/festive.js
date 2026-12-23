@@ -49,7 +49,7 @@
 
   // ------------------------------------------------------------ the parts
   let on = ""; // the holiday Seek is dressed for
-  let parts = null; // on the new tab: { scene, garland, greeting, mark, hat, tree, fire }
+  let parts = null; // on the new tab: { scene, garland, greeting, hat, tree }
   let strings = []; // the lights outside it
 
   function dress(kind) {
@@ -62,13 +62,11 @@
     strings = [column, bar];
 
     const box = $("#empty"), scene = add("hol-scene"), garland = add("hol-garland");
-    const greeting = add("hol-greeting"), mark = add("hol-mark", "span"), hat = add("hol-hat", "span");
+    const greeting = add("hol-greeting"), hat = add("hol-hat", "span");
     hat.innerHTML = kind === "christmas" ? SANTA : PARTY;
-    const logo = $("#empty .np-mark");
-    logo.before(mark);
-    mark.append(logo, hat);
+    box.append(hat);
     $("#clock").after(greeting);
-    parts = { scene, garland, greeting, mark, hat };
+    parts = { scene, garland, greeting, hat };
     if (kind === "christmas") {
       scene.append(add("hol-far"), add("hol-near"), add("hol-hill"));
       const t = (parts.tree = add("hol-tree", "button"));
@@ -79,6 +77,25 @@
     } else scene.append(add("hol-town"));
     scene.append(garland);
     box.prepend(scene);
+    for (const s of ["#empty", "#clock", "#tiles", ".np-mark"]) moves.observe($(s));
+    place();
+  }
+  // The hat goes where the logo is, and the line under the clock, wherever edit
+  // mode (arrange.js) has put those: they stay Seek's own elements, in place.
+  const moves = new ResizeObserver(() => place());
+  function place() {
+    if (!parts || !showing()) return;
+    const box = $("#empty").getBoundingClientRect(), logo = $(".np-mark").getBoundingClientRect(), { hat, greeting } = parts;
+    hat.hidden = !logo.width;
+    Object.assign(hat.style, { left: logo.left - box.left + "px", top: logo.top - box.top + "px", scale: logo.width / 46 });
+    const loose = root.classList.contains("start-moved"), clock = $("#clock").getBoundingClientRect();
+    greeting.classList.toggle("loose", loose);
+    greeting.hidden = false;
+    Object.assign(greeting.style, loose ? { left: clock.left + clock.width / 2 - box.left + "px", top: clock.bottom + 8 - box.top + "px" } : { left: "", top: "" });
+    if (!loose) return;
+    const g = greeting.getBoundingClientRect();
+    const covers = (e) => { const r = e.getBoundingClientRect(); return r.width && r.left < g.right && r.right > g.left && r.top < g.bottom && r.bottom > g.top; };
+    greeting.hidden = !clock.width || ["#big-field", "#tiles", ".np-mark", "#empty .hint"].some((s) => covers($(s))); // no room there
   }
   function undress() {
     clearTimeout(lamps); clearTimeout(clockTimer); clearTimeout(sleighTimer);
@@ -87,8 +104,8 @@
     for (const s of strings) s.remove();
     strings = [];
     if (!parts) return;
-    parts.mark.before($("#empty .np-mark"));
-    for (const p of [parts.mark, parts.scene, parts.greeting]) p.remove();
+    moves.disconnect();
+    for (const p of [parts.hat, parts.scene, parts.greeting]) p.remove();
     parts = null;
   }
 
@@ -259,10 +276,14 @@
     const kind = kindNow();
     if (kind !== on) { dress(kind); if (kind) hello(kind); }
     if (!on) return;
+    // Edit mode takes the column apart and puts it back: the lights go above the buttons again.
+    const foot = $("#column .foot");
+    if (foot && !root.classList.contains("arranged") && foot.previousElementSibling !== strings[0]) foot.before(strings[0]);
     if (showing()) {
       if (!clockTimer) greet();
       if (!sleighTimer) sleighLater(true);
       if (!lamps) twinkle();
+      requestAnimationFrame(place); // whatever changed is laid out by then
     }
     fire.check();
   }

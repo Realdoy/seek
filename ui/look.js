@@ -128,6 +128,7 @@
   const PARTS = [
     ["address", "Address field"], ["spacename", "Space name"], ["spaces", "Space dots"], ["profile", "Profile picture"],
     ["pins", "Pinned tabs"], ["nowplaying", "Now playing"], ["clock", "Clock on the new tab"], ["hint", "Key hints on the new tab"],
+    ["mark", "Seek logo on the new tab"], ["field", "Search field on the new tab"], ["tiles", "Shortcuts on the new tab"],
   ];
 
   window.SeekLook = { apply, themeDark, darkAt, luminance, contrast, closeButton, PARTS };

@@ -48,6 +48,8 @@
     { t: "Tabs down the side (column)", i: "sidebar", run: () => invoke("set_settings", { patch: { layout: "side" } }) },
     { t: "Tabs on the side, bar across the top", i: "layout", run: () => invoke("set_settings", { patch: { layout: "sidetop" } }) },
     { t: "Slim bar layout", i: "layout", run: () => invoke("set_settings", { patch: { layout: "arc" } }) },
+    { t: "Edit mode: move and resize everything", i: "edit", run: () => Seek.edit.start() },
+    { t: "Put the layout back (undo edit mode)", i: "reload", run: () => Seek.edit.putBack() },
     { t: "New space", i: "plus", run: () => invoke("add_space", { name: "", color: "" }) },
     { t: "Dark theme", i: "moon", run: () => invoke("set_settings", { patch: { theme: "dark" } }) },
     { t: "Light theme", i: "sun", run: () => invoke("set_settings", { patch: { theme: "light" } }) },
@@ -57,27 +59,24 @@
   ];
 
   // Every setting can be reached from here: switches flip at once, the rest
-  // open their page in Settings. (Keep in step with panels.js.)
-  const SETTING_PAGES = [["look", "Look"], ["profiles", "Profiles"], ["layout", "Layout"], ["tabs", "Tabs and memory"], ["browsing", "Browsing"], ["newtab", "New tab and shortcuts"],
-    ["passwords", "Passwords"], ["cards", "Payment cards"], ["claude", "Claude"], ["agents", "AI agents"], ["music", "Music"], ...(SeekOS.win ? [["extensions", "Extensions"]] : []), ["downloads", "Downloads"],
-    ["privacy", "Privacy and blocking"], ["permissions", "Permissions"], ["sites", "Sites"], ["import", "Import"], ["sync", "Sync between PCs"], ["keys", "Shortcuts"], ["about", "About Seek"]];
+  // open their page in Settings. (The pages themselves come from panels.js.)
   const SETTINGS = [
     ["look", "Theme"], ["look", "Colour of this space"], ...(SeekOS.win ? [["look", "Glass", "glass"], ["look", "Glass style"]] : []), ["look", "Corners"], ["look", "Density (compact)"],
-    ["look", "Font"], ["look", "New tab screen"], ["look", "Close buttons on tabs", "showCloseButtons"], ["look", "Back, forward and reload buttons", "showControls"],
+    ["look", "Font"], ["newtab", "New tab screen"], ["tablook", "Close buttons on tabs", "showCloseButtons"], ["toolbar", "Back, forward and reload buttons", "showControls"],
     ["layout", "Tabs on the side or on top"], ["layout", "Column side"], ["layout", "Column width"], ["layout", "Fold the column away", "folded"], ["layout", "Page as a card", "pageInset"],
     ["tabs", "Sleep (when tabs sleep)"], ["tabs", "Close old tabs"], ["tabs", "New tabs open"], ["tabs", "Switch to new tabs opened from links", "switchToLinkTabs"], ["tabs", "Double-click to switch tabs", "doubleClickTabs"],
-    ["tabs", "Battery saver", "batterySaver"], ["tabs", "Preview tabs on hover", "tabPreviews"], ["tabs", "Reopen last session's tabs", "restoreSession"],
-    ["browsing", "Default browser"], ["browsing", "Search engine"], ["browsing", "Try HTTPS first", "httpsFirst"], ["browsing", "Page zoom"],
-    ["browsing", "Dark pages", "darkPages"], ["browsing", "Clear history when Seek closes", "clearHistoryOnExit"],
+    ["tabs", "Battery saver", "batterySaver"], ["tablook", "Preview tabs on hover", "tabPreviews"], ["browsing", "Reopen last session's tabs", "restoreSession"],
+    ["browsing", "Default browser"], ["browsing", "Search engine"], ["privacy", "Try HTTPS first", "httpsFirst"], ["browsing", "Page zoom"],
+    ["browsing", "Dark pages", "darkPages"], ["privacy", "Clear history when Seek closes", "clearHistoryOnExit"],
     ["privacy", "Block ads and trackers", "adblock"], ["privacy", "Filter lists"], ["newtab", "Shortcut tiles"], ["passwords", "Offer to save passwords"],
     ["passwords", "Import passwords (CSV)"], ["cards", "Saved cards"], ["agents", "Let AI agents use Seek (Claude, Codex, Cursor...)"], ["agents", "Agents work in their own space", "agentsOwnSpace"], ["agents", "Show the agent's cursor", "agentCursor"], ["agents", "Your AI and model"], ["agents", "Saved routines"], ["agents", "Connect Codex, Claude Code, Gemini, Cursor, VS Code or Windsurf"], ["claude", "Claude beside the page"],
-    ["music", "Pause music when another tab plays"], ["sync", "Sync folder (OneDrive)"], ["sync", "Sync passphrase for passwords"], ["sync", "Sync history", "syncHistory"], ["downloads", "Ask where to save downloads"], ["sites", "Site permissions (camera, microphone...)"],
+    ["music", "Pause music when another tab plays"], ["sync", "Sync folder (OneDrive)"], ["sync", "Sync passphrase for passwords"], ["sync", "Sync history", "syncHistory"], ["browsing", "Ask where to save downloads"], ["permissions", "Site permissions (camera, microphone...)"],
   ];
   const settingActions = () => [
     ...SETTINGS.map(([sec, t, key]) => key
       ? { t: `${t}: turn ${Seek.settings[key] ? "off" : "on"}`, i: "settings", run: async () => { const s = await invoke("set_settings", { patch: { [key]: !Seek.settings[key] } }); Seek.toast(`${t}: ${s[key] ? "on" : "off"}`); } }
       : { t: `Setting: ${t}`, i: "settings", run: () => Seek.openPanel("settings", sec) }),
-    ...SETTING_PAGES.map(([sec, t]) => ({ t: `Settings › ${t}`, i: "settings", run: () => Seek.openPanel("settings", sec) })),
+    ...Seek.settingPages().map(([sec, t]) => ({ t: `Settings › ${t}`, i: "settings", run: () => Seek.openPanel("settings", sec) })),
   ];
 
   let mode = "new", items = [], sel = 0, query = "", seq = 0;

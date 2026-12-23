@@ -241,3 +241,7 @@
   own look settings. New ones go in holiday.js (dates, accent, line under the clock), holiday.css and festive.js.
 - **VirusTotal** (2026-12-22): its website in a tab, no API key: a key in Seek would be public and shared by everyone (its free
   limit is per key), and an own key means an account. Files are never uploaded; only the fingerprint goes out.
+- **Edit mode snaps, except on the new tab screen** (2026-12-23): sidebar and bar are lines of parts, so nothing can overlap the tabs or leave the
+  window at another size. One setting, `arrange`; empty = Seek's own (toolbar.js), which a layout never touched keeps. Rust only checks it's an
+  object under 40 KB; arrange.js trusts nothing in it (`SeekArrange.cleanAll`), so skins may carry it. A new part of the interface goes into
+  `PARTS` there; it then finds a place in old arrangements by itself. hiddenParts stays the one list for parts Settings can hide too.

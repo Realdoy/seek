@@ -41,10 +41,12 @@
 :root.hol-newyear .hol-garland::before, :root.hol-newyear .hol-garland::after { background-size: 204px 34px; }
 .hol-greeting { font-size: calc(15px * var(--fs, 1)); font-weight: 600; color: var(--space); margin: -8px 0 2px; font-variant-numeric: tabular-nums; }
 :root.minimalist .hol-greeting, :root.minimalist .hol-hat { display: none; }
-.hol-mark { position: relative; display: block; line-height: 0; }
-.hol-hat { position: absolute; pointer-events: none; }
-:root.hol-christmas .hol-hat { left: -17px; top: -25px; width: 58px; transform: rotate(-12deg); }
-:root.hol-newyear .hol-hat { left: 13px; top: -36px; width: 36px; transform: rotate(14deg); }
+.hol-greeting.loose { position: absolute; translate: -50% 0; margin: 0; white-space: nowrap; }
+.hol-hat { position: absolute; width: 0; height: 0; line-height: 0; pointer-events: none; } /* its corner is the logo's (festive.js) */
+.hol-hat svg { position: absolute; }
+:root.hol-christmas .hol-hat svg { left: -17px; top: -25px; width: 58px; transform: rotate(-12deg); }
+:root.hol-newyear .hol-hat svg { left: 13px; top: -36px; width: 36px; transform: rotate(14deg); }
+:root.editing :is(.hol-hat, .hol-greeting) { visibility: hidden; }
 
 /* Christmas: a snowy evening */
 :root.hol-christmas:not(.look-image) #empty { background: linear-gradient(#d9e7f6, #f3f8fd 62%, #fff); }

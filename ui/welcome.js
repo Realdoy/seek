@@ -164,7 +164,7 @@
           if (a.connected) return;
           if (!ready) {
             const url = (aiInfo[a.id] || [])[1];
-            if (url) { invoke("open_url", { input: url, background: true }); msg.textContent = `${a.name}'s download page opened in a new tab. Install it, then come back to this step (Ctrl+K › Welcome tour) or Settings › AI agents.`; }
+            if (url) { invoke("open_url", { input: url, background: true }); msg.textContent = `${a.name}'s download page opened in a new tab. Install it, then come back to this step (Ctrl+K › Welcome tour) or Settings › AI › Agents.`; }
             return;
           }
           picked.has(a.id) ? picked.delete(a.id) : picked.add(a.id);
@@ -190,11 +190,11 @@
       try {
         const m = await invoke("agent_manual");
         await navigator.clipboard.writeText(m.json);
-        msg.textContent = "Copied. Paste it into your AI app's MCP settings (the plugin setup). Settings › AI agents shows it again.";
+        msg.textContent = "Copied. Paste it into your AI app's MCP settings (the plugin setup). Settings › AI › Agents shows it again.";
       } catch (e) { msg.textContent = String(e); }
     });
     if (!list.length) {
-      f.append(el("p", "wl-msg", "You can connect AI apps later in Settings › AI agents."));
+      f.append(el("p", "wl-msg", "You can connect AI apps later in Settings › AI › Agents."));
       return f;
     }
     draw();
@@ -206,7 +206,7 @@
 
   // Your AI: which AI Ctrl+K › Ask hands tasks to, and its model.
   async function yourAiStep() {
-    const f = el("div", "wl-step", `<h2>Which AI should Seek ask?</h2><p>Type a task in the command bar (Ctrl+K) and pick <b>Ask</b>. An AI app on this PC does it in Seek for you; a chat site answers on its page. Your other AI apps stay connected and can still use Seek. Change it any time in Settings › AI agents.</p>`);
+    const f = el("div", "wl-step", `<h2>Which AI should Seek ask?</h2><p>Type a task in the command bar (Ctrl+K) and pick <b>Ask</b>. An AI app on this PC does it in Seek for you; a chat site answers on its page. Your other AI apps stay connected and can still use Seek. Change it any time in Settings › AI › Agents.</p>`);
     let data = { list: [], current: "" };
     try { data = await invoke("ai_choices"); } catch (e) {}
     const shown = data.list.filter((a) => a.installed);

@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-23 (2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## Christmas and New Year look (2026-12-23, branch claude/project-thread-v8gsur, NOT released)
+## Christmas and New Year look (2026-12-23, main, NOT released; owner said yes to the pictures)
 Owner: "make the browser more christmas themed, and also new years themed when the time has come".
 - ui/holiday.js decides by date: Christmas 1-26 December, New Year 27 December - 3 January. Setting `holiday` (auto, christmas,
   newyear, off) and `holidayColors`, in Settings > Appearance > Holidays. It sits on top of your look (look.js: accent) and
@@ -15,6 +15,29 @@ Owner: "make the browser more christmas themed, and also new years themed when t
   fireworks canvas draws only while something flies, nothing after a minute without moving. On battery or reduced motion: still.
 Tested: tools/ui-tests/holiday.js (each day, midnight, off again) and the other interface tests, in Chromium. Not on the owner's PC;
 memory not measured. The Island dock only takes the colours.
+
+## Edit mode (2026-12-23, main, NOT released)
+Owner: "add an edit mode where u can drag every UI element and reshape/size them to make it fit your liking!!!"
+Open it: right-click an empty bit of the sidebar, the bar or the new tab; Settings › Appearance › Layout or Toolbar; Ctrl+K "Edit mode".
+- Drag any part: buttons one by one, address, pins, space name, profile, new tab, tabs, now playing, space dots, window buttons.
+  Sidebar and bar snap to lines; on the new tab screen things stay exactly where they're dropped. Pull corners, or use the sliders (width, height,
+  roundness, size). The sidebar's edge: its width, or drag it across to the other side. The bar's edge: its height.
+- Drop on the panel = put away (it waits there). Undo, redo, Cancel (all back), Reset all. Keys: Tab, arrows, Delete, Ctrl+Z, Esc.
+- Tabs, Settings and the window buttons can't be put away. Each layout keeps its own arrangement; the new tab screen is shared.
+- The Floating layout's dock is a window of its own: only its edge (top or bottom) can be chosen.
+- Files: ui/arrange.js (what's where, checks every name and number), ui/edit.js (the editor), ui/arrange.css.
+Tested: tools/ui-tests/edit.js (all layouts, made-up settings) and the other UI tests in Chromium; cargo check for Windows. NOT tried in the
+real app or on the owner's PC.
+
+## Settings: 9 pages instead of 22 (2026-12-23, main, not released, for 2.1.2; owner said yes to the pictures)
+Owner: pleased with the settings, "but there are just A LOT". Every setting is still there; only the order changed.
+- panels.js `PAGES`: a page has parts, shown as tabs under its title. Parts keep their old keys ("passwords", "sites"), so
+  every `Seek.openPanel("settings", key)` still works. New setting page = one line in PAGES, one in `draw`, one in KEYWORDS.
+- `Seek.ui.more(title, ...rows)`: rarely used rows, folded away. Search opens the fold a found row is in.
+- Moved: Downloads into General; reopen tabs into General; HTTPS and clearing history on close into Privacy; the new tab
+  background into Appearance > New tab. Settings opens on General. The custom search address shows only when "Custom" is picked.
+- Tested: tools/ui-tests (new settings.js) in Chromium. Not run on Windows. site/app.js still says "Settings > AI agents":
+  change it to "Settings > AI > Agents" when 2.1.2 is out.
 
 ## 2.1.0 (2026-12-23): released for Windows, Linux and the Mac (beta), on the owner's word ("publish ALL")
 Everything on main. The sections below down to 2.0.2 that say "not released" are in it. Text: docs/release-notes-2.1.0.md.

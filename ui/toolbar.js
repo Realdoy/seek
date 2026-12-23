@@ -51,5 +51,6 @@
     }
   }
 
-  window.SeekToolbar = { ITEMS, arrangement, apply };
+  // arrange.js moved the buttons: put them in place again next time.
+  window.SeekToolbar = { ITEMS, arrangement, apply, forget: () => { last = ""; } };
 })();

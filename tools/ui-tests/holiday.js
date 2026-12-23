@@ -117,6 +117,16 @@ const shots = process.env.SHOTS;
     check(await glass(false), "and follows the theme again after");
     await page.close();
   }
+  { // A new tab and a column rearranged in edit mode: the hat follows the logo, the line the clock.
+    const arrange = { side: { col: [{ i: ["address"] }, { i: ["settings", "claude", "music"] }, { i: ["tabs"] }, { i: ["spaces"] }], bar: [], size: {}, hide: [] },
+      start: { mark: { ax: "c", x: -300, ay: "c", y: -100, s: 1.5 }, clock: { ax: "c", x: 200, ay: "c", y: -200 }, field: { ax: "c", x: 0, ay: "c", y: 0 }, tiles: { ax: "c", x: 0, ay: "c", y: 110 }, hint: { ax: "c", x: 0, ay: "c", y: 220 } } };
+    const page = await open("2026-12-23T10:00", { arrange }, { run: false });
+    const at = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), m = r(".np-mark"), h = r(".hol-hat"), c = r("#clock"), g = r(".hol-greeting");
+      return { moved: document.documentElement.classList.contains("start-moved"), hat: Math.hypot(m.left - h.left, m.top - h.top), line: Math.abs(c.left + c.width / 2 - g.left - g.width / 2), under: g.top - c.bottom }; });
+    check(at.moved && at.hat < 2 && at.line < 2 && at.under > 0 && at.under < 20, "follows a rearranged new tab: " + JSON.stringify(at));
+    if (shots) await page.screenshot({ path: path.join(shots, "christmas-arranged.png") });
+    await page.close();
+  }
   { // The settings.
     const page = await open("2026-12-23T10:00");
     await page.evaluate(() => Seek.openPanel("settings", "look"));

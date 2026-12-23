@@ -11,10 +11,12 @@
 
   // Draws a page again (a choice can add or remove rows), keeping your place.
   function redraw(page, body) {
-    const at = body.scrollTop;
+    const scroller = body.closest(".body") || body, at = scroller.scrollTop;
+    const open = [...body.querySelectorAll("details[open] > summary")].map((s) => s.textContent);
     body.replaceChildren();
     page(body);
-    body.scrollTop = at;
+    for (const s of body.querySelectorAll("details > summary")) if (open.includes(s.textContent)) s.parentNode.open = true;
+    scroller.scrollTop = at;
   }
   // The look while a slider or colour is being moved, before it's saved.
   const preview = (patch) => { SeekLook.apply({ ...S(), ...patch }, Seek.currentSpace()); SeekGlass.apply({ ...S(), ...patch }); };
@@ -75,7 +77,7 @@
   };
 
   function look(body) {
-    const { set, opt, group, toggle } = U();
+    const { set, opt, group, toggle, more } = U();
     const again = () => redraw(look, body);
     const choose = (patch) => set(patch).then(again);
     const space = Seek.currentSpace();
@@ -132,7 +134,6 @@
     };
 
     const tintRows = [
-      opt("Tint strength", "How much of the accent colours Seek's frame.", slider("tint", 0, 400, 10, (v) => v + " %")),
       opt("Gradient", "Two colours washed across Seek's frame.", toggle("gradient", again)),
     ];
     if (S().gradient) {
@@ -193,16 +194,18 @@
       group("Colour",
         opt("Accent colour for", "", seg(S().accentMode, [["space", "Each space"], ["one", "Everything"]], (v) => choose({ accentMode: v }))),
         opt("Colour", one ? "Used in every space." : `The colour of this space (${space ? space.name : ""}).`, accents),
-        paint("Background, light theme", "bgLight", "#f4f4f6", false),
-        paint("Text, light theme", "fgLight", "#1c1c1e", false),
-        paint("Background, dark theme", "bgDark", "#161618", true),
-        paint("Text, dark theme", "fgDark", "#f2f2f4", true),
-        opt("Icon colour", "The buttons in the column and the bars.", colour("iconColor", "#6e6e73", again)),
-        ...tintRows,
+        opt("Tint strength", "How much of the accent colours Seek's frame.", slider("tint", 0, 400, 10, (v) => v + " %")),
+        more("More colours",
+          paint("Background, light theme", "bgLight", "#f4f4f6", false),
+          paint("Text, light theme", "fgLight", "#1c1c1e", false),
+          paint("Background, dark theme", "bgDark", "#161618", true),
+          paint("Text, dark theme", "fgDark", "#f2f2f4", true),
+          opt("Icon colour", "The buttons in the column and the bars.", colour("iconColor", "#6e6e73", again)),
+          ...tintRows,
+        ),
       ),
       group("Glass", ...glassRows),
       group("Shape and text", ...shape),
-      group("New tab", opt("New tab screen", "", Seek.newTabGallery())),
       startOver(() => choose(APPEARANCE)),
     );
   }
@@ -212,6 +215,13 @@
     layout: "side", columnRight: false, columnWidth: 260, folded: false, pageInset: true, minimalist: false,
     barAutohide: false, barHeight: 46, centerAddress: false, islandTop: false, islandAutohide: true,
   };
+
+  // The way into edit mode (edit.js), on the pages about where things are.
+  function editRow() {
+    const b = el("button", "btn primary", "Edit mode");
+    b.addEventListener("click", () => Seek.edit.start());
+    return U().group("", U().opt("Move and resize everything", "Drag each part of Seek where you want it and pull its corners.", b));
+  }
 
   function layout(body) {
     const { set, opt, group, toggle } = U();
@@ -227,6 +237,7 @@
     body.append(
       U().head("Layout", "Where the tabs go. Ctrl+Shift+S switches between the side and the top."),
       Seek.layoutCards(again),
+      ...(Seek.windowed ? [] : [editRow()]),
       group("",
         opt("Compact", "Smaller rows and buttons, for small screens.", compact),
         opt("Minimalist", "Only tabs, the address and Settings. Turn it off and everything comes back.", toggle("minimalist")),
@@ -259,15 +270,22 @@
   }
 
   // ------------------------------------------------------------ Toolbar
-  const TOOLBAR = { toolbarTop: [], toolbarBottom: [], hiddenParts: [], showControls: true };
+  const TOOLBAR = { toolbarTop: [], toolbarBottom: [], hiddenParts: [], showControls: true, arrange: {} };
 
   function toolbar(body) {
     const { set, opt, group, toggle } = U();
     const again = () => redraw(toolbar, body);
     const choose = (patch) => set(patch).then(again);
     body.append(U().head("Toolbar", "Drag the buttons where you want them. Or select one and use the arrow keys."));
+    if (!Seek.windowed) body.append(editRow());
+    // Arranged by hand in edit mode: that decides where the buttons are.
+    const byHand = !!SeekArrange.clean(S().arrange, S().layout, S());
 
-    if (S().layout === "island") {
+    if (byHand) {
+      const back = el("button", "btn", "Use Seek's");
+      back.addEventListener("click", () => { const arrange = { ...S().arrange }; delete arrange[S().layout]; choose({ arrange }); });
+      body.append(group("Buttons", opt("You arranged this layout in edit mode", "Seek's own arrangement brings the list of buttons back here.", back)));
+    } else if (S().layout === "island") {
       body.append(group("Buttons", opt("Floating toolbar", "Its buttons have a fixed order. Pick another layout to arrange them.", el("span"))));
     } else {
       const top = S().layout === "top";
@@ -354,7 +372,7 @@
       return opt(text, "", b);
     };
     body.append(group("Show",
-      ...(S().layout === "side" ? [opt("Back, forward and reload buttons", "", toggle("showControls"))] : []),
+      ...(S().layout === "side" && !byHand ? [opt("Back, forward and reload buttons", "", toggle("showControls"))] : []),
       ...SeekLook.PARTS.map(part),
     ), startOver(() => choose(TOOLBAR)));
   }
@@ -367,7 +385,7 @@
   };
 
   function tablook(body) {
-    const { set, opt, group, toggle } = U();
+    const { set, opt, group, toggle, more } = U();
     const again = () => redraw(tablook, body);
     const choose = (patch) => set(patch).then(again);
     const top = S().layout === "top";
@@ -391,14 +409,13 @@
     }
 
     body.append(
-      U().head("Tab looks", "How tabs look and behave. Sleep and memory are in Tabs and memory."),
+      U().head("Tabs", "How tabs look. When they sleep is in General › Tabs and memory."),
       group("Size and shape",
         ...(top ? [opt("Tab width", "The widest a tab gets.", slider("tabWidth", 100, 320, 10, (v) => v + " px"))] : []),
-        opt("Tab height", "", height),
         opt("Tab shape", "", pick("tabShape", [["rounded", "Rounded"], ["pill", "Pill"], ["square", "Square"], ["underline", "Line"], ["classic", "Classic"]])),
         opt("Current tab", "How the tab you're on stands out.", pick("activeStyle", [["card", "Card"], ["fill", "Colour"], ["flat", "Soft"], ["outline", "Outline"], ["underline", "Line"]])),
         opt("Icons only", "Tabs show just the site's icon.", toggle("iconTabs")),
-        opt("Tab animations", "", toggle("tabAnimations")),
+        more("More", opt("Tab height", "", height), opt("Tab animations", "", toggle("tabAnimations"))),
       ),
       group("Buttons, pins and groups",
         opt("Close button", "", seg(SeekLook.closeButton(S()), [["always", "Always"], ["active", "Current + hover"], ["hover", "Hover"], ["never", "Never"]],
