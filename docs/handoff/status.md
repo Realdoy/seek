@@ -49,7 +49,7 @@ Owner: "fix the hat lol", "make the christmas theme toggable!!!" (the setting wa
   new tab, in Ctrl+K ("christmas"), and first in Settings > Appearance in season. festive.js `Seek.holiday`. Off also stops the snow.
 Tested: tools/ui-tests in Chromium. Not on the owner's PC.
 
-## 2.1.2 (2026-12-23): released for Windows and Linux, the Mac (beta) follows when its build is done, on the owner's word ("yes publish right now")
+## 2.1.2 (2026-12-23): released for Windows, Linux and the Mac (beta), on the owner's word ("yes publish right now")
 Everything on main. The sections below down to 2.0.2 that say "not released" are in it or in 2.1.0. There is no 2.1.1.
 Text: docs/release-notes-2.1.2.md.
 Tested at GitHub: Linux all; Windows all but "a real website" (Wikipedia's 429). Not installed on the owner's PC by hand.

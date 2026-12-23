@@ -9,6 +9,8 @@ Owner, 2026-12-22: "can u make it usable for linux and mac too?" On main since 2
 Files go up through `.github/publish-desktop.json` and its workflow, because cloud sessions may not edit releases
 themselves. The owner said yes to that for 2.0.0, 2.0.1, 2.0.2, 2.1.0 and 2.1.2; ask again for another release. `try-mac.yml` tries a finished Mac
 build on Apple chips. The AppImage (86 MB) isn't released.
+A push to main cancels the build running there, and Mac builds take 25 minutes or more. So start "linux and mac" by hand
+(workflow_dispatch) on a branch of its own at the release's commit, and publish from that run.
 Never make a new "latest" release without latest.json: Windows' updates read it there. The Windows Seek keeps WebView2 and is not meant to change.
 
 ## How it's built
