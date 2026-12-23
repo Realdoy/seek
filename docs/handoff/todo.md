@@ -6,6 +6,10 @@
 - [ ] Holiday looks and edit mode: allow their settings in skins/rules.json once they're on main (holiday: christmas and newyear only, "yours").
 - [ ] Later: a page on the website showing the skins; how often each was put on.
 
+## Settings in 9 pages (status.md, main, for 2.1.2)
+- [x] The owner said yes to the pictures; merged into main.
+- [ ] A look on Windows; website text "Settings > AI agents" when it is released.
+
 ## Linux and Mac (linux-mac.md)
 - [x] Released with 2.0.0 (Linux, Mac beta).
 - [ ] Import a file that Safari itself exported (only made-up ones tried so far).

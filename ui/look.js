@@ -69,7 +69,7 @@
 
     const accent = (s.accentMode !== "one" && space && space.color) || s.accent || "#5b6cff";
     prop("--space", accent);
-    flag("bright-accent", hex(accent) && luminance(accent) > 0.4);
+    flag("bright-accent", hex(accent) && luminance(accent) > 0.33);
 
     flag("own-bg", bg);
     prop("--base", bg);

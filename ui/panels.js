@@ -125,9 +125,15 @@
     g.append(...rows);
     return g;
   }
+  // Rows few people need, folded away until asked for.
+  function more(title, ...rows) {
+    const d = el("details", "more");
+    d.append(el("summary", "opt", `<span>${esc(title)}</span>${icon("forward", 14)}`), ...rows);
+    return d;
+  }
   function head(title, lead) {
     const f = document.createDocumentFragment();
-    f.append(el("h3", "", esc(title)));
+    f.append(el("h3", "part-name", esc(title)));
     if (lead) f.append(el("p", "lead", esc(lead)));
     return f;
   }
@@ -184,35 +190,26 @@
   }
 
   // The building blocks, for the pages in extras.js.
-  Seek.ui = { set, opt, seg, toggle, select, group, head, passwordsImport: passwords };
+  Seek.ui = { set, opt, seg, toggle, select, group, more, head, passwordsImport: passwords };
 
   // ------------------------------------------------------------ settings sections
-  const SECTIONS = {
-    look: { t: "Appearance", i: "palette" },
-    skins: { t: "Skins", i: "sparkle" },
-    profiles: { t: "Profiles", i: "user" },
-    layout: { t: "Layout", i: "layout" },
-    toolbar: { t: "Toolbar", i: "grid" },
-    tablook: { t: "Tab looks", i: "tab" },
-    tabs: { t: "Tabs and memory", i: "zzz" },
-    browsing: { t: "Browsing", i: "globe" },
-    newtab: { t: "New tab and shortcuts", i: "grid" },
-    passwords: { t: "Passwords", i: "key" },
-    cards: { t: "Payment cards", i: "card" },
-    claude: { t: "AI chat", i: "claude" },
-    agents: { t: "AI agents", i: "agent" },
-    music: { t: "Music", i: "music" },
-    extensions: { t: "Extensions", i: "puzzle" },
-    downloads: { t: "Downloads", i: "download" },
-    privacy: { t: "Privacy and blocking", i: "shield" },
-    permissions: { t: "Permissions", i: "shield" },
-    sites: { t: "Sites", i: "eyeoff" },
-    import: { t: "Import", i: "import" },
-    sync: { t: "Sync", i: "reload" },
-    keys: { t: "Shortcuts", i: "keyboard" },
-    about: { t: "About Seek", i: "info" },
-  };
-  if (!SeekOS.win) delete SECTIONS.extensions; // Chrome extensions need WebView2
+  // Nine pages in the list; a page with several parts shows them as tabs at its
+  // top. Everything else opens a part by its own key ("passwords", "sites").
+  const PAGES = [
+    { t: "General", i: "settings", parts: [["browsing", "Basics"], ["tabs", "Tabs and memory"], ["keys", "Shortcuts"], ["import", "Import"]] },
+    { t: "Appearance", i: "palette", parts: [["look", "Look"], ["skins", "Skins"], ["layout", "Layout"], ["toolbar", "Toolbar"], ["tablook", "Tabs"], ["newtab", "New tab"]] },
+    { t: "Privacy and sites", i: "shield", parts: [["privacy", "Privacy"], ["permissions", "Permissions"], ["sites", "Sites"]] },
+    { t: "Passwords and cards", i: "key", parts: [["passwords", "Passwords"], ["cards", "Cards"]] },
+    { t: "AI", i: "claude", parts: [["claude", "Chat"], ["agents", "Agents"]] },
+    { t: "Music", i: "music", parts: [["music", "Music"]] },
+    ...(SeekOS.win ? [{ t: "Extensions", i: "puzzle", parts: [["extensions", "Extensions"]] }] : []), // Chrome extensions need WebView2
+    { t: "Profiles and sync", i: "user", parts: [["profiles", "Profiles"], ["sync", "Sync"]] },
+    { t: "About Seek", i: "info", parts: [["about", "About Seek"]] },
+  ];
+  // Every part by its key: its page, its own name, and the way to it.
+  const SECTIONS = {};
+  for (const page of PAGES) for (const [key, t] of page.parts) SECTIONS[key] = { page, t, path: page.parts.length > 1 ? `${page.t} › ${t}` : page.t };
+  Seek.settingPages = () => Object.entries(SECTIONS).map(([key, s]) => [key, s.path]);
 
   const draw = {
     look: (body) => Seek.pages.look(body),
@@ -223,16 +220,17 @@
     tabs(body) {
       body.append(
         head("Tabs and memory", "Tabs you aren't looking at give their memory back. Coming back to a frozen tab is instant; a sleeping tab reloads."),
-        group("",
-          opt("Sleep", "Sooner: frozen after 30 s, asleep after 5 min. Normal: 1 and 15 min. Later: 15 min and 2 h. Frozen tabs come back instantly; asleep ones reload. Tabs playing sound stay awake.",
+        group("Memory",
+          opt("Sleep", "Sooner: frozen after 30 s, asleep after 5 min. Normal: 1 and 15 min. Later: 15 min and 2 h. Tabs playing sound stay awake.",
             seg("sleepPace", [["sooner", "Sooner"], ["normal", "Normal"], ["later", "Later"], ["never", "Never"]])),
+          opt("Battery saver", "On battery, tabs sleep sooner and Seek stops its animations.", toggle("batterySaver")),
           opt("Close old tabs", "Tabs you haven't opened for this long close on their own. Pins never do.",
             select("closeOldTabs", [["never", "Never"], ["12h", "After 12 hours"], ["24h", "After a day"], ["7d", "After a week"], ["30d", "After a month"]])),
+        ),
+        group("Opening and switching",
           opt("New tabs open", "", seg("newTabPosition", [["next", "Next to the current tab"], ["end", "At the end"]])),
-          opt("Double-click to switch tabs", "Off: one click switches. Middle-click (the mouse wheel) closes a tab.", toggle("doubleClickTabs")),
-          opt("Switch to new tabs opened from links", "Off: a link you open in a new tab (middle-click, Ctrl+click, a link that opens a new tab) waits in the background next to the page you're on. Tabs you open yourself (Ctrl+T) always come to the front.", toggle("switchToLinkTabs")),
-          opt("Battery saver", "On battery: background tabs freeze after 30 s and sleep after 5 min, and Seek stops its animations.", toggle("batterySaver")),
-          opt("Reopen last session's tabs", "Restored tabs cost nothing until you click them.", toggle("restoreSession")),
+          opt("Switch to new tabs opened from links", "Off: they wait in the background, next to the page you're on.", toggle("switchToLinkTabs")),
+          opt("Double-click to switch tabs", "Off: one click switches.", toggle("doubleClickTabs")),
         ),
       );
     },
@@ -263,21 +261,33 @@
         zoom.append(o);
       }
       zoom.addEventListener("change", () => set({ pageZoom: Number(zoom.value) }));
+      // Its own address only matters when that engine is picked.
+      const engine = select("searchEngine", [["google", "Google"], ["duckduckgo", "DuckDuckGo"], ["bing", "Bing"], ["brave", "Brave Search"], ["startpage", "Startpage"], ["ecosia", "Ecosia"], ["kagi", "Kagi"], ["custom", "Custom"]]);
+      const customRow = opt("Custom search address", "%s is where your words go.", custom);
+      const showCustom = () => (customRow.hidden = engine.value !== "custom");
+      engine.addEventListener("change", showCustom);
+      showCustom();
+      const downloads = el("button", "btn", "Open downloads");
+      downloads.addEventListener("click", () => Seek.openPanel("downloads"));
       body.append(
-        head("Browsing", ""),
-        group("", defaultRow),
-        group("",
-          opt("Search engine", "", select("searchEngine", [["google", "Google"], ["duckduckgo", "DuckDuckGo"], ["bing", "Bing"], ["brave", "Brave Search"], ["startpage", "Startpage"], ["ecosia", "Ecosia"], ["kagi", "Kagi"], ["custom", "Custom"]])),
-          opt("Custom search address", "%s is where your words go.", custom),
+        head("Basics", ""),
+        group("", defaultRow, opt("Reopen last session's tabs", "Restored tabs cost nothing until you click them.", toggle("restoreSession"))),
+        group("Searching",
+          opt("Search engine", "", engine),
+          customRow,
           opt("Region", "Which country searches and sites answer for. Sites see it after Seek restarts.", select("region", [
             ["auto", SeekOS.win ? "Same as Windows" : "Same as the system"], ["de-LU", "Luxembourg (Deutsch)"], ["fr-LU", "Luxembourg (Français)"], ["lb-LU", "Lëtzebuergesch"], ["en-LU", "Luxembourg (English)"],
             ["de-DE", "Deutschland"], ["fr-FR", "France"], ["fr-BE", "Belgique (Français)"], ["nl-BE", "België (Nederlands)"], ["nl-NL", "Nederland"],
             ["de-AT", "Österreich"], ["de-CH", "Schweiz (Deutsch)"], ["fr-CH", "Suisse (Français)"], ["it-IT", "Italia"], ["es-ES", "España"], ["pt-PT", "Portugal"],
             ["en-GB", "United Kingdom"], ["en-IE", "Ireland"], ["en-US", "United States"]])),
-          opt("Try HTTPS first", "Addresses typed without http:// open securely.", toggle("httpsFirst")),
+        ),
+        group("Pages",
           opt("Page zoom", "How big every page is. Ctrl+Plus and Ctrl+Minus still change one page.", zoom),
           opt("Dark pages", "Darkens sites that have no dark look of their own.", toggle("darkPages")),
-          opt("Clear history when Seek closes", "Tabs still come back; the list of visited pages doesn't.", toggle("clearHistoryOnExit")),
+        ),
+        group("Downloads",
+          opt("Ask where to save each file", "Off: files go to your Downloads folder.", toggle("askWhereToSave")),
+          opt("Your downloads", "Also on Ctrl+Shift+J.", downloads),
         ),
       );
     },
@@ -289,7 +299,6 @@
     agents: (body) => Seek.pages.agents(body),
     music: (body) => Seek.pages.music(body),
     extensions: (body) => Seek.pages.extensions(body),
-    downloads: (body) => Seek.pages.downloads(body),
     permissions: (body, arg) => Seek.pages.permissions(body, arg),
     privacy(body) {
       const refresh = el("button", "btn", "Update lists now");
@@ -300,12 +309,16 @@
       const clear = el("button", "btn", "Clear history");
       clear.addEventListener("click", async () => { await invoke("clear_history"); Seek.toast("History cleared"); });
       body.append(
-        head("Privacy and blocking", "Nothing you do in Seek is sent anywhere. No account, no telemetry."),
+        head("Privacy", "Nothing you do in Seek is sent anywhere. No account, no telemetry."),
         group("Ad and tracker blocker",
           opt("Block ads and trackers", `EasyList and EasyPrivacy, checked before each request is made. ${Seek.state.blocked} blocked this session.`, toggle("adblock")),
           opt("Filter lists", "Fetched once a week.", refresh),
         ),
-        group("History", opt("History is kept on this PC only", "Private tabs (Ctrl+Shift+N) never write any.", clear)),
+        group("History",
+          opt("History is kept on this PC only", "Private tabs (Ctrl+Shift+N) never write any.", clear),
+          opt("Clear history when Seek closes", "Tabs still come back; the list of visited pages doesn't.", toggle("clearHistoryOnExit")),
+        ),
+        group("Connections", opt("Try HTTPS first", "Addresses typed without http:// open securely.", toggle("httpsFirst"))),
       );
     },
     async sites(body, focusHost) {
@@ -620,11 +633,11 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
     if (navItems) {
       const nav = el("nav");
       nav.append(el("h2", "", "Settings"));
-      for (const [key, it] of Object.entries(navItems)) {
+      for (const it of navItems) {
         const b = el("button", "", `${icon(it.i, 15)}<span>${esc(it.t)}</span>`);
-        b.dataset.key = key;
+        b.dataset.key = it.parts[0][0];
         b.title = it.t;
-        b.addEventListener("click", () => onPick(key));
+        b.addEventListener("click", () => onPick(it.parts[0][0]));
         nav.append(b);
       }
       p.append(nav);
@@ -665,40 +678,68 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
     if (name === "downloads") return Seek.downloadsPage(frame(name, null).body);
     if (name === "history") return history();
     if (name === "bookmarks") return section === "reading" ? readingList() : bookmarks();
-    const { p, body } = frame("settings", SECTIONS, pick);
-    let current = section || "look";
-    async function pick(key) {
+    const { p, body } = frame("settings", PAGES, (key) => pick(key));
+    let current = SECTIONS[section] ? section : "browsing";
+    // `arg` is for the part asked for (a site, "new"), not the ones you go to next.
+    async function pick(key, arg, focus) {
       if (!(await Seek.layers.leave(body))) return;
       current = key;
-      p.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.key === key));
-      body.replaceChildren();
+      const page = SECTIONS[key].page;
+      p.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.key === page.parts[0][0]));
+      // A fresh box each time: a slow part that finishes late can't land in the next one.
+      const box = el("div", "part");
+      body.replaceChildren(...(page.parts.length > 1 ? [el("h3", "", esc(page.t)), partTabs(page, key, pick)] : []), box);
+      box.classList.toggle("tabbed", page.parts.length > 1);
       body.scrollTop = 0;
-      await draw[key](body, arg);
+      if (focus) body.querySelector(".parts .on")?.focus({ preventScroll: true });
+      await draw[key](box, arg);
     }
     settingsSearch(p, body, pick, () => current);
-    pick(current);
+    pick(current, arg);
   };
+
+  // The parts of a page, as tabs under its name. Arrow keys move between them.
+  function partTabs(page, key, pick) {
+    const s = el("div", "seg parts");
+    s.setAttribute("role", "tablist");
+    s.setAttribute("aria-label", page.t);
+    page.parts.forEach(([k, t], n) => {
+      const b = el("button", k === key ? "on" : "", esc(t));
+      b.dataset.part = k;
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(k === key));
+      b.tabIndex = k === key ? 0 : -1;
+      b.addEventListener("click", () => k !== key && pick(k, undefined, true));
+      b.addEventListener("keydown", (e) => {
+        const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        pick(page.parts[(n + step + page.parts.length) % page.parts.length][0], undefined, true);
+      });
+      s.append(b);
+    });
+    return s;
+  }
 
   // ---- search in Settings: one box above the sections finds any setting
   // by its name, its help text or a few extra words ("dark" finds Theme and
   // Dark pages), across every section.
   const KEYWORDS = {
-    look: "appearance theme dark light colour color accent glass mica acrylic blur transparency gradient tint background text icon font size corners rounded square density compact new tab wallpaper picture time schedule",
-    skins: "skin skins theme themes marketplace store download upload share make look opera gx mods customise glow neon",
+    look: "appearance theme dark light colour color accent glass mica acrylic blur transparency gradient tint background text icon font size corners rounded square density compact time schedule",
+    skins: "skin skins theme themes marketplace store download upload share make look opera gx mods customise neon",
     profiles: "profile profiles person people account user users work school switch guest",
     layout: "column sidebar side top tabs island floating dock fold hide width right toolbar bar height address centred arc page compact minimalist vertical",
     toolbar: "toolbar buttons drag arrange order hide show elements back forward reload customise",
     tablook: "tab width height shape animation hover preview close button pinned group colour active new tab favicon icons only",
-    tabs: "sleep memory ram freeze suspend battery close old tabs new tab position preview hover double click switch links background restore session",
-    browsing: "default browser search engine region country language luxembourg google duckduckgo bing https zoom dark pages history clear",
-    newtab: "new tab shortcuts tiles speed dial snow christmas fun easter eggs",
+    tabs: "sleep memory ram freeze suspend battery close old tabs new tab position double click switch links background",
+    browsing: "browsing default browser search engine region country language luxembourg google duckduckgo bing zoom dark pages reopen restore session downloads download files save folder ask where",
+    newtab: "new tab screen wallpaper picture background shortcuts tiles speed dial snow christmas fun easter eggs",
     passwords: "password passwords login logins sign in save fill autofill import csv",
     cards: "card cards credit payment pay autofill",
     claude: "claude ai assistant control plugin mcp window compact small docked side panel always on top",
     music: "music spotify apple youtube pause now playing",
     extensions: "extensions add-ons addons chrome web store ublock bitwarden",
-    downloads: "downloads download files save folder ask where",
-    privacy: "privacy ad blocker ads trackers block filter lists",
+    privacy: "history clear https secure privacy ad blocker ads trackers block filter lists",
     permissions: "permissions permission allow block camera microphone location notifications clipboard ai claude agents extensions reset revoke",
     sites: "sites site hidden css zoom dark",
     import: "import chrome edge brave firefox bookmarks history",
@@ -709,7 +750,7 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
   // Extra words for single rows (the section words above only find the section).
   const ROW_KEYS = {
     "Theme": "dark light mode night appearance schedule time", "Liquid Glass": "apple refraction bend bitboxbusiness frosted transparent blur", "Colour": "color accent", "Glass": "transparent blur mica acrylic",
-    "Density": "compact small screen", "Dark pages": "night mode invert", "Search engine": "google duckduckgo bing",
+    "Density": "compact small screen", "Dark pages": "night mode invert", "Search engine": "google duckduckgo bing custom address",
     "Page zoom": "size bigger smaller", "Sleep": "memory ram freeze", "Battery saver": "laptop power",
     "Block ads and trackers": "adblock ublock", "Always dark": "night",
     "Icons only": "favicon", "Current tab": "active highlight", "Hide the sidebar": "auto fold", "Hide the toolbar": "auto",
@@ -718,14 +759,14 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
   async function buildIndex() {
     const out = [];
     for (const [key, sec] of Object.entries(SECTIONS)) {
-      out.push({ key, title: sec.t, help: "", section: sec.t, words: `${sec.t} ${KEYWORDS[key] || ""}`, isSection: true });
+      out.push({ key, title: sec.t, help: "", section: sec.path, words: `${sec.path} ${KEYWORDS[key] || ""}`, isSection: true });
       const box = el("div");
       try { await draw[key](box); } catch (e) { continue; }
       for (const row of box.querySelectorAll(".opt")) {
         const title = (row.querySelector(".l > span") || {}).textContent || "";
-        if (!title.trim()) continue;
+        if (!title.trim() || row.hidden) continue;
         const help = (row.querySelector(".l > small") || {}).textContent || "";
-        out.push({ key, title, help, section: sec.t, words: ROW_KEYS[title] || "" });
+        out.push({ key, title, help, section: sec.path, words: ROW_KEYS[title] || "" });
       }
     }
     return out;
@@ -781,6 +822,8 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
       if (it.isSection) return;
       const row = [...body.querySelectorAll(".opt")].find((r) => ((r.querySelector(".l > span") || {}).textContent || "") === it.title);
       if (row) {
+        const fold = row.closest("details");
+        if (fold) fold.open = true;
         row.scrollIntoView({ block: "center" });
         row.classList.add("flash");
         setTimeout(() => row.classList.remove("flash"), 1600);

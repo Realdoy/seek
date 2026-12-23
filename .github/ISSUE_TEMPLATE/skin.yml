@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        The easy way here: in Seek, open **Settings › Skins › Yours**, then **⋯ › Share in the marketplace**. That fills this in for you.
+        The easy way here: in Seek, open **Settings › Appearance › Skins › Yours**, then **⋯ › Share in the marketplace**. That fills this in for you.
         This page is public, and so is your GitHub name on it.
   - type: textarea
     id: skin

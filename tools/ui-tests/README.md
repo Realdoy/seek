@@ -12,3 +12,4 @@ test the Rust side or real web pages. Needs Node with `playwright` and its Chrom
     node tools/ui-tests/skins.js      # Settings > Skins, and every skin in skins/ on the new tab (SHOTS=<folder> saves pictures)
     node tools/ui-tests/leaks.js      # opening and closing everything leaves nothing in memory
     node tools/ui-tests/pagelook.js   # the right-click menu, link preview and find box on pages
+    node tools/ui-tests/settings.js   # Settings: pages, their tabs, folded rows, search (SHOTS=<folder>)

@@ -4,7 +4,7 @@ _Last updated: 2026-12-23 (2.1.0 released for Windows, Linux and Mac beta; 2.0.2
 
 ## Skins and the skin marketplace (2026-12-23, NOT released)
 Owner: "make like a little marketplace where ppl can download/upload skins for the browser just like in opera GX ... host the
-marketplace also on github if possible". Settings › Skins: Marketplace (search, kinds), Yours, Make one.
+marketplace also on github if possible". Settings › Appearance › Skins: Marketplace (search, kinds), Yours, Make one.
 - A skin is data only: look settings + one JPEG. `skins/rules.json` is the one list of what's allowed; src-tauri/src/skins.rs and
   tools/skins/market.py both read it. New look setting that skins may hold: one line there (tests compare it with settings.rs).
 - The marketplace is `skins/` on main, read from raw.githubusercontent.com when the page is opened (no account, nothing sent).
@@ -15,6 +15,16 @@ marketplace also on github if possible". Settings › Skins: Marketplace (search
 - New in Appearance: Glow, Pattern, and "Two colours" for the new tab. 12 skins by Seek, pictures drawn by tools/skins/make_starters.js.
 - Checked: skins.rs tests, tools/skins/test_market.py, tools/ui-tests/skins.js and all other UI tests, cargo check for Windows.
   Not tried on the owner's PC.
+
+## Settings: 9 pages instead of 22 (2026-12-23, main, not released, for 2.1.2; owner said yes to the pictures)
+Owner: pleased with the settings, "but there are just A LOT". Every setting is still there; only the order changed.
+- panels.js `PAGES`: a page has parts, shown as tabs under its title. Parts keep their old keys ("passwords", "sites"), so
+  every `Seek.openPanel("settings", key)` still works. New setting page = one line in PAGES, one in `draw`, one in KEYWORDS.
+- `Seek.ui.more(title, ...rows)`: rarely used rows, folded away. Search opens the fold a found row is in.
+- Moved: Downloads into General; reopen tabs into General; HTTPS and clearing history on close into Privacy; the new tab
+  background into Appearance > New tab. Settings opens on General. The custom search address shows only when "Custom" is picked.
+- Tested: tools/ui-tests (new settings.js) in Chromium. Not run on Windows. site/app.js still says "Settings > AI agents":
+  change it to "Settings > AI > Agents" when 2.1.2 is out.
 
 ## 2.1.0 (2026-12-23): released for Windows, Linux and the Mac (beta), on the owner's word ("publish ALL")
 Everything on main. The sections below down to 2.0.2 that say "not released" are in it. Text: docs/release-notes-2.1.0.md.

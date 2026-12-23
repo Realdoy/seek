@@ -69,7 +69,7 @@ def contrast(a, b):
 def clean(raw):
     """(skin, what was left out). Raises Bad if there is no usable skin."""
     if not isinstance(raw, dict) or raw.get("format") != RULES["format"] or not isinstance(raw.get("look"), dict):
-        raise Bad("This isn't a Seek skin. In Seek, use Settings › Skins › Yours › ⋯ › Share in the marketplace.")
+        raise Bad("This isn't a Seek skin. In Seek, use Settings › Appearance › Skins › Yours › ⋯ › Share in the marketplace.")
     look, left = {}, []
     for key, value in raw["look"].items():
         v = allowed(RULES["look"][key], value) if key in RULES["look"] else None
@@ -241,7 +241,7 @@ def main():
         skin["issue"] = issue
         put(skin, data)
         index()
-        out.write_text(f"**{md(skin['name'])}** is in the marketplace now: Seek › Settings › Skins. Thank you!", "utf-8")
+        out.write_text(f"**{md(skin['name'])}** is in the marketplace now: Settings › Appearance › Skins in Seek. Thank you!", "utf-8")
     except Bad as e:
         out.write_text(str(e), "utf-8")
         sys.exit(3)

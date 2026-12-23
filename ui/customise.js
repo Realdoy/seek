@@ -11,10 +11,12 @@
 
   // Draws a page again (a choice can add or remove rows), keeping your place.
   function redraw(page, body) {
-    const at = body.scrollTop;
+    const scroller = body.closest(".body") || body, at = scroller.scrollTop;
+    const open = [...body.querySelectorAll("details[open] > summary")].map((s) => s.textContent);
     body.replaceChildren();
     page(body);
-    body.scrollTop = at;
+    for (const s of body.querySelectorAll("details > summary")) if (open.includes(s.textContent)) s.parentNode.open = true;
+    scroller.scrollTop = at;
   }
   // The look while a slider or colour is being moved, before it's saved.
   const preview = (patch) => { SeekLook.apply({ ...S(), ...patch }, Seek.currentSpace()); SeekGlass.apply({ ...S(), ...patch }); };
@@ -66,6 +68,8 @@
     return box;
   }
 
+  Seek.colour = colour;
+
   // ------------------------------------------------------------ Appearance
   const APPEARANCE = {
     theme: "light", darkFrom: "19:00", lightFrom: "07:00", accentMode: "space", accent: "#5b6cff",
@@ -76,7 +80,7 @@
   };
 
   function look(body) {
-    const { set, opt, group, toggle } = U();
+    const { set, opt, group, toggle, more } = U();
     const again = () => redraw(look, body);
     const choose = (patch) => set(patch).then(again);
     const space = Seek.currentSpace();
@@ -128,7 +132,6 @@
     };
 
     const tintRows = [
-      opt("Tint strength", "How much of the accent colours Seek's frame.", slider("tint", 0, 400, 10, (v) => v + " %")),
       opt("Gradient", "Two colours washed across Seek's frame.", toggle("gradient", again)),
     ];
     if (S().gradient) {
@@ -138,12 +141,6 @@
         opt("Gradient angle", "", slider("gradientAngle", 0, 360, 5, (v) => v + "°")),
       );
     }
-
-    tintRows.push(
-      opt("Glow", "A neon edge around the page and the current tab.", slider("glow", 0, 100, 5, (v) => (v ? v + " %" : "Off"))),
-      opt("Pattern", "Drawn on Seek's frame in the accent colour.", seg(S().framePattern || "none",
-        [["none", "None"], ["dots", "Dots"], ["grid", "Grid"], ["lines", "Lines"], ["stars", "Stars"], ["waves", "Waves"]], (v) => choose({ framePattern: v }))),
-    );
 
     const glassRows = !SeekOS.win ? [] : [opt("Glass", "See-through frame (Windows 11). Uses a little more GPU.", toggle("glass", again))];
     if (S().glass && SeekOS.win) {
@@ -194,19 +191,21 @@
       group("Colour",
         opt("Accent colour for", "", seg(S().accentMode, [["space", "Each space"], ["one", "Everything"]], (v) => choose({ accentMode: v }))),
         opt("Colour", one ? "Used in every space." : `The colour of this space (${space ? space.name : ""}).`, accents),
-        paint("Background, light theme", "bgLight", "#f4f4f6", false),
-        paint("Text, light theme", "fgLight", "#1c1c1e", false),
-        paint("Background, dark theme", "bgDark", "#161618", true),
-        paint("Text, dark theme", "fgDark", "#f2f2f4", true),
-        opt("Icon colour", "The buttons in the column and the bars.", colour("iconColor", "#6e6e73", again)),
-        ...tintRows,
+        opt("Tint strength", "How much of the accent colours Seek's frame.", slider("tint", 0, 400, 10, (v) => v + " %")),
+        opt("Glow", "A neon edge around the page and the current tab.", slider("glow", 0, 100, 5, (v) => (v ? v + " %" : "Off"))),
+        opt("Pattern", "Drawn on Seek's frame in the accent colour.", seg(S().framePattern || "none",
+          [["none", "None"], ["dots", "Dots"], ["grid", "Grid"], ["lines", "Lines"], ["stars", "Stars"], ["waves", "Waves"]], (v) => choose({ framePattern: v }))),
+        more("More colours",
+          paint("Background, light theme", "bgLight", "#f4f4f6", false),
+          paint("Text, light theme", "fgLight", "#1c1c1e", false),
+          paint("Background, dark theme", "bgDark", "#161618", true),
+          paint("Text, dark theme", "fgDark", "#f2f2f4", true),
+          opt("Icon colour", "The buttons in the column and the bars.", colour("iconColor", "#6e6e73", again)),
+          ...tintRows,
+        ),
       ),
       group("Glass", ...glassRows),
       group("Shape and text", ...shape),
-      group("New tab", opt("New tab screen", "", Seek.newTabGallery(again)), ...(S().newTabLook === "own" ? [
-        opt("New tab, top colour", "", colour("ntFrom", "#5b6cff", again)),
-        opt("New tab, bottom colour", "", colour("ntTo", "#161618", again)),
-      ] : [])),
       startOver(() => choose(APPEARANCE)),
     );
   }
@@ -371,7 +370,7 @@
   };
 
   function tablook(body) {
-    const { set, opt, group, toggle } = U();
+    const { set, opt, group, toggle, more } = U();
     const again = () => redraw(tablook, body);
     const choose = (patch) => set(patch).then(again);
     const top = S().layout === "top";
@@ -395,14 +394,13 @@
     }
 
     body.append(
-      U().head("Tab looks", "How tabs look and behave. Sleep and memory are in Tabs and memory."),
+      U().head("Tabs", "How tabs look. When they sleep is in General › Tabs and memory."),
       group("Size and shape",
         ...(top ? [opt("Tab width", "The widest a tab gets.", slider("tabWidth", 100, 320, 10, (v) => v + " px"))] : []),
-        opt("Tab height", "", height),
         opt("Tab shape", "", pick("tabShape", [["rounded", "Rounded"], ["pill", "Pill"], ["square", "Square"], ["underline", "Line"], ["classic", "Classic"]])),
         opt("Current tab", "How the tab you're on stands out.", pick("activeStyle", [["card", "Card"], ["fill", "Colour"], ["flat", "Soft"], ["outline", "Outline"], ["underline", "Line"]])),
         opt("Icons only", "Tabs show just the site's icon.", toggle("iconTabs")),
-        opt("Tab animations", "", toggle("tabAnimations")),
+        more("More", opt("Tab height", "", height), opt("Tab animations", "", toggle("tabAnimations"))),
       ),
       group("Buttons, pins and groups",
         opt("Close button", "", seg(SeekLook.closeButton(S()), [["always", "Always"], ["active", "Current + hover"], ["hover", "Hover"], ["never", "Never"]],

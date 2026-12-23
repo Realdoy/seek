@@ -864,7 +864,7 @@ fn call_inner<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Va
             let n = steps.len();
             crate::routines::save(name, args["task"].as_str().unwrap_or(""), steps)?;
             browser::emit_all(app, "routines", json!({}));
-            Ok(json!({ "saved": name, "steps": n, "note": "The user can run it again from Ctrl+K (Run routine) or Settings › AI agents, without you." }))
+            Ok(json!({ "saved": name, "steps": n, "note": "The user can run it again from Ctrl+K (Run routine) or Settings › AI › Agents, without you." }))
         }
         "run_routine" => {
             let name = args["name"].as_str().ok_or("Give the routine's name.")?;

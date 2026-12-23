@@ -1,9 +1,9 @@
 # Skins for Seek
 
-This folder is Seek's skin marketplace. Seek shows it under **Settings › Skins**, where one click puts a skin on and one takes it off.
+This folder is Seek's skin marketplace. Seek shows it under **Settings › Appearance › Skins**, where one click puts a skin on and one takes it off.
 
 ## Share yours
-1. In Seek, make it look the way you like (Settings › Appearance), then **Settings › Skins › Make one**.
+1. In Seek, make it look the way you like (Settings › Appearance), then **Skins › Make one**.
 2. Under **Yours**, choose **⋯ › Share in the marketplace**. GitHub opens with everything filled in. You need a free GitHub account.
 3. If your skin has a picture, drag it from your Downloads folder into the form. Send it.
 
