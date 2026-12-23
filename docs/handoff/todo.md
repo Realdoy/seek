@@ -54,7 +54,7 @@
 
 ## Christmas and New Year look (status.md top)
 - [x] The owner said yes; on main.
-- [ ] Release it in time: Christmas is over on 26 December.
+- [ ] The better hat and the Christmas switch (status.md top): release before 26 December.
 - [ ] On the PC (ask first): the new tab with Glass and Liquid Glass on, a wallpaper, and the Island; memory with the new tab open.
 
 ## Edit mode (status.md top, main, not released): on the PC, ask the owner first

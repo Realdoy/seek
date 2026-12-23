@@ -12,6 +12,13 @@ Owner asked "could someone sue us?" and said yes to fixing what needs no name or
   engine size), "aren't connected to Seek" in the footer. The row "No usage data sent by default" is gone: it wasn't true of the engine.
 - Tested: ui-tests (settings, welcome, skins, guards, children, leaks) and the website in Chromium. Not seen on Windows.
 
+## Santa hat and a Christmas switch (2026-12-23, main, NOT released, after 2.1.2)
+Owner: "fix the hat lol", "make the christmas theme toggable!!!" (the setting was too hidden).
+- The hat is redrawn and sits on top of the logo instead of over the arrow. Over a picture the line under the clock is white.
+- A "Christmas" (later "New Year") switch in the new tab's corner all season. The same in the right-click menu of the sidebar, bar and
+  new tab, in Ctrl+K ("christmas"), and first in Settings > Appearance in season. festive.js `Seek.holiday`. Off also stops the snow.
+Tested: tools/ui-tests in Chromium. Not on the owner's PC.
+
 ## 2.1.2 (2026-12-23): released for Windows and Linux, the Mac (beta) follows when its build is done, on the owner's word ("yes publish right now")
 Everything on main. The sections below down to 2.0.2 that say "not released" are in it or in 2.1.0. There is no 2.1.1.
 Text: docs/release-notes-2.1.2.md.

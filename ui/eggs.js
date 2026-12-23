@@ -159,11 +159,15 @@
     [/^(party|party time|confetti|🎉)$/, { t: "Throw a party", run: party }],
     [/^(credits|who made seek\??|about seek's makers)$/, { t: "Who made Seek?", run: credits }],
     [/^(let it snow|snow)$/, { t: "Let it snow (on or off)", run: snowSwitch }],
+    [/^(christmas|xmas|x-mas|weihnachten|santa|new year|new years|silvester|holiday|holidays|festive)( look| theme| mode)?( on| off)?$/, () => { const t = Seek.holiday && Seek.holiday.label(); return t && { t, first: true, run: Seek.holiday.toggle }; }],
     [/^(blizzard|snowstorm|snow storm)$/, { t: "Start a blizzard", first: true, run: blizzard }],
   ];
   Seek.eggFor = function (q) {
     q = q.trim().toLowerCase();
-    for (const [re, egg] of PHRASES) if (re.test(q)) return { ...egg, i: "sparkle", k: "✨", egg: true };
+    for (const [re, it] of PHRASES) {
+      const egg = re.test(q) && (typeof it === "function" ? it() : it);
+      if (egg) return { ...egg, i: "sparkle", k: "✨", egg: true };
+    }
     return null;
   };
 
