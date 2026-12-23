@@ -8,8 +8,8 @@ sync, import, updates, page scripts. No way found for a website or a skin to run
 Fixed, each with a test unless it says otherwise:
 - Another tab picked while a page is full screen (video, then Ctrl+Tab): the new tab stayed hidden. Full screen now ends first
   (`end_fullscreen` in browser.rs; seen failing and then working in the real app on Linux, tools/smoke/smoke.py). Also when a full-screen page crashes (no test).
-- Windows, in 2.1.0 and 2.1.2: clicking a download link put "Can't reach this site" over the page you were on (WebView2 says "connection
-  aborted" for a link that becomes a download; `reason` in pagelook.rs no longer counts that one). And a tab picked again while that
+- Windows, in 2.1.0 and 2.1.2: clicking a download link put "Can't reach this site" over the page you were on (WebView2 says the
+  same error for a link that becomes a download as for a site that refuses; `Lost` in pagelook.rs now also asks for an error page). And a tab picked again while that
   card showed stayed white on its next page until you left it and came back (`select` in browser.rs: woken after it was hidden).
   Found and tested with tools/smoke/smoke.py on GitHub's Windows machine.
 - Skins: what you arranged or resized while wearing one was lost when you changed or took off the skin. Now it stays (`with_yours`
