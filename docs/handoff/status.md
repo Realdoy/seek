@@ -18,6 +18,7 @@ Fixed, each with a test unless it says otherwise:
 - Windows: "Keep this file?" for a renamed program could be tied to another program downloading at the same time (`renamed` in downloads.rs).
 - Spotify sign-in: any page could end the wait by calling the sign-in address; wrong answers are now passed over (no test).
 Left as they are: todo.md "Security: known, not fixed".
+
 ## Column no longer goes dark when another app is in use (main, 2026-12-23, NOT released, after 2.1.2)
 Owner: "sometimes the side bar is being darkened and when i click on it again it is lighter again". With Glass (see-through window)
 on, Windows turns Acrylic/Mica into a flat colour behind any window that isn't in use. backdrop.rs tells the frame it is still in
