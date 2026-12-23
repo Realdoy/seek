@@ -271,3 +271,7 @@
   are found over DevTools (`in_call`) when a tab is about to freeze.
 - **The zoom you set is also WebView2's default for the tab**: otherwise it drops it at the next page. So Ctrl+0 is Seek's own (findkey.js "zoom0").
 - **Not built on purpose** (the friend's list agrees): push messages while a page is closed, the Web Payment API. WebView2 can't do either.
+- **The interface has a WebView2 profile of its own** (2026-12-23, for 2.2): extensions belong to a profile, so this keeps them away from Seek's
+  windows and passwords. 1 to 4 MB more, measured on GitHub's Windows machines; same browser process.
+- **Seek's own full screen on old Linux systems** (2026-12-23): Ubuntu 22.04's WebKit crashes in its own; waiting for Ubuntu to rebuild it isn't in our hands.
+- **Linux updates ask for the password** (pkexec, 2026-12-23): packages belong to the system. An AppImage that replaces itself wouldn't ask, but is much bigger.

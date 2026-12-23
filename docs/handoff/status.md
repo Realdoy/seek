@@ -14,7 +14,8 @@ Owner: "for the 2.2 DO EVERYTHING make it so everything works", and F11 goes out
   usual profile, or an unseen window made for that moment (`host` in extensions.rs). `SEEK_ONE_PROFILE=1` in a test copy: the old way.
 - `crx.rs`: a downloaded extension must carry the Web Store's own signature (as Chrome checks), for the ID that was asked.
 - Extensions update themselves: looked up once a day with "Update Seek by itself" on. A version that wants nothing new is put in place at the
-  next start (`put_in_place`, same folder: the engine knows an extension by it); one that wants more waits for a yes in Settings > Extensions.
+  next start (same folder: the engine knows an extension by it), on Windows 2 seconds after it by adding it again (`renew`): swapped before the
+  start, WebView2 went on with the old background part; one that wants more waits for a yes in Settings > Extensions.
 **Linux**
 - Full screen on Ubuntu 22.04 crashed Seek. The cause is Ubuntu's WebKit, built with GCC 11, which frees an object twice in
   `co_await` code; every WebKitGTK app there has it. On such systems (`full_screen_breaks`: glibc older than 2.38) Seek does full screen
@@ -28,11 +29,18 @@ Owner: "for the 2.2 DO EVERYTHING make it so everything works", and F11 goes out
 **Mac**: "Ask AI" and "Check link with VirusTotal" in the page's right-click menu (`watch_menus`); websites see Safari's name (`agent`), some
 said "unsupported browser". Self-update and extensions: linux-mac.md.
 **Windows, a real bug since 2.1.3**: a link that opens a new tab only to download a file: WebView2 asks for the empty tab to be closed, Seek did, and
-that stopped the download. It waits for the download now (`download_window`).
+that stopped the download. It waits now (`download_window`). WebView2 says nothing more about such a download, so Seek watches the file itself
+(`unseen_state`): size unknown = done after 20 s without growth, 5 minutes without growth = failed. Its own empty "Downloads" box is shut at once.
+Unseen windows of Seek's take no focus (`focused(false)`), or an open menu closes.
 **Everywhere**: a tab opened only for a download goes by itself; middle click on a space in the dock asks in Seek's own way; Joschy186's
 new name in the app (his licence text stays word for word, with the old one).
 **Tested**: Rust tests, all UI tests, tools/smoke on Ubuntu 22.04 and 24.04 and Fedora 43, an old .deb updating itself to a newer one.
-RESULTS_HERE
+GitHub's Windows machines (87236d7): websites, smoke, profiles, sleeping tabs, extensions: all pass, now each on a machine of its own
+(windows.yml), so the old "stands still after 10 minutes" trouble doesn't get in the way. The interface's own profile costs 1 to 4 MB (one
+against two profiles, 4 times each: +4.4 and +0.9 MB). Macs: updates and extensions pass on macOS 15 (Apple chip and Intel). On macOS 26 the
+extensions' blocking rules failed before 87236d7; the fix hasn't been seen there yet (no free machine). The Mac's right-click items were seen in
+pictures; the very first menu after a start missed them (fixed in d1a964e). 22.04's F11 check failed once when two test runs shared the machine.
+**Never tried**: the real Windows Hello and Touch ID questions, Keep on a program from a new tab, a real card in a real payment box, the .rpm update.
 
 ## Mac: updates by itself and Chrome extensions (2026-12-23, NOT released, linux-mac.md)
 Owner: "also mac cannot find the new updates", "on mac you cannot use chrome" (asked: extensions). How: linux-mac.md; the first Mac update
