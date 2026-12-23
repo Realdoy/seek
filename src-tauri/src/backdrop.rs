@@ -16,17 +16,28 @@ pub fn stay_lit<R: Runtime>(w: &Window<R>, on: bool) {
     // A window's messages belong to the thread that made it.
     let _ = w.run_on_main_thread(move || {
         if let Ok(h) = w2.hwnd() {
-            // Again with the same id: only `on` changes.
-            let _ = unsafe { SetWindowSubclass(HWND(h.0 as *mut _), Some(on_message), ID, on as usize) };
+            let h = HWND(h.0 as *mut _);
+            unsafe {
+                // Again with the same id: only `on` changes.
+                let _ = SetWindowSubclass(h, Some(on_message), ID, on as usize);
+                // Glass turned on from another window: this one already stopped being in use.
+                if on {
+                    lit(h);
+                }
+            }
         }
     });
+}
+
+/// -1: nothing of the frame is drawn again, Seek has none.
+unsafe fn lit(h: HWND) {
+    DefWindowProcW(h, WM_NCACTIVATE, WPARAM(1), LPARAM(-1));
 }
 
 unsafe extern "system" fn on_message(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM, _: usize, on: usize) -> LRESULT {
     let done = DefSubclassProc(h, msg, wp, lp);
     if msg == WM_NCACTIVATE && wp.0 == 0 && on != 0 {
-        // -1: nothing of the frame is drawn again, Seek has none.
-        DefWindowProcW(h, WM_NCACTIVATE, WPARAM(1), LPARAM(-1));
+        lit(h);
     }
     done
 }
