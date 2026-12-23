@@ -232,5 +232,5 @@
 .group > div > .lead { padding: 4px 18px 0; }
 .opt > .btn { flex-shrink: 0; }
 .opt.lay-row { display: block; }
-.lay-row > .looks { justify-content: flex-start; margin-top: 10px; }
+.lay-row > .looks { max-width: none; justify-content: flex-start; margin-top: 10px; }
 .lay-row .lay-cards { margin: 10px 0 2px; }
