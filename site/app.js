@@ -287,7 +287,7 @@ function render(data) {
   }
 
   const hints = {
-    disk_mb: "After installing. Seek also uses the WebView2 that's part of Windows.",
+    disk_mb: "After installing. Seek also needs WebView2 (about 1.2 GB), which is part of Windows.",
     startup_ms: "Launch to first window (a rough measure). Chrome, Brave and Opera start a little faster than Seek here.",
   };
   const charts = keys.map(k => {

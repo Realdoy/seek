@@ -231,3 +231,9 @@
 .more[open] > summary .icon { transform: rotate(90deg); }
 .group > div > .lead { padding: 4px 18px 0; }
 .opt > .btn { flex-shrink: 0; }
+.opt.lay-row { display: block; }
+.lay-row > .looks { max-width: none; justify-content: flex-start; margin-top: 10px; }
+.lay-row .lay-cards { margin: 10px 0 2px; }
+
+/* Settings > About: the licence texts. */
+.panel .body .licences { margin: 0; max-height: 340px; overflow: auto; word-break: normal; overflow-wrap: anywhere; box-shadow: none; border-top: 1px solid var(--line); border-radius: 0; }

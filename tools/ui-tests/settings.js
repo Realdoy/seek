@@ -34,12 +34,34 @@ const PARTS = ["browsing", "tabs", "keys", "import", "look", "skins", "layout", 
   await page.locator("#overlay .more > summary").first().click();
   await page.locator("#overlay .more .opt", { hasText: "Gradient" }).locator(".switch").click(); await settle(page);
   check(await page.locator("#overlay .more .opt", { hasText: "Gradient angle" }).isVisible(), "the fold stays open after a choice in it");
+  // The basics are on the first page, and search finds each setting once.
+  await open("browsing");
+  for (const what of ["Theme", "Where your tabs go", "New tab background", "Text size", "Block ads and trackers", "Offer to save passwords", "Put unused tabs to sleep", "Bring your things over"])
+    check(await page.locator("#overlay .part .opt", { hasText: what }).first().isVisible(), `Basics has ${what}`);
+  await page.locator("#overlay .part .seg button", { hasText: "Dark" }).click(); await settle(page);
+  check(await page.evaluate(() => document.documentElement.classList.contains("dark")), "Basics: Dark turns Seek dark");
+  await page.locator("#overlay .part .seg button", { hasText: "Light" }).click(); await settle(page);
+  await page.locator("#overlay .part button", { hasText: "Import…" }).click(); await settle(page);
+  check((await on()).join() === "General,Import", "Basics: Import opens Import");
+  await page.locator(".nav-search").fill("block ads"); await page.waitForTimeout(500);
+  check((await page.locator(".search-hit", { hasText: "Block ads and trackers" }).count()) === 1, "search shows a setting once");
+  await page.locator(".nav-search").fill(""); await page.waitForTimeout(200);
   // Its own search address shows only for that engine.
   await open("browsing");
   const custom = page.locator("#overlay .opt", { hasText: "Custom search address" });
   check(!(await custom.isVisible()), "no custom address for Google");
   await page.locator("#overlay .opt", { hasText: "Search engine" }).locator("select").selectOption("custom");
   check(await custom.isVisible(), "custom address when picked");
+  // Microsoft's licence asks for the SmartScreen notice; the licences of what Seek is built with travel with it.
+  await open("privacy");
+  if (await page.evaluate(() => SeekOS.win)) check(await page.locator("#overlay .opt", { hasText: "sends it to Microsoft" }).isVisible(), "Privacy says what SmartScreen sends");
+  await open("about");
+  const texts = require("fs").readFileSync(__dirname + "/../../ui/licences.txt", "utf8"); // pages from file:// can't fetch
+  await page.evaluate((x) => { window.fetch = async () => new Response(x); }, texts);
+  await page.locator("#overlay .more > summary", { hasText: "Open-source licences" }).click();
+  await page.locator("#overlay .licences").waitFor();
+  check((await page.locator("#overlay .licences").textContent()).includes("Mozilla Public License"), "About opens the licences");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/licences.png` });
   // Search opens the right part, and the fold the row is in.
   for (const [q, title, where] of [["icon colour", "Icon colour", "Appearance,Look"], ["upload", "Folders agents can upload from", "AI,Agents"], ["https", "Try HTTPS first", "Privacy and sites,Privacy"]]) {
     await page.locator(".nav-search").fill(q); await page.waitForTimeout(500);
