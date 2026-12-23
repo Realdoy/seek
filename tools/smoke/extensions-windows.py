@@ -50,8 +50,8 @@ class Seek:
     def __init__(self, data, **env):
         env = dict(os.environ, SEEK_DATA_DIR=data, SEEK_BROWSER_ARGS=f"--remote-debugging-port={PORT}", **env)
         self.p = subprocess.Popen([PROGRAM], env=env)
-        if self.ui() is not True:
-            sys.exit(f"Seek's interface doesn't answer: {[t['url'] for t in self.targets()]}")
+        if not until(lambda: self.ui() is True, 40):
+            sys.exit(f"Seek's interface doesn't answer: {self.ui()} {[t['url'] for t in self.targets()]}")
 
     def targets(self):
         try:

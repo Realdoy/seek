@@ -27,6 +27,19 @@ class Site(http.server.SimpleHTTPRequestHandler):
         asked.append(self.path)
         agents[self.path] = self.headers.get("User-Agent")
 
+    def do_GET(self):
+        if self.path != "/big":
+            return super().do_GET()
+        asked.append(self.path)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Disposition", 'attachment; filename="seek-big.dat"')
+        self.send_header("Content-Length", "3000000")
+        self.end_headers()
+        for _ in range(30):
+            self.wfile.write(b"s" * 100_000)
+            time.sleep(.15)
+
     def end_headers(self):
         if "attached" in self.path:
             self.send_header("Content-Disposition", 'attachment; filename="seek-smoke.txt"')
@@ -196,7 +209,14 @@ def _():
     if not until(back, 8):
         print(call("list_tabs"))
         return False
-    return True
+    # A bigger one that takes its time: it isn't cut off.
+    call("click", tabId=tab, selector="#bignew")
+    d = until(lambda: next((x for x in json.load(open(f"{data}/downloads.json")) if "seek-big" in x["file"] and x["state"] == "done"), None), 25)
+    if not d or os.path.getsize(d["file"]) != 3_000_000:
+        print("the big one:", d, call("list_tabs"))
+        return False
+    os.remove(d["file"])
+    return until(back, 8)
 
 
 @check("websites see a browser they know")

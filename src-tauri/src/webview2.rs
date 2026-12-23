@@ -1045,7 +1045,8 @@ mod imp {
     /// Reads a download's state and bytes into Seek's list (main thread).
     /// false once it has finished, failed or gone.
     fn poll_download<R: Runtime>(app: &AppHandle<R>, did: u64) -> bool {
-        let Some(op) = OPS.with(|m| m.borrow().get(&did).map(|(op, _)| op.clone())) else { return false };
+        let Some((op, page)) = OPS.with(|m| m.borrow().get(&did).cloned()) else { return false };
+        let empty = page.and_then(|c| c.cast::<ICoreWebView2>().ok()).is_some_and(|c| still_empty(&c));
         unsafe {
             let mut s = COREWEBVIEW2_DOWNLOAD_STATE::default();
             if op.State(&mut s).is_err() {
@@ -1063,6 +1064,13 @@ mod imp {
             let (mut r, mut t) = (0i64, 0i64);
             let _ = op.BytesReceived(&mut r);
             let _ = op.TotalBytesToReceive(&mut t);
+            // From a tab that was opened only for it, WebView2 tells nothing more
+            // once it is done with that tab. The file gets its name at the very end.
+            let there = std::fs::metadata(&file).map_or(0, |m| m.len() as i64);
+            if debug() {
+                eprintln!("download {did}: {state} {r} of {t}, {there} there");
+            }
+            let (state, r) = if empty && state == "in_progress" && there > 0 && (t <= 0 || there == t) { ("done", there) } else { (state, r) };
             let before = crate::downloads::get(did);
             crate::downloads::update(did, |d| {
                 d.state = state.to_string();
@@ -1079,8 +1087,7 @@ mod imp {
             }
             let after = crate::downloads::get(did);
             if state != "in_progress" {
-                let was = OPS.with(|m| m.borrow_mut().remove(&did));
-                let empty = was.and_then(|(_, c)| c?.cast::<ICoreWebView2>().ok()).is_some_and(|c| still_empty(&c));
+                OPS.with(|m| m.borrow_mut().remove(&did));
                 if let (true, Some(d)) = (debug(), &after) {
                     eprintln!("download in tab {} ended: {}, empty: {empty}", d.tab, d.state);
                 }
