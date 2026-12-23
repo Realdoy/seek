@@ -115,7 +115,7 @@ const ALL = [
   ["check", "Default browser", "Set up in the welcome tour"],
   ["wand", "Welcome tour", "Look, layout, import and default browser in a minute"],
   ["refresh", "Updates itself", "Quietly, in the background"],
-  ["check", "Agents in one click", "Settings › AI agents connects the Claude app, Claude Code, Codex or Cursor"],
+  ["check", "Agents in one click", "Settings › AI › Agents connects the Claude app, Claude Code, Codex or Cursor"],
   ["sun", "Light, dark or Windows", "Follows your Windows setting if you like"],
   ["palette", "Accent colour", "Any colour, and each space can have its own"],
   ["layers", "Glass", "Frosted or subtle, on Windows 11"],
@@ -287,7 +287,7 @@ function render(data) {
   }
 
   const hints = {
-    disk_mb: "After installing. Seek also uses the WebView2 that's part of Windows.",
+    disk_mb: "After installing. Seek also needs WebView2 (about 1.2 GB), which is part of Windows.",
     startup_ms: "Launch to first window (a rough measure). Chrome, Brave and Opera start a little faster than Seek here.",
   };
   const charts = keys.map(k => {

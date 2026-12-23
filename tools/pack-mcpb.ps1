@@ -15,6 +15,7 @@ $work = Join-Path $env:TEMP ("seek-mcpb-" + [guid]::NewGuid().ToString("N").Subs
 New-Item -ItemType Directory (Join-Path $work "server") | Out-Null
 Copy-Item $exe (Join-Path $work "server\seek-mcp.exe")
 Copy-Item (Join-Path $tauri "icons\icon.png") (Join-Path $work "icon.png")
+Copy-Item (Join-Path $root "ui\licences.txt") (Join-Path $work "licences.txt")
 
 $tool = { param($n, $d) [ordered]@{ name = $n; description = $d } }
 $manifest = [ordered]@{

@@ -1,6 +1,16 @@
 # To do
 
-## Skins (status.md top, not released)
+## Releases
+- [ ] tools/smoke/smoke.py "a real website" uses Wikipedia, which answers GitHub's machines with 429: use another site. A failure
+      there also skips the tab sleep and Rust test steps.
+
+## Legal (status.md top)
+- [ ] Legal notice (Impressum) on the website: needs the owner's choice of name and address. Until then the only contact is GitHub.
+- [ ] Free check of the name "Seek" on TMview (tmdn.org/tmview): couldn't be done from the cloud.
+- [ ] Videos: YouTube Audio Library music on TikTok isn't clearly allowed; use other free music there.
+- [ ] On the PC after the next release: Settings > About > Open-source licences opens; the SmartScreen line in the welcome tour fits.
+
+## Skins (status.md top, released in 2.1.2)
 - [ ] On the PC, ask the owner first: put on Neon Night, restart Seek (still on), take it off (old look and picture back); with Glass
       on; Island and top layouts; share one (picture shows up in Downloads, form is filled in).
 - [x] Edit mode's arrangement travels in skins (rules.json "arrange": a new part in arrange.js needs its name there too).
@@ -44,7 +54,7 @@
 
 ## Christmas and New Year look (status.md top)
 - [x] The owner said yes; on main.
-- [ ] Release it in time: Christmas is over on 26 December.
+- [ ] The better hat and the Christmas switch (status.md top): release before 26 December.
 - [ ] On the PC (ask first): the new tab with Glass and Liquid Glass on, a wallpaper, and the Island; memory with the new tab open.
 
 ## Edit mode (status.md top, main, not released): on the PC, ask the owner first

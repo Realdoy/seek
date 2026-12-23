@@ -24,6 +24,9 @@ No code is shared with either; they're design inspiration only.
 [Liquid Glass](https://github.com/BitBoxBusiness/liquid-glass) by [BitBoxBusiness](https://github.com/BitBoxBusiness).
 Its files in `ui/liquid-glass/` are theirs, under their own MIT licence.
 
+The licences of everything built into Seek: [licences.txt](ui/licences.txt). What leaves your computer:
+[privacy](https://realdoy.github.io/seek/privacy.html). Other names and logos belong to their owners, who aren't connected to Seek.
+
 **Status:** in daily use, new versions often, updates itself. See the [releases](https://github.com/Realdoy/seek/releases).
 
 Seek is free. If you like it, you can [buy us a coffee](https://ko-fi.com/realdoy).

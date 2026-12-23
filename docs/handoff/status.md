@@ -1,15 +1,38 @@
 # Status
 
-_Last updated: 2026-12-23 (security fixes, less memory with many tabs and the search speed work joined into main, not released; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-23 (2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## Column goes dark when another app is in use (branch claude/project-thread-8dvagb, 2026-12-23, NOT on main, NOT in 2.1.2)
+## Column no longer goes dark when another app is in use (main, 2026-12-23, NOT released, after 2.1.2)
 Owner: "sometimes the side bar is being darkened and when i click on it again it is lighter again". With Glass (see-through window)
-on, Windows turns Acrylic/Mica into a flat colour behind any window that isn't in use. backdrop.rs answers WM_NCACTIVATE so the
-frame stays lit; focus events in Seek are unchanged. Only cargo check so far: try it on the PC (ask first) before it goes to main.
+on, Windows turns Acrylic/Mica into a flat colour behind any window that isn't in use. backdrop.rs tells the frame it is still in
+use (WM_NCACTIVATE); focus events in Seek are unchanged.
+- Tried on the owner's PC (6bcb073, frosted, dark), brightness of the column: 71 in use, 59 after clicking away without it; 71 all
+  the time with it, 3 rounds. Mica, light theme, two windows, minimise, maximise fine; Seek still notices losing focus.
+- Changed after it, NOT seen on Windows: glass turned on while another window is in front (Seek's own Settings window) left the
+  column dark until a click; the frame is now told once at that moment too.
 
-## 2.1.2 (2026-12-23): being released for Windows, Linux and the Mac (beta), on the owner's word ("yes publish right now")
+## Legal gaps closed (2026-12-23): website live with the push, app part on main, NOT released
+Owner asked "could someone sue us?" and said yes to fixing what needs no name or address. They won't pay for anything (no lawyer, no trademark).
+- Microsoft's WebView2 licence asks for a notice to users while SmartScreen is on: in the welcome tour (last choices), Settings > Privacy
+  ("What leaves your computer") and site/privacy.html. Keep all three as long as SmartScreen is on. "Nothing is sent anywhere" was untrue: don't write it again.
+- ui/licences.txt: licence texts of everything built in, shown under Settings > About, also in Seek.mcpb. Run `python tools/make_licences.py`
+  after any change to Cargo.lock; desktop.yml warns when it's out of date. About 47 KB zipped.
+- Website: fonts from site/fonts (no Google), privacy page in English and German, softer claims (ad blocking, open source, test version,
+  engine size), "aren't connected to Seek" in the footer. The row "No usage data sent by default" is gone: it wasn't true of the engine.
+- Tested: ui-tests (settings, welcome, skins, guards, children, leaks) and the website in Chromium. Not seen on Windows.
+
+## Santa hat and a Christmas switch (2026-12-23, main, NOT released, after 2.1.2)
+Owner: "fix the hat lol", "make the christmas theme toggable!!!" (the setting was too hidden).
+- The hat is redrawn and sits on top of the logo instead of over the arrow. Over a picture the line under the clock is white.
+- A "Christmas" (later "New Year") switch in the new tab's corner all season. The same in the right-click menu of the sidebar, bar and
+  new tab, in Ctrl+K ("christmas"), and first in Settings > Appearance in season. festive.js `Seek.holiday`. Off also stops the snow.
+Tested: tools/ui-tests in Chromium. Not on the owner's PC.
+
+## 2.1.2 (2026-12-23): released for Windows and Linux, the Mac (beta) follows when its build is done, on the owner's word ("yes publish right now")
 Everything on main. The sections below down to 2.0.2 that say "not released" are in it or in 2.1.0. There is no 2.1.1.
 Text: docs/release-notes-2.1.2.md.
+Tested at GitHub: Linux all; Windows all but "a real website" (Wikipedia's 429). Not installed on the owner's PC by hand.
+Claude Code on the PC asks the owner to allow `gh release create`: the request shows in the thread and the Claude app.
 
 ## Security, memory and speed work on main (2026-12-23, NOT released; goes out with the next version, when the owner says so)
 Owner: "add those". Two branches joined with 2.1.0: claude/exciting-meitner-bqqynb (sections "Branch joined with main", "Less memory"
@@ -41,11 +64,13 @@ Owner: "make the browser more christmas themed, and also new years themed when t
 Tested: tools/ui-tests/holiday.js (each day, midnight, off again) and the other interface tests, in Chromium. Not on the owner's PC;
 memory not measured. The Island dock only takes the colours.
 
-## Skins and the skin marketplace (2026-12-23, main, NOT released)
+## Skins and the skin marketplace (2026-12-23, released in 2.1.2, Mac to follow)
 Owner: "make like a little marketplace where ppl can download/upload skins for the browser just like in opera GX ... host the
 marketplace also on github if possible". Settings › Appearance › Skins: Marketplace (search, kinds), Yours, Make one.
 - A skin is data only: look settings + one JPEG. `skins/rules.json` is the one list of what's allowed; src-tauri/src/skins.rs and
   tools/skins/market.py both read it. New look setting that skins may hold: one line there (tests compare it with settings.rs).
+- Discord: `.github/workflows/skin-previews.yml` runs `tools/skins/previews.py` (takes the little Seek from site/skins.html with Chrome) and puts
+  one picture per skin on the branch `skin-previews`. The Seek Discord bot shows them in its skins channel. Changing `.sk-mini` changes them too.
 - The marketplace is `skins/` on main, read from raw.githubusercontent.com when the page is opened (no account, nothing sent).
 - Sharing: ⋯ › Share opens GitHub's form filled in; skins.yml checks it and answers; the owner adds the label `approved` and it goes
   live by itself; `removed` takes it out. How-to: skins/README.md.
@@ -74,6 +99,8 @@ real app or on the owner's PC.
 Owner: pleased with the settings, "but there are just A LOT". Every setting is still there; only the order changed.
 - panels.js `PAGES`: a page has parts, shown as tabs under its title. Parts keep their old keys ("passwords", "sites"), so
   every `Seek.openPanel("settings", key)` still works. New setting page = one line in PAGES, one in `draw`, one in KEYWORDS.
+- Basics also has copies of what people look for first (theme, layout, new tab, text size, ad blocker, sleep, import): owner found
+  basic settings "a lil too hidden" (2026-12-23). A copied row has `data-copy`, so search shows the original only. Fewer folds too.
 - `Seek.ui.more(title, ...rows)`: rarely used rows, folded away. Search opens the fold a found row is in.
 - Moved: Downloads into General; reopen tabs into General; HTTPS and clearing history on close into Privacy; the new tab
   background into Appearance > New tab. Settings opens on General. The custom search address shows only when "Custom" is picked.
@@ -1037,7 +1064,7 @@ Results go here when the owner reports back.
   Linux PC the Linux button comes first. app.js asks GitHub's API and takes each file from the newest of the last 30
   releases that has it ; tools/bake_downloads.py also writes direct links at
   every deploy (and daily), so a click downloads even when that API fails. Phones: the top button scrolls to the choice. After a release the backup links
-  follow at the next deploy; home/index.html has its own by hand (now 2.1.0). The mini home page (home/) has the same two buttons.
+  follow at the next deploy; home/index.html has its own by hand (now 2.1.2). The mini home page (home/) has the same two buttons.
   Since 2026-12-22 the Mac beta (.dmg,
   macOS 14+, blocked until "Open Anyway") is a real button too, first and black on a Mac. When it leaves beta or gets
   signed, change the buttons, the small line, the Linux/Mac question (page + JSON-LD + tools/de.json) and home/. The compare table is about Windows (Linux, Mac: WebKit, no extensions).

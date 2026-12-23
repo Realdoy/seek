@@ -320,6 +320,7 @@
         sw("showClaudeButton", "Claude button", "Ctrl+J opens Claude in a window of its own."),
         sw("pauseOtherApps", "One thing plays at a time", "A video in Seek pauses Spotify, Apple Music and other tabs."),
       );
+      if (SeekOS.win) f.append(el("p", "wl-note", esc(Seek.smartScreen)));
       return f;
     },
     () => {

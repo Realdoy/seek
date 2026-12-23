@@ -49,6 +49,9 @@ jobs:
       - name: Tests
         working-directory: src-tauri
         run: cargo test --bin seek
+      - name: Licence texts are up to date
+        if: matrix.name == 'linux'
+        run: python3 tools/make_licences.py --check
       - name: Build
         working-directory: src-tauri
         # For both kinds of Mac at once Tauri only joins the main program, so seek-mcp is joined here.

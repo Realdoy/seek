@@ -34,6 +34,7 @@ const shots = process.env.SHOTS;
       Object.assign(window.__settings, { liquidGlass: false, holiday: "auto", holidayColors: true }, s);
       if (!onPage) window.__state.active = null;
       __state.tabs = ["Weather in Luxembourg", "Christmas market opening hours", "Gift ideas", "Train times"].map((title, i) => ({ ...__state.tabs[0], id: i + 1, title, url: `https://site${i}.example/`, state: "awake" }));
+      __answers.newtab_image_get = () => "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#e8aecb"/></svg>');
       __answers.shortcuts_get = () => ({ list: ["Mail", "Maps", "News", "Music"].map((t) => ({ title: t, url: `https://${t.toLowerCase()}.example/` })) });
     }, [settings, onPage, area]);
     await page.goto(UI);
@@ -42,7 +43,7 @@ const shots = process.env.SHOTS;
   }
   const look = (page) => page.evaluate(() => ({
     kind: ["christmas", "newyear"].filter((k) => document.documentElement.classList.contains("hol-" + k)).join(),
-    parts: document.querySelectorAll('[class*="hol-"]:not(html)').length,
+    parts: document.querySelectorAll('[class*="hol-"]:not(html, .hol-switch)').length,
     accent: document.documentElement.style.getPropertyValue("--space"),
     text: document.querySelector(".hol-greeting")?.textContent || "",
     logo: document.querySelectorAll("#empty .np-mark").length, snow: !!document.querySelector(".egg-snow"), fire: !!document.querySelector(".hol-fire"),
@@ -127,11 +128,32 @@ const shots = process.env.SHOTS;
     if (shots) await page.screenshot({ path: path.join(shots, "christmas-arranged.png") });
     await page.close();
   }
+  { // The switch: off (snow too) and on again, from the corner, the right-click menu, Ctrl+K and Settings.
+    const page = await open("2026-12-23T10:00");
+    const is = async (on, what) => { await page.clock.runFor(500); const l = await look(page); check((l.kind === "christmas") === on && l.snow === on && (await page.locator(".hol-switch").getAttribute("aria-checked")) === String(on), `${what}: ${on ? "on" : "off"} (${JSON.stringify(l)})`); };
+    await page.evaluate(() => { const set = __answers.set_settings; __answers.set_settings = (a) => { const s = set(a); setTimeout(() => __emit("settings", { ...__settings }), 1); return s; }; });
+    await page.locator(".hol-switch").click(); await is(false, "corner");
+    check(await page.evaluate(() => __settings.holiday === "off"), "it's saved");
+    await page.locator(".hol-switch").click(); await is(true, "corner");
+    check(await page.evaluate(() => __settings.holiday === "auto"), "on again goes by date");
+    await page.locator("#empty").click({ button: "right", position: { x: 700, y: 120 } });
+    await page.clock.runFor(300);
+    await page.getByText("Turn off the Christmas look").click(); await is(false, "right-click");
+    await page.evaluate(() => Seek.eggFor("christmas").run()); await is(true, "Ctrl+K");
+    await page.evaluate(() => Seek.openPanel("settings", "look"));
+    await page.clock.runFor(500);
+    check(await page.evaluate(() => /Christmas/.test(document.querySelector("#overlay .group .opt").textContent)), "first in Appearance while it's the season");
+    await page.evaluate(() => document.querySelector("#overlay .group .opt .switch").click()); await is(false, "Settings");
+    await page.close();
+    const july = await open("2026-07-10T10:00");
+    check(await july.locator(".hol-switch").count() === 0 && !(await july.evaluate(() => Seek.eggFor("christmas"))), "no switch out of season");
+    await july.close();
+  }
   { // The settings.
     const page = await open("2026-12-23T10:00");
     await page.evaluate(() => Seek.openPanel("settings", "look"));
     await page.clock.runFor(500);
-    await page.evaluate(() => [...document.querySelectorAll(".opt .seg button")].find((x) => x.textContent === "New Year").click());
+    await page.evaluate(() => [...document.querySelectorAll(".opt .seg button")].find((x) => x.textContent === "New Year" && x.closest(".seg")).click());
     await page.clock.runFor(500);
     check(await page.evaluate(() => __settings.holiday === "newyear"), "Settings picks a look");
     await page.close();
@@ -140,9 +162,9 @@ const shots = process.env.SHOTS;
   if (shots) {
     const bar = [8, 46, 1264, 746];
     const sky = () => { const e = document.querySelector("#empty"), r = e.getBoundingClientRect(); for (const [x, y] of [[.17, .24], [.82, .22], [.66, .13], [.35, .15]]) e.dispatchEvent(new MouseEvent("click", { clientX: r.left + r.width * x, clientY: r.top + r.height * y })); };
-    const settings = () => { Seek.openPanel("settings", "look"); setTimeout(() => [...document.querySelectorAll(".opt")].find((o) => /Holiday look/.test(o.textContent)).scrollIntoView({ block: "center" }), 400); };
+    const settings = () => { Seek.openPanel("settings", "look"); setTimeout(() => [...document.querySelectorAll(".opt")].find((o) => /Christmas and New Year/.test(o.textContent)).scrollIntoView({ block: "center" }), 400); };
     await each([
-      ["christmas-light", "2026-12-23T16:32", { theme: "light" }, { wait: 13500 }], ["christmas-dark", "2026-12-24T18:04", { theme: "dark" }, { wait: 13500 }],
+      ["christmas-light", "2026-12-23T16:32", { theme: "light" }, { wait: 13500 }], ["christmas-picture", "2026-12-23T11:41", { theme: "light", newTabLook: "image" }], ["christmas-off", "2026-12-23T11:41", { theme: "light", holiday: "off" }], ["christmas-dark", "2026-12-24T18:04", { theme: "dark" }, { wait: 13500 }],
       ["christmas-top", "2026-12-23T16:32", { theme: "dark", layout: "top" }, { area: bar }], ["christmas-glass", "2026-12-23T16:32", { theme: "dark", liquidGlass: true }],
       ["christmas-settings", "2026-12-23T16:32", { theme: "light" }, { act: settings }], ["christmas-small", "2026-12-23T16:32", { theme: "light" }, { size: [900, 540] }],
       ["newyear-light", "2026-12-28T20:15", { theme: "light", liquidGlass: true }, { wait: 9500, act: sky, after: 2700 }], ["newyear-dark", "2026-12-31T22:48", { theme: "dark" }, { wait: 9500, act: sky, after: 2700 }],

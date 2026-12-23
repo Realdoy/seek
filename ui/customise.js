@@ -98,9 +98,14 @@
     if (S().theme === "time") themeRows.push(opt("Dark from", "", time("darkFrom")), opt("Light again from", "", time("lightFrom")));
 
     const holiday = S().holiday || "auto";
-    const holidayRows = [opt("Holiday look", "Automatic: Christmas from 1 to 26 December, then New Year until 3 January. Your own look comes back after.",
-      seg(holiday, [["auto", "Automatic"], ["christmas", "Christmas"], ["newyear", "New Year"], ["off", "Off"]], (v) => choose({ holiday: v })))];
+    const now = SeekHoliday.season(), festive = el("button", "switch" + (holiday === "off" ? "" : " on"));
+    festive.setAttribute("role", "switch");
+    festive.addEventListener("click", () => choose({ holiday: holiday === "off" ? "auto" : "off" }));
+    const holidayRows = [opt("Christmas and New Year look", "Christmas from 1 to 26 December, then New Year until 3 January. Your own look comes back after.", festive)];
+    if (holiday !== "off") holidayRows.push(opt("Which one", "", seg(holiday, [["auto", "By date"], ["christmas", "Christmas"], ["newyear", "New Year"]], (v) => choose({ holiday: v }))));
     if (holiday !== "off") holidayRows.push(opt("Holiday colours", S().skin ? "Your skin keeps its own colours." : "Red and green, or midnight and gold, instead of your accent colour.", toggle("holidayColors", again)));
+
+    const holidays = group("Holidays", ...holidayRows);
 
     // One accent for everything, or a colour for each space.
     const accents = el("div", "swatches");
@@ -192,8 +197,9 @@
 
     body.append(
       U().head("Appearance", "Colours, shapes and text."),
+      ...(now ? [holidays] : []), // in season it comes first
       group("Theme", ...themeRows),
-      group("Holidays", ...holidayRows),
+      ...(now ? [] : [holidays]),
       group("Colour",
         opt("Accent colour for", "", seg(S().accentMode, [["space", "Each space"], ["one", "Everything"]], (v) => choose({ accentMode: v }))),
         opt("Colour", one ? "Used in every space." : `The colour of this space (${space ? space.name : ""}).`, accents),
@@ -391,7 +397,7 @@
   };
 
   function tablook(body) {
-    const { set, opt, group, toggle, more } = U();
+    const { set, opt, group, toggle } = U();
     const again = () => redraw(tablook, body);
     const choose = (patch) => set(patch).then(again);
     const top = S().layout === "top";
@@ -421,7 +427,8 @@
         opt("Tab shape", "", pick("tabShape", [["rounded", "Rounded"], ["pill", "Pill"], ["square", "Square"], ["underline", "Line"], ["classic", "Classic"]])),
         opt("Current tab", "How the tab you're on stands out.", pick("activeStyle", [["card", "Card"], ["fill", "Colour"], ["flat", "Soft"], ["outline", "Outline"], ["underline", "Line"]])),
         opt("Icons only", "Tabs show just the site's icon.", toggle("iconTabs")),
-        more("More", opt("Tab height", "", height), opt("Tab animations", "", toggle("tabAnimations"))),
+        opt("Tab height", "", height),
+        opt("Tab animations", "", toggle("tabAnimations")),
       ),
       group("Buttons, pins and groups",
         opt("Close button", "", seg(SeekLook.closeButton(S()), [["always", "Always"], ["active", "Current + hover"], ["hover", "Hover"], ["never", "Never"]],

@@ -14,7 +14,7 @@
   const calm = () => root.classList.contains("battery") || matchMedia("(prefers-reduced-motion: reduce)").matches;
   // The New Year look has fireworks instead, over a night sky.
   const night = () => root.classList.contains("hol-newyear");
-  const season = () => !night() && (root.classList.contains("hol-christmas") || SeekHoliday.season() === "christmas");
+  const season = () => !night() && root.classList.contains("hol-christmas");
   // "off" | "always" (asked for, any month) | anything else: Christmas time only.
   const mode = () => localStorage.getItem("seek-snow");
   const enabled = () => mode() === "always" || (mode() !== "off" && season());
