@@ -235,7 +235,7 @@ def _():
     s.log.flush()
     heard = [l.split("?")[-1].strip() for l in open(f"{OUT}/seek-windows.log", errors="replace") if l.startswith('message "pw"')]
     print("asked for passwords:", heard)
-    if not {"opener", "other"} <= set(heard):
+    if "opener" not in heard:  # "other" is plain http elsewhere: no passwords there
         return False
     return all(logged(f"child-scripts-{n}-yes", 1) for n in ("link", "opener", "blank", "other"))
 
@@ -389,6 +389,9 @@ def _():
         kept[n] = s.open(f"http://{n}.localhost:{PORT}/page.html?do={n}")
         if n in ("unsaved", "call", "upload"):
             s.press(kept[n])
+    # A tab a page opened sleeps like any other.
+    _, before = way("opener")
+    kept["opened"] = until(lambda: [t["tabId"] for t in s.tabs() if t["tabId"] not in before])[0]
     kept["typed"] = s.open(f"http://typed.localhost:{PORT}/page.html")
     s.call("type", tabId=kept["typed"], selector="#note", text="not sent yet")
     s.open("/two.html")
@@ -401,7 +404,7 @@ def _():
     ticking = asked.count("/log?bell-tick") - ticks
     print("ticks in 3 s:", ticking)
     asleep = {n for n, st in states.items() if st == "asleep"}
-    return asleep == {"nags", "plain"} and ticking >= 2
+    return asleep == {"nags", "plain", "opened"} and ticking >= 2
 
 
 @check("the upload arrived whole")
