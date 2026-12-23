@@ -1321,6 +1321,29 @@ fn hide_front<R: Runtime>(app: &AppHandle<R>) {
 
 /// Brings a tab to the front (and its split partner), making webviews as needed.
 pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    // On the Mac a full-screen page has a screen of its own, which would stay
+    // there, black: it comes back first.
+    #[cfg(target_os = "macos")]
+    {
+        let old: Vec<u64> = with(app, |b| {
+            let Some(a) = b.active else { return vec![] };
+            if b.get(a).map(|t| t.win()) != b.get(id).map(|t| t.win()) {
+                return vec![];
+            }
+            let shown = b.partner(a).map_or(vec![a], |(x, y, _)| vec![x, y]);
+            shown.into_iter().filter(|o| *o != id).collect()
+        });
+        for wv in old.into_iter().filter_map(|o| app.get_webview(&tab::label(o))) {
+            let a = app.clone();
+            if webview2::leave_fullscreen(&wv, move || select_now(&a, id)) {
+                return;
+            }
+        }
+    }
+    select_now(app, id)
+}
+
+fn select_now<R: Runtime>(app: &AppHandle<R>, id: u64) {
     // A tab in another Seek window: that window comes forward and shows it.
     let elsewhere = with(app, |b| {
         let w = b.get(id)?.win().to_string();
@@ -2150,6 +2173,18 @@ pub fn attach<R: Runtime>(app: &AppHandle<R>, id: u64) {
 }
 
 pub fn close<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    // The Mac's WebKit crashes when a page goes while it is full screen.
+    #[cfg(target_os = "macos")]
+    if let Some(wv) = app.get_webview(&tab::label(id)) {
+        let a = app.clone();
+        if webview2::leave_fullscreen(&wv, move || close_now(&a, id)) {
+            return;
+        }
+    }
+    close_now(app, id)
+}
+
+fn close_now<R: Runtime>(app: &AppHandle<R>, id: u64) {
     if with(app, |b| b.fullscreen == Some(id)) {
         page_fullscreen(app, id, false);
     }
