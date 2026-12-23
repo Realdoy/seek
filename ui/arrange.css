@@ -1,0 +1,150 @@
+/* Parts you've moved or resized in edit mode (arrange.js). Nothing here acts
+   until something was. --ar-w, -h, -r and -s are the sizes you chose. */
+:root.arranged :is(#column > .top, #column > .foot, #topbar > .nav) { display: none; }
+:root.arranged #column { overflow: hidden auto; scrollbar-width: none; }
+
+/* ---- the column: lines of parts */
+.ar-line { display: flex; align-items: center; gap: 2px; flex: none; min-width: 0; }
+.ar-line.grow { flex: 1 1 0; min-height: 72px; align-items: stretch; gap: 6px; }
+.ar-line.grow > :not(.tabs) { align-self: flex-start; }
+.ar-line:first-child { min-height: 34px; }
+.ar-line.at-center { justify-content: center; }
+.ar-line.at-end { justify-content: flex-end; }
+.ar-line.at-spread { justify-content: space-between; }
+.ar-line > * { min-width: 0; margin: 0; }
+.ar-line > :is(.address, .row, .space-title, .pins, .spaces, .nowplaying, .tabs) { flex: 1 1 0; width: auto; }
+.ar-line > .ar-w:is(.address, .row, .space-title, .pins, .spaces, .nowplaying, .tabs) { flex: 0 1 var(--ar-w); }
+.ar-line > :is(.address, .row, .space-title, .pins, .spaces, .nowplaying) { min-width: 28px; }
+.ar-line > .tabs { margin: 0 -4px; min-width: 70px; }
+.ar-line > .win { flex: none; }
+.ar-line:not([class*="at-"]) > .win:last-child:not(:first-child) { margin-left: auto; }
+.ar-line:not([class*="at-"]) > .win:only-child { margin-left: auto; }
+.ar-line .ib { width: 28px; height: 28px; border-radius: var(--r-s); }
+.ar-line > .ib { flex: 0 1 28px; }
+.ar-line.grow ~ .ar-line > .ib { flex-basis: 30px; height: 30px; }
+:root.compact .ar-line > .ib { flex-basis: 27px !important; height: 27px !important; }
+.ar-line.grow ~ .ar-line:last-child:has(> .ib) { border-top: 1px solid var(--line); padding-top: 7px; }
+.ar-line:has(> .address) { margin-bottom: 4px; }
+.ar-line:has(> .space-title) { margin-top: 4px; }
+.ar-line > .face-btn:last-child:not(:first-child) { margin-right: 4px; }
+/* A line whose parts have nothing to show takes no room. */
+:root:not(.editing) .ar-line:not(:has(> :not([hidden], .pins:empty))) { display: none; }
+/* "After the tabs": the tabs' line is only as tall as the tabs. */
+:root.arranged.newtab-after .ar-line.grow:has(+ #prompts + .ar-line > #new-tab) { flex: 0 1 auto; }
+:root.arranged.newtab-after .ar-line.grow + #prompts + .ar-line:has(> #new-tab) { margin-bottom: auto; }
+:root.arranged.newtab-after #new-tab { margin-bottom: 0; }
+
+/* ---- the bar. A layout hides parts it has no place for: you gave them one. */
+:root.arranged #topbar > .here:is(.ib, .face-btn) { display: grid; }
+:root.arranged #topbar > .here:is(.address, .spaces, .strip-tabs) { display: flex; }
+:root.arranged #column .here:is(.address) { display: flex; }
+:root.arranged:not(.macos) #column .here.win { display: flex; }
+:root.arranged:not(.macos) #topbar > .here.win { display: flex; }
+:root.arranged #topbar > .ib { flex: 0 1 28px; min-width: 20px; }
+:root.arranged #topbar > .ib + .ib { margin-left: -4px; }
+:root.arranged #topbar > .win { flex: none; }
+:root.arranged #topbar > .address { min-width: 60px; }
+:root.arranged #topbar > #t-new { order: 0; }
+:root.arranged.newtab-after #topbar > .strip-tabs:not(:has(+ #t-new)) { flex: 1; }
+:root.arranged.newtab-after #topbar > #t-new { margin-right: 0; }
+:root.arranged.newtab-after #topbar > .strip-tabs + #t-new { margin-right: auto; }
+
+/* ---- sizes. In the bar nothing is taller than the bar. */
+:root.arranged #topbar > * { --ar-top: calc(var(--bar-h, 46px) - 4px); }
+:root.arranged.arc-layout #topbar > * { --ar-top: calc(var(--bar-h, 46px) - 12px); }
+:root.arranged .here.ib.ar-w { flex: 0 1 var(--ar-w) !important; width: var(--ar-w); }
+:root.arranged .here.ib.ar-h { height: min(var(--ar-h), var(--ar-top, 999px)) !important; }
+:root.arranged .here.ib.ar-r { border-radius: var(--ar-r); }
+:root.arranged .here.ib.ar-h > svg.icon { width: calc(var(--ar-h) * .55); height: calc(var(--ar-h) * .55); max-width: calc(100% - 4px); }
+:root.arranged .here.win.ar-w .ib { width: var(--ar-w); }
+:root.arranged .here.win.ar-h .ib { height: min(var(--ar-h), var(--ar-top, 999px)); }
+:root.arranged .here.win.ar-r .ib { border-radius: var(--ar-r); }
+:root.arranged .here.face-btn.ar-s { --btn: min(var(--ar-s), var(--ar-top, 999px)); --face: calc(var(--btn) - 6px); }
+:root.arranged .here.address.ar-h, :root.arranged .here.row.ar-h, :root.arranged .here.space-title.ar-h { height: min(var(--ar-h), var(--ar-top, 999px)); }
+:root.arranged .here:is(.address, .row, .nowplaying).ar-r { border-radius: var(--ar-r); }
+:root.arranged #topbar > .here.address.ar-w { flex: 0 1 var(--ar-w); width: var(--ar-w); }
+:root.arranged #topbar > .here:is(.strip-tabs, .spaces).ar-w { flex: 0 1 var(--ar-w); }
+:root.arranged .here.space-title.ar-h { font-size: calc(var(--ar-h) * .42); }
+:root.arranged .here.spaces.ar-h .dot { width: min(var(--ar-h), var(--ar-top, 999px)); height: min(var(--ar-h), var(--ar-top, 999px)); }
+:root.arranged .here.spaces.ar-h .dot i { width: calc(var(--ar-h) * .34); height: calc(var(--ar-h) * .34); }
+:root.arranged .here.spaces.ar-h .dot .emoji { font-size: calc(var(--ar-h) * .6); }
+:root.arranged .here.pins.ar-h .pin { height: var(--ar-h); }
+:root.arranged .here.pins.ar-r .pin { border-radius: var(--ar-r); }
+:root.arranged .here.tabs.ar-h { --row: var(--ar-h); }
+:root.arranged .here.strip-tabs.ar-h :is(.row, .pin) { height: min(var(--ar-h), var(--ar-top, 999px)); }
+:root.arranged .here:is(.tabs, .strip-tabs).ar-r :is(.row, .pin) { border-radius: var(--ar-r); }
+
+/* ---- the new tab screen: each part has its own place */
+:root.start-moved #empty > :is(.np-mark, .clock, .big-field, .tiles, .hint) { position: absolute; margin: 0; translate: -50% -50%; scale: var(--ar-s, 1); }
+:root.start-moved #empty > .tiles { width: max-content; }
+:root.start-moved #empty > .tiles.ar-w { max-width: min(var(--ar-w), 96%); }
+:root.start-moved #empty > .hint { width: max-content; max-width: 92%; }
+:root.start-moved #empty > .big-field.ar-w { width: min(var(--ar-w), 94%); }
+:root.start-moved #empty > .big-field.ar-h { height: var(--ar-h); font-size: calc(var(--ar-h) * .3); }
+:root.start-moved #empty > .big-field.ar-r { border-radius: var(--ar-r); }
+:root.no-mark .np-mark, :root.no-field .big-field, :root.no-tiles #tiles { display: none; }
+
+/* ================================================ edit mode (edit.js) */
+#edit { position: fixed; inset: 0; z-index: 30; touch-action: none; }
+:root.editing #empty { z-index: 3; background-color: var(--raise); }
+:root.editing :is(#cover-pic, #crashed, #unreached, .egg-hider, .snowman, .peeker, .googly) { display: none !important; }
+:root.editing #empty:not([style*="background"]) { box-shadow: 0 0 0 1px var(--line); }
+/* Parts with nothing to show right now can still be placed. */
+:root.editing :is(#dl, #exts)[hidden].here { display: grid !important; }
+:root.editing #nowplaying[hidden].here { display: grid !important; place-items: center; min-height: 44px; }
+:root.editing :is(#nowplaying[hidden], .pins:empty, #t-spaces:empty).here { display: grid !important; grid-template-columns: 1fr; place-items: center; min-height: 34px; border-radius: var(--r-m); border: 1px dashed var(--faint); color: var(--quiet); font-size: calc(11.5px * var(--fs, 1)); }
+:root.editing #nowplaying[hidden].here::before { content: "Now playing"; }
+:root.editing .pins:empty.here::before { content: "Pinned tabs"; }
+:root.editing #t-spaces:empty.here { min-width: 54px; min-height: 26px; }
+:root.editing #t-spaces:empty.here::before { content: "Spaces"; }
+
+.ed-box { position: absolute; cursor: grab; border-radius: var(--r-s); outline: 1px dashed color-mix(in srgb, var(--space) 45%, transparent); outline-offset: 0; transition: background-color .12s var(--ease), outline-color .12s var(--ease); }
+.ed-box:hover { background: color-mix(in srgb, var(--space) 12%, transparent); outline: 1.5px solid color-mix(in srgb, var(--space) 70%, transparent); z-index: 1; }
+.ed-box.on { background: color-mix(in srgb, var(--space) 10%, transparent); outline: 2px solid var(--space); z-index: 2; }
+#edit.dragging .ed-box { cursor: grabbing; background: none; }
+#edit.dragging :is(.ed-tag, .ed-h) { display: none; }
+.ed-tag { position: absolute; left: 50%; bottom: calc(100% + 5px); translate: -50% 0; padding: 2px 8px; border-radius: 999px; background: var(--space); color: #fff; font-size: 11px; font-weight: 600; line-height: 1.5; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s var(--ease); }
+.ed-box:is(:hover, .on) .ed-tag { opacity: 1; }
+.ed-box.on:has(~ .ed-box:hover) .ed-tag { opacity: 0; }
+.ed-box.low .ed-tag { bottom: auto; top: calc(100% + 7px); }
+.ed-h { position: absolute; width: 11px; height: 11px; margin: -5.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--space), 0 1px 4px rgba(0, 0, 0, .3); touch-action: none; }
+.ed-h::after { content: ""; position: absolute; inset: -4px; }
+.ed-h.h-e { left: 100%; top: 50%; cursor: ew-resize; }
+.ed-h.h-w { left: 0; top: 50%; cursor: ew-resize; }
+.ed-h.h-s { left: 50%; top: 100%; cursor: ns-resize; }
+.ed-h.h-n { left: 50%; top: 0; cursor: ns-resize; }
+.ed-h.h-se { left: 100%; top: 100%; cursor: nwse-resize; }
+.ed-h.h-nw { left: 0; top: 0; cursor: nwse-resize; }
+.ed-h.h-ne { left: 100%; top: 0; cursor: nesw-resize; }
+.ed-h.h-sw { left: 0; top: 100%; cursor: nesw-resize; }
+.ed-lifted { opacity: .3 !important; }
+.ed-ghost { position: fixed; left: 0; top: 0; z-index: 6; padding: 6px 13px; border-radius: 999px; background: var(--space); color: #fff; font-weight: 600; box-shadow: var(--pop); pointer-events: none; transition: opacity .12s; }
+.ed-ghost.no { opacity: .55; }
+.ed-mark { position: fixed; z-index: 5; border-radius: 3px; background: var(--space); box-shadow: 0 0 0 3px color-mix(in srgb, var(--space) 25%, transparent); pointer-events: none; opacity: .9; }
+.ed-line { position: fixed; z-index: 1; background: var(--space); opacity: .6; pointer-events: none; }
+.ed-line.v { width: 1px; }
+.ed-line.h { height: 1px; }
+.ed-edge { position: absolute; z-index: 3; display: grid; place-items: center; }
+.ed-edge.col { width: 10px; cursor: ew-resize; }
+.ed-edge.bar { height: 10px; cursor: ns-resize; }
+.ed-edge i { border-radius: 4px; background: var(--space); opacity: .55; transition: opacity .12s, scale .12s; }
+.ed-edge.col i { width: 5px; height: 56px; }
+.ed-edge.bar i { width: 56px; height: 5px; }
+.ed-edge:hover i { opacity: 1; scale: 1.15; }
+
+.ed-panel { position: fixed; z-index: 4; width: 520px; padding: 10px 12px 12px; border-radius: var(--r-l); background: var(--raise); box-shadow: var(--pop); animation: pop-in .16s var(--ease); }
+.ed-panel.over { box-shadow: var(--pop), 0 0 0 3px var(--space); }
+.ed-bar { display: flex; align-items: center; gap: 6px; }
+.ed-grip { display: flex; align-items: center; gap: 8px; margin-right: auto; padding: 4px 6px; color: var(--space); cursor: move; touch-action: none; white-space: nowrap; }
+.ed-grip b { color: var(--ink); }
+.ed-bar .ib:disabled, .ed-panel .btn:disabled { opacity: .35; }
+.ed-body { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding: 0 6px; }
+.ed-row { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.ed-row > :first-child { margin-right: auto; }
+.ed-row > span, .ed-tray > span { color: var(--quiet); }
+.ed-hint { color: var(--quiet); line-height: 1.45; }
+.ed-sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 4px 18px; }
+.ed-sliders label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--quiet); }
+.ed-sliders .cz-range input { width: 100px; }
+.ed-tray { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.ed-tray .cz-chip { height: 26px; }

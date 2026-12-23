@@ -100,7 +100,7 @@ function applyLook() {
   const bar = ["top", "sidetop", "pagebar", "arc"].includes(s.layout);
   root.classList.toggle("bar-tucks", !!s.barAutohide && bar);
   SeekGlass.apply(s);
-  SeekToolbar.apply(s);
+  SeekArrange.apply(s); // your own arrangement (edit mode), or Seek's: toolbar.js
   placeBar();
   root.classList.toggle("folded", !!s.folded && s.layout !== "top");
   root.classList.toggle("right", !!s.columnRight);
@@ -114,11 +114,12 @@ function applyLook() {
   // Compact: the default column is narrower (small screens); a set width stays.
   const col = s.columnWidth || 260;
   root.style.setProperty("--column", (s.density === "compact" && col === 260 ? 224 : col) + "px");
-  for (const id of ["#back", "#forward", "#reload"]) $(id).style.visibility = s.showControls === false && s.layout === "side" ? "hidden" : "";
+  for (const id of ["#back", "#forward", "#reload"]) $(id).style.visibility = s.showControls === false && s.layout === "side" && !SeekArrange.is() ? "hidden" : "";
   placeNewTab();
 }
 // The New Tab row: above the tabs, or below them.
 function placeNewTab() {
+  if (SeekArrange.is()) return; // it has its place
   const row = $("#new-tab"), tabs = $("#tabs");
   const below = Seek.settings.newTabButton === "after" || Seek.settings.newTabButton === "bottom";
   if (below && row.previousElementSibling !== tabs) tabs.after(row);
@@ -377,11 +378,12 @@ function draw() {
   // Phone preview: the page sits phone-sized in the middle; dim the card around it.
   $("#stage").classList.toggle("phone", !!(tab && phoneSizes.has(tab.id)));
   const wasHidden = $("#empty").style.display === "none";
-  $("#empty").style.display = tab ? "none" : "";
+  $("#empty").style.display = tab && !Seek.editing ? "none" : "";
   if (!tab && wasHidden && Seek.reloadTiles) Seek.reloadTiles();
   drawSplitHandle();
   if (!Seek.windowed) document.title = tab ? `${nameOf(tab)} - Seek` : "Seek";
   if (Seek.afterDraw) Seek.afterDraw(tab);
+  if (Seek.editing) Seek.editing.refresh();
 }
 Seek.draw = draw;
 Seek.activeTab = activeTab;
@@ -595,7 +597,7 @@ $("#fold-strip").addEventListener("mouseenter", () => {
 });
 $("#fold-strip").addEventListener("mouseleave", () => clearTimeout(peekTimer));
 $("#column").addEventListener("mouseleave", () => {
-  if (root.classList.contains("peek") && !Seek.menuOpen) { root.classList.remove("peek"); invoke("peek", { on: false }); }
+  if (root.classList.contains("peek") && !Seek.menuOpen && !Seek.editing) { root.classList.remove("peek"); invoke("peek", { on: false }); }
 });
 
 // A top bar that tucks itself away: the strip at the edge brings it out.
@@ -605,7 +607,7 @@ $("#bar-strip").addEventListener("mouseenter", () => {
 });
 $("#bar-strip").addEventListener("mouseleave", () => clearTimeout(barTimer));
 $("#topbar").addEventListener("mouseleave", () => {
-  if (root.classList.contains("bar-tucks") && root.classList.contains("peek") && !Seek.menuOpen && !Seek.barWanted) { root.classList.remove("peek"); invoke("peek", { on: false }); }
+  if (root.classList.contains("bar-tucks") && root.classList.contains("peek") && !Seek.menuOpen && !Seek.barWanted && !Seek.editing) { root.classList.remove("peek"); invoke("peek", { on: false }); }
 });
 
 // A link or file dropped on Seek's own interface must not open in place of it.

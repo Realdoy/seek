@@ -14,8 +14,22 @@ and "Security and bug check" below) and claude/project-thread-shed7g (speed).
 - Measured on Linux, release build, 20,000 history entries, same results: suggestions 13 -> 12 ms per key ("g": 26 -> 19), tab
   search's history part 4.0 -> 1.2 ms. A small gain, not one you'd notice on a fast PC.
 - `SEEK_BROWSER_ARGS` (bench/flags.ps1) only works in a test copy (SEEK_DATA_DIR).
-- Tested: 82 Rust tests, all interface tests, tools/smoke/smoke.py and steal.py with the real Linux app. RESULTS_HERE
+- Tested: 82 Rust tests, all interface tests, tools/smoke/smoke.py and steal.py with the real Linux app. On GitHub's Windows machine: tools/smoke/smoke.py,
+  profiles.py and sleep.py and 76 Rust tests. Six heavy tabs there, on "Sooner": 690 MB, 495 MB after three minutes. Linux passed too.
 - Not tried: the owner's PC (they said no to speed tests there). The list is in todo.md.
+
+## Edit mode (2026-12-23, main, NOT released)
+Owner: "add an edit mode where u can drag every UI element and reshape/size them to make it fit your liking!!!"
+Open it: right-click an empty bit of the sidebar, the bar or the new tab; Settings › Appearance › Layout or Toolbar; Ctrl+K "Edit mode".
+- Drag any part: buttons one by one, address, pins, space name, profile, new tab, tabs, now playing, space dots, window buttons.
+  Sidebar and bar snap to lines; on the new tab screen things stay exactly where they're dropped. Pull corners, or use the sliders (width, height,
+  roundness, size). The sidebar's edge: its width, or drag it across to the other side. The bar's edge: its height.
+- Drop on the panel = put away (it waits there). Undo, redo, Cancel (all back), Reset all. Keys: Tab, arrows, Delete, Ctrl+Z, Esc.
+- Tabs, Settings and the window buttons can't be put away. Each layout keeps its own arrangement; the new tab screen is shared.
+- The Floating layout's dock is a window of its own: only its edge (top or bottom) can be chosen.
+- Files: ui/arrange.js (what's where, checks every name and number), ui/edit.js (the editor), ui/arrange.css.
+Tested: tools/ui-tests/edit.js (all layouts, made-up settings) and the other UI tests in Chromium; cargo check for Windows. NOT tried in the
+real app or on the owner's PC.
 
 ## Settings: 9 pages instead of 22 (2026-12-23, main, not released, for 2.1.2; owner said yes to the pictures)
 Owner: pleased with the settings, "but there are just A LOT". Every setting is still there; only the order changed.

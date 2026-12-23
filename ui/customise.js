@@ -210,6 +210,13 @@
     barAutohide: false, barHeight: 46, centerAddress: false, islandTop: false, islandAutohide: true,
   };
 
+  // The way into edit mode (edit.js), on the pages about where things are.
+  function editRow() {
+    const b = el("button", "btn primary", "Edit mode");
+    b.addEventListener("click", () => Seek.edit.start());
+    return U().group("", U().opt("Move and resize everything", "Drag each part of Seek where you want it and pull its corners.", b));
+  }
+
   function layout(body) {
     const { set, opt, group, toggle } = U();
     const again = () => redraw(layout, body);
@@ -224,6 +231,7 @@
     body.append(
       U().head("Layout", "Where the tabs go. Ctrl+Shift+S switches between the side and the top."),
       Seek.layoutCards(again),
+      ...(Seek.windowed ? [] : [editRow()]),
       group("",
         opt("Compact", "Smaller rows and buttons, for small screens.", compact),
         opt("Minimalist", "Only tabs, the address and Settings. Turn it off and everything comes back.", toggle("minimalist")),
@@ -256,15 +264,22 @@
   }
 
   // ------------------------------------------------------------ Toolbar
-  const TOOLBAR = { toolbarTop: [], toolbarBottom: [], hiddenParts: [], showControls: true };
+  const TOOLBAR = { toolbarTop: [], toolbarBottom: [], hiddenParts: [], showControls: true, arrange: {} };
 
   function toolbar(body) {
     const { set, opt, group, toggle } = U();
     const again = () => redraw(toolbar, body);
     const choose = (patch) => set(patch).then(again);
     body.append(U().head("Toolbar", "Drag the buttons where you want them. Or select one and use the arrow keys."));
+    if (!Seek.windowed) body.append(editRow());
+    // Arranged by hand in edit mode: that decides where the buttons are.
+    const byHand = !!SeekArrange.clean(S().arrange, S().layout, S());
 
-    if (S().layout === "island") {
+    if (byHand) {
+      const back = el("button", "btn", "Use Seek's");
+      back.addEventListener("click", () => { const arrange = { ...S().arrange }; delete arrange[S().layout]; choose({ arrange }); });
+      body.append(group("Buttons", opt("You arranged this layout in edit mode", "Seek's own arrangement brings the list of buttons back here.", back)));
+    } else if (S().layout === "island") {
       body.append(group("Buttons", opt("Floating toolbar", "Its buttons have a fixed order. Pick another layout to arrange them.", el("span"))));
     } else {
       const top = S().layout === "top";
@@ -351,7 +366,7 @@
       return opt(text, "", b);
     };
     body.append(group("Show",
-      ...(S().layout === "side" ? [opt("Back, forward and reload buttons", "", toggle("showControls"))] : []),
+      ...(S().layout === "side" && !byHand ? [opt("Back, forward and reload buttons", "", toggle("showControls"))] : []),
       ...SeekLook.PARTS.map(part),
     ), startOver(() => choose(TOOLBAR)));
   }

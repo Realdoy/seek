@@ -36,6 +36,11 @@
 - [ ] Extensions: Google's signature isn't checked (only the secure connection), and they never update.
 - [ ] The public repo shows the PC's Windows user name (CLAUDE.md, bench/*.json, docs, tools/promo).
 
+## Edit mode (status.md top, main, not released): on the PC, ask the owner first
+- [ ] With a page open: it gives way without a flash and comes back; pull the sidebar's edge, drop it on the other side; bar height.
+- [ ] Moving the window by the sidebar's empty bits still works after parts were moved; close, minimise, maximise too.
+- [ ] Restart Seek: the arrangement is still there. A second window follows. 125 % screen scaling.
+
 ## Settings in 9 pages (status.md, main, for 2.1.2)
 - [x] The owner said yes to the pictures; merged into main.
 - [ ] A look on Windows; website text "Settings > AI agents" when it is released.

@@ -35,7 +35,7 @@ const SETTINGS: &[&str] = &[
     "pageZoom", "showClaudeButton", "claudeBeside", "aiOpen", "aiToggle", "aiOnTop", "aiResume", "aiDockWidth",
     "darkFrom", "lightFrom", "accentMode", "bgLight", "bgDark", "fgLight", "fgDark", "iconColor", "gradient", "gradientFrom",
     "gradientTo", "gradientAngle", "tint", "seeThrough", "blur", "cornerRadius", "fontName", "fontSize", "pageInset",
-    "minimalist", "barAutohide", "barHeight", "centerAddress", "islandTop", "toolbarTop", "toolbarBottom", "hiddenParts",
+    "minimalist", "barAutohide", "barHeight", "centerAddress", "islandTop", "toolbarTop", "toolbarBottom", "hiddenParts", "arrange",
     "tabWidth", "tabHeight", "tabShape", "tabAnimations", "previewDelay", "previewPicture", "closeButton", "pinStyle",
     "activeStyle", "iconTabs", "newTabButton", "groupStyle",
 ];

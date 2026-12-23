@@ -727,8 +727,8 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
   const KEYWORDS = {
     look: "appearance theme dark light colour color accent glass mica acrylic blur transparency gradient tint background text icon font size corners rounded square density compact time schedule",
     profiles: "profile profiles person people account user users work school switch guest",
-    layout: "column sidebar side top tabs island floating dock fold hide width right toolbar bar height address centred arc page compact minimalist vertical",
-    toolbar: "toolbar buttons drag arrange order hide show elements back forward reload customise",
+    layout: "edit mode move drag resize customise column sidebar side top tabs island floating dock fold hide width right toolbar bar height address centred arc page compact minimalist vertical",
+    toolbar: "edit mode move resize toolbar buttons drag arrange order hide show elements back forward reload customise",
     tablook: "tab width height shape animation hover preview close button pinned group colour active new tab favicon icons only",
     tabs: "sleep memory ram freeze suspend battery close old tabs new tab position double click switch links background",
     browsing: "browsing default browser search engine region country language luxembourg google duckduckgo bing zoom dark pages reopen restore session downloads download files save folder ask where",
