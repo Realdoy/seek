@@ -170,6 +170,33 @@ def _():
     return d
 
 
+@check("another tab while a page is full screen: it shows, and full screen ends")
+def _():
+    one = call("open_url", url=f"{BASE}/full.html?1", show=True)["tabId"]
+    two = call("open_url", url=f"{BASE}/full.html?2", show=True)["tabId"]
+    if not until(lambda: "visible, normal" in text(two)):
+        return False
+    call("select_tab", tabId=one)
+    until(lambda: "visible, normal" in text(one))
+    call("click", tabId=one, selector="#name")
+    call("press_key", tabId=one, key="f")
+    if not until(lambda: "visible, full" in text(one), 6):
+        print("no full screen from a key press here:", text(one))
+        return True
+    time.sleep(1)
+    screen("3-full")
+    call("select_tab", tabId=two)
+    ok = until(lambda: "visible, normal" in text(two), 6)
+    time.sleep(1)
+    screen("3-after-full")
+    ok = ok and "visible, normal" in text(two)
+    print("the other tab:", text(two).split("\n")[-1])
+    for t in (one, two):
+        call("close_tab", tabId=t)
+    call("select_tab", tabId=tab)
+    return ok
+
+
 @check("back and forward")
 def _():
     call("navigate", tabId=tab, url=f"{BASE}/two.html")

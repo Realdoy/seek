@@ -2,6 +2,23 @@
 
 _Last updated: 2026-12-23 (2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Second security and bug check, of 2.1.2 (2026-12-23, main, NOT released)
+Owner: "check the Security! and bugs". Read again: skins (app, website, GitHub check), edit mode, profiles, downloads, agents, passwords,
+sync, import, updates, page scripts. No way found for a website or a skin to run code in Seek or reach passwords, files or settings.
+Fixed, each with a test unless it says otherwise:
+- Another tab picked while a page is full screen (video, then Ctrl+Tab): the new tab stayed hidden. Full screen now ends first
+  (`end_fullscreen` in browser.rs; seen failing and then working in the real app on Linux, tools/smoke/smoke.py). Also when a full-screen page crashes (no test).
+- Skins: what you arranged or resized while wearing one was lost when you changed or took off the skin. Now it stays (`with_yours`
+  in skins.rs): a layout setting that is neither the old value nor the skin's is yours. Colours still go back.
+- Skins: one named "Before picture" overwrote the saved new tab picture (same file name).
+- Skins: a full disk is said, not ignored; without the saved old look a skin doesn't go on.
+- Edit mode: a slider let go where it started blocked all dragging until you left edit mode (`range` in customise.js).
+- A made-up arrangement could squeeze the address field to nothing. It now keeps 80 px in the sidebar, 110 in the bar.
+- Windows: files with a comma in the name didn't open or show in Explorer (`explorer` in commands.rs, no test: Windows only).
+- Windows: "Keep this file?" for a renamed program could be tied to another program downloading at the same time (`renamed` in downloads.rs).
+- Spotify sign-in: any page could end the wait by calling the sign-in address; wrong answers are now passed over (no test).
+Left as they are: todo.md "Security: known, not fixed".
+
 ## 2.1.2 (2026-12-23): released for Windows and Linux, the Mac (beta) follows when its build is done, on the owner's word ("yes publish right now")
 Everything on main. The sections below down to 2.0.2 that say "not released" are in it or in 2.1.0. There is no 2.1.1.
 Text: docs/release-notes-2.1.2.md.

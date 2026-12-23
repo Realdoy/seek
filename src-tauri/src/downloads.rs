@@ -95,6 +95,15 @@ mod tests {
         assert_eq!(free_name(&dir, "a.tar.gz"), dir.join("a (1).tar.gz"));
         std::fs::remove_dir_all(dir).unwrap();
     }
+
+    #[test]
+    fn keep_counts_for_one_program_only() {
+        let one = |asked: &str, running: &[&str]| super::renamed(asked, running.iter().copied());
+        assert_eq!(one("setup.exe", &["Other.exe", "Setup (1).exe"]), Some(1));
+        assert_eq!(one("setup.exe", &["other.exe"]), None);
+        assert_eq!(one("setup.exe", &["setup (1).msi", "setup-evil.exe"]), None);
+        assert_eq!(one("setup.exe", &["setup (1).exe", "setup (2).exe"]), None);
+    }
 }
 
 fn save(v: &[Download]) {
@@ -128,6 +137,18 @@ pub fn list() -> Vec<Download> {
 
 pub fn get(id: u64) -> Option<Download> {
     cell().lock().unwrap().iter().find(|d| d.id == id).cloned()
+}
+
+/// Which of these running downloads the file `asked` (lower-case) must be when
+/// it isn't listed under that name: the same name with something after it
+/// ("setup (1).exe"), and only if there is just one.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn renamed<'a>(asked: &str, running: impl Iterator<Item = &'a str>) -> Option<usize> {
+    let parts = |f: &str| name_of(f).to_lowercase().rsplit_once('.').map(|(s, e)| (s.to_string(), e.to_string()));
+    let (stem, ext) = parts(asked)?;
+    let mut fits = running.enumerate().filter(|(_, f)| parts(f).is_some_and(|(s, e)| e == ext && s.strip_prefix(&stem).is_some_and(|r| r.is_empty() || r.starts_with(" ("))));
+    let first = fits.next()?.0;
+    fits.next().is_none().then_some(first)
 }
 
 /// Forgets finished downloads (the files stay).

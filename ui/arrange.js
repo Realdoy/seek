@@ -97,7 +97,7 @@
     return out;
   }
   // The least room a part takes, to tell whether one more fits on a line.
-  const least = (n) => ({ btn: 22, win: 88, face: 24, tabs: 70, field: 50 })[PARTS[n][1]] || 32;
+  const least = (n) => ({ btn: 22, win: 88, face: 24, tabs: 70, field: 80 })[PARTS[n][1]] || 32;
   const ROOM = 168; // the narrowest column, inside its padding
   const fits = (list) => list.reduce((a, n) => a + least(n), 0) <= ROOM + (list.length > 8 ? 60 : 0);
 
@@ -111,7 +111,11 @@
     const col = [];
     for (const l of Array.isArray(raw.col) ? raw.col.slice(0, 40) : []) {
       const i = take(l && l.i, "col");
-      if (i.length) col.push({ i, a: ["center", "end", "spread"].includes(l.a) ? l.a : "" });
+      if (!i.length) continue;
+      const a = ["center", "end", "spread"].includes(l.a) ? l.a : "";
+      // The address always has room to say where you are: what doesn't fit beside it goes under it.
+      if (i.includes("address") && !fits(i)) col.push({ i: ["address"], a: "" }, { i: i.filter((n) => n !== "address"), a });
+      else col.push({ i, a });
     }
     const barList = take(raw.bar, "bar");
     const mine = own(s, layout);

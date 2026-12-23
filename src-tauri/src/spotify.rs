@@ -168,9 +168,12 @@ pub fn connect<R: Runtime>(app: &AppHandle<R>, client_id: String) -> Result<(), 
             }
             let query = target.split_once('?').map_or("", |(_, q)| q);
             let param = |k: &str| query.split('&').find_map(|p| p.strip_prefix(&format!("{k}="))).unwrap_or("").to_string();
-            let result = if param("state") != state {
-                Err("The sign-in didn't match. Try again.".to_string())
-            } else if !param("error").is_empty() {
+            // Not the answer to this sign-in (any page can call this address): the real one can still come.
+            if param("state") != state {
+                let _ = sock.write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                continue;
+            }
+            let result = if !param("error").is_empty() {
                 Err("Spotify said no (you may have pressed Cancel).".to_string())
             } else {
                 let code = param("code");

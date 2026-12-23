@@ -35,6 +35,11 @@
 - [ ] Drop a link and a file on the column: nothing opens in Seek's place. Drag a tab out, then Esc: it stays.
 - [ ] Private tab: zoom, download something, close: nothing in sites.json or downloads.json.
 
+## Second check (status.md top, main, not released): on the PC, ask the owner first
+- [ ] A video in full screen, then Ctrl+Tab: the other tab shows, with the sidebar.
+- [ ] Download a file with a comma in its name: Open and Show in folder.
+- [ ] Two programs downloading at once: Keep on one leaves the other waiting.
+
 ## Security: known, not fixed (bigger, or the owner's choice)
 - [ ] Extensions share WebView2's profile with Seek's own interface, so a bad extension with access to all sites could
       probably reach saved passwords. Fix: a profile of its own for the interface; needs trying on the PC.
@@ -44,6 +49,8 @@
 - [ ] A silent call in a tab behind: Windows won't freeze it, but it still sleeps after the full wait (15 min, 5 on battery).
 - [ ] A form that posts into a new tab loses what was typed (new tabs are opened again as plain visits).
 - [ ] Extensions: Google's signature isn't checked (only the secure connection), and they never update.
+- [ ] Marketplace: someone can edit their skin's form between the owner's look and the `approved` label. It is checked again and
+      can only hold colours, words and a picture; look at the skin once more after it goes live.
 - [ ] The public repo shows the PC's Windows user name (CLAUDE.md, bench/*.json, docs, tools/promo).
 
 ## Christmas and New Year look (status.md top)
