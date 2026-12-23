@@ -211,12 +211,18 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
                 Ok(())
             }));
             let _ = c.add_ContentLoading(&handler, &mut token);
-            let handler = NavigationCompletedEventHandler::create(Box::new(move |_, args| {
+            let handler = NavigationCompletedEventHandler::create(Box::new(move |sender, args| {
                 let Some(args) = args else { return Ok(()) };
                 let (mut ok, mut why) = (BOOL(0), COREWEBVIEW2_WEB_ERROR_STATUS::default());
                 args.IsSuccess(&mut ok)?;
                 args.WebErrorStatus(&mut why)?;
                 let why = if ok.as_bool() { None } else { reason(why) };
+                // Typed without https:// and nobody answers there: once with http.
+                if let (Some("refused" | "slow"), Some(c)) = (why, sender) {
+                    if let Some(http) = crate::omnibox::plain_http(&read(|p| c.Source(p))) {
+                        return c.Navigate(&HSTRING::from(http));
+                    }
+                }
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move { crate::browser::page_failed(&app, id, why) });
                 Ok(())

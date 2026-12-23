@@ -215,12 +215,14 @@
       return render();
     }
 
-    const first = looksLikeAddress(q)
+    // Seek itself decides (omnibox.rs), so the row says what Enter will do.
+    const [found, goes] = await Promise.all([invoke("suggest", { input: q }), invoke("is_address", { input: q })]);
+    if (my !== seq) return;
+    const address = goes ?? looksLikeAddress(q);
+    const first = address
       ? { kind: "go", title: q, url: q }
       : { kind: "search", title: `${q}`, url: q, k: `Search ${ENGINES[Seek.settings.searchEngine] || "the web"}` };
     first.section = "";
-    const found = await invoke("suggest", { input: q });
-    if (my !== seq) return;
     const sugg = found.map((s) => {
       const t = s.tabId != null ? tabsById.get(s.tabId) : null;
       return { kind: s.kind, title: s.title || s.url, url: s.url, tabId: s.tabId, favicon: t ? t.favicon : "", section: s.kind === "tab" ? "Open tabs" : "Bookmarks and history" };
@@ -228,7 +230,7 @@
     if (first.kind === "search") first.title = q;
     // Ask your AI: right under the search, or first with "?" / "ask ".
     const direct = askText(q);
-    const ask = direct || (!looksLikeAddress(q) && q.length > 2)
+    const ask = direct || (!address && q.length > 2)
       ? { kind: "action", i: "claude", title: `Ask ${aiName}: ${direct || q}`, k: "AI", section: "", run: () => Seek.askAi && Seek.askAi(direct || q) }
       : null;
     items = direct && ask ? [ask, first, ...sugg.filter((s) => s.kind === "tab"), ...actions, ...sugg.filter((s) => s.kind !== "tab")]

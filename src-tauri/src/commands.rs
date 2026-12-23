@@ -918,6 +918,12 @@ pub async fn suggest(app: AppHandle, input: String) -> Vec<crate::suggest::Sugge
     crate::suggest::suggest(&input, &tabs)
 }
 
+/// Does the field go there (true), or search for it?
+#[tauri::command]
+pub async fn is_address(input: String) -> bool {
+    crate::omnibox::is_address(&input)
+}
+
 // ---- spaces
 
 #[tauri::command]

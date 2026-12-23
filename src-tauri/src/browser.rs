@@ -905,9 +905,25 @@ pub fn move_to_space<R: Runtime>(app: &AppHandle<R>, id: u64, space: u64) {
 
 // ---------------------------------------------------------------- tabs
 
+/// "mailto:" and "tel:" go to your mail or phone program. True if it was one.
+fn to_other_app(url: &str) -> bool {
+    let lower = url.to_ascii_lowercase();
+    if !crate::omnibox::MAIL_OR_PHONE.iter().any(|m| lower.starts_with(m)) {
+        return false;
+    }
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+        ShellExecuteW(None, windows::core::w!("open"), &windows::core::HSTRING::from(url), None, None, SW_SHOWNORMAL);
+    }
+    #[cfg(not(windows))]
+    crate::os::open(url.as_ref());
+    true
+}
+
 /// Opens a new tab. In front unless `background`.
 pub fn open<R: Runtime>(app: &AppHandle<R>, url: String, background: bool, private: bool) -> Option<u64> {
-    if url.is_empty() {
+    if url.is_empty() || to_other_app(&url) {
         return None;
     }
     // On a new tab, the page opens in that tab instead of beside it.
@@ -1790,7 +1806,7 @@ pub fn add_page<R: Runtime>(app: &AppHandle<R>, window: &tauri::Window<R>, build
 
 pub fn navigate<R: Runtime>(app: &AppHandle<R>, input: &str) {
     let url = crate::omnibox::resolve_now(input);
-    if url.is_empty() {
+    if url.is_empty() || to_other_app(&url) {
         return;
     }
     let active = with(app, |b| b.active);
