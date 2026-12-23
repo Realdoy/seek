@@ -52,6 +52,7 @@ mod suggest;
 mod swap;
 mod tab;
 mod updater;
+mod trouble;
 mod upload;
 mod vault;
 mod virustotal;
@@ -398,6 +399,10 @@ fn main() {
             commands::group_edit,
             commands::group_delete,
             commands::readlist_add,
+            commands::restart_page,
+            commands::website_broken,
+            commands::diagnosis,
+            commands::is_address,
             commands::readlist_mark,
             commands::readlist_remove,
         ];

@@ -180,7 +180,7 @@ fn sign_in_host(url: &Url) -> bool {
 
 /// Opens a link from the chat as a tab, in the Seek window you last used and in
 /// a space with the same sign-ins as the chat.
-fn to_seek<R: Runtime>(app: &AppHandle<R>, url: String) {
+pub fn to_seek<R: Runtime>(app: &AppHandle<R>, url: String) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let (login, docked) = {
@@ -531,6 +531,8 @@ fn make_page<R: Runtime>(app: &AppHandle<R>, window: &Window<R>, area: (f64, f64
     let (on_nav, on_new, on_load) = (app.clone(), app.clone(), app.clone());
     let mut b = WebviewBuilder::new(tab::label(ID), WebviewUrl::External(start.parse().map_err(|e| format!("{e}"))?))
         .background_color(paper(app))
+        .disable_drag_drop_handler() // a file dropped on the chat is the chat's
+        .zoom_hotkeys_enabled(browser::PAGE_ZOOM)
         .initialization_script(webview2::FILL_JS)
         .initialization_script(webview2::FINDKEY_JS)
         .browser_extensions_enabled(crate::extensions::enabled())
@@ -559,7 +561,7 @@ fn make_page<R: Runtime>(app: &AppHandle<R>, window: &Window<R>, area: (f64, f64
             // Sign-ins and real popups stay tied to the page that opened them.
             let size = browser::popup_size(ID, &features);
             if size.is_some() || !matches!(url.scheme(), "http" | "https") || sign_in_host(&url) {
-                match browser::popup_window(&on_new, ID, url.clone(), features, size, false, login) {
+                match browser::popup_window(&on_new, ID, url.clone(), browser::Asked::Tauri(features), size, false, login) {
                     Ok(window) => {
                         // Or it would open underneath.
                         let _ = window.set_always_on_top(standalone() && crate::settings::get().ai_on_top);
@@ -577,7 +579,7 @@ fn make_page<R: Runtime>(app: &AppHandle<R>, window: &Window<R>, area: (f64, f64
     if let Some(p) = login {
         b = browser::separate_logins(app, b, p);
     }
-    browser::add_page(app, window, b, area, ID)
+    browser::add_page(app, window, b, area, ID, None)
 }
 
 /// The last chat with this login, if it is still the same chat site.

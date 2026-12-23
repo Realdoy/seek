@@ -17,7 +17,9 @@
   const shell = document.createElement("seek-picker");
   shell.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none";
   const ui = shell.attachShadow({ mode: "closed" });
-  ui.innerHTML = `<style>
+  // Made piece by piece: strict sites allow neither innerHTML nor a <style>.
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(`
     *{box-sizing:border-box;font:500 13px/1.3 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
     .box{position:fixed;display:none;border:2px solid #ff4d5e;background:rgba(255,77,94,.14);border-radius:5px;transition:all .07s ease-out}
     .box.all{border-style:dashed}
@@ -32,21 +34,25 @@
     button:hover{background:rgba(255,255,255,.2)}
     button.go{background:#f5f5f7;color:#1d1d1f}
     button[disabled]{opacity:.35;pointer-events:none}
-  </style>
-  <div class="box"></div><div class="tag"></div>
-  <div class="bar"><span class="msg"><b>Click what to hide</b> on ${host.replace(/[<&]/g, "")}</span>
-    <span class="hint">↑ ↓ bigger/smaller · Shift+click: all like it</span>
-    <button class="undo" disabled>Undo</button><button class="go">Done</button></div>`;
+  `);
+  ui.adoptedStyleSheets = [sheet];
+  const el = (tag, cls, ...inside) => {
+    const e = document.createElement(tag);
+    e.className = cls;
+    e.append(...inside);
+    return e;
+  };
+  ui.append(el("div", "box"), el("div", "tag"), el("div", "bar",
+    el("span", "msg"),
+    el("span", "hint", "↑ ↓ bigger/smaller · Shift+click: all like it"),
+    el("button", "undo", "Undo"), el("button", "go", "Done")));
   const $ = (s) => ui.querySelector(s);
   const box = $(".box"), tag = $(".tag"), msg = $(".msg"), undoBtn = $(".undo");
   document.documentElement.append(shell);
 
   // What this round hid, so it shows at once and Undo can take it back.
-  const style = document.createElement("style");
-  style.id = "seek-pick";
-  (document.head || document.documentElement).append(style);
   const done = []; // { sel }
-  const draw = () => { style.textContent = done.map((d) => d.sel + "{display:none!important}").join("\n"); };
+  const draw = () => seekStyle("seek-pick", done.map((d) => d.sel + "{display:none!important}").join("\n")); // style.js
 
   let target = null; // what the pointer is on
   let stack = []; // bigger boxes chosen with Up, to come back down with Down
@@ -112,9 +118,8 @@
   }
   function status() {
     undoBtn.disabled = !done.length;
-    msg.innerHTML = done.length
-      ? `<b>${done.length} hidden</b> · click more, or Done`
-      : `<b>Click what to hide</b> on ${host.replace(/[<&]/g, "")}`;
+    const n = done.length;
+    msg.replaceChildren(el("b", "", n ? `${n} hidden` : "Click what to hide"), n ? " · click more, or Done" : ` on ${host}`);
   }
 
   const ours = (e) => e.composedPath().includes(shell);
@@ -161,7 +166,7 @@
     window.__seekPicker = false;
     send({ seek: "hide-end", count: done.length });
     // Seek's saved rules (style#seek-site) have taken over by now.
-    setTimeout(() => style.remove(), 1500);
+    setTimeout(() => window.__seekPicker || seekStyle("seek-pick", ""), 1500);
   }
   function key(e) {
     const stop = () => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
@@ -176,6 +181,7 @@
   }
   function shift(e) { if (e.key === "Shift") { all = false; show(); } }
 
+  status();
   undoBtn.addEventListener("click", undo);
   $(".go").addEventListener("click", finish);
   addEventListener("mousemove", move, true);

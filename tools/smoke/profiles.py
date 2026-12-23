@@ -220,6 +220,8 @@ try:
 
     new, took, fewest, was, now, n = switch(MAIN)
     WORK = new
+    # Its first start can take a while: a key pressed before it has drawn is lost.
+    time.sleep(3 if took > 3 else 0)
     screen("p2-work")
     check(new != MAIN and n == 1, "Work replaces Personal: one window", f"{took:.1f} s")
     check(new != MAIN and near(was, now), "in the same place and size", f"{was} {now}")

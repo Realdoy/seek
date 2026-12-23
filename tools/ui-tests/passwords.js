@@ -54,7 +54,7 @@ const FILL = fs.readFileSync(path.join(__dirname, "../../src-tauri/scripts/fill.
   const site = async (html) => {
     const p = await browser.newPage();
     p.setDefaultTimeout(3000);
-    await p.addInitScript(() => { window.chrome = window.chrome || {}; window.__sent = []; chrome.webview = { postMessage: (s) => __sent.push(JSON.parse(s)), addEventListener() {} }; });
+    await p.addInitScript(() => { window.chrome = window.chrome || {}; window.__sent = []; chrome.webview = { postMessage: (s) => __sent.push(JSON.parse(s)), addEventListener(_, f) { (window.__heard ||= []).push(f); } }; });
     await p.addInitScript(FILL);
     await p.route("**/*", (r) => r.fulfill({ contentType: "text/html", body: html }));
     await p.goto("https://login.example/");
@@ -74,6 +74,41 @@ const FILL = fs.readFileSync(path.join(__dirname, "../../src-tauri/scripts/fill.
   p = await site(FORM("this.remove()"));
   await p.click("#eye"); await p.fill("[name=email]", "me@x.example"); await p.fill("#p", "secret3"); await p.press("#p", "Enter");
   check(String(await last(p)) === "me@x.example,secret3", "shown before typing: " + await last(p));
+  await p.close();
+  console.log("== fields inside web components");
+  // Each field in a component of its own (as Reddit does), the whole form in one, and one that comes later.
+  const NEST = `<script>
+    const make = (name, html) => customElements.define(name, class extends HTMLElement { connectedCallback() { this.attachShadow({ mode: "open" }).innerHTML = html(this); } });
+    make("x-input", (e) => "<label>" + e.id + "<input name=" + e.id + " type=" + e.getAttribute("type") + "></label>");
+    make("x-button", () => "<button><span>Sign in</span></button>");
+    make("x-login", () => "<input name=search placeholder=Search><x-input id=email type=email></x-input><x-input id=pw type=password></x-input><x-button></x-button>");
+    make("x-form", () => "<form onsubmit='event.preventDefault()'><input name=email type=email><input name=pw type=password><button>Go</button></form>");
+  </script>`;
+  const give = (p, list) => p.evaluate((l) => __heard.forEach((f) => f({ data: { seekPw: l } })), list);
+  const value = (p, name) => p.locator(`input[name=${name}]`).inputValue();
+  for (const [what, body] of [["one component for each field", "<x-login></x-login>"], ["the form in one component", "<x-form></x-form>"]]) {
+    p = await site(NEST + body);
+    await p.waitForTimeout(100);
+    check(await p.evaluate(() => __sent.some((m) => m.seek === "pw")), what + ": Seek is asked for logins");
+    await give(p, [{ user: "me@x.example", pass: "s4" }]);
+    check((await value(p, "email")) === "me@x.example" && (await value(p, "pw")) === "s4", what + ": filled");
+    if (body.includes("login")) check((await value(p, "search")) === "", what + ": and nothing else is");
+    await p.fill("input[name=pw]", "other5");
+    await p.locator("button").click();
+    check(String(await last(p)) === "me@x.example,other5", what + ": offered to save: " + await last(p));
+    await p.close();
+    p = await site(NEST + body);
+    await p.fill("input[name=email]", "me@x.example"); await p.fill("input[name=pw]", "enter6"); await p.press("input[name=pw]", "Enter");
+    check(String(await last(p)) === "me@x.example,enter6", what + ": also with Enter: " + await last(p));
+    await p.close();
+  }
+  p = await site(NEST + "<main></main>");
+  await p.waitForTimeout(3300); // past the last look
+  await p.evaluate(() => document.querySelector("main").append(document.createElement("x-form")));
+  await p.focus("input[name=pw]");
+  check(await p.evaluate(() => __sent.some((m) => m.seek === "pw")), "a component that comes later: noticed when you click in it");
+  await give(p, [{ user: "me@x.example", pass: "s7" }]);
+  check((await value(p, "pw")) === "s7", "and filled");
   await p.close();
   await browser.close();
   t.done();

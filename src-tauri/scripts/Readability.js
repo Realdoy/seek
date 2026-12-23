@@ -1040,7 +1040,9 @@ Readability.prototype = {
       return null;
     }
 
-    var pageCacheHtml = page.innerHTML;
+    // Changed for Seek: a copy of the nodes instead of their HTML as text, which
+    // sites with Trusted Types don't let anyone turn back into a page.
+    var pageCache = page.cloneNode(true);
 
     while (true) {
       this.log("Starting grabArticle loop");
@@ -1545,8 +1547,7 @@ Readability.prototype = {
       var textLength = this._getInnerText(articleContent, true).length;
       if (textLength < this._charThreshold) {
         parseSuccessful = false;
-        // eslint-disable-next-line no-unsanitized/property
-        page.innerHTML = pageCacheHtml;
+        page.replaceChildren(...pageCache.cloneNode(true).childNodes);
 
         this._attempts.push({
           articleContent,

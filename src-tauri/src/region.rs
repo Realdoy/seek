@@ -97,19 +97,30 @@ fn startpage_lang(l: &str) -> &'static str {
 }
 
 /// The Accept-Language list sites read to pick their country page, like
-/// "de-LU,de". Read once at start: every webview shares one browser
+/// "de-LU,de,en". English comes last: without it, a site that has no German
+/// guesses (often by where you are, so French). Read once at start: every webview shares one browser
 /// process, so it can't change while Seek runs.
 pub fn accept_lang() -> &'static str {
     static LANG: OnceLock<String> = OnceLock::new();
     LANG.get_or_init(|| {
         let (lang, cc) = current();
-        format!("{lang}-{cc},{lang}")
+        lang_list(&lang, &cc)
     })
+}
+
+fn lang_list(lang: &str, cc: &str) -> String {
+    format!("{lang}-{cc},{lang}{}", if lang == "en" { "" } else { ",en" })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn english_is_the_last_resort() {
+        assert_eq!(lang_list("de", "LU"), "de-LU,de,en");
+        assert_eq!(lang_list("en", "LU"), "en-LU,en");
+    }
 
     #[test]
     fn reads_tags() {

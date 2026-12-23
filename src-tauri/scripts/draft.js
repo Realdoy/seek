@@ -20,7 +20,11 @@
     for (const e of root.querySelectorAll("*")) if (e.shadowRoot && look(e.shadowRoot)) return true;
     return false;
   };
+  // Nothing was typed or picked here since the page came (typed.js): what stands in
+  // its fields came with it.
+  const none = window.__seekTyped === false;
   // Frames inside a frame aren't asked themselves: one you were in counts.
   if (window !== top && /^i?frame$/.test(document.activeElement?.localName || "")) return true;
+  if (none) return false;
   try { return document.designMode === "on" || look(document); } catch { return true; }
 })()

@@ -254,6 +254,31 @@
         btn("OK", "primary", () => answer(pick.value));
       } else for (const k of choices) { btn(names[k], "", () => answer(k)); actions.lastChild.title = tips[k] || ""; actions.lastChild.classList.toggle("wide", wide(k)); }
       x.addEventListener("click", () => answer("dismiss"));
+    } else if (p.kind === "hung") {
+      c.append(el("div", "pt", `${icon("reload", 15)}<span>This page isn't answering</span>`));
+      c.append(el("div", "ps note", "It may only need a moment. Reloading loses what you typed there."));
+      const wait = () => { waits.set(p.tabId, Date.now()); dropPrompt(p); };
+      btn("Wait", "primary", wait);
+      btn("Reload", "", () => { dropPrompt(p); invoke("restart_page", { id: p.tabId }); });
+      x.addEventListener("click", wait);
+    } else if (p.kind === "popup") {
+      c.append(el("div", "pt", `${icon("shield", 15)}<span>Blocked a pop-up from <b>${esc(p.host || "this page")}</b></span>`));
+      if (!p.url) c.append(el("div", "ps note", "To see it, always allow them here and try again."));
+      if (p.url) btn("Open it", "primary", () => { dropPrompt(p); invoke("open_url", { input: p.url, private: p.private }); });
+      if (p.origin && !p.private) btn("Always allow", "", () => { dropPrompt(p); invoke("permission_set", { space: p.space, origin: p.origin, kind: "popups", value: "allow" }); if (p.url) invoke("open_url", { input: p.url }); });
+      x.addEventListener("click", () => dropPrompt(p));
+    } else if (p.kind === "broken") {
+      c.append(el("div", "pt", `${icon("reload", 15)}<span>${p.wasOn ? "Loaded again without the ad blocker" : "Loaded again"}</span>`));
+      c.append(el("div", "ps note", p.wasOn ? `It stays off on <b>${esc(p.host)}</b>. Still broken? Copy the diagnosis for whoever helps you.` : `The ad blocker was already off here. Copy the diagnosis for whoever helps you.`));
+      btn("Copy diagnosis", "primary", async () => {
+        try { await navigator.clipboard.writeText(await invoke("diagnosis", { id: p.tabId })); Seek.toast("Diagnosis copied"); } catch (e) { Seek.toast("Couldn't copy it"); }
+      });
+      if (p.wasOn) btn("Block ads again", "", async () => {
+        dropPrompt(p);
+        await invoke("edit_site", { host: p.host, adblockOff: false });
+        invoke("go", { to: "reload" });
+      });
+      x.addEventListener("click", () => dropPrompt(p));
     } else if (p.kind === "update") {
       c.append(el("div", "pt", `${icon("download", 15)}<span>Seek ${esc(p.version)} is ready</span>`));
       c.append(el("div", "ps", "Your tabs come back after the restart."));
@@ -428,6 +453,9 @@
   }
   function drawPrompts() {
     const active = Seek.state.active;
+    // A blocked pop-up is about the site that tried: it goes when you go.
+    const at = Seek.activeTab && Seek.activeTab();
+    for (const p of prompts.filter((p) => ["popup", "broken"].includes(p.kind) && p.tabId === active && at && hostOf(at.url) !== p.host)) prompts.splice(prompts.indexOf(p), 1);
     const here = prompts.filter((p) => p.tabId == null || p.tabId === active);
     // A question waits for an answer, so it always stays in view.
     const waits = (p) => ["ask", "perm", "agentperm"].includes(p.kind);
@@ -440,7 +468,7 @@
     // hides itself comes out instead.
     const s = Seek.settings;
     const out = !Seek.windowed && (s.layout === "island" || (s.layout === "top" ? s.barAutohide : s.folded));
-    const line = !out ? [] : waiting.length ? waiting.slice(0, 1) : here.filter((p) => p.kind === "pw" || (p.kind === "agent" && p.state !== "done")).slice(-1);
+    const line = !out ? [] : waiting.length ? waiting.slice(0, 1) : here.filter((p) => ["pw", "hung", "popup", "broken"].includes(p.kind) || (p.kind === "agent" && p.state !== "done")).slice(-1);
     putCards("#prompts", shown);
     // The bar on top has room for one; the next comes when it's answered.
     putCards("#t-prompts", first ? [first] : [], true);
@@ -930,6 +958,21 @@
     setTimeout(() => search.focus(), 0);
   };
 
+  // ------------------------------------------------------------ pages that hang, pop-ups nobody asked for
+  // WebView2 says every few seconds that a page hangs: after "Wait" the card stays away for a while.
+  const waits = new Map(); // tab id -> when you said Wait
+  listen("hung", (e) => {
+    const { tabId, on } = e.payload;
+    if (!on) { waits.delete(tabId); for (const p of prompts.filter((x) => x.kind === "hung" && x.tabId === tabId)) dropPrompt(p); }
+    else if (Date.now() - (waits.get(tabId) || 0) > 30000 && !prompts.some((x) => x.kind === "hung" && x.tabId === tabId)) addPrompt({ kind: "hung", tabId });
+  });
+  Seek.websiteBroken = async (t) => {
+    const host = hostOf(t.url);
+    for (const p of prompts.filter((p) => p.kind === "broken" && p.tabId === t.id)) dropPrompt(p);
+    try { addPrompt({ kind: "broken", tabId: t.id, host, wasOn: await invoke("website_broken", { id: t.id }) }); } catch (e) { Seek.toast(String(e)); }
+  };
+  listen("popup-blocked", (e) => addPrompt({ kind: "popup", ...e.payload }));
+
   // ------------------------------------------------------------ site permissions
   const mediaTabs = new Map(); // tab id -> host where camera/mic was allowed
   listen("permission", (e) => addPrompt({ ...e.payload, perm: e.payload.kind, kind: "perm" }));
@@ -939,7 +982,7 @@
   listen("agent-perm-done", permsGone("agentperm"));
 
   // Settings › Permissions: every answer you gave, to change or take back.
-  const PERMS = { camera: "Camera", microphone: "Microphone", location: "Location", notifications: "Notifications", clipboard: "Read clipboard", sensors: "Motion sensors", downloads: "Several downloads", files: "Read and change files", midi: "MIDI devices", fonts: "Your fonts", windows: "Manage windows" };
+  const PERMS = { camera: "Camera", microphone: "Microphone", location: "Location", notifications: "Notifications", clipboard: "Read clipboard", sensors: "Motion sensors", downloads: "Several downloads", files: "Read and change files", midi: "MIDI devices", fonts: "Your fonts", windows: "Manage windows", popups: "Pop-ups" };
   const CAPS = [["read", "Read pages", "What's on a page, and screenshots of it."], ["act", "Open pages, click and type", "Never in password fields."], ["upload", "Upload files", "Only from the folders you listed in AI agents."]];
   Seek.pages.permissions = async function (body, focus) {
     const { head, group, opt } = U();
@@ -1241,7 +1284,7 @@
       group("Updates", row, opt("Update Seek by itself", "New versions download in the background; you choose when to restart.", toggle("autoUpdate"))),
       group("", opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour), ...(Seek.coffee ? [opt("Like Seek?", "It's free. A coffee helps keep it going.", coffee)] : [])),
       group("Made together", collab),
-      el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy, and Mozilla's Readability. Other names and logos belong to their owners, who aren't connected to Seek."),
+      el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy (with uBlock's and Brave's lists of exceptions), and Mozilla's Readability. Other names and logos belong to their owners, who aren't connected to Seek."),
       licences(),
     );
   };

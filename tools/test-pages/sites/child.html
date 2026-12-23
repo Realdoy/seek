@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Opened window</title>
+<body style="font:18px system-ui;margin:40px">
+<h1>Opened window</h1>
+<p><input id="note" autofocus> <input type="password"></p>
+<p><a id="help" href="/child.html?from-popup" target="_blank">Forgot your password?</a></p>
+<script>
+  const q = location.search.slice(1);
+  const log = (what) => fetch("/log?" + what);
+  log("child-" + q);
+  document.title = "Opened: " + q;
+  if (opener && (q === "opener" || q === "other")) {
+    addEventListener("message", (e) => { if (e.data === "answer") log("opener-answered"); });
+    opener.postMessage("hello", "*");
+  }
+  if (q === "closes") setTimeout(() => close(), 1500);
+  // The popup presses its own link once it is touched.
+  addEventListener("load", () => setTimeout(() => log("child-scripts-" + q + "-" + ((window.__seekFill || q === "other") && "__seekTyped" in window ? "yes" : "no")), 600));
+</script>

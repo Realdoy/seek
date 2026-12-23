@@ -10,6 +10,14 @@
 - [ ] Videos: YouTube Audio Library music on TikTok isn't clearly allowed; use other free music there.
 - [ ] On the PC after the next release: Settings > About > Open-source licences opens; the SmartScreen line in the welcome tour fits.
 
+## Websites that broke in Seek (status.md top): on the PC with a test profile (SEEK_DATA_DIR), ask the owner first
+None of these real sites was tried: they need accounts and the PC.
+- [ ] YouTube; YouTube Studio: upload a video, go to another tab, it finishes. Google Docs and Drive (drag a file in), Gmail (attachment by dragging).
+- [ ] WhatsApp Web and Discord: messages arrive in a tab behind; a call with another tab in front for 10 minutes.
+- [ ] Trello (drag a card), Figma (Ctrl+wheel zooms the drawing), PayPal up to just before paying.
+- [ ] Sign in with Google, Microsoft and Apple (popup closes itself, you're signed in). The router's page (192.168...).
+- [ ] The sites that broke for the owner's friend: ask for names. If one breaks: "Website broken?" shows whether it's the ad blocker.
+
 ## Skins (status.md top, released in 2.1.2)
 - [ ] On the PC, ask the owner first: put on Neon Night, restart Seek (still on), take it off (old look and picture back); with Glass
       on; Island and top layouts; share one (picture shows up in Downloads, form is filled in).
@@ -52,8 +60,6 @@
 - [ ] Ask Windows Hello or the PIN before showing a password or card.
 - [ ] An agent you Connect may use every site without asking (owner's choice); an agent's name is what it calls itself.
 - [ ] A saved login is handed to its page on request, so a script running on that very site could read it (as in Chrome).
-- [ ] A silent call in a tab behind: Windows won't freeze it, but it still sleeps after the full wait (15 min, 5 on battery).
-- [ ] A form that posts into a new tab loses what was typed (new tabs are opened again as plain visits).
 - [ ] Extensions: Google's signature isn't checked (only the secure connection), and they never update.
 - [ ] Marketplace: someone can edit their skin's form between the owner's look and the `approved` label. It is checked again and
       can only hold colours, words and a picture; look at the skin once more after it goes live.
@@ -109,7 +115,6 @@
 ## Saving passwords (status.md top, released in 2.1.0)
 - [ ] On the PC: sign in with a wrong password, then the right one, click Save: the card goes and Settings › Passwords has the
       right one. Also with "show password" on.
-- [ ] fill.js doesn't see sign-in boxes in shadow DOM (some big sites): offer to save there too.
 
 ## After 2.0.0
 - [ ] Settings > About Seek > Buy us a coffee opens ko-fi.com/realdoy in a tab, also from the separate Settings window.

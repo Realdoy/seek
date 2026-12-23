@@ -11,6 +11,11 @@
 // a music site that says it's playing (Tab::plays_music), one you asked to keep awake. Pins in the space on screen are
 // suspended but not put to sleep.
 //
+// Nor (on Windows) one that would lose something: a download or a big upload, a
+// call (WebView2 refuses to freeze it), typed text, a page that objects to being
+// closed (scripts/leave.js), or a site whose notifications you allowed: that one
+// isn't frozen either, or nothing would arrive.
+//
 // Loaded pages are what costs memory, so only the few tabs you used last stay
 // loaded: with more, the oldest sleep after 5 min on Normal (3 stay), 2 min on
 // Sooner (1 stays). Only ones with nothing to lose (Tab::spare), never private
@@ -131,7 +136,7 @@ fn next_step(t: &Tab, active_space: u64, pace: Option<(u64, u64)>, close_after: 
     let (suspend_after, sleep_after) = pace?;
     let away = quiet(t, now)?;
     match t.state {
-        State::Hidden | State::Suspended if !pinned_here && away >= sleep_after => Some(Step::Sleep),
+        State::Hidden | State::Suspended if !pinned_here && !t.holds && !t.live && away >= sleep_after => Some(Step::Sleep),
         State::Hidden if away >= suspend_after => Some(Step::Suspend),
         _ => None,
     }
@@ -182,19 +187,21 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
     let now = Instant::now();
     let wall = crate::history::now();
 
+    let busy = must_run(app);
+
     let due: Vec<(u64, Step)> = browser::with(app, |b| {
         // Pages behind that are loaded, and which of them are too many.
         let loaded: Vec<Behind> = b
             .tabs
             .iter()
-            .filter(|t| !b.on_screen(t.id))
+            .filter(|t| !b.on_screen(t.id) && !busy.contains(&t.id))
             .filter_map(|t| behind(t, b.active_space, now))
             .collect();
         let extra = keep.map_or(vec![], |(n, after)| too_many(loaded, n, after));
         b.tabs
             .iter()
             // Tabs on screen in any window are never frozen, slept or closed.
-            .filter(|t| !b.on_screen(t.id))
+            .filter(|t| !b.on_screen(t.id) && !busy.contains(&t.id))
             .filter_map(|t| next_step(t, b.active_space, pace, close_after, now, wall).or_else(|| extra.contains(&t.id).then_some(Step::Sleep)).map(|step| (t.id, step)))
             .collect()
     });
@@ -216,7 +223,9 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
             continue;
         }
         // Asked now: a frozen page can't answer any more.
-        let draft = matches!(step, Step::Suspend) && webview2::has_draft(&wv, id);
+        let freeze = matches!(step, Step::Suspend);
+        let draft = freeze && webview2::has_draft(&wv, id);
+        let stays = cfg!(windows) && if freeze { webview2::in_call(&wv) } else { webview2::wants_to_stay(&wv, id) };
         let still = browser::with(app, |b| {
             if b.on_screen(id) {
                 return false;
@@ -227,6 +236,12 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
                 return false;
             }
             t.spare = false;
+            if stays {
+                // Awake from being asked: the next round freezes it again.
+                t.holds = true;
+                t.state = State::Hidden;
+                return false;
+            }
             t.state = match step {
                 Step::Suspend => State::Suspended,
                 _ => {
@@ -241,12 +256,26 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
         }
         match step {
             Step::Suspend => {
-                let spare = webview2::suspend(&wv) && !draft;
-                browser::with(app, |b| {
-                    if let Some(t) = b.get_mut(id) {
-                        t.spare = spare && t.state == State::Suspended;
+                let frozen = webview2::suspend(&wv);
+                let seen = browser::with(app, |b| {
+                    let seen = b.on_screen(id);
+                    if let Some(t) = b.get_mut(id).filter(|t| t.state == State::Suspended) {
+                        t.spare = frozen && !draft;
+                        // It wouldn't freeze: something is going on there, like a call. (WebKit
+                        // never freezes a page, which says nothing about this one.)
+                        if cfg!(windows) {
+                            t.holds = draft || !frozen;
+                            if !frozen {
+                                t.state = State::Hidden;
+                            }
+                        }
                     }
+                    seen
                 });
+                // You came back to it while it froze.
+                if seen {
+                    webview2::wake(&wv);
+                }
             }
             _ => {
                 let _ = wv.close();
@@ -257,6 +286,28 @@ fn run<R: Runtime>(app: &AppHandle<R>) {
     if any {
         browser::changed(app);
     }
+}
+
+/// Tabs whose page must go on running: it is loading something down or up, or its
+/// site may show you notifications.
+fn must_run<R: Runtime>(app: &AppHandle<R>) -> Vec<u64> {
+    #[allow(unused_mut)]
+    let mut out: Vec<u64> = crate::downloads::list().iter().filter(|d| d.state == "in_progress" && d.tab != 0).map(|d| d.tab).collect();
+    #[cfg(windows)]
+    {
+        out.extend(webview2::sending());
+        let loaded: Vec<(u64, String)> = browser::with(app, |b| b.tabs.iter().filter(|t| t.state.has_webview() && !b.on_screen(t.id)).map(|t| (t.id, t.url.clone())).collect());
+        for (id, url) in loaded {
+            let (space, private) = browser::logins_of(app, id);
+            let origin = crate::permissions::origin_of(&url).unwrap_or_default();
+            if crate::permissions::check(&crate::permissions::Pending { origin, kind: "notifications".into(), space, private, tab: id }) == Some(true) {
+                out.push(id);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = app;
+    out
 }
 
 /// A loaded page that isn't on screen.
@@ -280,7 +331,7 @@ fn behind(t: &Tab, active_space: u64, now: Instant) -> Option<Behind> {
     if !t.state.has_webview() || t.keep_awake || t.plays_music() {
         return None;
     }
-    let may = t.state == State::Suspended && t.spare && !t.private && !(t.pinned && t.space == active_space);
+    let may = t.state == State::Suspended && t.spare && !t.holds && !t.live && !t.private && !(t.pinned && t.space == active_space);
     Some(Behind { id: t.id, away: quiet(t, now)?, may })
 }
 
@@ -379,6 +430,21 @@ mod step_tests {
         assert_eq!(step(&t, t0, 59), None);
         assert_eq!(step(&t, t0, 60), Some(Step::Suspend));
         assert_eq!(step(&t, t0, 900), Some(Step::Sleep));
+    }
+
+    #[test]
+    fn what_would_be_lost_only_freezes() {
+        let t0 = Instant::now();
+        let mut t = hidden("https://example.com/", t0);
+        t.holds = true;
+        assert_eq!(step(&t, t0, 5000), Some(Step::Suspend));
+        t.state = State::Suspended;
+        assert_eq!(step(&t, t0, 5000), None);
+        t.holds = false;
+        t.live = true; // had the microphone
+        assert_eq!(step(&t, t0, 5000), None);
+        t.live = false;
+        assert_eq!(step(&t, t0, 5000), Some(Step::Sleep));
     }
 
     #[test]

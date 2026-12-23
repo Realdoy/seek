@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Things pages do</title>
+<body style="font:18px system-ui;margin:0;height:3000px">
+<p><input id="note"> <button id="go">Go</button></p>
+<p id="card" draggable="true" style="width:240px;height:80px;background:#fc6">drag this card</p>
+<p id="target" style="width:240px;height:80px;background:#6cf">drop it here</p>
+<script>
+  const q = new URLSearchParams(location.search).get("do") || "";
+  const log = (what, o) => fetch("/log?" + what, o);
+  card.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", "card"); log("drag-start"); });
+  target.addEventListener("dragover", (e) => e.preventDefault());
+  target.addEventListener("drop", (e) => { e.preventDefault(); log("dropped-" + e.dataTransfer.getData("text/plain")); });
+  const ratio = () => { note.dataset.ratio = devicePixelRatio; document.title = "zoom " + Math.round(devicePixelRatio * 100); };
+  addEventListener("resize", ratio); ratio();
+  if (q === "hang") go.onclick = () => { setTimeout(() => { const end = Date.now() + 25000; while (Date.now() < end); log("hang-over"); document.title = "back again"; }, 50); };
+  if (q === "unsaved") go.onclick = () => { onbeforeunload = (e) => { e.preventDefault(); return "stay"; }; log("unsaved-on"); };
+  // Asks on every page, but nobody touched this one: nothing to lose.
+  if (q === "nags") onbeforeunload = (e) => { e.preventDefault(); return "stay"; };
+  if (q === "call") go.onclick = async () => {
+    const a = new RTCPeerConnection(), b = new RTCPeerConnection();
+    a.onicecandidate = (e) => b.addIceCandidate(e.candidate); b.onicecandidate = (e) => a.addIceCandidate(e.candidate);
+    a.createDataChannel("x"); b.ondatachannel = () => log("call-on");
+    await a.setLocalDescription(await a.createOffer()); await b.setRemoteDescription(a.localDescription);
+    await b.setLocalDescription(await b.createAnswer()); await a.setRemoteDescription(b.localDescription);
+    window.keep = [a, b];
+  };
+  if (q === "upload") go.onclick = () => { const x = new XMLHttpRequest(); x.open("POST", "/slow"); x.onload = () => log("upload-done"); x.onerror = () => log("upload-cut"); x.send(new Blob([new Uint8Array(3e6)])); };
+  if (q === "bell") setInterval(() => log("bell-tick"), 1000);
+</script>

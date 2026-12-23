@@ -11,6 +11,8 @@ use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Manager, Runtime, Webview};
 
 const DOC_JS: &str = include_str!("../scripts/doc.js");
+/// `seekStyle(id, css)`: see with_style.
+const STYLE_JS: &str = include_str!("../scripts/style.js");
 const PICKER_JS: &str = include_str!("../scripts/picker.js");
 const READABILITY_JS: &str = include_str!("../scripts/Readability.js");
 const READER_JS: &str = include_str!("../scripts/reader.js");
@@ -19,7 +21,12 @@ pub const FILL_JS: &str = include_str!("../scripts/fill.js");
 pub const MEDIA_JS: &str = include_str!("../scripts/media.js");
 /// Ctrl+F for Seek's own find box; WebKit's versions listen to the key in Rust.
 pub const FINDKEY_JS: &str = if cfg!(windows) { include_str!("../scripts/findkey.js") } else { "" };
+/// Only WebView2 freezes pages, so only there they are asked first.
+pub const TYPED_JS: &str = if cfg!(windows) { include_str!("../scripts/typed.js") } else { "" };
+#[cfg(windows)]
 const DRAFT_JS: &str = include_str!("../scripts/draft.js");
+#[cfg(windows)]
+const LEAVE_JS: &str = include_str!("../scripts/leave.js");
 const CARDFRAME_JS: &str = include_str!("../scripts/cardframe.js");
 
 /// Each tab's main frame id (tab id -> frame id), for memory per tab.
@@ -84,7 +91,12 @@ pub fn doc_script() -> String {
     let map = serde_json::to_string(&crate::sites::css_by_host()).unwrap_or_else(|_| "{}".into());
     let dark = crate::settings::get().dark_pages;
     let dark_sites = serde_json::to_string(&crate::sites::dark_hosts()).unwrap_or_else(|_| "[]".into());
-    format!("({DOC_JS})({map}, {dark}, {dark_sites});")
+    with_style(&format!("({DOC_JS})({map}, {dark}, {dark_sites})"))
+}
+
+/// A script that uses `seekStyle` (style.js).
+fn with_style(js: &str) -> String {
+    format!("(()=>{{const seekStyle={};\n{js}}})();", STYLE_JS.trim_end())
 }
 
 /// Opens the find box (find.js), or with "next" / "back" goes on in it.
@@ -102,10 +114,7 @@ pub fn page_css<R: Runtime>(wv: &Webview<R>, url: &str) {
     if css.is_empty() {
         return;
     }
-    let _ = wv.eval(format!(
-        "(()=>{{let s=document.getElementById('seek-shield');if(!s){{s=document.createElement('style');s.id='seek-shield';(document.head||document.documentElement).appendChild(s)}}s.textContent={}}})()",
-        js_string(&css)
-    ));
+    let _ = wv.eval(with_style(&format!("seekStyle('seek-shield',{})", js_string(&css))));
 }
 
 /// Starts "hide anything" on the page in front.
@@ -114,7 +123,7 @@ pub fn start_picker<R: Runtime>(app: &AppHandle<R>) {
     // Random, and small enough for JavaScript to hold exactly.
     let key = u64::from_le_bytes(crate::sync::rand_bytes()) >> 11;
     picker_keys().lock().unwrap().insert(id, key);
-    run_script(&wv, format!("({PICKER_JS})({key})"));
+    run_script(&wv, with_style(&format!("({PICKER_JS})({key})")));
     let _ = wv.set_focus();
 }
 
@@ -137,21 +146,25 @@ pub fn toggle_reader<R: Runtime>(app: &AppHandle<R>) {
 /// tab: for the next pages through the before-draw script, and now.
 pub fn refresh_site_styles<R: Runtime>(app: &AppHandle<R>) {
     let script = doc_script();
-    let (all, dark_sites) = (crate::sites::css_by_host(), crate::sites::dark_hosts());
     for (label, wv) in app.webviews() {
         if !label.starts_with("tab-") {
             continue;
         }
         set_doc_script(&wv, label.clone(), script.clone());
-        // The open page follows now. It gets only what is its own: this runs
-        // among the page's scripts, which could look at what passes by.
+        // The open page follows now.
         let Some(id) = label.strip_prefix("tab-").and_then(|n| n.parse::<u64>().ok()) else { continue };
         let url = browser::with(app, |b| b.get(id).map(|t| t.url.clone())).unwrap_or_default();
-        let host = crate::sites::host_of(&url);
-        let own: HashMap<_, _> = all.get(&host).map(|css| (host.clone(), css.clone())).into_iter().collect();
-        let dark = crate::settings::get().dark_pages || dark_sites.contains(&host);
-        let _ = wv.eval(format!("({DOC_JS})({}, {dark}, []);", serde_json::to_string(&own).unwrap_or_else(|_| "{}".into())));
+        let _ = wv.eval(own_doc_script(&url));
     }
+}
+
+/// The same script for a page that is already there. It gets only what is its
+/// own: this runs among the page's scripts, which could look at what passes by.
+fn own_doc_script(url: &str) -> String {
+    let host = crate::sites::host_of(url);
+    let own: HashMap<_, _> = crate::sites::css_by_host().into_iter().filter(|(h, _)| *h == host).collect();
+    let dark = crate::settings::get().dark_pages || crate::sites::dark_hosts().contains(&host);
+    with_style(&format!("({DOC_JS})({}, {dark}, [])", serde_json::to_string(&own).unwrap_or_else(|_| "{}".into())))
 }
 
 /// Theme and password settings, on every open tab.
@@ -260,6 +273,12 @@ fn page_message<R: Runtime>(app: &AppHandle<R>, id: u64, v: &serde_json::Value, 
         }
         return;
     }
+    // Ctrl+0 (findkey.js): WebView2 would only go back to the site's remembered zoom.
+    #[cfg(windows)]
+    if v["seek"] == "zoom0" {
+        reset_zoom(app, id, page);
+        return;
+    }
     // The page has card fields: Seek's interface offers saved cards.
     // The page itself never gets a card unless you pick one there.
     if v["seek"] == "cardfields" {
@@ -344,9 +363,29 @@ fn zoom_changed<R: Runtime>(app: &AppHandle<R>, id: u64, page: &str, z: f64) {
     browser::update_tab(app, id, |t| t.zoom = z);
 }
 
+/// Ctrl+0: Seek's default again, for this site too.
+#[cfg(windows)]
+fn reset_zoom<R: Runtime>(app: &AppHandle<R>, id: u64, page: &str) {
+    let (app, page) = (app.clone(), page.to_string());
+    tauri::async_runtime::spawn(async move {
+        let z = crate::settings::get().page_zoom / 100.0;
+        zoom_changed(&app, id, &page, z);
+        if let Some(wv) = app.get_webview(&crate::tab::label(id)) {
+            let _ = wv.with_webview(move |pw| {
+                let _ = unsafe { pw.controller().SetZoomFactor(z) };
+            });
+        }
+    });
+}
+
 /// Camera or microphone allowed for a tab: the field shows an icon.
 fn media_in_use<R: Runtime>(app: &AppHandle<R>, tab: u64, host: &str, kind: &str) {
     if kind == "camera" || kind == "microphone" {
+        browser::with(app, |b| {
+            if let Some(t) = b.get_mut(tab) {
+                t.live = true;
+            }
+        });
         browser::emit_tab(app, tab, "media", serde_json::json!({ "tabId": tab, "host": host, "kind": kind }));
     }
 }
@@ -384,8 +423,205 @@ mod imp {
         static EARLY: std::cell::RefCell<Vec<(String, ICoreWebView2SaveFileSecurityCheckStartingEventArgs, ICoreWebView2Deferral)>> = Default::default();
         /// Permission requests waiting for Allow / Block.
         static PERMS: std::cell::RefCell<HashMap<u64, (ICoreWebView2PermissionRequestedEventArgs, ICoreWebView2Deferral)>> = Default::default();
+        /// New windows pages asked for, until their tab or popup is there.
+        static ASKED: std::cell::RefCell<HashMap<u64, AskedWindow>> = Default::default();
         /// Each tab's frames (iframes), for card boxes from payment companies.
         static FRAMES: std::cell::RefCell<HashMap<u64, Vec<Framed>>> = Default::default();
+    }
+
+    // ---- new windows (window.open, links with a target, Ctrl+click)
+
+    /// A page's request for a new window. The page has its window object already,
+    /// and goes on; the window itself loads when the deferral is completed.
+    struct AskedWindow {
+        args: ICoreWebView2NewWindowRequestedEventArgs,
+        deferral: ICoreWebView2Deferral,
+        env: ICoreWebView2Environment,
+    }
+
+    /// An environment on its way to the thread that makes the new page. It is
+    /// only handed on there, never called.
+    pub struct WindowEnv(pub ICoreWebView2Environment);
+    unsafe impl Send for WindowEnv {}
+
+    fn on_main<R: Runtime, T: Send + 'static>(app: &AppHandle<R>, f: impl FnOnce() -> T + Send + 'static) -> std::result::Result<T, String> {
+        let (tx, rx) = mpsc::channel();
+        app.run_on_main_thread(move || {
+            let _ = tx.send(f());
+        })
+        .map_err(|e| e.to_string())?;
+        rx.recv_timeout(Duration::from_secs(10)).map_err(|_| "Seek was too busy".to_string())
+    }
+
+    /// The environment of the page that asks: the new window must be in the same one.
+    pub fn window_env<R: Runtime>(app: &AppHandle<R>, key: u64) -> std::result::Result<WindowEnv, String> {
+        on_main(app, move || ASKED.with(|a| a.borrow().get(&key).map(|w| WindowEnv(w.env.clone()))))?.ok_or_else(|| "that page is gone".into())
+    }
+
+    /// Makes a new, still empty webview the window the page asked for. Scripts and
+    /// settings must be in before; request filters only work when set after.
+    /// Not on the main thread.
+    pub fn become_window<R: Runtime>(wv: &Webview<R>, key: u64) -> std::result::Result<(), String> {
+        let (tx, rx) = mpsc::channel();
+        let tab = wv.label().strip_prefix("tab-").and_then(|n| n.parse::<u64>().ok()).map(|id| (wv.app_handle().clone(), id));
+        wv.with_webview(move |pw| {
+            let done = ASKED.with(|a| {
+                let a = a.borrow();
+                let w = a.get(&key).ok_or("that page is gone")?;
+                let c = core(&pw).ok_or("no page")?;
+                first_page_scripts(&c, tab);
+                unsafe { w.args.SetNewWindow(&c) }.map_err(|e| e.message())
+            });
+            let _ = tx.send(done);
+        })
+        .map_err(|e| e.to_string())?;
+        rx.recv_timeout(Duration::from_secs(10)).map_err(|_| "Seek was too busy".to_string())?
+    }
+
+    /// Everything is in place: the new window loads.
+    pub fn open_window<R: Runtime>(app: &AppHandle<R>, key: u64) {
+        let _ = app.run_on_main_thread(move || {
+            if let Some(w) = ASKED.with(|a| a.borrow_mut().remove(&key)) {
+                let _ = unsafe { w.deferral.Complete() };
+            }
+        });
+    }
+
+    /// It couldn't be made: the page is told its window is closed.
+    pub fn drop_window<R: Runtime>(app: &AppHandle<R>, key: u64) {
+        open_window(app, key);
+    }
+
+    /// Listens for the windows a page wants to open. `opener`: its tab (for a
+    /// popup, the tab that opened it).
+    pub fn new_windows<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, opener: u64) {
+        let _ = wv.with_webview(move |pw| {
+            let (Some(c), env) = (core(&pw), pw.environment()) else { return };
+            let handler = NewWindowRequestedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                // Whatever comes: never a bare window of WebView2's own.
+                unsafe { args.SetHandled(true) }?;
+                let text = read(|p| unsafe { args.Uri(p) });
+                let Ok(url) = (if text.is_empty() { "about:blank" } else { &text }).parse::<tauri::Url>() else { return Ok(()) };
+                if crate::omnibox::is_internal_str(&text) || !browser::may_open(opener) {
+                    return Ok(());
+                }
+                let mut yours = BOOL(0);
+                unsafe { args.IsUserInitiated(&mut yours) }?;
+                let app = app.clone();
+                if !yours.as_bool() && !browser::may_pop_up(&app, opener) {
+                    tauri::async_runtime::spawn(async move { browser::popup_blocked(&app, opener, url.to_string()) });
+                    return Ok(());
+                }
+                let (mut size, mut at) = (None, None);
+                if let Ok(f) = unsafe { args.WindowFeatures() } {
+                    let (mut has, mut a, mut b) = (BOOL(0), 0u32, 0u32);
+                    unsafe {
+                        if f.HasSize(&mut has).is_ok() && has.as_bool() && f.Width(&mut a).is_ok() && f.Height(&mut b).is_ok() {
+                            size = Some((a as f64, b as f64));
+                        }
+                        if f.HasPosition(&mut has).is_ok() && has.as_bool() && f.Left(&mut a).is_ok() && f.Top(&mut b).is_ok() {
+                            // Left of the main screen is a negative number.
+                            at = Some((a as i32 as f64, b as i32 as f64));
+                        }
+                    }
+                }
+                // A link in one of the AI chat's popups: a tab, with Seek's own logins.
+                if opener == crate::assistant::ID && matches!(url.scheme(), "http" | "https") {
+                    crate::assistant::to_seek(&app, url.to_string());
+                    return Ok(());
+                }
+                static KEY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                let key = KEY.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let deferral = unsafe { args.GetDeferral() }?;
+                ASKED.with(|a| a.borrow_mut().insert(key, AskedWindow { args, deferral, env: env.clone() }));
+                // Not in here: making a page inside one of WebView2's own events hangs.
+                std::thread::spawn(move || browser::window_asked(&app, opener, key, url, size, at));
+                Ok(())
+            }));
+            let mut token = 0i64;
+            let _ = unsafe { c.add_NewWindowRequested(&handler, &mut token) };
+        });
+    }
+
+    /// For tests: what pages ask for, and what the blocker says to it.
+    fn debug() -> bool {
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *ON.get_or_init(|| std::env::var_os("SEEK_DEBUG_BLOCK").is_some())
+    }
+
+    /// WebView2 doesn't run Seek's scripts on the page an opened window starts
+    /// with (only on a blank one, and on every page after it), so they're put in
+    /// once it is there. (As it begins to load they'd still land in the blank one.)
+    /// `tab`: it became this tab (a popup window has drain_popup for its messages).
+    fn first_page_scripts<R: Runtime>(c: &ICoreWebView2, tab: Option<(AppHandle<R>, u64)>) {
+        let first = std::cell::Cell::new(true);
+        let ready = DOMContentLoadedEventHandler::create(Box::new(move |sender, _| {
+            let Some(c) = sender.filter(|_| first.get()) else { return Ok(()) };
+            if read(|p| unsafe { c.Source(p) }).starts_with("about:") {
+                return Ok(());
+            }
+            first.set(false);
+            // Each one stops if it is there already.
+            let line = if tab.is_some() { include_str!("../scripts/firstpage.js") } else { "" };
+            let all = [line, FILL_JS, MEDIA_JS, FINDKEY_JS, TYPED_JS, &own_doc_script(&read(|p| unsafe { c.Source(p) }))].join("\n;\n");
+            let (tab, c2) = (tab.clone(), c.clone());
+            let there = ExecuteScriptCompletedHandler::create(Box::new(move |_, _| {
+                if let Some((app, id)) = tab {
+                    listen_first_page(&c2, app, id);
+                }
+                Ok(())
+            }));
+            unsafe { c.ExecuteScript(&HSTRING::from(all), &there) }
+        }));
+        let mut token = 0i64;
+        if let Ok(c2) = c.cast::<ICoreWebView2_2>() {
+            let _ = unsafe { c2.add_DOMContentLoaded(&ready, &mut token) };
+        }
+    }
+
+    /// Waits for the next message of a tab's first page (firstpage.js), without
+    /// asking again and again. Leaving the page ends it.
+    fn listen_first_page<R: Runtime>(c: &ICoreWebView2, app: AppHandle<R>, id: u64) {
+        let c2 = c.clone();
+        let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |res, json| {
+            let v = serde_json::from_str::<serde_json::Value>(&json).unwrap_or_default();
+            let Some(said) = v["result"]["value"].as_str().filter(|_| res.is_ok()) else { return Ok(()) };
+            let said = serde_json::from_str::<serde_json::Value>(said).unwrap_or_default();
+            // Only for the page that shows: the tab may have left it just now.
+            let shown = read(|p| unsafe { c2.Source(p) });
+            let at = said["at"].as_str().unwrap_or("").to_string();
+            let same = crate::permissions::origin_of(&at).is_some_and(|o| Some(o) == crate::permissions::origin_of(&shown));
+            if !same {
+                return Ok(());
+            }
+            for m in said["m"].as_array().into_iter().flatten() {
+                let Some(v) = m.as_str().and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()) else { continue };
+                if let Some(reply) = heard(&app, id, &v, &at) {
+                    let js = format!("chrome.webview.dispatchEvent(new MessageEvent('message',{{data:{reply}}}))");
+                    let none = ExecuteScriptCompletedHandler::create(Box::new(|_, _| Ok(())));
+                    unsafe { c2.ExecuteScript(&HSTRING::from(js), &none) }?;
+                }
+            }
+            listen_first_page(&c2, app, id);
+            Ok(())
+        }));
+        let ask = serde_json::json!({ "expression": "window.__seekLine&&__seekLine()", "awaitPromise": true, "returnByValue": true }).to_string();
+        let _ = unsafe { c.CallDevToolsProtocolMethod(&HSTRING::from("Runtime.evaluate"), &HSTRING::from(ask), &done) };
+    }
+
+    /// A message from the page a tab shows. What to answer, if anything (JSON).
+    fn heard<R: Runtime>(app: &AppHandle<R>, id: u64, v: &serde_json::Value, page: &str) -> Option<String> {
+        if debug() {
+            eprintln!("message {} from {page}", v["seek"]);
+        }
+        // Saved passwords, for the site really showing (the tab's own
+        // address, never one the page names), and only over https.
+        if let Some(reply) = password_message(app, id, v, page, page) {
+            return reply;
+        }
+        page_message(app, id, v, page);
+        None
     }
 
     /// Runs one of Seek's own scripts in a page.
@@ -481,6 +717,10 @@ mod imp {
             let Some(v) = message_value(&args) else { return Ok(()) };
             let page = read(|p| unsafe { args.Source(p) });
             let top = browser::with(&app, |b| b.get(id).map(|t| t.url.clone())).unwrap_or_default();
+            if v["seek"] == "zoom0" {
+                reset_zoom(&app, id, &top);
+                return Ok(());
+            }
             if let Some(Some(reply)) = password_message(&app, id, &v, &page, &top) {
                 if let Ok(f2) = sender.cast::<ICoreWebView2Frame2>() {
                     let _ = unsafe { f2.PostWebMessageAsJson(&HSTRING::from(reply)) };
@@ -1194,6 +1434,51 @@ mod imp {
     /// would lose; also true when the page doesn't answer. Ask before freezing
     /// it: a frozen page can't. Never call on the main thread.
     pub fn has_draft<R: Runtime>(wv: &Webview<R>, id: u64) -> bool {
+        ask_page(wv, id, DRAFT_JS)
+    }
+
+    /// Is a call going on (WebRTC)? Windows freezes some of them all the same.
+    /// Many sites make a connection and never use it, to tell browsers apart:
+    /// only ones that are connected count. A page can't notice being asked.
+    /// Never call on the main thread.
+    pub fn in_call<R: Runtime>(wv: &Webview<R>) -> bool {
+        let ask = |method: &str, params: serde_json::Value| -> Option<serde_json::Value> {
+            serde_json::from_str(&cdp(wv, method, params.to_string(), Duration::from_secs(3)).ok()?).ok()
+        };
+        let none = serde_json::json!({});
+        let _ = ask("Performance.enable", none.clone());
+        let counts = ask("Performance.getMetrics", none.clone());
+        let _ = ask("Performance.disable", none);
+        let any = counts.and_then(|c| c["metrics"].as_array()?.iter().find(|m| m["name"] == "RTCPeerConnections")?["value"].as_f64());
+        if any.unwrap_or(0.0) < 1.0 {
+            return false;
+        }
+        let group = serde_json::json!({ "objectGroup": "seek-call" });
+        let connected = (|| {
+            let kind = ask("Runtime.evaluate", serde_json::json!({ "expression": "RTCPeerConnection.prototype", "objectGroup": "seek-call" }))?;
+            let all = ask("Runtime.queryObjects", serde_json::json!({ "prototypeObjectId": kind["result"]["objectId"], "objectGroup": "seek-call" }))?;
+            let said = ask("Runtime.callFunctionOn", serde_json::json!({ "objectId": all["objects"]["objectId"], "returnByValue": true,
+                "functionDeclaration": "function(){return this.some((c)=>c.connectionState==='connected'||c.connectionState==='connecting')}" }))?;
+            said["result"]["value"].as_bool()
+        })();
+        let _ = ask("Runtime.releaseObjectGroup", group);
+        connected.unwrap_or(false)
+    }
+
+    /// Whether closing the page would lose something: typed text, or the page
+    /// itself objects (beforeunload), or a call. Wakes a frozen page to ask it.
+    /// Never call on the main thread.
+    pub fn wants_to_stay<R: Runtime>(wv: &Webview<R>, id: u64) -> bool {
+        let _ = wv.with_webview(|pw| {
+            if let Some(c3) = core(&pw).and_then(|c| c.cast::<ICoreWebView2_3>().ok()) {
+                let _ = unsafe { c3.Resume() };
+            }
+        });
+        ask_page(wv, id, DRAFT_JS) || ask_page(wv, id, LEAVE_JS) || in_call(wv)
+    }
+
+    /// Asks the page and its frames a yes-or-no question; no answer counts as yes.
+    fn ask_page<R: Runtime>(wv: &Webview<R>, id: u64, question: &'static str) -> bool {
         let (tx, rx) = mpsc::channel::<String>();
         let asked = wv.with_webview(move |pw| {
             let Some(c) = core(&pw) else { return };
@@ -1201,13 +1486,185 @@ mod imp {
                 let _ = tx.send(if res.is_ok() { json } else { String::new() });
                 Ok(())
             }));
-            let _ = unsafe { c.ExecuteScript(&HSTRING::from(DRAFT_JS), &done) };
+            let _ = unsafe { c.ExecuteScript(&HSTRING::from(question), &done) };
         });
         if asked.is_err() || rx.recv_timeout(Duration::from_secs(2)).map_or(true, |a| a != "false") {
             return true;
         }
-        let (answers, all) = ask_frames(wv, id, DRAFT_JS.into(), None, Duration::from_secs(2));
+        let (answers, all) = ask_frames(wv, id, question.into(), None, Duration::from_secs(2));
         !all || answers.iter().any(|(_, a)| a != "false")
+    }
+
+    /// Loads the page again and notes what goes wrong on it, for as long as this
+    /// webview lives (trouble.rs).
+    pub fn reload_watched<R: Runtime>(wv: &Webview<R>, id: u64) {
+        let _ = wv.with_webview(move |pw| {
+            let Some(c) = core(&pw) else { return };
+            let me = (id, this(&c));
+            {
+                let mut w = WATCHED.lock().unwrap();
+                if w.contains(&me) {
+                    let _ = unsafe { c.Reload() };
+                    return;
+                }
+                w.retain(|(t, _)| *t != id);
+                w.push(me);
+            }
+            let c3 = c.clone();
+            let ready = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |_, _| unsafe { c3.Reload() }));
+            let _ = unsafe { c.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(include_str!("../scripts/trouble.js")), &ready) };
+        });
+    }
+
+    // ---- the ad blocker: which page a request belongs to
+
+    /// WebView2 tells neither which frame a request comes from nor whether a
+    /// document is the page or a frame in it. So Seek notes where a tab and its
+    /// frames go.
+    #[derive(Default)]
+    struct FrameSites {
+        /// Where the tab itself goes.
+        top: String,
+        /// Frames on their way.
+        loading: Vec<String>,
+        /// Sites (origins) that have had a frame on this page.
+        sites: Vec<String>,
+    }
+
+    impl FrameSites {
+        /// Is this document a frame's? Unknown ones count as the page's, which
+        /// is never blocked.
+        fn loads(&self, url: &str) -> bool {
+            url != self.top && self.loading.iter().any(|u| u == url)
+        }
+    }
+
+    fn watch_frames(c: &ICoreWebView2) -> std::rc::Rc<std::cell::RefCell<FrameSites>> {
+        let frames = std::rc::Rc::new(std::cell::RefCell::new(FrameSites::default()));
+        // As the request has it: without the part after "#".
+        let target = |args: &ICoreWebView2NavigationStartingEventArgs| {
+            let mut u = read(|p| unsafe { args.Uri(p) });
+            u.truncate(u.find('#').unwrap_or(u.len()));
+            u
+        };
+        let f = frames.clone();
+        let top = NavigationStartingEventHandler::create(Box::new(move |_, args| {
+            if let Some(args) = args {
+                f.borrow_mut().top = target(&args);
+            }
+            Ok(())
+        }));
+        // A new page: the old one's frames are gone. (Not when it sets off:
+        // it may turn out to be a download.)
+        let f = frames.clone();
+        let fresh = ContentLoadingEventHandler::create(Box::new(move |_, _| {
+            let mut f = f.borrow_mut();
+            f.loading.clear();
+            f.sites.clear();
+            Ok(())
+        }));
+        let f = frames.clone();
+        let frame = NavigationStartingEventHandler::create(Box::new(move |_, args| {
+            let Some(url) = args.map(|a| target(&a)) else { return Ok(()) };
+            let Some(site) = crate::permissions::origin_of(&url) else { return Ok(()) };
+            let mut f = f.borrow_mut();
+            if !f.sites.contains(&site) {
+                f.sites.push(site);
+            }
+            if !f.loading.contains(&url) {
+                // Ad boxes load new frames for as long as the page is open.
+                if f.loading.len() >= 64 {
+                    f.loading.remove(0);
+                }
+                f.loading.push(url);
+            }
+            Ok(())
+        }));
+        let mut token = 0i64;
+        unsafe {
+            let _ = c.add_NavigationStarting(&top, &mut token);
+            let _ = c.add_ContentLoading(&fresh, &mut token);
+            let _ = c.add_FrameNavigationStarting(&frame, &mut token);
+        }
+        frames
+    }
+
+    // ---- uploads: a tab that sends something big stays awake until it's through
+
+    /// Requests smaller than this are over in a moment.
+    const BIG: i64 = 256 * 1024;
+
+    /// (tab, address, since when)
+    static SENDING: Mutex<Vec<(u64, String, std::time::Instant)>> = Mutex::new(Vec::new());
+
+    /// Tabs that are sending something big. One the page gave up on never
+    /// answers, so after an hour it doesn't count any more.
+    pub fn sending() -> Vec<u64> {
+        let mut s = SENDING.lock().unwrap();
+        s.retain(|(_, _, at)| at.elapsed().as_secs() < 3600);
+        s.iter().map(|(id, ..)| *id).collect()
+    }
+
+    /// How much a request sends, in bytes.
+    fn body_size(req: &ICoreWebView2WebResourceRequest) -> i64 {
+        use windows::Win32::System::Com::{STATFLAG_NONAME, STATSTG};
+        let Ok(body) = (unsafe { req.Content() }) else { return 0 };
+        let mut st = STATSTG::default();
+        if unsafe { body.Stat(&mut st, STATFLAG_NONAME) }.is_ok() { st.cbSize as i64 } else { 0 }
+    }
+
+    /// Notes a big request.
+    fn note_upload(id: u64, url: &str) {
+        SENDING.lock().unwrap().push((id, url.to_string(), std::time::Instant::now()));
+    }
+
+    /// Tabs whose failed requests are noted (trouble.rs), with their webview: a
+    /// tab that slept has a new one.
+    static WATCHED: Mutex<Vec<(u64, isize)>> = Mutex::new(Vec::new());
+
+    fn this(c: &ICoreWebView2) -> isize {
+        windows::core::Interface::as_raw(c) as isize
+    }
+
+    /// Hears every answer a page gets: an upload is through, or something failed.
+    /// (There from the start: the answer to a request that is already on its way
+    /// never comes to a listener added later.)
+    fn hear_answers(c: &ICoreWebView2, id: u64) {
+        let Ok(c2) = c.cast::<ICoreWebView2_2>() else { return };
+        let me = this(c);
+        let answered = WebResourceResponseReceivedEventHandler::create(Box::new(move |sender, args| {
+            let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
+            let sends = SENDING.lock().unwrap().iter().any(|(t, ..)| *t == id);
+            let watched = WATCHED.lock().unwrap().contains(&(id, me));
+            if !sends && !watched {
+                return Ok(());
+            }
+            let url = read(|p| unsafe { args.Request()?.Uri(p) });
+            if sends {
+                let mut s = SENDING.lock().unwrap();
+                if let Some(i) = s.iter().position(|(t, u, _)| *t == id && *u == url) {
+                    s.remove(i);
+                }
+            }
+            if watched {
+                let mut status = 0;
+                unsafe { args.Response()?.StatusCode(&mut status) }?;
+                if status >= 400 {
+                    crate::trouble::failed(id, &read(|p| unsafe { sender.Source(p) }), &url, status);
+                }
+            }
+            Ok(())
+        }));
+        // Another page: the old one's uploads are over, however they ended.
+        let left = ContentLoadingEventHandler::create(Box::new(move |_, _| {
+            SENDING.lock().unwrap().retain(|(t, ..)| *t != id);
+            Ok(())
+        }));
+        let mut token = 0i64;
+        unsafe {
+            let _ = c2.add_WebResourceResponseReceived(&answered, &mut token);
+            let _ = c.add_ContentLoading(&left, &mut token);
+        }
     }
 
     pub fn playing_audio<R: Runtime>(wv: &Webview<R>) -> bool {
@@ -1605,6 +2062,8 @@ mod imp {
                         let _ = c.AddWebResourceRequestedFilter(&filter, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
                     }
                 }
+                let frames = watch_frames(&c);
+                hear_answers(&c, id);
                 let blocker = WebResourceRequestedEventHandler::create(Box::new(move |sender, args| {
                     let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
                     let req = args.Request()?;
@@ -1612,10 +2071,31 @@ mod imp {
                     let mut ctx = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
                     args.ResourceContext(&mut ctx)?;
                     let page = read(|p| sender.Source(p));
-                    if std::env::var_os("SEEK_DEBUG_BLOCK").is_some() {
-                        eprintln!("req {} kind={} page={} block={}", url, kind(ctx), page, crate::shield::should_block(&url, &page, kind(ctx)));
+                    let sent = if matches!(read(|p| req.Method(p)).as_str(), "POST" | "PUT" | "PATCH") { body_size(&req) } else { 0 };
+                    if sent >= BIG {
+                        note_upload(id, &url);
                     }
-                    if crate::shield::should_block(&url, &page, kind(ctx)) {
+                    let mut kind = kind(ctx);
+                    let mut from = page.clone();
+                    {
+                        if kind == "document" && frames.borrow().loads(&url) {
+                            kind = "subdocument";
+                        }
+                        // Without frames it can only be the page itself.
+                        let framed = !frames.borrow().sites.is_empty();
+                        if framed && kind != "document" {
+                            let sender = req.Headers().map(|h| read(|p| h.GetHeader(windows::core::w!("Referer"), p))).unwrap_or_default();
+                            if crate::permissions::origin_of(&sender).is_some_and(|o| frames.borrow().sites.contains(&o)) {
+                                from = sender;
+                            }
+                        }
+                    }
+                    let block = crate::shield::should_block(&url, &page, &from, kind);
+                    if debug() {
+                        eprintln!("req {url} sent={sent} kind={kind} page={from} block={block}");
+                    }
+                    if block {
+                        crate::trouble::blocked(id, &page, &url);
                         let empty = env.CreateWebResourceResponse(None, 403, &HSTRING::from("Blocked"), &HSTRING::new())?;
                         args.SetResponse(&empty)?;
                     }
@@ -1755,6 +2235,7 @@ mod imp {
                         let mut total = 0i64;
                         let _ = op.TotalBytesToReceive(&mut total);
                         let did = crate::downloads::add(url, path.clone(), total.max(0) as u64, is_private(&app, id));
+                        crate::downloads::update(did, |d| d.tab = id);
                         take_early(&app, did, &path);
                         OPS.with(|m| m.borrow_mut().insert(did, (op.clone(), c9.clone())));
                         let mut tok = 0i64;
@@ -1845,15 +2326,9 @@ mod imp {
                         v = inner;
                     }
                     let Some(page) = sender_page(&sender, &args) else { return Ok(()) };
-                    // Saved passwords, for the site really showing (the tab's own
-                    // address, never one the page names), and only over https.
-                    if let Some(reply) = password_message(&app_msg, id, &v, &page, &page) {
-                        if let Some(r) = reply {
-                            let _ = sender.PostWebMessageAsJson(&HSTRING::from(r));
-                        }
-                        return Ok(());
+                    if let Some(r) = heard(&app_msg, id, &v, &page) {
+                        let _ = sender.PostWebMessageAsJson(&HSTRING::from(r));
                     }
-                    page_message(&app_msg, id, &v, &page);
                     Ok(())
                 }));
                 let _ = c.add_WebMessageReceived(&messages, &mut token);
@@ -1895,19 +2370,45 @@ mod imp {
                     let _ = c.add_ContainsFullScreenElementChanged(&handler, &mut token);
                 }
 
-                // The page's process crashed or hung: instead of a white page, the
-                // tab shows "This page crashed" with Reload (browser::page_crashed).
+                // window.close() in a tab a page opened.
+                if id != crate::assistant::ID {
+                    let app = app.clone();
+                    let handler = WindowCloseRequestedEventHandler::create(Box::new(move |_, _| {
+                        let app = app.clone();
+                        std::thread::spawn(move || browser::page_closed(&app, id));
+                        Ok(())
+                    }));
+                    let _ = c.add_WindowCloseRequested(&handler, &mut token);
+                }
+
+                // The page's process crashed: instead of a white page, the tab shows
+                // "This page crashed" with Reload (browser::page_crashed). One that only
+                // doesn't answer for a while stays, and a card asks.
                 {
                     let app = app.clone();
-                    let handler = ProcessFailedEventHandler::create(Box::new(move |_sender, args| {
+                    let handler = ProcessFailedEventHandler::create(Box::new(move |sender, args| {
                         let Some(args) = args else { return Ok(()) };
                         let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
                         args.ProcessFailedKind(&mut kind)?;
-                        if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
-                            || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE
-                        {
+                        if debug() {
+                            eprintln!("process failed {}", kind.0);
+                        }
+                        if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED {
                             let app = app.clone();
                             tauri::async_runtime::spawn(async move { browser::page_crashed(&app, id) });
+                        } else if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE && id != crate::assistant::ID {
+                            // Comes again every few seconds. A script waits in line until
+                            // the page is back: its answer takes the card away.
+                            if browser::page_hung(&app, id, true) {
+                                let app = app.clone();
+                                let back = ExecuteScriptCompletedHandler::create(Box::new(move |_, _| {
+                                    browser::page_hung(&app, id, false);
+                                    Ok(())
+                                }));
+                                if let Some(c) = sender {
+                                    c.ExecuteScript(&HSTRING::from("0"), &back)?;
+                                }
+                            }
                         }
                         Ok(())
                     }));
@@ -1921,6 +2422,9 @@ mod imp {
                         let Some(ctl) = sender else { return Ok(()) };
                         let mut z = 1.0f64;
                         ctl.ZoomFactor(&mut z)?;
+                        // WebView2 drops what you zoomed at the next page, and goes back
+                        // to what the app set last: so now that's this.
+                        ctl.SetZoomFactor(z)?;
                         let page = ctl.CoreWebView2().map(|c| read(|p| c.Source(p))).unwrap_or_default();
                         let app = app.clone();
                         tauri::async_runtime::spawn(async move { zoom_changed(&app, id, &page, z) });
@@ -2306,6 +2810,18 @@ mod webkit {
 }
 #[cfg(not(windows))]
 use webkit::*;
+/// Only WebView2's pages become another page's window (browser::window_asked).
+#[cfg(not(windows))]
+pub fn become_window<R: Runtime>(_: &Webview<R>, _: u64) -> Result<(), String> {
+    Ok(())
+}
+/// (What goes wrong on it is only noted on Windows.)
+#[cfg(not(windows))]
+pub fn reload_watched<R: Runtime>(wv: &Webview<R>, _: u64) {
+    go(wv, Nav::Reload);
+}
+#[cfg(not(windows))]
+pub fn open_window<R: Runtime>(_: &AppHandle<R>, _: u64) {}
 #[cfg(not(windows))]
 pub use webkit::{add_extension, answer_permissions, drop_permissions, enable_extension, list_extensions, remove_extension};
 
