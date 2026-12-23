@@ -1,6 +1,6 @@
 # To do
 
-## Before 2.1.1 (security, memory, speed: on main, not released; the owner says when)
+## Before the next release (security, memory, speed: on main, not released; the owner says when)
 - [ ] The PC lists below (saved passwords first): only the owner's PC can show them.
 - [ ] Release Linux and Mac again soon after: 2.0.x and 2.1.0 there can give a saved password to the wrong site (status.md top).
 - [ ] New version number, then release.ps1 on the owner's PC (the signing key is only there).
@@ -35,6 +35,10 @@
 - [ ] A form that posts into a new tab loses what was typed (new tabs are opened again as plain visits).
 - [ ] Extensions: Google's signature isn't checked (only the secure connection), and they never update.
 - [ ] The public repo shows the PC's Windows user name (CLAUDE.md, bench/*.json, docs, tools/promo).
+
+## Settings in 9 pages (status.md, main, for 2.1.2)
+- [x] The owner said yes to the pictures; merged into main.
+- [ ] A look on Windows; website text "Settings > AI agents" when it is released.
 
 ## Linux and Mac (linux-mac.md)
 - [x] Released with 2.0.0 (Linux, Mac beta).

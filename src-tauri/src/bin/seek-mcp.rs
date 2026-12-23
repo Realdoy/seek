@@ -11,7 +11,7 @@ mod os;
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 
-const OFF: &str = "Seek isn't open, or agents aren't allowed to use it. In Seek: Settings › AI agents › turn on \"Let AI agents use Seek\".";
+const OFF: &str = "Seek isn't open, or agents aren't allowed to use it. In Seek: Settings › AI › Agents › turn on \"Let AI agents use Seek\".";
 
 fn tools() -> Value {
     let tab = json!({ "type": "integer", "description": "Tab id from list_tabs or open_url. Leave out for the tab you used last (or the one in front)." });
@@ -65,7 +65,7 @@ fn tools() -> Value {
           "inputSchema": { "type": "object", "properties": target } },
         { "name": "type", "description": "Type into a field (never password fields), or pick an option in a dropdown list, by ref, selector or label text.",
           "inputSchema": { "type": "object", "properties": type_props, "required": ["text"] } },
-        { "name": "upload_file", "description": "Put files from this PC into a page's file upload box (<input type=file>) without the Open dialog, like choosing them by hand: the page gets its usual change event. Works on hidden file boxes and ones inside web components (YouTube Studio, TikTok Studio). If the page has no file box yet, click its Upload / Select files button first. Only files in folders the user allowed in Seek (Settings › AI agents) can be used. This only chooses the files: it doesn't press Publish or Send.",
+        { "name": "upload_file", "description": "Put files from this PC into a page's file upload box (<input type=file>) without the Open dialog, like choosing them by hand: the page gets its usual change event. Works on hidden file boxes and ones inside web components (YouTube Studio, TikTok Studio). If the page has no file box yet, click its Upload / Select files button first. Only files in folders the user allowed in Seek (Settings › AI › Agents) can be used. This only chooses the files: it doesn't press Publish or Send.",
           "inputSchema": { "type": "object", "properties": up_props } },
         { "name": "press_key", "description": "Press a key on the page like a real keyboard: Escape to close a dialog or menu, Enter, Tab, arrow keys to move in a list, or a shortcut such as ctrl+a. Optionally focus an element first (ref, selector or text). Never types into password fields.",
           "inputSchema": { "type": "object", "properties": key_props, "required": ["key"] } },

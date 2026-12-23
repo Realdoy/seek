@@ -1016,7 +1016,7 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .opt.flash { animation: flash 1.6s var(--ease); }
 @keyframes flash { 0%, 40% { background: var(--tint); } 100% { background: transparent; } }
 
-/* Your AI (Settings › AI agents, welcome tour) and its answers in the column */
+/* Your AI (Settings › AI › Agents, welcome tour) and its answers in the column */
 .ai-pick { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 .ai-row { display: flex; gap: 8px; }
 .ai-row select { min-width: 190px; }

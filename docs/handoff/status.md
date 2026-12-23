@@ -1,8 +1,8 @@
 # Status
 
-_Last updated: 2026-12-23 (security fixes, less memory with many tabs and the search speed work joined into main, not released, planned as 2.1.1; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-23 (security fixes, less memory with many tabs and the search speed work joined into main, not released; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## Security, memory and speed work on main (2026-12-23, NOT released; planned as 2.1.1 when the owner says so)
+## Security, memory and speed work on main (2026-12-23, NOT released; goes out with the next version, when the owner says so)
 Owner: "add those". Two branches joined with 2.1.0: claude/exciting-meitner-bqqynb (sections "Branch joined with main", "Less memory"
 and "Security and bug check" below) and claude/project-thread-shed7g (speed).
 - Decided while joining: a "Save password?" card takes a click at once (only permission cards wait half a second, counted from when
@@ -16,6 +16,16 @@ and "Security and bug check" below) and claude/project-thread-shed7g (speed).
 - `SEEK_BROWSER_ARGS` (bench/flags.ps1) only works in a test copy (SEEK_DATA_DIR).
 - Tested: 82 Rust tests, all interface tests, tools/smoke/smoke.py and steal.py with the real Linux app. RESULTS_HERE
 - Not tried: the owner's PC (they said no to speed tests there). The list is in todo.md.
+
+## Settings: 9 pages instead of 22 (2026-12-23, main, not released, for 2.1.2; owner said yes to the pictures)
+Owner: pleased with the settings, "but there are just A LOT". Every setting is still there; only the order changed.
+- panels.js `PAGES`: a page has parts, shown as tabs under its title. Parts keep their old keys ("passwords", "sites"), so
+  every `Seek.openPanel("settings", key)` still works. New setting page = one line in PAGES, one in `draw`, one in KEYWORDS.
+- `Seek.ui.more(title, ...rows)`: rarely used rows, folded away. Search opens the fold a found row is in.
+- Moved: Downloads into General; reopen tabs into General; HTTPS and clearing history on close into Privacy; the new tab
+  background into Appearance > New tab. Settings opens on General. The custom search address shows only when "Custom" is picked.
+- Tested: tools/ui-tests (new settings.js) in Chromium. Not run on Windows. site/app.js still says "Settings > AI agents":
+  change it to "Settings > AI > Agents" when 2.1.2 is out.
 
 ## 2.1.0 (2026-12-23): released for Windows, Linux and the Mac (beta), on the owner's word ("publish ALL")
 Everything on main. The sections below down to 2.0.2 that say "not released" are in it. Text: docs/release-notes-2.1.0.md.
