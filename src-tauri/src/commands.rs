@@ -1,6 +1,7 @@
 // What the interface may ask for. Async, so they run off the main thread:
 // making a webview waits on the main thread, which must stay free.
-// Only the `ui` webview may call these (capabilities/default.json).
+// Only Seek's own webviews may call these: main.rs checks who is calling.
+// (capabilities/default.json only covers Tauri's own commands.)
 
 use crate::browser::{self, Snapshot};
 use crate::settings::Settings;
@@ -56,6 +57,7 @@ pub fn settings_window<R: Runtime>(app: AppHandle<R>, panel: Option<String>, sec
     let place: WindowPlace = crate::store::load(SETTINGS_PLACE);
     let mut b = tauri::WebviewWindowBuilder::new(&app, "settings", tauri::WebviewUrl::App(url.into()))
         .title("Seek Settings")
+        .on_navigation(|url| crate::omnibox::is_interface(url))
         .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars())
         // As on the main interface: Windows' file-drop catcher would swallow a
         // picture dropped on the profile editor.
@@ -248,8 +250,22 @@ pub async fn move_to_window(app: AppHandle, id: u64, window: String) -> Res<()> 
 /// screen pixels where it was dropped.
 #[tauri::command]
 pub async fn detach_tab(app: AppHandle, id: u64, x: Option<f64>, y: Option<f64>) -> Res<()> {
+    // Esc ends a drag while the mouse button is still down: nothing was dropped.
+    if x.is_some() && mouse_held() {
+        return Ok(());
+    }
     // Off the main thread on purpose: making and moving pages waits on it.
     browser::detach(&app, id, x.zip(y))
+}
+
+#[cfg(windows)]
+fn mouse_held() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+    unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 || GetAsyncKeyState(VK_RBUTTON.0 as i32) < 0 }
+}
+#[cfg(not(windows))]
+fn mouse_held() -> bool {
+    false
 }
 
 /// "Move back into this window".
@@ -973,7 +989,7 @@ pub async fn passwords_count() -> usize {
 }
 
 #[tauri::command]
-pub async fn passwords_clear() {
+pub async fn passwords_clear() -> Res<()> {
     crate::passwords::clear()
 }
 
@@ -1026,7 +1042,7 @@ pub async fn password_save(host: String, user: String, pass: String, old_user: O
 }
 
 #[tauri::command]
-pub async fn password_delete(host: String, user: String) {
+pub async fn password_delete(host: String, user: String) -> Res<()> {
     crate::passwords::delete(&host, &user)
 }
 
@@ -1061,7 +1077,7 @@ pub async fn fill_login(app: AppHandle, host: String, user: String) -> Res<()> {
     let (wv, page_host) = front_page(&app).ok_or("Open the sign-in page first.")?;
     let login = crate::passwords::selected(&page_host, &host, &user)
         .ok_or("That login isn't for this site.")?;
-    webview2::post_json(&wv, serde_json::json!({ "seekFill": { "user": login.user, "pass": login.pass } }).to_string());
+    webview2::post_secret(&wv, serde_json::json!({ "seekFill": { "user": login.user, "pass": login.pass } }).to_string(), page_host);
     Ok(())
 }
 
@@ -1085,7 +1101,7 @@ pub async fn card_save(card: crate::cards::Card) -> Res<u64> {
 }
 
 #[tauri::command]
-pub async fn card_delete(id: u64) {
+pub async fn card_delete(id: u64) -> Res<()> {
     crate::cards::delete(id)
 }
 
@@ -1093,14 +1109,15 @@ pub async fn card_delete(id: u64) {
 /// Seek's own interface. The security code is never stored, so you type it.
 #[tauri::command]
 pub async fn fill_card(app: AppHandle, id: u64) -> Res<()> {
-    let (wv, _) = front_page(&app).ok_or("Cards only go into secure (https) pages.")?;
+    let (wv, host) = front_page(&app).ok_or("Cards only go into secure (https) pages.")?;
     let c = crate::cards::get(id).ok_or("That card is gone.")?;
     let card = serde_json::json!({ "number": c.number, "name": c.name, "month": c.exp_month, "year": c.exp_year });
-    webview2::post_json(&wv, serde_json::json!({ "seekCard": card }).to_string());
+    webview2::post_secret(&wv, serde_json::json!({ "seekCard": card }).to_string(), host);
     // Shops that show a payment company's card box (Stripe ...) in a frame:
-    // the card goes into those frames too, and only into known companies'.
+    // the card goes into those frames too, and only into known companies'
+    // (Seek looks at each frame's real address: webview2::card_frames).
     if let Some((id, _)) = browser::active_webview(&app) {
-        webview2::run_in_frames(&wv, id, webview2::card_frame_script(&card));
+        webview2::card_frames(&wv, id, webview2::card_frame_script(&card));
     }
     Ok(())
 }

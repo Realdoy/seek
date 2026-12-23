@@ -113,25 +113,24 @@ fn on_message(view: &WebView, world: Option<&str>, name: &str, f: impl Fn(serde_
     }
 }
 
-/// Seek's scripts for passwords, cards, "hide anything" and find, in a page or a popup.
-fn seek_scripts<R: Runtime>(view: &WebView, app: AppHandle<R>, id: u64) {
-    let weak = view.downgrade();
+/// Seek's scripts for passwords, cards, "hide anything" and find, in a page.
+/// A popup counts as its tab for passwords and links only: its card fields
+/// aren't the tab's.
+fn seek_scripts<R: Runtime>(view: &WebView, app: AppHandle<R>, id: u64, popup: bool) {
     on_message(view, Some(WORLD), BRIDGE, move |outer, reply| {
-        let Some(view) = weak.upgrade() else { return reply(None) };
-        let top = view.uri().map(|u| u.to_string()).unwrap_or_default();
-        let Some(m) = Message::read(&outer, &top) else { return reply(None) };
+        let Some(m) = Message::read(&outer) else { return reply(None) };
         if !matches!(m.v["seek"].as_str(), Some("pw" | "pwuser" | "pwsave")) {
             if m.v["seek"] == "newtab" {
-                link_tab(&app, id, &m.v);
-            } else if m.top {
-                page_message(&app, id, &m.v, &top);
+                link_tab(&app, id, &m);
+            } else if m.top && !popup {
+                page_message(&app, id, &m.v, &m.page);
             }
             return reply(None);
         }
         // Reading the passwords may wait for you to unlock the keyring, so not here.
         let app = app.clone();
         glib::spawn_future_local(async move {
-            let answer = gio::spawn_blocking(move || password_message(&app, id, &m.v, &m.page, &top).flatten()).await;
+            let answer = gio::spawn_blocking(move || password_message(&app, id, &m.v, &m.page, &m.site).flatten()).await;
             reply(answer.unwrap_or(None));
         });
     });
@@ -172,11 +171,12 @@ pub fn popup_size(id: u64) -> Option<(f64, f64)> {
 fn media_scripts<R: Runtime>(view: &WebView, app: AppHandle<R>, id: u64) {
     let weak = view.downgrade();
     on_message(view, None, PAGE_BRIDGE, move |outer, reply| {
-        let top = weak.upgrade().and_then(|v| v.uri()).map(|u| u.to_string()).unwrap_or_default();
         // A page could send these itself: nothing but what it plays is believed.
-        if let Some(m) = Message::read(&outer, &top).filter(|m| m.v["seek"] == "media") {
-            page_message(&app, id, &m.v, &top);
-        } else if let Some(m) = Message::read(&outer, &top).filter(|m| m.v["seek"] == "popup") {
+        if let Some(m) = Message::read(&outer).filter(|m| m.v["seek"] == "media") {
+            // Here the page could also lie about its address: the view's own then.
+            let page = weak.upgrade().and_then(|v| v.uri()).map(|u| u.to_string()).unwrap_or_default();
+            page_message(&app, id, &m.v, &page);
+        } else if let Some(m) = Message::read(&outer).filter(|m| m.v["seek"] == "popup") {
             let side = |k: &str| m.v[k].as_f64().unwrap_or(0.0).clamp(0.0, 2000.0);
             POPUPS.with(|p| p.borrow_mut().insert(id, ((side("w"), side("h")), std::time::Instant::now())));
         }
@@ -195,6 +195,13 @@ pub fn post_json<R: Runtime>(wv: &Webview<R>, json: String) {
         // Passwords and cards only ever go to Seek's own world.
         let world = if json.contains("\"seekMedia\"") { None } else { Some(WORLD) };
         pw.inner().evaluate_javascript(&js, world, None, NOBODY, |_| {});
+    });
+}
+
+/// A password or a card you picked: only if the page there now is `host`'s.
+pub fn post_secret<R: Runtime>(wv: &Webview<R>, json: String, host: String) {
+    let _ = wv.with_webview(move |pw| {
+        pw.inner().evaluate_javascript(&secret_script(&json, &host), Some(WORLD), None, NOBODY, |_| {});
     });
 }
 
@@ -526,6 +533,8 @@ fn take_over(d: &webkit2gtk::Download) {
 
 /// Every download of a set of logins goes into Seek's own list.
 fn follow_downloads<R: Runtime>(view: &WebView, app: &AppHandle<R>) {
+    // Private tabs have logins (a context) of their own that nothing else shares.
+    let private = view.is_ephemeral();
     let Some(ctx) = view.context() else { return };
     let known = CONTEXTS.with(|c| {
         let mut c = c.borrow_mut();
@@ -566,7 +575,7 @@ fn follow_downloads<R: Runtime>(view: &WebView, app: &AppHandle<R>) {
             d.set_destination(&path.to_string_lossy()); // a path, not a file:// address
             let url = d.request().and_then(|r| r.uri()).map(|u| u.to_string()).unwrap_or_default();
             let total = d.response().map_or(0, |r| r.content_length());
-            id.set(crate::downloads::add(url, path.to_string_lossy().into_owned(), total));
+            id.set(crate::downloads::add(url, path.to_string_lossy().into_owned(), total, private));
             OPS.with(|m| m.borrow_mut().insert(id.get(), d.clone()));
             crate::downloads::changed(&a);
             true
@@ -621,7 +630,21 @@ pub fn confirm_download<R: Runtime>(_: &AppHandle<R>, _: u64, _: bool) {}
 
 // ---------------------------------------------------------------- permissions
 
-fn asked<R: Runtime>(app: &AppHandle<R>, view: &WebView, tab: u64, request: &webkit2gtk::PermissionRequest) -> bool {
+/// A page's requests for the camera and so on. WebKitGTK doesn't say who asks,
+/// and the view's address can be the next site's already: the page is asked,
+/// and a request it left behind by moving on gets a no.
+fn follow_permissions<R: Runtime>(view: &WebView, app: AppHandle<R>, tab: u64) {
+    let pages = Rc::new(Cell::new(0u32));
+    let p = pages.clone();
+    view.connect_load_changed(move |_, e| {
+        if e == webkit2gtk::LoadEvent::Committed {
+            p.set(p.get() + 1);
+        }
+    });
+    view.connect_permission_request(move |v, r| asked(&app, v, tab, r, &pages));
+}
+
+fn asked<R: Runtime>(app: &AppHandle<R>, view: &WebView, tab: u64, request: &webkit2gtk::PermissionRequest, pages: &Rc<Cell<u32>>) -> bool {
     use webkit2gtk::*;
     let left = if let Some(m) = request.downcast_ref::<UserMediaPermissionRequest>() {
         let mut l = vec![];
@@ -643,9 +666,14 @@ fn asked<R: Runtime>(app: &AppHandle<R>, view: &WebView, tab: u64, request: &web
         // Reading device names, another site's cookies...: WebKit's own answer (no).
         return false;
     };
-    let url = view.uri().map(|u| u.to_string()).unwrap_or_default();
-    let r = request.clone();
-    settle(app, Asking { answer: Box::new(move |yes| if yes { r.allow() } else { r.deny() }), left, url, tab });
+    let (r, app, pages, page) = (request.clone(), app.clone(), pages.clone(), pages.get());
+    view.evaluate_javascript("location.href", Some(WORLD), None, NOBODY, move |url| {
+        let url = url.map(|u| u.to_str().to_string()).unwrap_or_default();
+        if url.is_empty() || pages.get() != page {
+            return r.deny();
+        }
+        settle(&app, Asking { answer: Box::new(move |yes| if yes { r.allow() } else { r.deny() }), left, url, tab });
+    });
     true
 }
 
@@ -796,8 +824,8 @@ pub fn popup_passwords<R: Runtime>(w: &tauri::WebviewWindow<R>, opener: u64) {
     let app = w.app_handle().clone();
     let _ = w.with_webview(move |pw| {
         let view = pw.inner();
-        seek_scripts(&view, app.clone(), opener);
-        view.connect_permission_request(move |v, r| asked(&app, v, opener, r));
+        seek_scripts(&view, app.clone(), opener, true);
+        follow_permissions(&view, app, opener);
     });
 }
 
@@ -848,7 +876,7 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
             s.set_enable_smooth_scrolling(true);
             s.set_enable_developer_extras(true); // F12, as on Windows
         }
-        seek_scripts(&view, app.clone(), id);
+        seek_scripts(&view, app.clone(), id, false);
         media_scripts(&view, app.clone(), id);
         follow_downloads(&view, &app);
         guard(&view, &first);
@@ -891,7 +919,7 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
             let icon = v.context().and_then(|c| c.favicon_database()).and_then(|d| d.favicon_uri(&page)).map(|u| u.to_string());
             let Some(icon) = icon.filter(|i| !i.is_empty()) else { return };
             let a = a.clone();
-            tauri::async_runtime::spawn(async move { browser::update_tab(&a, id, |t| t.favicon = icon) });
+            tauri::async_runtime::spawn(async move { browser::update_tab(&a, id, |t| t.favicon = sane_icon(icon)) });
         });
 
         // The address changed without a new page (history.pushState).
@@ -908,7 +936,7 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
         });
 
         let a = app.clone();
-        view.connect_permission_request(move |v, r| asked(&a, v, id, r));
+        follow_permissions(&view, a, id);
 
         let a = app.clone();
         view.connect_is_playing_audio_notify(move |v| {
@@ -970,7 +998,14 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
 /// Hidden pages already run slower in WebKit; there is nothing more to ask for.
 pub fn lower<R: Runtime>(_: &Webview<R>) {}
 pub fn wake<R: Runtime>(_: &Webview<R>) {}
-pub fn suspend<R: Runtime>(_: &Webview<R>) {}
+/// false: WebKit can't promise that a page stands still with nothing to lose,
+/// so tabs here only sleep after the full wait (lifecycle.rs).
+pub fn suspend<R: Runtime>(_: &Webview<R>) -> bool {
+    false
+}
+pub fn has_draft<R: Runtime>(_: &Webview<R>, _: u64) -> bool {
+    true
+}
 
 /// The last webview shown is on top; this puts the dock there again.
 pub fn float_on_top<R: Runtime>(wv: &Webview<R>, _: (i32, i32), _: i32) {
@@ -990,7 +1025,7 @@ pub fn process_memory(_: u32) -> u64 {
 }
 
 /// Scripts can't be sent into iframes here.
-pub fn run_in_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String) {}
+pub fn card_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String) {}
 pub fn eval_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String, _: Option<usize>, _: Duration) -> Vec<(usize, String)> {
     vec![]
 }

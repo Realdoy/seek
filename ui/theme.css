@@ -92,6 +92,7 @@ kbd { font: 11px var(--font); color: var(--faint); }
 .address:hover { background: var(--press); }
 .address .host { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink); }
 .address .host.placeholder { color: var(--quiet); }
+.address .host.site { direction: rtl; text-align: left; }
 .address .star { color: var(--faint); }
 .address .star.on { color: #f5a524; }
 .address.small { height: 30px; width: 280px; }

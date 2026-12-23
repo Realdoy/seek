@@ -97,6 +97,9 @@ mod imp {
     /// A test copy (SEEK_DATA_DIR) keeps its key beside its data instead of in
     /// your real keyring.
     fn key_from_system() -> Result<Vec<u8>, String> {
+        if cfg!(test) {
+            return Ok(new_key()); // never your real keyring
+        }
         if let Some(dir) = crate::bench::data_dir() {
             let file = dir.join("test-vault.key");
             if let Some(k) = std::fs::read(&file).ok().filter(|k| k.len() == 32) {
@@ -133,23 +136,32 @@ mod imp {
     }
 
     #[cfg(not(target_os = "macos"))]
-    fn from_keyring() -> Result<Vec<u8>, secret_service::Error> {
+    fn from_keyring() -> Result<Vec<u8>, Box<dyn std::error::Error>> {
         use secret_service::{blocking::SecretService, EncryptionType};
         let what = std::collections::HashMap::from([("application", "app.seek.browser"), ("kind", "vault-key")]);
         let ss = SecretService::connect(EncryptionType::Dh)?;
-        let found = ss.search_items(what.clone())?;
-        if let Some(item) = found.unlocked.first().or(found.locked.first()) {
+        // Two Seeks that start for the first time together both make a key:
+        // the first one counts, for both. None is ever written over.
+        let saved = || -> Result<Option<Vec<u8>>, Box<dyn std::error::Error>> {
+            let found = ss.search_items(what.clone())?;
+            let mut items: Vec<_> = found.unlocked.into_iter().chain(found.locked).collect();
+            items.sort_by_cached_key(|i| (i.get_created().unwrap_or(u64::MAX), i.item_path.to_string()));
+            let Some(item) = items.first() else { return Ok(None) };
             item.unlock()?;
             let k = item.get_secret()?;
-            if k.len() == 32 {
-                return Ok(k);
+            if k.len() != 32 {
+                return Err("the key in the keyring isn't Seek's".into());
             }
+            Ok(Some(k))
+        };
+        if let Some(k) = saved()? {
+            return Ok(k);
         }
         let place = ss.get_default_collection()?;
         place.unlock()?;
         let k = new_key();
-        place.create_item("Seek passwords", what, &k, true, "application/octet-stream")?;
-        Ok(k)
+        place.create_item("Seek passwords", what.clone(), &k, false, "application/octet-stream")?;
+        saved()?.ok_or_else(|| "the keyring didn't keep the key".into())
     }
 
     #[cfg(test)]

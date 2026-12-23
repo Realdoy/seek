@@ -164,7 +164,8 @@
     });
     clear.addEventListener("click", async () => {
       if (!confirm("Remove every password saved in Seek? This can't be undone.")) return;
-      await invoke("passwords_clear"); result.textContent = "Removed."; show();
+      try { await invoke("passwords_clear"); result.textContent = "Removed."; } catch (e) { result.textContent = String(e); }
+      show();
       if (Seek.refreshPw) Seek.refreshPw();
       if (after) after();
     });
@@ -222,7 +223,7 @@
       body.append(
         head("Tabs and memory", "Tabs you aren't looking at give their memory back. Coming back to a frozen tab is instant; a sleeping tab reloads."),
         group("",
-          opt("Sleep", "Sooner: frozen after 30 s, asleep after 5 min. Normal: 1 and 15 min. Later: 15 min and 2 h. Frozen tabs come back instantly; asleep ones reload. Tabs playing sound stay awake.",
+          opt("Sleep", "Sooner: frozen after 30 s, asleep after 5 min. Normal: 1 and 15 min. Later: 15 min and 2 h. With many tabs open, the ones you used longest ago sleep sooner: after 5 min on Normal (the last 3 stay), 2 min on Sooner (the last 1 stays). Not when you typed something in them. Frozen tabs come back instantly; asleep ones reload. Tabs playing sound stay awake.",
             seg("sleepPace", [["sooner", "Sooner"], ["normal", "Normal"], ["later", "Later"], ["never", "Never"]])),
           opt("Close old tabs", "Tabs you haven't opened for this long close on their own. Pins never do.",
             select("closeOldTabs", [["never", "Never"], ["12h", "After 12 hours"], ["24h", "After a day"], ["7d", "After a week"], ["30d", "After a month"]])),
@@ -735,9 +736,10 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
     box.spellcheck = false;
     nav.insertBefore(box, nav.children[1]);
     const mark = (text, words) => {
-      let h = esc(text);
-      for (const w of words) if (w.length > 1) h = h.replace(new RegExp(`(${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "ig"), "<mark>$1</mark>");
-      return h;
+      const find = words.filter((w) => w.length > 1).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      if (!find.length) return esc(text);
+      // Every second piece is a match; each is escaped on its own.
+      return text.split(new RegExp(`(${find.join("|")})`, "ig")).map((s, i) => (i % 2 ? `<mark>${esc(s)}</mark>` : esc(s))).join("");
     };
     let shown = [], sel = 0;
     async function run() {

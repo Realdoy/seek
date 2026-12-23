@@ -1,77 +1,62 @@
 // Saved passwords: imported from another browser's export file (CSV), kept in
 // passwords.bin, encrypted with Windows' own per-user protection (DPAPI) so
 // only you, signed in to this PC, can read it. Pages get a site's passwords
-// only for the site actually showing in the tab, never for one they name.
+// only for the host actually showing in the tab, never for one they name.
 
 use serde::{Deserialize, Serialize};
+use crate::locker::{Gone, Item, Vault};
 use std::sync::{Mutex, OnceLock};
 
-const FILE: &str = "passwords.bin";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Login {
     pub host: String,
     pub user: String,
     pub pass: String,
+    /// When it last changed (seconds since 1970); 0 = before Seek kept this.
+    #[serde(default)]
+    pub modified: u64,
 }
 
-static VAULT: OnceLock<Mutex<Vec<Login>>> = OnceLock::new();
-
-fn cell() -> &'static Mutex<Vec<Login>> {
-    VAULT.get_or_init(|| Mutex::new(load()))
-}
-
-fn load() -> Vec<Login> {
-    std::fs::read(crate::store::path(FILE))
-        .ok()
-        .and_then(|b| crate::vault::unprotect(&b))
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
-}
-
-/// False if it didn't reach the disk.
-fn save(list: &[Login]) -> bool {
-    let Ok(json) = serde_json::to_vec(list) else { return false };
-    crate::vault::protect(&json).is_some_and(|sealed| crate::store::write(&crate::store::path(FILE), &sealed))
-}
-
-/// Every saved login (for sync, encrypted there with your passphrase).
-pub fn all_logins() -> Vec<Login> {
-    cell().lock().unwrap().clone()
-}
-
-/// Logins from another PC: new ones are added; a changed password for the
-/// same site and user is taken. Returns how many changed.
-pub fn merge(list: Vec<Login>) -> usize {
-    let mut v = cell().lock().unwrap();
-    let mut n = 0;
-    for l in list {
-        match v.iter_mut().find(|x| x.host == l.host && x.user == l.user) {
-            Some(x) if x.pass != l.pass => {
-                x.pass = l.pass;
-                n += 1;
-            }
-            Some(_) => {}
-            None => {
-                v.push(l);
-                n += 1;
-            }
-        }
+impl Item for Login {
+    fn key(&self) -> String {
+        format!("{}\n{}", self.host, self.user)
     }
-    if n > 0 {
-        save(&v);
+    fn modified(&self) -> u64 {
+        self.modified
     }
-    n
+    fn set_modified(&mut self, at: u64) {
+        self.modified = at;
+    }
+    fn same(&self, other: &Self) -> bool {
+        self.pass == other.pass
+    }
+}
+
+static VAULT: Vault<Login> = Vault::new("passwords.bin", "passwords-gone.bin", "passwords");
+
+/// Every saved login and what was deleted (for sync, encrypted there with your passphrase).
+pub fn for_sync() -> (Vec<Login>, Vec<Gone>) {
+    VAULT.all()
+}
+
+/// Another PC's logins: whichever side changed last counts. Returns how many
+/// changed here.
+pub fn merge(list: Vec<Login>, gone: Vec<Gone>) -> Result<usize, String> {
+    VAULT.change(|v| v.merge(list, gone))
+}
+
+/// Err: the file is there but Windows can't open it.
+pub fn ready() -> Result<(), String> {
+    VAULT.ready()
 }
 
 pub fn count() -> usize {
-    cell().lock().unwrap().len()
+    VAULT.open().items().len()
 }
 
-pub fn clear() {
-    let mut v = cell().lock().unwrap();
-    v.clear();
-    save(&v);
+pub fn clear() -> Result<(), String> {
+    VAULT.clear()
 }
 
 /// The site a host belongs to: "accounts.google.co.uk" -> "google.co.uk".
@@ -89,10 +74,10 @@ pub fn site_of(host: &str) -> String {
 pub enum Match {
     /// The very same host.
     Exact,
-    /// Its parent or child (accounts.google.com and google.com).
+    /// Its parent or child (accounts.google.com and google.com). Like Site,
+    /// only offered in Seek's own key menu, never handed to the page by itself.
     Close,
     /// Another host of the same site (login.example.com on app.example.com).
-    /// Only offered in Seek's own key menu, never handed to the page by itself.
     Site,
 }
 
@@ -114,7 +99,7 @@ pub fn relation(saved: &str, page: &str) -> Option<Match> {
 pub fn selected(page: &str, host: &str, user: &str) -> Option<Login> {
     let site = page.trim_start_matches("www.").to_ascii_lowercase();
     if site.is_empty() || relation(host, &site).is_none() { return None; }
-    cell().lock().unwrap().iter().find(|l| l.host == host && l.user == user).cloned()
+    VAULT.open().items().iter().find(|l| l.host == host && l.user == user).cloned()
 }
 
 /// The logins for a page's host, best match first.
@@ -123,15 +108,17 @@ pub fn for_host(host: &str) -> Vec<(Login, Match)> {
     if host.is_empty() {
         return vec![];
     }
-    let v = cell().lock().unwrap();
-    let mut out: Vec<(Login, Match)> = v.iter().filter_map(|l| relation(&l.host, &host).map(|m| (l.clone(), m))).collect();
+    let v = VAULT.open();
+    let mut out: Vec<(Login, Match)> = v.items().iter().filter_map(|l| relation(&l.host, &host).map(|m| (l.clone(), m))).collect();
     out.sort_by_key(|(_, m)| *m);
     out
 }
 
-/// The logins a page itself may be given: its own host, its parent or child.
+/// The logins a page itself may be given: only those saved for its very own
+/// host. (On many sites a subdomain is someone else's page.) Others of the same
+/// site are in Seek's key menu, where you pick one.
 pub fn for_page(host: &str) -> Vec<Login> {
-    for_host(host).into_iter().filter(|(_, m)| *m != Match::Site).map(|(l, _)| l).collect()
+    for_host(host).into_iter().filter(|(_, m)| *m == Match::Exact).map(|(l, _)| l).collect()
 }
 
 /// Reads an export file from Chrome, Edge, Brave, Opera, Vivaldi or Firefox and
@@ -150,30 +137,22 @@ pub fn import_csv(text: &str) -> Result<usize, String> {
         .skip(1)
         .map(|row| {
             let get = |i: usize| row.get(i).map(|s| s.trim().to_string()).unwrap_or_default();
-            Login { host: crate::sites::host_of(&get(url)), user: get(user), pass: get(pass) }
+            Login { host: crate::sites::host_of(&get(url)), user: get(user), pass: get(pass), modified: 0 }
         })
         .collect();
-    Ok(add(list))
+    add(list)
 }
 
 /// Logins read from another browser: new ones are added, a newer password for
 /// the same site and user replaces the old one. Returns how many were new.
-pub fn add(list: Vec<Login>) -> usize {
-    let mut v = cell().lock().unwrap();
-    let mut added = 0;
-    for login in list {
-        if login.host.is_empty() || login.pass.is_empty() {
-            continue;
+pub fn add(list: Vec<Login>) -> Result<usize, String> {
+    VAULT.change(|v| {
+        let before = v.items().len();
+        for login in list.into_iter().filter(|l| !l.host.is_empty() && !l.pass.is_empty()) {
+            v.put(login);
         }
-        if let Some(old) = v.iter_mut().find(|l| l.host == login.host && l.user == login.user) {
-            old.pass = login.pass;
-        } else {
-            v.push(login);
-            added += 1;
-        }
-    }
-    save(&v);
-    added
+        v.items().len() - before
+    })
 }
 
 /// What the Passwords page lists: never the password itself.
@@ -186,13 +165,13 @@ pub struct Entry {
 }
 
 pub fn list() -> Vec<Entry> {
-    let mut v: Vec<Entry> = cell().lock().unwrap().iter().map(|l| Entry { host: l.host.clone(), user: l.user.clone(), site: site_of(&l.host) }).collect();
+    let mut v: Vec<Entry> = VAULT.open().items().iter().map(|l| Entry { host: l.host.clone(), user: l.user.clone(), site: site_of(&l.host) }).collect();
     v.sort_by(|a, b| a.host.cmp(&b.host).then(a.user.cmp(&b.user)));
     v
 }
 
 pub fn reveal(host: &str, user: &str) -> Option<String> {
-    cell().lock().unwrap().iter().find(|l| l.host == host && l.user == user).map(|l| l.pass.clone())
+    VAULT.open().items().iter().find(|l| l.host == host && l.user == user).map(|l| l.pass.clone())
 }
 
 /// Adds or changes one login. `old_user` is the name it had before an edit.
@@ -201,22 +180,16 @@ pub fn upsert(host: &str, user: &str, pass: &str, old_user: Option<&str>) -> Res
     if host.is_empty() || pass.is_empty() {
         return Err("A site and a password are needed.".into());
     }
-    let mut v = cell().lock().unwrap();
-    let find = old_user.unwrap_or(user);
-    if let Some(l) = v.iter_mut().find(|l| l.host == host && l.user == find) {
-        l.user = user.to_string();
-        l.pass = pass.to_string();
-    } else {
-        v.retain(|l| !(l.host == host && l.user == user));
-        v.push(Login { host, user: user.to_string(), pass: pass.to_string() });
-    }
-    if save(&v) { Ok(()) } else { Err("Seek couldn't write the password to disk. Try again in a moment.".into()) }
+    VAULT.change(|v| {
+        if let Some(old) = old_user.filter(|o| *o != user) {
+            v.delete(|l| l.host == host && l.user == old);
+        }
+        v.put(Login { host: host.clone(), user: user.to_string(), pass: pass.to_string(), modified: 0 });
+    })
 }
 
-pub fn delete(host: &str, user: &str) {
-    let mut v = cell().lock().unwrap();
-    v.retain(|l| !(l.host == host && l.user == user));
-    save(&v);
+pub fn delete(host: &str, user: &str) -> Result<(), String> {
+    VAULT.change(|v| v.delete(|l| l.host == host && l.user == user))
 }
 
 // ---- "Save this password?" after a sign-in form is sent.
@@ -282,11 +255,11 @@ pub fn offer(tab: u64, host: &str, user: &str, pass: &str) -> Option<bool> {
     if known.iter().any(|(l, _)| l.user == user && l.pass == pass) {
         return None;
     }
-    // A new password for a login Seek has: change that one, not a copy.
-    let existing = known.iter().find(|(l, _)| l.user == user).map(|(l, _)| l.host.clone());
-    let save_as = existing.clone().unwrap_or_else(|| host.to_string());
-    pending().lock().unwrap().insert(tab, Login { host: save_as, user, pass: pass.into() });
-    Some(existing.is_some())
+    // A new password for a login Seek has for this very host: change that one.
+    // Never another host's: a page could replace a password that isn't its own.
+    let update = known.iter().any(|(l, m)| *m == Match::Exact && l.user == user);
+    pending().lock().unwrap().insert(tab, Login { host: host.to_string(), user, pass: pass.into(), modified: 0 });
+    Some(update)
 }
 
 /// The waiting offer's name (it can come from the step before).
@@ -374,5 +347,26 @@ mod tests {
         assert_eq!(relation("10.0.1.1", "192.168.1.1"), None);
         assert_eq!(relation("example.com", "example.org"), None);
         assert_eq!(relation("bbc.co.uk", "evil.co.uk"), None);
+    }
+
+    #[test]
+    fn a_page_only_gets_its_own_hosts_logins() {
+        crate::store::init(std::env::temp_dir().join(format!("seek-test-{}", std::process::id())));
+        clear().unwrap();
+        VAULT.change(|v| {
+            for h in ["tumblr.com", "me.tumblr.com"] {
+                v.put(Login { host: h.into(), user: "u".into(), pass: "p".into(), modified: 0 });
+            }
+        }).unwrap();
+        assert_eq!(for_page("tumblr.com").len(), 1);
+        assert_eq!(for_page("www.tumblr.com").len(), 1);
+        assert!(for_page("attacker.tumblr.com").is_empty());
+        // ...but you can still pick it yourself, from the key menu.
+        assert!(selected("login.tumblr.com", "tumblr.com", "u").is_some());
+        // A page can't replace another host's password.
+        assert_eq!(offer(1, "attacker.tumblr.com", "u", "forged"), Some(false));
+        answer(1, "save").unwrap();
+        assert_eq!(reveal("tumblr.com", "u").as_deref(), Some("p"));
+        assert_eq!(offer(1, "tumblr.com", "u", "new"), Some(true));
     }
 }

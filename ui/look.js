@@ -51,7 +51,7 @@
     flag("dark", dark);
     flag("glass", s.glass);
 
-    const accent = (s.accentMode !== "one" && space && space.color) || s.accent || "#5b6cff";
+    const accent = (s.accentMode !== "one" && space && hex(space.color)) || hex(s.accent) || "#5b6cff";
     prop("--space", accent);
 
     flag("own-bg", bg);

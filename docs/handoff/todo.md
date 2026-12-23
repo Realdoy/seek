@@ -1,5 +1,41 @@
 # To do
 
+## Before this branch can be released (looked at 2026-12-22: not released, owner said "only if you are sure")
+- [ ] The PC lists below (saved passwords first): only the owner's PC can show them.
+- [ ] Release Linux and Mac again soon after: 2.0.x there can give a saved password to the wrong site (status.md top).
+- [ ] New version number, then release.ps1 on the owner's PC (the signing key is only there).
+
+## Less memory: measure and try on the PC (status.md top)
+- [ ] bench\perf.ps1 with the old and the new seek.exe, 2 runs each: compare tabs10_after. Put the numbers in status.md.
+- [ ] 6+ tabs on Normal: after ~5-6 min the oldest sleep, the last 3 don't. One with typed text, a call in the background,
+      a running download: they stay.
+- [ ] Try for the empty browser: perf.ps1 -ExtraArgs with --disable-features=...,SpareRendererForSitePerProcess (keep
+      msWebOOUI,msPdfOOUI in the list). Only add it to browser_args if it clearly saves memory.
+
+## Security check: try on the PC before releasing (status.md top)
+- [ ] First start on a copy of the real data: every password and card still there, tabs back.
+- [ ] Type `http://tauri.localhost/index.html` in the field: it searches, never opens. Settings, a second window, Island's dock
+      and extension popups still work (they pass the new caller check).
+- [ ] Saved password: fills on its own site; on a related address the key button has it; save, change and delete one.
+- [ ] Pay page with a Stripe or PayPal box: the saved card goes in. A card on a normal shop page too.
+- [ ] Google sign-in popup: opens, title starts with the site, closes itself, you're signed in.
+- [ ] Agent: open_url `file:///C:/` is refused; `seek-mcp call wait 5` doesn't crash Seek; Ask with Gemini works and can't
+      run commands; Stop ends the program (Task Manager).
+- [ ] Sync between two folders: change and delete a password on one side; delete the sync file: bookmarks stay.
+- [ ] Drop a link and a file on the column: nothing opens in Seek's place. Drag a tab out, then Esc: it stays.
+- [ ] Private tab: zoom, download something, close: nothing in sites.json or downloads.json.
+
+## Security: known, not fixed (bigger, or the owner's choice)
+- [ ] Extensions share WebView2's profile with Seek's own interface, so a bad extension with access to all sites could
+      probably reach saved passwords. Fix: a profile of its own for the interface; needs trying on the PC.
+- [ ] Ask Windows Hello or the PIN before showing a password or card.
+- [ ] An agent you Connect may use every site without asking (owner's choice); an agent's name is what it calls itself.
+- [ ] A saved login is handed to its page on request, so a script running on that very site could read it (as in Chrome).
+- [ ] A silent call in a tab behind: Windows won't freeze it, but it still sleeps after the full wait (15 min, 5 on battery).
+- [ ] A form that posts into a new tab loses what was typed (new tabs are opened again as plain visits).
+- [ ] Extensions: Google's signature isn't checked (only the secure connection), and they never update.
+- [ ] The public repo shows the PC's Windows user name (CLAUDE.md, bench/*.json, docs, tools/promo).
+
 ## Linux and Mac (linux-mac.md)
 - [x] Released with 2.0.0 (Linux, Mac beta).
 - [ ] Import a file that Safari itself exported (only made-up ones tried so far).
@@ -211,8 +247,8 @@ Changing only icon files doesn't make cargo rebuild: touch build.rs.
   1.84 GB -> 1.05 GB with 9 asleep. GPU memory doesn't grow over time (427 -> 424 MB in 6 min); it's mostly
   set by the heaviest visible page.
 - Closing the main window closes every Seek window (session keeps them).
-- Tauri injects `__TAURI_INTERNALS__` into web pages too; capabilities limit commands to the
-  `ui`/`settings` webviews, but keep it in mind.
+- Tauri injects `__TAURI_INTERNALS__` into web pages too. Capabilities do NOT limit Seek's own commands: Tauri refuses
+  other origins, and `own_webview` in main.rs refuses other webviews.
 - Spaces share cookies.
 - Multi-webview is Tauri-unstable: watch Tauri updates.
 - `SEEK_DEBUG_BLOCK=1` makes Seek log every request and the blocker's decision to stderr.

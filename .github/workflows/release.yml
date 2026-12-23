@@ -17,10 +17,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
+      # Only GitHub's own steps here: whatever runs in this job can reach the signing key.
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: actions/setup-node@v4
         with:
           node-version: 22

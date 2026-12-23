@@ -61,7 +61,12 @@ pub fn host_of(url: &str) -> String {
     let rest = url.split("://").nth(1).unwrap_or(url);
     let host = rest.split(['/', '?', '#']).next().unwrap_or("");
     let host = host.rsplit('@').next().unwrap_or(host);
-    let host = host.split(':').next().unwrap_or(host).to_ascii_lowercase();
+    // [::1]:8080 is an address with colons of its own.
+    let host = match host.split_once(']') {
+        Some((ip, _)) if ip.starts_with('[') => format!("{ip}]"),
+        _ => host.split(':').next().unwrap_or(host).to_string(),
+    }
+    .to_ascii_lowercase();
     host.strip_prefix("www.").map(String::from).unwrap_or(host)
 }
 
@@ -148,5 +153,6 @@ mod tests {
     fn hosts() {
         assert_eq!(super::host_of("https://www.Example.com:8080/a?b"), "example.com");
         assert_eq!(super::host_of("http://user@news.site/x"), "news.site");
+        assert_eq!(super::host_of("http://[::1]:8080/x"), "[::1]");
     }
 }

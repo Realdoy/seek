@@ -322,6 +322,16 @@ impl Settings {
         }
     }
 
+    /// How many tabs behind stay loaded, and after how many seconds the ones
+    /// you used longest ago sleep when there are more. None: only pace() counts.
+    pub fn keep_loaded(&self) -> Option<(usize, u64)> {
+        match self.sleep_pace.as_str() {
+            "never" | "later" => None,
+            "sooner" => Some((1, 2 * 60)),
+            _ => Some((3, 5 * 60)),
+        }
+    }
+
     pub fn close_after_secs(&self) -> Option<u64> {
         match self.close_old_tabs.as_str() {
             "12h" => Some(12 * 3600),

@@ -5,15 +5,16 @@
 // folder. Every request must carry that token, name 127.0.0.1 as its Host and
 // come with no Origin header, so web pages (even ones in Seek) can't use it.
 // The seek-mcp program reads control.json and passes Claude's tool calls here.
-// Private tabs are never listed or touched, and passwords and cards are not
-// reachable from here at all.
+// Private tabs are never listed or touched. Only web pages (http and https)
+// can be opened, read or used from here: not files on this PC, and not Seek's
+// own interface, where saved passwords and cards are.
 
 use crate::browser;
 use crate::tab;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, Runtime};
@@ -22,6 +23,8 @@ const FILE: &str = "control.json";
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static PORT: AtomicU16 = AtomicU16::new(0);
 static TOKEN: Mutex<String> = Mutex::new(String::new());
+/// Connections being answered right now.
+static OPEN: AtomicUsize = AtomicUsize::new(0);
 
 /// Starts or stops the endpoint to match the setting.
 pub fn sync<R: Runtime>(app: &AppHandle<R>) {
@@ -34,16 +37,7 @@ pub fn sync<R: Runtime>(app: &AppHandle<R>) {
 }
 
 fn random_token() -> String {
-    use std::collections::hash_map::RandomState;
-    use std::hash::{BuildHasher, Hasher};
-    let mut out = String::new();
-    for i in 0..4u64 {
-        let mut h = RandomState::new().build_hasher();
-        h.write_u64(i ^ std::process::id() as u64);
-        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
-        out.push_str(&format!("{:016x}", h.finish()));
-    }
-    out
+    crate::sync::rand_bytes::<32>().iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn start<R: Runtime>(app: AppHandle<R>) {
@@ -61,9 +55,16 @@ fn start<R: Runtime>(app: AppHandle<R>) {
                 break;
             }
             let Ok(stream) = stream else { continue };
+            // Before the token is checked anyone on this PC can connect: don't
+            // let them pile up.
+            if OPEN.fetch_add(1, Ordering::SeqCst) >= 64 {
+                OPEN.fetch_sub(1, Ordering::SeqCst);
+                continue;
+            }
             let app = app.clone();
             std::thread::spawn(move || {
                 let _ = handle(&app, stream);
+                OPEN.fetch_sub(1, Ordering::SeqCst);
             });
         }
     });
@@ -88,18 +89,35 @@ fn respond(mut s: &TcpStream, status: &str, body: &Value) -> std::io::Result<()>
     write!(s, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}", text.len())
 }
 
+/// A request's first line and headers, at most 16 KB and 10 seconds in all.
+/// None: too long, too slow or cut off.
+fn read_head(reader: &mut impl BufRead) -> Option<Vec<String>> {
+    let until = Instant::now() + Duration::from_secs(10);
+    let mut head = Vec::new();
+    loop {
+        let buf = reader.fill_buf().ok()?;
+        if buf.is_empty() || Instant::now() > until {
+            return None;
+        }
+        let n = buf.iter().position(|b| *b == b'\n').map_or(buf.len(), |i| i + 1);
+        if head.len() + n > 16 * 1024 {
+            return None;
+        }
+        head.extend_from_slice(&buf[..n]);
+        reader.consume(n);
+        if head.ends_with(b"\n\r\n") || head.ends_with(b"\n\n") {
+            return Some(String::from_utf8_lossy(&head).lines().map(str::to_string).collect());
+        }
+    }
+}
+
 fn handle<R: Runtime>(app: &AppHandle<R>, stream: TcpStream) -> std::io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(10)))?;
     let mut reader = BufReader::new(&stream);
-    let mut line = String::new();
-    reader.read_line(&mut line)?;
-    let request_line = line.trim().to_string();
+    let Some(head) = read_head(&mut reader) else { return Ok(()) };
+    let request_line = head.first().map(|l| l.trim().to_string()).unwrap_or_default();
     let (mut host, mut origin, mut auth, mut len) = (String::new(), false, String::new(), 0usize);
-    loop {
-        line.clear();
-        if reader.read_line(&mut line)? == 0 || line == "\r\n" || line == "\n" {
-            break;
-        }
+    for line in head.iter().skip(1) {
         let Some((k, v)) = line.split_once(':') else { continue };
         let (k, v) = (k.trim().to_ascii_lowercase(), v.trim().to_string());
         match k.as_str() {
@@ -121,7 +139,8 @@ fn handle<R: Runtime>(app: &AppHandle<R>, stream: TcpStream) -> std::io::Result<
     reader.read_exact(&mut body)?;
     let req: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
     let tool = req["tool"].as_str().unwrap_or("").to_string();
-    let args = req["args"].clone();
+    // Every tool takes named arguments: anything else counts as none.
+    let args = if req["args"].is_object() { req["args"].clone() } else { json!({}) };
     let mut agent = agent_name(req["agent"].as_str().unwrap_or(""));
     // That name is Seek's own, for routines you start: no app can take it.
     if agent == ROUTINE_AGENT {
@@ -243,8 +262,16 @@ fn target<R: Runtime>(app: &AppHandle<R>, args: &Value) -> Result<u64, String> {
     match tab_info(app, id) {
         None => Err(format!("There's no tab {id}.")),
         Some((_, true, _)) => Err("That's a private tab; Claude can't use it.".into()),
+        Some((url, _, _)) if !web_page(&url) => Err("That tab isn't showing a web page (it's a file on this PC or a page of the browser itself); agents can't use it.".into()),
         Some(_) => Ok(id),
     }
+}
+
+/// Agents only get pages of the web: never a file on this PC, a page of the
+/// browser itself or Seek's own interface. (A tab still opening is about:blank.)
+fn web_page(url: &str) -> bool {
+    let l = url.trim().to_ascii_lowercase();
+    l.is_empty() || l == "about:blank" || ((l.starts_with("http://") || l.starts_with("https://")) && !crate::omnibox::is_internal_str(url))
 }
 
 // ---------------------------------------------------------------- what an app may do
@@ -258,14 +285,15 @@ enum Place {
 fn needs<R: Runtime>(app: &AppHandle<R>, tool: &str, args: &Value) -> Result<Vec<(&'static str, Place)>, String> {
     // Script or page text as an address would act on the page that's there now.
     if matches!(tool, "open_url" | "navigate") {
-        let u = args["url"].as_str().unwrap_or("").trim_start().to_ascii_lowercase();
-        if u.starts_with("javascript:") || u.starts_with("data:") {
-            return Err("That isn't an address of a page.".into());
+        let u = args["url"].as_str().unwrap_or("").trim().to_ascii_lowercase();
+        let odd = ["javascript:", "data:", "blob:", "file:", "view-source:", "about:", "edge:", "chrome:"].iter().any(|s| u.starts_with(s));
+        if odd || !web_page(&crate::omnibox::resolve_now(&u)) || crate::omnibox::is_internal_str(&format!("http://{u}")) {
+            return Err("Agents can only open web pages (http or https).".into());
         }
     }
     let there = || crate::permissions::origin_of(&crate::omnibox::resolve_now(args["url"].as_str().unwrap_or(""))).unwrap_or_default();
     Ok(match tool {
-        "user_view" => match browser::with(app, |b| b.active.and_then(|id| b.get(id)).filter(|t| !t.private).map(|t| t.id)) {
+        "user_view" => match browser::with(app, |b| b.active.and_then(|id| b.get(id)).filter(|t| !t.private && web_page(&t.url)).map(|t| t.id)) {
             Some(id) => vec![("read", Place::Tab(id))],
             None => vec![],
         },
@@ -327,7 +355,11 @@ fn permitted<R: Runtime>(app: &AppHandle<R>, agent: &str, cap: &str, place: &Pla
             close(id);
         }
         let origin = now.ok_or("That tab was closed.")?;
-        let site = if origin.is_empty() { String::new() } else { format!(" on {}", origin.strip_prefix("https://").unwrap_or(&origin)) };
+        // No site to ask about: a yes would have counted for every site.
+        if origin.is_empty() {
+            return Err("That tab has no page yet. Open a web page first.".into());
+        }
+        let site = format!(" on {}", origin.strip_prefix("https://").unwrap_or(&origin));
         match ask_agent(agent, &origin, cap) {
             Asked::Yes => return Ok(()),
             Asked::No => return Err(format!("The person using Seek doesn't let you {}{site}. Don't try another way around it. They can change this in Seek: Settings \u{203a} Permissions.", agent_wording(cap))),
@@ -468,6 +500,18 @@ const READ_JS: &str = r#"((max, most) => {
   if (!(innerWidth > 1 && innerHeight > 1)) return null;
   const SEL = "a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=checkbox],[role=radio],[role=switch],[role=combobox],[contenteditable=true],[contenteditable=''],summary";
   const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none"; };
+  // Passwords, card numbers and one-time codes stay between you and the page.
+  const secret = (e) => {
+    if (e.type === "password" || e.dataset.seekFill) return true;
+    if (/\b(cc-|one-time-code|current-password|new-password)/.test(e.autocomplete || e.getAttribute("autocomplete") || "")) return true;
+    const about = [e.name, e.id, e.placeholder, e.getAttribute("aria-label")].join(" ");
+    if (/card.?(num|no\b)|cc.?num|\bcv[vc]\d?\b|cvc|cvv|security.?code|\botp\b|one.?time|kartennummer|numero.?carte|pass(word|wort|code)/i.test(about)) return true;
+    const d = String(e.value).replace(/[ -]/g, "");
+    if (!/^\d{13,19}$/.test(d)) return false;
+    let sum = 0;
+    [...d].reverse().forEach((c, i) => { let n = +c; if (i % 2 && (n *= 2) > 9) n -= 9; sum += n; });
+    return sum % 10 === 0;
+  };
   const found = [], extra = [];
   const walk = (root, d) => {
     found.push(...root.querySelectorAll(SEL));
@@ -499,7 +543,8 @@ const READ_JS: &str = r#"((max, most) => {
     const label = (e.innerText || e.getAttribute("aria-label") || lab || e.placeholder || e.title || e.name || "").trim().replace(/\s+/g, " ").slice(0, 80);
     if (label) o.label = label;
     if (tag === "a") o.href = e.href;
-    if ((tag === "input" || tag === "textarea") && e.type !== "password" && e.value) o.value = String(e.value).slice(0, 80);
+    if ((tag === "input" || tag === "textarea") && e.value && secret(e)) o.value = "(hidden by Seek)";
+    else if ((tag === "input" || tag === "textarea") && e.value) o.value = String(e.value).slice(0, 80);
     if (tag === "input" && (e.type === "checkbox" || e.type === "radio")) o.checked = e.checked;
     if (tag === "select") o.value = e.value;
     if (e.disabled) o.disabled = true;
@@ -794,7 +839,7 @@ pub fn call<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Valu
     if rec.len() >= 200 {
         return Ok(out);
     }
-    let o = step.as_object_mut().unwrap();
+    let Some(o) = step.as_object_mut() else { return Ok(out) };
     o.remove("tabId");
     match tool {
         "open_url" | "navigate" => {
@@ -847,6 +892,9 @@ fn call_inner<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Va
             let (url, private, _) = tab_info(app, id).ok_or("No tab is open.")?;
             if private {
                 return Ok(json!({ "private": true, "note": "The user is in a private tab; Seek doesn't share it." }));
+            }
+            if !web_page(&url) {
+                return Ok(json!({ "note": "The user isn't on a web page right now (a new tab, a file on this PC or a page of the browser itself); Seek doesn't share it." }));
             }
             let title = browser::with(app, |b| b.get(id).map(|t| t.title.clone())).unwrap_or_default();
             let selection = if browser::with(app, |b| b.on_screen(id)) { eval(app, id, SELECTION_JS).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default() } else { String::new() };
@@ -1146,24 +1194,20 @@ pub fn connect_claude_app() -> Result<String, String> {
         }
     }
     let mut written = vec![];
+    let mut problem = None;
     for dir in configs {
         if !dir.exists() {
             continue;
         }
         let file = dir.join("claude_desktop_config.json");
-        let mut v: Value = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_else(|| json!({}));
-        if !v.is_object() {
-            continue;
+        // Settings Seek can't read are left as they are, not replaced.
+        match crate::agents::add_to_json(file.clone(), "mcpServers", json!({ "command": dst.to_string_lossy() })) {
+            Ok(()) => written.push(file.to_string_lossy().to_string()),
+            Err(e) => problem = Some(e),
         }
-        if !v["mcpServers"].is_object() {
-            v["mcpServers"] = json!({});
-        }
-        v["mcpServers"]["seek"] = json!({ "command": dst.to_string_lossy() });
-        if let Ok(text) = serde_json::to_vec_pretty(&v) {
-            if std::fs::write(&file, text).is_ok() {
-                written.push(file.to_string_lossy().to_string());
-            }
-        }
+    }
+    if let (true, Some(e)) = (written.is_empty(), problem) {
+        return Err(e);
     }
     if written.is_empty() {
         return Err("The Claude desktop app doesn't seem to be installed.".into());
@@ -1195,4 +1239,31 @@ pub fn claude_app_connected() -> bool {
         }
     }
     crate::os::config().map_or(false, |a| has(a.join("Claude").join("claude_desktop_config.json")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn agents_only_get_web_pages() {
+        for u in ["https://example.com/", "http://localhost:3000/", "about:blank", ""] {
+            assert!(web_page(u), "{u}");
+        }
+        for u in ["file:///C:/Users/", "FILE:///C:/", "view-source:https://bank.com/", "edge://settings", "http://tauri.localhost/index.html", "chrome-extension://x/y.html", "seek://start"] {
+            assert!(!web_page(u), "{u}");
+        }
+    }
+
+    #[test]
+    fn heads_are_bounded() {
+        let ok = b"POST /call HTTP/1.1\r\nHost: 127.0.0.1:1\r\n\r\n{}";
+        let mut r = BufReader::new(&ok[..]);
+        assert_eq!(read_head(&mut r).unwrap()[1], "Host: 127.0.0.1:1");
+        let mut rest = String::new();
+        r.read_to_string(&mut rest).unwrap();
+        assert_eq!(rest, "{}");
+        assert!(read_head(&mut BufReader::new(&vec![b'a'; 100_000][..])).is_none());
+        assert!(read_head(&mut BufReader::new(&b"POST /call HTTP/1.1\r\n"[..])).is_none());
+    }
 }

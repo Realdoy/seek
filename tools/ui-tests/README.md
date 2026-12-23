@@ -11,3 +11,4 @@ test the Rust side or real web pages. Needs Node with `playwright` and its Chrom
     node tools/ui-tests/glass.js      # Liquid Glass over a page and the new tab (SHOTS=<folder> saves pictures)
     node tools/ui-tests/leaks.js      # opening and closing everything leaves nothing in memory
     node tools/ui-tests/pagelook.js   # the right-click menu, link preview and find box on pages
+    node tools/ui-tests/guards.js     # what a web page could try on the interface

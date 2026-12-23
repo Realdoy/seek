@@ -360,6 +360,7 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, which: &str) -> Result<(),
     let front = serde_json::json!({ "url": front.0, "title": front.1, "favicon": front.2 });
     let mut b = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
         .title(&m.name)
+        .on_navigation(|url| !crate::omnibox::is_internal(url))
         .inner_size(w, h)
         .initialization_script(format!("({})({front});", include_str!("../scripts/extpopup.js")))
         .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars());
