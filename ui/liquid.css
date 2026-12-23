@@ -1,0 +1,38 @@
+/* Seek's side of Liquid Glass (see liquid.js). The glass itself is
+   liquid-glass/liquid-glass.css, by BitBoxBusiness. */
+.glass-pane { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; }
+/* Not positioned: what it draws (::before, ::after) fills the pane, whatever its own size is just now. */
+.glass-pane > .lg { display: block; position: static; border-radius: inherit; box-shadow: none; transition: none; }
+/* Text sits on these, so what's behind is softened more than in the original, and
+   the glass is thicker where the page goes against the text (--against, liquid.js). */
+.glassed > .glass-pane > .lg { --lg-strength: 1.6; --lg-blur: var(--blur, 3.5px); --lg-fill: rgb(250 250 253 / calc(.5 + .34 * var(--against, 0))); --lg-sat: 1.7; }
+.glassed > .glass-pane > .lg[data-tone=dark] { --lg-fill: rgb(24 24 29 / calc(.52 + .3 * var(--against, 0))); --lg-bright: .72; }
+#big-field > .glass-pane > .lg, .tile .ti > .glass-pane > .lg { --lg-strength: 1; --lg-blur: 1.5px; --lg-fill: rgb(250 250 253 / .5); }
+#big-field > .glass-pane > .lg[data-tone=dark] { --lg-fill: rgb(28 28 33 / .46); }
+.tile .ti > .glass-pane > .lg[data-tone=dark] { --lg-fill: rgb(225 225 240 / .34); } /* sites' own icons are often black */
+
+.glass-pane > .lg::before, .glass-pane > .lg::after { transition: none; } /* there at once: only the plain look on top fades */
+
+/* From the plain look to glass. */
+:root.liquid :is(.palette, .menu, .dlpop, .peek-card) { transition: background-color .14s var(--ease); }
+:root.liquid .glassed { isolation: isolate; background: none; backdrop-filter: none; border-color: transparent; }
+:root.liquid .palette.glassed { position: relative; }
+:root.liquid .tile .ti.glassed { position: relative; }
+:root.liquid .glassed:is(.palette, .menu, .dlpop, .peek-card) { --quiet: color-mix(in srgb, var(--ink) 78%, transparent); --faint: color-mix(in srgb, var(--ink) 70%, transparent); }
+:root.liquid .big-field.glassed { color: var(--ink); }
+
+/* A see-through parent would hide the page from the glass while it closes, so
+   the parts fade and the surface itself only moves. */
+:root.liquid #overlay.closing:has(> .glassed) { animation: glass-undim .12s var(--ease) forwards !important; }
+:root.liquid #overlay.closing > .glassed, :root.liquid .glassed.closing { animation: glass-out .12s var(--ease) forwards !important; }
+:root.liquid :is(#overlay.closing > .glassed, .glassed.closing) > :not(.glass-pane),
+:root.liquid :is(#overlay.closing > .glassed, .glassed.closing) > .glass-pane > .lg::before,
+:root.liquid :is(#overlay.closing > .glassed, .glassed.closing) > .glass-pane > .lg::after { animation: fade-out .12s var(--ease) forwards; }
+@keyframes glass-undim { to { background-color: transparent; } }
+@keyframes glass-out { to { translate: 0 -4px; scale: .985; box-shadow: none; } }
+:root.liquid.dark .menu.glassed button.danger { color: #ff8f94; }
+:root.liquid .tile.add .ti.glassed { color: var(--ink); border: 0; }
+:root.liquid .big-field.glassed .icon { color: inherit; opacity: .7; }
+:root.liquid .palette.glassed .mode { color: color-mix(in srgb, var(--space) 45%, var(--ink)); }
+:root.liquid .palette.glassed input::placeholder { color: var(--quiet); opacity: 1; }
+:root.liquid .glassed :is(.list, .dlpop-list) { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 35%, transparent) transparent; }

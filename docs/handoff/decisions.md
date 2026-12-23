@@ -94,6 +94,11 @@
   (prevent_close) reparents back first. Not a full second Seek window yet.
 - **Glass**: the window's theme is set to Seek's theme so Windows tints Mica/Acrylic correctly;
   default style Acrylic ("Frosted"), Mica as "Subtle".
+- **Liquid Glass** (BitBoxBusiness, ui/liquid-glass/): glass can only bend what is in the same document. That works because a
+  page under a menu is a still picture there (#cover-pic); it can't work over a live page, nor on the Island dock (its own
+  webview). The glass is a separate pane behind the content, so his styles never meet Seek's. Its size follows late and only
+  past 25 %, as each new size costs up to 0.1 s. `opacity` on a surface or its parents
+  blinds the glass: it opens plain first, and closes by fading its parts.
 - **Music apps in Now playing**: GlobalSystemMediaTransportControlsSessionManager read every 3 s on a
   background thread (event only when it changes); controls via TryTogglePlayPause/Skip.
 - **Startup**: window at ~60 ms, interface ready ~0.4 s (SEEK_TIMING=1 prints steps). The benchmark's

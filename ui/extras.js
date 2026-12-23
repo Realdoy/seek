@@ -108,6 +108,7 @@
     const box = $("#tiles");
     box.style.display = Seek.settings.showShortcuts === false ? "none" : "";
     Seek.tilesInto(box, (url) => invoke("open_url", { input: url }));
+    SeekGlass.newTab();
   }
 
   // Closing over a form you've typed in asks first (dismiss.js).
@@ -177,7 +178,12 @@
   const prompts = []; // { kind, tabId?, ... }
   function addPrompt(p) {
     const i = prompts.findIndex((x) => x.kind === p.kind && x.tabId === p.tabId && (!["ask", "perm", "agentperm"].includes(p.kind) || x.id === p.id));
-    if (i >= 0) prompts.splice(i, 1);
+    if (i >= 0) {
+      const old = prompts.splice(i, 1)[0];
+      // Asked again (a second try at signing in): the same card goes on, so a
+      // click being made on it still counts.
+      if (p.kind === "pw") p = Object.assign(old, p);
+    }
     prompts.push(p);
     drawPrompts();
   }
@@ -195,7 +201,11 @@
     if (p.kind === "pw") {
       c.append(el("div", "pt", `${icon("key", 15)}<span>${p.update ? "Update" : "Save"} password for <b>${esc(p.host)}</b>?</span>`));
       if (p.user) c.append(el("div", "ps", esc(p.user)));
-      btn(p.update ? "Update" : "Save", "primary", async () => { await invoke("password_answer", { tabId: p.tabId, action: "save" }); dropPrompt(p); Seek.refreshPw(); Seek.toast("Password saved in Seek"); });
+      btn(p.update ? "Update" : "Save", "primary", async () => {
+        // It stays if saving failed, so you can click again.
+        try { await invoke("password_answer", { tabId: p.tabId, action: "save" }); } catch (e) { return Seek.toast(String(e)); }
+        dropPrompt(p); Seek.refreshPw(); Seek.toast("Password saved in Seek");
+      });
       btn("Never here", "", async () => { await invoke("password_answer", { tabId: p.tabId, action: "never" }); dropPrompt(p); });
       x.addEventListener("click", () => { invoke("password_answer", { tabId: p.tabId, action: "dismiss" }); dropPrompt(p); });
     } else if (p.kind === "perm" || p.kind === "agentperm") {
@@ -286,7 +296,7 @@
       c.append(input);
       setTimeout(() => input.focus(), 0);
       btn("Save", "primary", save);
-      btn("Cancel", "", () => { p.naming = false; promptsKey = ""; drawPrompts(); });
+      btn("Cancel", "", () => { p.naming = false; drawPrompts(); });
       x.addEventListener("click", () => dropPrompt(p));
     } else if (p.kind === "ai") {
       // Ctrl+K › Ask: the person's AI doing a task (ask.rs).
@@ -303,7 +313,7 @@
         c.append(el("div", "pt", `${icon("claude", 15)}<span>${who}</span>`));
         c.append(el("div", "ps ai-answer", esc(p.answer)));
         btn("Copy", "", () => { navigator.clipboard.writeText(p.answer).catch(() => {}); Seek.toast("Copied"); });
-        if (p.steps > 0 && !p.routine) btn("Save as routine", "", () => { p.naming = true; promptsKey = ""; drawPrompts(); });
+        if (p.steps > 0 && !p.routine) btn("Save as routine", "", () => { p.naming = true; drawPrompts(); });
         x.addEventListener("click", () => dropPrompt(p));
       } else {
         c.append(el("div", "pt", `${icon("claude", 15)}<span>${p.state === "stopped" ? `${who} stopped` : `${who} couldn't do it`}</span>`));
@@ -379,7 +389,7 @@
           btn("Take over", "", () => invoke("agent_stop", { takeOver: true, tabId: p.tab }));
           btn("Stop", "", () => invoke("agent_stop", { takeOver: false, tabId: p.tab }));
         }
-        if (p.state === "done" && p.steps > 0 && p.agent !== "Routines") btn("Save as routine", "", () => { clearTimeout(agentTimer); p.naming = true; promptsKey = ""; drawPrompts(); });
+        if (p.state === "done" && p.steps > 0 && p.agent !== "Routines") btn("Save as routine", "", () => { clearTimeout(agentTimer); p.naming = true; drawPrompts(); });
         x.title = "Hide";
         x.addEventListener("click", () => { agentHidden = p.state === "working"; dropPrompt(p); });
       }
@@ -387,9 +397,22 @@
     c.append(actions, x);
     return c;
   }
-  // Redrawn only when what it shows changes: the column redraws on every tab
-  // update, and a card rebuilt under the pointer loses the click being made.
-  let promptsKey = "", asking = "";
+  // Each card is redrawn only when what it shows itself changes, and the others
+  // stay where they are: a card rebuilt under the pointer (by a tab update, or an
+  // agent's next step in the card above) loses the click being made.
+  let asking = "";
+  const drawn = new WeakMap(); // prompt -> { place: { key, node } }
+  function putCards(place, list, top) {
+    const box = $(place);
+    const nodes = list.map((p) => {
+      const mine = drawn.get(p) || drawn.set(p, {}).get(p);
+      const key = JSON.stringify([p, p.tab != null && p.tab === Seek.state.active]);
+      if (mine[place]?.key !== key) mine[place] = { key, node: promptCard(p, top) };
+      return mine[place].node;
+    });
+    for (const n of [...box.children]) if (!nodes.includes(n)) n.remove();
+    nodes.forEach((n, i) => { if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null); });
+  }
   function drawPrompts() {
     const active = Seek.state.active;
     const here = prompts.filter((p) => p.tabId == null || p.tabId === active);
@@ -402,13 +425,10 @@
     const s = Seek.settings;
     const out = !Seek.windowed && (s.layout === "island" || (s.layout === "top" ? s.barAutohide : s.folded));
     const line = out ? here.filter((p) => waits(p) || p.kind === "pw" || (p.kind === "agent" && p.state !== "done")).sort((a, b) => waits(a) - waits(b)).slice(-1) : [];
-    const key = JSON.stringify([shown, line]) + "|" + active;
-    if (key === promptsKey && $("#prompts").childElementCount === shown.length) return;
-    promptsKey = key;
-    $("#prompts").replaceChildren(...shown.map((p) => promptCard(p)));
+    putCards("#prompts", shown);
     // The bar on top has room for one; the next comes when it's answered.
-    $("#t-prompts").replaceChildren(...shown.slice(-1).map((p) => promptCard(p, true)));
-    $("#ask-bar").replaceChildren(...(s.layout === "top" ? [] : line).map((p) => promptCard(p, true)));
+    putCards("#t-prompts", shown.slice(-1), true);
+    putCards("#ask-bar", s.layout === "top" ? [] : line, true);
     const bar = line.length ? (s.layout === "top" ? "top" : "own") : "";
     if (bar === asking) return;
     if ((bar === "own") !== (asking === "own")) { $("#ask-bar").hidden = bar !== "own"; invoke("ask_bar", { on: bar === "own" }); }
@@ -820,6 +840,7 @@
     const all = el("button", "dlpop-all", `<span>See all downloads</span><kbd>Ctrl Shift J</kbd>`);
     all.addEventListener("click", () => { closeDlPop(); Seek.openPanel("downloads"); });
     p.replaceChildren(head, list, all);
+    SeekGlass.put(p);
     dlDrawPop = () => {
       const show = [...dlList.filter((d) => d.state === "in_progress"), ...dlList.filter((d) => d.state !== "in_progress")].slice(0, 6);
       list.replaceChildren(...show.map((d) => dlRow(d, false)));
@@ -1190,11 +1211,16 @@
     coffee.addEventListener("click", () => { Seek.closeOverlay(false); invoke("open_url", { input: Seek.coffee }); });
     const logo = el("img", "about-logo");
     logo.src = "logo.png";
+    // The friends behind parts of Seek.
+    const collab = el("button", "collab", `<span class="collab-card"><b>Seek × BitBoxBusiness</b><small>The liquid glass in Seek is Liquid Glass by BitBoxBusiness. See it on GitHub.</small></span>`);
+    collab.addEventListener("click", () => { invoke("close_settings_window"); invoke("open_url", { input: SeekGlass.BY }); });
+    SeekGlass.put(collab.firstChild);
     body.append(
       logo,
       head(`Seek ${st.current}`, `A small, quiet browser. It uses ${SeekOS.win ? "the WebView2 engine already on your PC" : SeekOS.mac ? "Safari's engine, already on your Mac" : "the WebKitGTK engine of your system"}, so the app itself stays tiny.`),
       group("Updates", row, opt("Update Seek by itself", "New versions download in the background; you choose when to restart.", toggle("autoUpdate"))),
       group("", opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour), ...(Seek.coffee ? [opt("Like Seek?", "It's free. A coffee helps keep it going.", coffee)] : [])),
+      group("Made together", collab),
       el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy, and Mozilla's Readability."),
     );
   };

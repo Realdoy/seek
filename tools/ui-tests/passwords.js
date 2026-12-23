@@ -1,0 +1,80 @@
+// "Save password?": the card in Seek's column, and what fill.js tells Seek after a sign-in.
+const t = require("./lib.js");
+const fs = require("fs");
+const path = require("path");
+const { check, calls, clear, settle } = t;
+const FILL = fs.readFileSync(path.join(__dirname, "../../src-tauri/scripts/fill.js"), "utf8");
+(async () => {
+  const browser = await t.chromium.launch();
+  const { page, errors } = await t.start(browser);
+  page.setDefaultTimeout(3000);
+  const offer = (o = {}) => page.evaluate((p) => __emit("pwsave", p), { tabId: 1, host: "site1.example", user: "me", update: false, ...o });
+  const cards = () => page.locator("#prompts .prompt").count();
+  const press = async (label) => { await page.locator("#prompts .prompt button", { hasText: label }).click(); await settle(page); };
+  const toast = () => page.evaluate(() => document.querySelector("#toast")?.textContent || "");
+
+  console.log("== the card answers the first click");
+  await offer(); await settle(page); await press("Save");
+  check((await cards()) === 0 && (await calls(page, "password_answer")).length === 1, "one offer: Save saves and closes");
+  // A second try at signing in: the same site and name again, maybe another password.
+  for (const label of ["Save", "Never here"]) {
+    await clear(page);
+    await offer(); await settle(page); await offer(); await settle(page);
+    check((await cards()) === 1, `offered twice: one card (${label})`);
+    await press(label);
+    check((await cards()) === 0, `offered twice: ${label} closes it`);
+    await page.reload(); await page.waitForTimeout(150);
+  }
+  await offer(); await offer(); await settle(page);
+  await page.locator("#prompts .prompt .x").click(); await settle(page);
+  check((await cards()) === 0, "offered twice: the X closes it");
+
+  console.log("== a click while another card changes");
+  await page.reload(); await page.waitForTimeout(150);
+  await page.evaluate(() => __emit("agent", { working: true, agent: "Claude", tabId: 2, doing: "Reading" }));
+  await offer(); await settle(page); await clear(page);
+  const b = await page.locator("#prompts .prompt button", { hasText: "Save" }).boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.evaluate(() => __emit("agent", { working: true, agent: "Claude", tabId: 2, doing: "Clicking" }));
+  await page.mouse.up(); await settle(page);
+  check((await calls(page, "password_answer")).length === 1, "an agent's next step doesn't eat the click");
+  check(/Clicking/.test(await page.locator("#prompts").textContent()), "and its card still follows");
+
+  console.log("== saving that fails says so");
+  await page.reload(); await page.waitForTimeout(150);
+  await page.evaluate(() => { __answers.password_answer = () => { throw "Couldn't save it."; }; });
+  await offer(); await settle(page); await press("Save");
+  check((await cards()) === 1, "the card stays, to try again");
+  check(/Couldn't save it/.test(await toast()), `it says why (${await toast()})`);
+  check(!errors.length, "no errors: " + errors[0]);
+  await page.close();
+
+  console.log("== what the page sends");
+  const site = async (html) => {
+    const p = await browser.newPage();
+    p.setDefaultTimeout(3000);
+    await p.addInitScript(() => { window.chrome = window.chrome || {}; window.__sent = []; chrome.webview = { postMessage: (s) => __sent.push(JSON.parse(s)), addEventListener() {} }; });
+    await p.addInitScript(FILL);
+    await p.route("**/*", (r) => r.fulfill({ contentType: "text/html", body: html }));
+    await p.goto("https://login.example/");
+    return p;
+  };
+  const last = (p) => p.evaluate(() => __sent.filter((m) => m.seek === "pwsave").map((m) => [m.user, m.pass]).pop());
+  const FORM = (more = "") => `<form onsubmit="event.preventDefault();${more}"><input name=email type=email><input id=p name=pw type=password>
+    <button type=button id=eye onclick="p.type=p.type==='password'?'text':'password'">Show</button><button id=go>Sign in</button></form>`;
+  let p = await site(FORM());
+  await p.fill("[name=email]", "me@x.example"); await p.fill("#p", "secret1"); await p.click("#go");
+  check(String(await last(p)) === "me@x.example,secret1", "plain form: " + await last(p));
+  await p.close();
+  p = await site(FORM());
+  await p.fill("[name=email]", "me@x.example"); await p.fill("#p", "sec"); await p.click("#eye"); await p.fill("#p", "secret2"); await p.click("#go");
+  check(String(await last(p)) === "me@x.example,secret2", "password shown as text: " + await last(p));
+  await p.close();
+  p = await site(FORM("this.remove()"));
+  await p.click("#eye"); await p.fill("[name=email]", "me@x.example"); await p.fill("#p", "secret3"); await p.press("#p", "Enter");
+  check(String(await last(p)) === "me@x.example,secret3", "shown before typing: " + await last(p));
+  await p.close();
+  await browser.close();
+  t.done();
+})();

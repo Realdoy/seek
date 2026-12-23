@@ -99,7 +99,7 @@
   const tell = (t) => { say(t); return overPage(() => sleep(Math.max(2200, t.length * 55))); };
 
   function credits() {
-    return tell("Seek is made by Realdoy, with help from BitBoxBusiness. Thanks for seeking with us 💜" + found("credits"));
+    return tell("Seek is made by Realdoy, with help from BitBoxBusiness, who also made its Liquid Glass. Thanks for seeking with us 💜" + found("credits"));
   }
 
   // Hide and seek: a tiny Seek arrow hides somewhere in Seek's own interface.

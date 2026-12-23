@@ -2,7 +2,7 @@
  "html": {
   "Free and open source. Built on the WebView2 already in Windows, so it's a 3.5 MB download that uses less memory than Chrome.": "Kostenlos und Open Source. Nutzt das WebView2, das schon in Windows steckt: nur 3,5 MB Download und weniger Arbeitsspeicher als Chrome.",
   "Free and open source. A 3.5 MB download that uses less memory than Chrome.": "Kostenlos und Open Source. Nur 3,5 MB Download und weniger Arbeitsspeicher als Chrome.",
-  "Seek Browser on Windows, with a column of tabs on the left": "Seek Browser unter Windows mit einer Tab-Leiste links",
+  "The logo above sand dunes": "Das Logo über Sanddünen",
   "<a href=\"#features\">Features</a>": "<a href=\"#features\">Funktionen</a>",
   "<a href=\"#yours\">Make it yours</a>": "<a href=\"#yours\">Anpassen</a>",
   "<a href=\"#compare\">Compare</a>": "<a href=\"#compare\">Vergleich</a>",
@@ -121,7 +121,7 @@
   "Bring your bookmarks over in the welcome tour. If you miss your old browser, it's one click away.": "Nimm deine Lesezeichen gleich beim ersten Start mit. Und falls du deinen alten Browser vermisst: Er ist nur einen Klick entfernt.",
   "No admin rights needed": "Keine Adminrechte nötig",
   "Seek is new, so Windows may say “Windows protected your PC”. Choose <b>More info</b>, then <b>Run anyway</b>.": "Seek ist neu, darum meldet Windows vielleicht „Der Computer wurde durch Windows geschützt“. Wähle <b>Weitere Informationen</b> und dann <b>Trotzdem ausführen</b>.",
-  "MIT licensed. Inspired by <a href=\"https://searchbrowser.app/\">Search</a> for the Mac and <a href=\"https://arc.net/\">Arc</a>.": "MIT-Lizenz. Inspiriert von <a href=\"https://searchbrowser.app/\">Search</a> für den Mac und <a href=\"https://arc.net/\">Arc</a>.",
+  "MIT licensed. Inspired by <a href=\"https://searchbrowser.app/\">Search</a> for the Mac and <a href=\"https://arc.net/\">Arc</a>. Liquid glass by <a href=\"https://github.com/BitBoxBusiness/liquid-glass\">BitBoxBusiness</a>.": "MIT-Lizenz. Inspiriert von <a href=\"https://searchbrowser.app/\">Search</a> für den Mac und <a href=\"https://arc.net/\">Arc</a>. Liquid Glass von <a href=\"https://github.com/BitBoxBusiness/liquid-glass\">BitBoxBusiness</a>.",
   ">Buy us a coffee</a>": ">Spendier uns einen Kaffee</a>",
   "/releases\">Releases</a>": "/releases\">Versionen</a>",
   "<summary>What is Seek Browser?<": "<summary>Was ist Seek Browser?<",

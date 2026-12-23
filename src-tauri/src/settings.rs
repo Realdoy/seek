@@ -12,6 +12,7 @@ pub struct Settings {
     pub accent: String,       // any CSS colour; spaces may override it
     pub glass: bool,          // glass behind the column (Windows 11)
     pub glass_style: String,  // acrylic (frosted) | mica (subtle)
+    pub liquid_glass: bool,   // menus, search and the new tab as liquid glass (ui/liquid.js)
     pub density: String,      // comfortable | compact | roomy
     pub corners: String,      // rounded | square | custom
     pub font: String,         // system | serif | mono | custom
@@ -141,6 +142,7 @@ impl Default for Settings {
             accent: "#5b6cff".into(),
             glass: false,
             glass_style: "acrylic".into(),
+            liquid_glass: cfg!(windows), // WebKit can't bend what's behind: off there
             density: "comfortable".into(),
             corners: "rounded".into(),
             font: "system".into(),
