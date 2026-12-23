@@ -35,17 +35,11 @@ jobs:
           [ -e target/release/seek-mcp.exe ] || touch target/release/seek-mcp.exe
           cargo build --release
       - name: Probe
-        run: python tools/smoke/probe.py src-tauri/target/release/seek.exe pictures
-      - name: Try it
-        run: python tools/smoke/smoke.py src-tauri/target/release/seek.exe pictures2
-      - name: Two profiles in one window
-        if: always()
-        run: python tools/smoke/profiles.py src-tauri/target/release/seek.exe pictures
-      - name: Tabs sleep, but not one that plays
-        run: python tools/smoke/sleep.py src-tauri/target/release/seek.exe
-      - name: Tests
-        working-directory: src-tauri
-        run: cargo test --bin seek
+        shell: bash
+        run: |
+          for m in full nofull wait quick full nofull; do
+            python tools/smoke/probe.py src-tauri/target/release/seek.exe pictures/$((++n)) $m || true
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

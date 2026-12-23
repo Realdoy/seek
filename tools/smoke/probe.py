@@ -106,39 +106,123 @@ if failed:
 tab = None
 
 
+@check("the ad list is there")
+def _():
+    return until(lambda: (WIN or any(os.scandir(f"{data}/shield-webkit"))) and os.path.getsize(f"{data}/shield.dat"), 45)
 
-def blank(name):
-    time.sleep(1.5)
-    screen(name)
 
-def show(what, t):
-    blank(what)
-    print(what, "|", text(t).split("\n")[-1], "|", [x["tabId"] for x in call("list_tabs")["tabs"]], flush=True)
+@check("a tab can be read, and typed in")
+def _():
+    global tab
+    tab = call("open_url", url=f"{BASE}/index.html", show=True)["tabId"]
+    until(lambda: "Seek smoke" in text(tab))
+    call("type", tabId=tab, selector="#name", text="moien")
+    call("click", tabId=tab, selector="#copy")
+    return "typed: moien" in text(tab)
 
-def new(n):
-    t = call("open_url", url=f"{BASE}/full.html?{n}", show=True)["tabId"]
-    until(lambda: "high" in text(t))
-    return t
 
-home = new("home")
-show("a0-home", home)
-two = new(1); call("close_tab", tabId=two); show("a1-closed-one", home)
-one, two = new(2), new(3); call("close_tab", tabId=one); call("close_tab", tabId=two); show("a2-closed-behind-and-front", home)
-call("select_tab", tabId=home); show("a3-and-selected", home)
+@check("ads are blocked, other sites aren't")
+def _():
+    return until(lambda: "ad blocked" in text(tab) and "other loaded" in text(tab), 15)
 
-def full(t):
-    call("select_tab", tabId=t); time.sleep(.5)
-    call("click", tabId=t, selector="#name"); call("press_key", tabId=t, key="f")
-    print("full:", bool(until(lambda: "visible, full" in text(t), 6)), flush=True); time.sleep(1)
 
-one, two = new(4), new(5)
-full(one); call("select_tab", tabId=two); show("b1-other-after-full", two)
-call("select_tab", tabId=home); show("b2-home", home)
-call("select_tab", tabId=one); show("b3-one-again", one)
-call("select_tab", tabId=two); show("b4-two-again", two)
-call("close_tab", tabId=one); show("b5-closed-one", two)
-call("close_tab", tabId=two); show("b6-closed-two", home)
-call("select_tab", tabId=home); show("b7-home", home)
-three = new(6); call("select_tab", tabId=home); show("b8-home-after-other", home)
-full(three); call("close_tab", tabId=three); show("c1-closed-while-full", home)
+@check("a page can't use the way Seek's own scripts talk")
+def _():
+    return WIN or "bridge hidden" in text(tab)  # WebView2 has no such bridge
+
+
+@check("the site's icon")
+def _():
+    return until(lambda: "/icon.png" in asked)
+
+
+@check("a picture of the page")
+def _():
+    s = call("screenshot", tabId=tab)
+    raw = base64.b64decode(s["data"])
+    open(f"{OUT}/2-page.jpg", "wb").write(raw)
+    return raw[:2] == b"\xff\xd8" and len(raw) > 3000
+
+
+@check("a key press")
+def _():
+    call("click", tabId=tab, selector="#name")
+    call("press_key", tabId=tab, key="z")
+    return until(lambda: "key z" in text(tab), 5)
+
+
+@check("a new address without a new page")
+def _():
+    call("click", tabId=tab, selector="#push")
+    return until(lambda: any(t["tabId"] == tab and t["url"].endswith("/pushed") for t in call("list_tabs")["tabs"]), 5)
+
+
+@check("a download goes to the list and the folder")
+def _():
+    call("navigate", tabId=tab, url=f"{BASE}/index.html")
+    call("click", tabId=tab, selector="#save")
+    def there():
+        d = json.load(open(f"{data}/downloads.json"))[0]
+        return d["state"] == "done" and open(d["file"]).read().startswith("Seek") and d
+    d = until(there)
+    if d:
+        os.remove(d["file"])
+    return d
+
+
+
+MODE = sys.argv[3]
+
+
+def mem():
+    try:
+        return subprocess.run(["powershell", "-NoProfile", "-Command", "$o=Get-CimInstance Win32_OperatingSystem; [int](100-100*$o.FreePhysicalMemory/$o.TotalVisibleMemorySize)"], capture_output=True, text=True, timeout=30).stdout.strip()
+    except Exception as e:
+        return str(e)
+
+
+def shot(name):
+    screen(f"{MODE}-{name}")
+    print(MODE, name, round(time.time() - T, 1), "|", text(tab).split("\n")[-1][:60], flush=True)
+
+
+T = time.time()
+print("memory in use:", mem())
+shot("0-before")
+one = call("open_url", url=f"{BASE}/full.html?1", show=True)["tabId"]
+two = call("open_url", url=f"{BASE}/full.html?2", show=True)["tabId"]
+until(lambda: "visible, normal" in text(two))
+call("select_tab", tabId=one)
+until(lambda: "visible, normal" in text(one))
+if MODE != "nofull":
+    call("click", tabId=one, selector="#name")
+    call("press_key", tabId=one, key="f")
+    print("full:", bool(until(lambda: "visible, full" in text(one), 6)))
+time.sleep(1)
+call("select_tab", tabId=two)
+until(lambda: "visible, normal" in text(two), 6)
+time.sleep(1)
+if MODE == "wait":
+    time.sleep(25)
+call("close_tab", tabId=one)
+call("close_tab", tabId=two)
+if MODE != "quick":
+    time.sleep(1); shot("1-closed")
+call("select_tab", tabId=tab)
+if MODE != "quick":
+    time.sleep(1); shot("2-selected")
+call("navigate", tabId=tab, url=f"{BASE}/full.html?3")
+until(lambda: "high" in text(tab))
+if MODE != "quick":
+    time.sleep(1); shot("3-gone-on")
+call("go", tabId=tab, to="back")
+until(lambda: "Seek smoke" in text(tab), 8)
+time.sleep(1); shot("4-back")
+call("navigate", tabId=tab, url=f"{BASE}/full.html?4")
+until(lambda: "high" in text(tab))
+time.sleep(1); shot("5-and-on")
+other = next(t["tabId"] for t in call("list_tabs")["tabs"] if t["tabId"] != tab)
+call("select_tab", tabId=other); time.sleep(1); screen(f"{MODE}-6-other")
+call("select_tab", tabId=tab); time.sleep(1); shot("7-again")
 app.terminate()
+app.wait(10)
