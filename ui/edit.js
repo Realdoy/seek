@@ -714,6 +714,7 @@
     e.preventDefault();
     Seek.openMenu([
       { label: "Edit mode", sub: "Move and resize everything", icon: "edit", run: start },
+      ...(Seek.holiday && Seek.holiday.label() ? [{ label: Seek.holiday.label(), icon: "sparkle", run: Seek.holiday.toggle }] : []),
       { label: "Customise in Settings", icon: "settings", run: () => Seek.openPanel("settings", "layout") },
     ], e.clientX, e.clientY);
   });

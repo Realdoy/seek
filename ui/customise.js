@@ -98,9 +98,14 @@
     if (S().theme === "time") themeRows.push(opt("Dark from", "", time("darkFrom")), opt("Light again from", "", time("lightFrom")));
 
     const holiday = S().holiday || "auto";
-    const holidayRows = [opt("Holiday look", "Automatic: Christmas from 1 to 26 December, then New Year until 3 January. Your own look comes back after.",
-      seg(holiday, [["auto", "Automatic"], ["christmas", "Christmas"], ["newyear", "New Year"], ["off", "Off"]], (v) => choose({ holiday: v })))];
+    const now = SeekHoliday.season(), festive = el("button", "switch" + (holiday === "off" ? "" : " on"));
+    festive.setAttribute("role", "switch");
+    festive.addEventListener("click", () => choose({ holiday: holiday === "off" ? "auto" : "off" }));
+    const holidayRows = [opt("Christmas and New Year look", "Christmas from 1 to 26 December, then New Year until 3 January. Your own look comes back after.", festive)];
+    if (holiday !== "off") holidayRows.push(opt("Which one", "", seg(holiday, [["auto", "By date"], ["christmas", "Christmas"], ["newyear", "New Year"]], (v) => choose({ holiday: v }))));
     if (holiday !== "off") holidayRows.push(opt("Holiday colours", S().skin ? "Your skin keeps its own colours." : "Red and green, or midnight and gold, instead of your accent colour.", toggle("holidayColors", again)));
+
+    const holidays = group("Holidays", ...holidayRows);
 
     // One accent for everything, or a colour for each space.
     const accents = el("div", "swatches");
@@ -192,8 +197,9 @@
 
     body.append(
       U().head("Appearance", "Colours, shapes and text."),
+      ...(now ? [holidays] : []), // in season it comes first
       group("Theme", ...themeRows),
-      group("Holidays", ...holidayRows),
+      ...(now ? [] : [holidays]),
       group("Colour",
         opt("Accent colour for", "", seg(S().accentMode, [["space", "Each space"], ["one", "Everything"]], (v) => choose({ accentMode: v }))),
         opt("Colour", one ? "Used in every space." : `The colour of this space (${space ? space.name : ""}).`, accents),

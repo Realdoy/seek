@@ -2,6 +2,13 @@
 
 _Last updated: 2026-12-23 (2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Santa hat and a Christmas switch (2026-12-23, main, NOT released, after 2.1.2)
+Owner: "fix the hat lol", "make the christmas theme toggable!!!" (the setting was too hidden).
+- The hat is redrawn and sits on top of the logo instead of over the arrow. Over a picture the line under the clock is white.
+- A "Christmas" (later "New Year") switch in the new tab's corner all season. The same in the right-click menu of the sidebar, bar and
+  new tab, in Ctrl+K ("christmas"), and first in Settings > Appearance in season. festive.js `Seek.holiday`. Off also stops the snow.
+Tested: tools/ui-tests in Chromium. Not on the owner's PC.
+
 ## 2.1.2 (2026-12-23): released for Windows and Linux, the Mac (beta) follows when its build is done, on the owner's word ("yes publish right now")
 Everything on main. The sections below down to 2.0.2 that say "not released" are in it or in 2.1.0. There is no 2.1.1.
 Text: docs/release-notes-2.1.2.md.

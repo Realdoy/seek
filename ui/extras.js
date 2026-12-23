@@ -1562,7 +1562,7 @@
       group("", opt("Show shortcuts", "", toggle("showShortcuts", () => drawEmptyTiles()))),
       group("Shortcuts", actions, list),
       group("Just for fun",
-        opt("Snow", "Falls on the new tab screen from 1 to 26 December. Turned on in another month, it snows all year.", flip(Seek.snow)),
+        opt("Snow", "Falls on the new tab screen with the Christmas look. Turned on without it, it snows all year.", flip(Seek.snow)),
         opt("Little surprises", "Someone may peek over the search field. Be nice to them.", flip(Seek.cute))),
     );
     // Redraw this list when a tile is edited from the menu.
