@@ -79,6 +79,11 @@ second = call("open_url", url=f"{BASE}/second#options", show=True)["tabId"]
 check("it opens its own page in a tab", until(lambda: any(t["title"] == "options know kept" for t in tabs())), [(t["title"], t["url"]) for t in tabs()])
 check("it blocks what its rules say, and only that", until(lambda: "/second-fine.png" in asked) and "/second-ext-blocked.png" not in asked, asked)
 check("and is told so", until(lambda: '"opened":"number"' in text(second)), text(second))
+call("navigate", tabId=second, url=f"{BASE}/third")
+check("also on the next page in that tab", until(lambda: "/third-fine.png" in asked) and "/third-ext-blocked.png" not in asked, asked)
+call("open_url", url=f"{BASE}/fourth", show=True)
+check("also in another new tab", until(lambda: "/fourth-fine.png" in asked) and "/fourth-ext-blocked.png" not in asked, asked)
+print(subprocess.run("log show --last 3m --style compact --info --debug --predicate 'subsystem == \"com.apple.WebKit\" AND (category == \"Extensions\" OR category == \"ContentRuleLists\" OR eventMessage CONTAINS[c] \"rule list\" OR eventMessage CONTAINS[c] \"declarativeNet\")' | cut -c1-300 | tail -60; find ~/Library/WebKit $TMPDIR -name '*DeclarativeNet*' -exec ls -l {} + 2>/dev/null | head", shell=True, capture_output=True, text=True).stdout, flush=True)
 shot("ext-1-options")
 
 for n, (name, i) in enumerate(REAL.items()):
