@@ -1,7 +1,7 @@
 # To do
 
-## Tab groups from links (branch claude/project-thread-alj9ga)
-- [ ] After the next release is out: merge main into the branch, tests again, then to main. Its own update, when the owner says so.
+## Tab groups from links (status.md, for 2.1.4)
+- [ ] On the PC after the release: open a link in a new tab (page and link form a group), close one (the group goes), Ctrl+T from it.
 
 ## Releases
 - [ ] tools/smoke/smoke.py "a real website" uses Wikipedia, which answers GitHub's machines with 429: use another site. A failure

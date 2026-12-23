@@ -29,9 +29,9 @@ Fixed, each with a test unless it says otherwise:
 - Spotify sign-in: any page could end the wait by calling the sign-in address; wrong answers are now passed over (no test).
 Left as they are: todo.md "Security: known, not fixed".
 
-## Links opened in a new tab form a group (2026-12-23, branch claude/project-thread-alj9ga, NOT on main, NOT released)
+## Links opened in a new tab form a group (2026-12-23, main, for 2.1.4)
 Owner: "when you are on website 1 and open a link on there and it opens a new window, it should automatically create a group for it",
-"in a separate update". So it goes to main only after the release that comes after 2.1.2 is out.
+"in a separate update", so it was kept out of 2.1.3.
 - `Browser::add_link_tab` (browser.rs) places every tab a page opens and makes the group, named after the site. Later links join it.
   Popups (sign-in, sized windows), VirusTotal's page and pinned pages don't make one.
 - `Group.auto`: Seek's own group goes away when one tab is left. Renaming or colouring it makes it yours, then it stays.
@@ -39,7 +39,7 @@ Owner: "when you are on website 1 and open a link on there and it opens a new wi
 - Settings > General > Tabs: "Group tabs opened from links" (groupLinkTabs, on by default). Also in Ctrl+K, and synced.
 - Fixed on the way: a tab taken out of a group could end up in the middle of it, which showed the group twice. A group of private tabs
   is no longer written to session.json.
-- The website fixes are merged in; `add_link_tab` takes the place of their `add_beside`. Merge main in again before it goes out.
+- The website fixes are merged in; `add_link_tab` takes the place of their `add_beside`.
 Tested: Rust tests, ui-tests; tools/smoke/sites.py has a check for it on GitHub's Windows machine. Not on the owner's PC.
 
 ## Websites that broke in Seek (main, 2026-12-23, NOT released, after 2.1.2)
