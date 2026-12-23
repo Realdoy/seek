@@ -56,7 +56,7 @@ pub fn settings_window<R: Runtime>(app: AppHandle<R>, panel: Option<String>, sec
     let place: WindowPlace = crate::store::load(SETTINGS_PLACE);
     let mut b = tauri::WebviewWindowBuilder::new(&app, "settings", tauri::WebviewUrl::App(url.into()))
         .title("Seek Settings")
-        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args())
+        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars())
         // As on the main interface: Windows' file-drop catcher would swallow a
         // picture dropped on the profile editor.
         .disable_drag_drop_handler()

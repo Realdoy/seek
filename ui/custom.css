@@ -204,6 +204,9 @@
 #menu .colors .color-pick { margin: 0; }
 #menu > .text-in { min-width: 0; }
 
+/* Sites' own icons are often black: a lighter circle under them in the dark. */
+:root.dark .tile:not(.add) .ti { background: color-mix(in srgb, var(--raise), #fff 28%); }
+
 /* ---- Liquid Glass: who made it (Settings › Appearance, About) */
 .cz-by { align-self: flex-start; padding: 0; color: var(--space); font-size: calc(12px * var(--fs, 1)); text-align: left; }
 .cz-by:hover { text-decoration: underline; }

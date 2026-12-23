@@ -8,10 +8,19 @@
 - [ ] Measure memory on both. Updates by themselves need release.yml to publish these files too.
 - [ ] Mac: an Apple Developer account (paid, yearly) if people should open it without the warning.
 
-## Liquid Glass (status.md top, branch claude/project-thread-8dvagb)
-- [ ] BitBoxBusiness adds a licence to his repo (MIT, say), then note it in ui/liquid-glass/README.md.
-- [ ] Second try on the PC (owner's yes first): grey flash gone? GPU process memory with the bar open, glass on and off; typing
-      frames; scaling above 100 %; a downloads card with files; split view. Then merge and release on the owner's word.
+## Liquid Glass (status.md, main, not released)
+- [ ] BEFORE A RELEASE: BitBoxBusiness adds a licence to his repo (MIT, say), then note it in ui/liquid-glass/README.md.
+- [ ] After the next build: no brightness flicker when Ctrl+T opens over a dark page in the light theme; scaling above 100 %; a
+      downloads card with files in it; on battery.
+
+## Less Edge (main, not released): still to look at on the PC (ask the owner first)
+- [x] Seek starts at all (every webview shares the scroll bar setting), Settings window, a popup, Island.
+- [ ] The AI window.
+- [x] Right click on: text, a link, a picture, a text box (paste), inside a frame, a PDF (engine's menu), a page at 150 %. Ask AI.
+- [ ] The menu at 125 % screen scaling.
+- [ ] No "Kennwörter importieren" in text boxes.
+- [x] Link address on hover. A misspelled address, then Try again, back, a good address. The certificate warning still shows.
+- [ ] Ctrl+F in Google Docs. The error card in split view; Wi-Fi off and on.
 
 ## Right-click items (status.md top, main, not released)
 - [ ] On the PC: select text, right-click, "Ask AI about selected text" sits under Copy; the card shows the text and takes typing

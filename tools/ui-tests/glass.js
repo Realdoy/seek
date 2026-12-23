@@ -106,9 +106,14 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
     const src = "data:image/png;base64," + (await flat.screenshot()).toString("base64");
     await flat.close();
     const page = await open({ theme, liquidGlass: true });
-    await page.evaluate((src) => { __answers.cover = ({ on }) => __emit("cover-picture", on ? { src, tab: 1, gen: 1 } : null); Seek.openPalette("new"); }, src);
+    await page.evaluate((src) => { __answers.cover = ({ on }) => __emit("cover-picture", on ? { src, tab: 1, gen: 1 } : null); Seek.openPalette("new");
+      window.__fills = [];
+      (function look() { const g = document.querySelector(".palette .lg"); if (g) __fills.push(getComputedStyle(g, "::before").backgroundColor); requestAnimationFrame(look); })();
+    }, src);
     await bent(page, ".palette");
     await page.waitForTimeout(300);
+    const fills = await page.evaluate(() => window.__fills);
+    check(fills.length > 3 && new Set(fills).size === 1, `${theme} over ${back}: the glass has its final fill from its first frame (${[...new Set(fills)].length} fills)`);
     const box = await page.locator(".palette").boundingBox();
     const ground = (await page.screenshot({ clip: { x: box.x + box.width / 2, y: box.y + 8, width: 1, height: 1 } })).toString("base64");
     const bad = await page.evaluate(async (ground) => {

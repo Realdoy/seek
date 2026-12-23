@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-22 (2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## Liquid Glass by BitBoxBusiness (branch claude/project-thread-8dvagb, 2026-12-22, not on main, not released)
+## Liquid Glass by BitBoxBusiness (main, 2026-12-23, NOT released)
 Owner: "My friend made this github repo add it to the browser so we have real liquid glass. Let the Users know we also use his
 plugin!" His two files are in ui/liquid-glass/, unchanged; ui/liquid.js and liquid.css put them on the command bar, menus, the
 downloads card, the tab preview, and the new tab's field and shortcuts. Setting: Appearance > Glass > Liquid Glass (on for
@@ -14,10 +14,36 @@ Windows, off on Linux/Mac, where WebKit can't bend what's behind). Credit: that 
   work, page always comes back. Found: page flashed grey 40-100 ms on opening (6 of 6, 0 of 6 without glass); placeholder contrast
   1.2 over dark pages; about 100 MB more in the GPU process (262-276 -> 358-368 MB with the bar open; whole-app readings
   wobble by 90 MB); GPU use under 0.3 % (bar), 2 % (new tab with snow, 0.5 % without); white scrollbar strip.
-- Changed after it, NOT yet retried on Windows: the surface opens plain and turns to glass only after `cover_ready`; one copy
-  of the picture per filter instead of four (`thin`); glass gets thicker over pages that go against the text (`against`, all
-  text at least 4.5:1 in glass.js); stronger bend, less blur; scrollbar; lighter shortcut circles in dark.
+- Changed after it: the surface opens plain and turns to glass only after `cover_ready`; one copy of the picture per filter
+  instead of four (`thin`); glass gets thicker over pages that go against the text (`against`, all text at least 4.5:1 in
+  glass.js); stronger bend, less blur; scrollbar; lighter shortcut circles in dark.
+- Second try on the PC (1254b51): grey flash 0 of 6; GPU process with the bar open 206-211 MB against 162-163 MB without glass
+  (one more reading without, 219, came right after other tests), given back 30 s after closing; typing about as without glass;
+  contrast 5.6 or more in light over a dark page. Bending on the bar is subtle at normal size; split view has no page picture, so nothing to bend.
+- Changed after that, NOT seen on Windows: the bar flickered in brightness while turning to glass (the library's own thin fill
+  was animated to Seek's); lighter circles under black shortcut icons in dark.
 - His repo has no licence file: ask him to add one (todo.md). BridgeOne (his Claude <-> ChatGPT app) isn't needed for this.
+
+## Less Edge (2026-12-22): on main (owner's yes: "next version"), NOT released, tested on the owner's PC
+Owner: "Weniger Edge-Look durch WebView2, alles schick, schlicht und besser." What the engine drew in Edge's look, now Seek's (Windows):
+- **Right-click menu on pages** (pagelook.rs `menu`, scripts/pagemenu.js): the engine's own list, drawn by Seek in an isolated script
+  world (the page can't see or press it). Edge's Share, Web capture, Web select and QR code entries are left out. Other entries
+  (Ask AI, VirusTotal) are added to `args.MenuItems` before `pagelook::menu` is called; keep that call last, in one handler.
+- **Find on page**: find.js (from Linux/Mac) on Ctrl+F, F3, Ctrl+G through scripts/findkey.js. A page that uses Ctrl+F itself keeps it.
+- **Link address** in the corner: scripts/linkpill.js. **Page can't be reached**: a card in the interface (`Tab.failed`, `browser::reveal`).
+- **Scroll bars**: slim, over the page (`extensions::scroll_bars`, must be the same on every webview).
+Tested: the scripts in Chromium (tools/ui-tests/pagelook.js), the error card, all UI tests. On the owner's PC (2026-12-23, a test
+copy with its own data folder, driven over DevTools, German Windows, screen at 100 %): start, Settings, popup, Island, menu, find,
+link address, error card, certificate warning, scroll bars. Fixed there: a click outside didn't close the menu; Esc and arrows did
+nothing after a right click in a frame; "More tools" opened nothing on links; "new window" wording only changed in English; F3,
+Ctrl+G and Ctrl+F inside the find box. Twice in that test a right click showed no menu. Likely
+cause, found after and fixed: the link address going away counted as the page touching the menu, which closed it (test in pagelook.js).
+Real mouse and keys on GitHub's Windows (tools/smoke, workflow `windows`): the menu five times after resting on a link, Open link in new
+tab, the VirusTotal entry in it, Ctrl+F on a page (Seek's box) and in a PDF (Edge's box).
+Engine labels are in Windows' language, so go by an entry's name, not its label.
+Still the engine's: PDF viewer, print preview, alert/confirm boxes, the box for saved form entries, certificate warnings (on purpose),
+find in PDFs and pages that are mostly a frame, developer tools.
+
 ## Check with VirusTotal (2026-12-22, not released)
 Owner: "add a virustotal checker with right click also for downloads". virustotal.rs; Seek only opens VirusTotal's own page in a tab.
 - Link: right-click > "Check link with VirusTotal". Not offered for local addresses. A link that looks private (token, code,

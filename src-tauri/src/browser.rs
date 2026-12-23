@@ -546,7 +546,7 @@ pub fn layout_window<R: Runtime>(app: &AppHandle<R>, win: &str) {
                     let _ = wv.hide();
                 } else {
                     place(&wv, area);
-                    let _ = wv.show();
+                    reveal(app, &wv, tid);
                 }
             }
         }
@@ -1132,6 +1132,9 @@ pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
                 }
                 let wake = if t.state.has_webview() { None } else { Some(t.url.clone()) };
                 t.crashed = false;
+                if wake.is_some() {
+                    t.failed = None;
+                }
                 t.state = State::Awake;
                 t.hidden_since = None;
                 t.last_seen = crate::history::now();
@@ -1151,7 +1154,7 @@ pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
             None => {
                 if let Some(wv) = app.get_webview(&tab::label(tid)) {
                     place(&wv, area);
-                    let _ = wv.show();
+                    reveal(app, &wv, tid);
                     webview2::wake(&wv);
                 }
             }
@@ -1235,7 +1238,7 @@ pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url
         .window_features(features)
         .title(url.host_str().unwrap_or("Sign in"))
         .incognito(private)
-        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args())
+        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars())
         .initialization_script(webview2::FILL_JS)
         .on_document_title_changed(|w, title| {
             let _ = w.set_title(&title);
@@ -1290,10 +1293,11 @@ fn make_webview<R: Runtime>(
         // late for it), so passwords and cards work on a tab's first page too.
         .initialization_script(webview2::FILL_JS)
         .initialization_script(webview2::MEDIA_JS)
+        .initialization_script(webview2::FINDKEY_JS)
         // Site CSS, hidden elements, dark pages: also on the tab's first page
         // (prepare() re-registers it with fresh styles when they change).
         .initialization_script(&webview2::doc_script())
-        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args())
+        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars())
         .on_document_title_changed(move |_wv, title| {
             let url = with(&on_title, |b| {
                 b.get_mut(id).map(|t| {
@@ -1517,7 +1521,7 @@ pub fn new_window<R: Runtime>(app: &AppHandle<R>, at: Option<(f64, f64)>, space:
         .transparent(true)
         // Tabs are dragged with the page's own drag and drop (see main.rs).
         .disable_drag_drop_handler()
-        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args());
+        .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars());
     if let Some(dir) = crate::bench::webview_dir() {
         ui = ui.data_directory(dir);
     }
@@ -1819,6 +1823,48 @@ pub fn page_fullscreen<R: Runtime>(app: &AppHandle<R>, id: u64, on: bool) {
     layout_window(app, &win);
     crate::island::sync(app, &win);
     let _ = app.emit_to(ui_of(&win).as_str(), "fullscreen", on);
+}
+
+/// A page's webview on screen again, unless its page couldn't be reached: then
+/// the interface's card shows in its place. In a split view the card would lie
+/// under the other page, so there the engine's own page stays.
+fn reveal<R: Runtime>(app: &AppHandle<R>, wv: &Webview<R>, id: u64) {
+    if failed_card(app, id) {
+        let _ = wv.hide();
+    } else {
+        let _ = wv.show();
+    }
+}
+
+fn failed_card<R: Runtime>(app: &AppHandle<R>, id: u64) -> bool {
+    with(app, |b| b.get(id).map_or(false, |t| t.failed.is_some()) && b.partner(id).is_none())
+}
+
+/// A page finished loading: `why` it couldn't be reached, or None if it's there.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn page_failed<R: Runtime>(app: &AppHandle<R>, id: u64, why: Option<&'static str>) {
+    // (new, on screen and not under a menu, its window)
+    let now = with(app, |b| {
+        let shown = b.on_screen(id);
+        let t = b.get_mut(id)?;
+        let new = std::mem::replace(&mut t.failed, why) != why;
+        let win = t.win().to_string();
+        Some((new, shown && !b.state_of(&win).map_or(true, |w| w.covered), win))
+    });
+    let Some((true, shown, win)) = now else { return };
+    if let Some(wv) = app.get_webview(&tab::label(id)).filter(|_| shown) {
+        reveal(app, &wv, id);
+        // Keys go to whichever of the two you see.
+        if failed_card(app, id) {
+            if let Some(ui) = app.get_webview(&ui_of(&win)) {
+                let _ = ui.set_focus();
+            }
+        } else {
+            let _ = wv.set_focus();
+            crate::island::sync(app, &win);
+        }
+    }
+    changed(app);
 }
 
 /// A tab's page crashed (or stopped responding): its webview goes, the tab
@@ -2171,7 +2217,7 @@ pub fn uncover<R: Runtime>(app: &AppHandle<R>, focus: bool) {
     for (tid, area) in &slots {
         if let Some(wv) = app.get_webview(&tab::label(*tid)) {
             place(&wv, *area);
-            let _ = wv.show();
+            reveal(app, &wv, *tid);
         }
     }
     // Another tab was picked while this ran (Ctrl+K picks a tab and closes the

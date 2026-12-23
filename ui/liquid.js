@@ -124,9 +124,11 @@
     node.append(pane);
     Promise.all([load(), rest(node)]).then(() => {
       if (!on || !pane.isConnected || !node.offsetWidth && node.matches(".palette, .menu, .dlpop, .peek-card")) return pane.remove();
-      glass.className = "lg";
-      glass.dataset.lgTone = glass.dataset.tone = tone();
+      // Measured before anything changes: it lays the page out, and a half-made
+      // glass would show, in the wrong brightness.
       pane.style.setProperty("--against", against(node).toFixed(2));
+      glass.dataset.lgTone = glass.dataset.tone = tone();
+      glass.className = "lg";
       node.classList.add("glassed");
       LiquidGlass.init(pane);
       sizes.observe(pane);

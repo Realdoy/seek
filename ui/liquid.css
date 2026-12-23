@@ -9,7 +9,9 @@
 .glassed > .glass-pane > .lg[data-tone=dark] { --lg-fill: rgb(24 24 29 / calc(.52 + .3 * var(--against, 0))); --lg-bright: .72; }
 #big-field > .glass-pane > .lg, .tile .ti > .glass-pane > .lg { --lg-strength: 1; --lg-blur: 1.5px; --lg-fill: rgb(250 250 253 / .5); }
 #big-field > .glass-pane > .lg[data-tone=dark] { --lg-fill: rgb(28 28 33 / .46); }
-.tile .ti > .glass-pane > .lg[data-tone=dark] { --lg-fill: rgb(225 225 240 / .24); } /* sites' own icons are often black */
+.tile .ti > .glass-pane > .lg[data-tone=dark] { --lg-fill: rgb(225 225 240 / .34); } /* sites' own icons are often black */
+
+.glass-pane > .lg::before, .glass-pane > .lg::after { transition: none; } /* there at once: only the plain look on top fades */
 
 /* From the plain look to glass. */
 :root.liquid :is(.palette, .menu, .dlpop, .peek-card) { transition: background-color .14s var(--ease); }
