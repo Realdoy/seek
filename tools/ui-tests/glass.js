@@ -58,7 +58,7 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
     await page.keyboard.type("se");
     await page.waitForTimeout(500);
     check(/url\(/.test(await bent(page, ".palette")), `${theme}: the command bar bends the page (${await bent(page, ".palette")})`);
-    check(await page.evaluate(() => [...document.querySelectorAll("body > svg filter")].every((f) => f.querySelectorAll("feImage").length === 2)), "each filter keeps two copies of the picture");
+    check(await page.evaluate(() => [...document.querySelectorAll("body > svg filter")].every((f) => f.querySelectorAll("feImage").length === 1)), "the command bar's filter keeps one copy of the picture");
     await snap(page, `search-${theme}`);
     await page.keyboard.press("Escape");
     await settle(page);
@@ -143,16 +143,12 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
     for (const id of [2, 1, 2]) {
       await page.evaluate((id) => { __state.active = id; __emit("tabs", structuredClone(__state)); }, id);
       const seen = await page.waitForFunction(() => {
-        const l = document.querySelector(".tab-lens:not([hidden])"), a = l && l.getAnimations()[0];
-        if (!a) return false;
-        a.pause();
-        const f = /url\("#(\w+)"\)/.exec(getComputedStyle(l, "::before").backdropFilter);
-        return !!f && !!document.getElementById(f[1]);
+        const l = document.querySelector(".tab-lens:not([hidden])"), f = l && /url\("#(\w+)"\)/.exec(getComputedStyle(l.firstChild).filter);
+        return !!f && !!document.getElementById(f[1]) && /evenodd/.test(document.querySelector("#tabs").style.clipPath) && !!l.querySelector(".row");
       }, null, { timeout: 4000 }).then(() => true, () => false);
       check(seen, `switching to tab ${id}: the lens bends what it passes`);
-      await page.evaluate(() => document.querySelector(".tab-lens")?.getAnimations().forEach((a) => a.finish()));
-      await page.waitForTimeout(60);
-      check(await page.evaluate(() => !document.querySelector(".tab-lens:not([hidden]), .gliding")), "the lens is gone once it's there");
+      await page.waitForFunction(() => !document.querySelector(".tab-lens:not([hidden])"), null, { timeout: 4000 });
+      check(await page.evaluate(() => !document.querySelector(".tab-lens:not([hidden]), .gliding, .tab-lens .row") && !document.querySelector("#tabs").style.clipPath), "the lens is gone once it's there");
     }
     // The choices in Settings show at once.
     await page.evaluate(() => Seek.openPanel("settings", "look"));
@@ -162,6 +158,29 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
     await page.evaluate(() => SeekGlass.apply({ ...Seek.settings, liquidStyle: "frosted", liquidBend: 20 }));
     const [more, less] = await amount();
     check(more > fill && less < strength, `Frosted and less bend change the sample (${fill} to ${more}, ${strength} to ${less})`);
+    await page.close();
+  }
+
+  // Light theme over a dark page: surfaces over it open dark, one over the tabs doesn't.
+  {
+    const night = await b.newPage({ viewport: { width: 1012, height: 784 } });
+    await night.setContent('<body style="background:#111">');
+    const src = "data:image/jpeg;base64," + (await night.screenshot({ type: "jpeg" })).toString("base64");
+    await night.close();
+    const page = await open({ theme: "light", liquidGlass: true });
+    await page.evaluate((src) => { __answers.tab_preview = () => src; __answers.cover = ({ on }) => __emit("cover-picture", on ? { src, tab: 1, gen: 1 } : null); Seek.openPalette("new"); }, src);
+    check(await page.waitForFunction(() => document.querySelector(".palette.glass-dark:not(.glassed)"), null, { timeout: 4000, polling: "raf" }).then(() => true, () => false), "the first command bar over a dark page is dark before it turns to glass");
+    await bent(page, ".palette");
+    await page.keyboard.press("Escape");
+    await settle(page);
+    await page.evaluate(() => { window.__saw = 0; new MutationObserver(() => { if (document.querySelector("#menu.glass-dark")) __saw++; }).observe(document.querySelector("#menu"), { attributes: true });
+      Seek.openMenu([{ label: "Pin", icon: "pin", run() {} }], 20, 200); });
+    await bent(page, "#menu");
+    check(await page.evaluate(() => __saw === 0), "a menu over the tabs keeps the theme's own tone");
+    // The theme changes under an open menu: it stays readable and gets new glass.
+    await page.evaluate(() => { __settings.theme = "dark"; __emit("settings", { ...__settings }); });
+    check(await page.evaluate(() => { const m = document.querySelector("#menu"); return m.classList.contains("glassed") ? !!m.querySelector(".glass-pane") : getComputedStyle(m).backgroundImage !== "none" || getComputedStyle(m).backgroundColor !== "rgba(0, 0, 0, 0)"; }), "a menu is never left without a ground");
+    check(/url\(/.test(await bent(page, "#menu")) && await page.evaluate(() => document.querySelector("#menu .lg").dataset.tone === "dark"), "and turns to glass in the new theme");
     await page.close();
   }
 

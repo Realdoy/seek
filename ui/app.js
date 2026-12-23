@@ -1162,7 +1162,9 @@ listen("cover-picture", async (e) => {
   try { await img.decode(); } catch {}
   if (turn !== coverTurn) return;
   img.hidden = false;
-  requestAnimationFrame(() => requestAnimationFrame(() => { if (turn === coverTurn) { invoke("cover_ready", { gen: p.gen }); SeekGlass.covered(); } }));
+  // Three frames, so it is surely on the screen before the page goes.
+  const frame = (n) => new Promise((ok) => requestAnimationFrame(() => ok(n > 1 && frame(n - 1))));
+  frame(3).then(() => { if (turn === coverTurn) { invoke("cover_ready", { gen: p.gen }); SeekGlass.covered(); } });
 });
 // Battery saver: no animations while the PC runs on battery.
 listen("power", (e) => root.classList.toggle("battery", !!e.payload));

@@ -59,7 +59,7 @@ Owner: "sometimes you cannot save a password even when you click on it". Reprodu
 - Checked: tools/ui-tests/passwords.js (8 of its checks failed before), the other UI tests, cargo check for Windows. Not tried on the PC.
 - Known gap: sign-in boxes inside a site's own components (shadow DOM) are still not offered for saving.
 
-## Clearer Liquid Glass, tabs included (main, 2026-12-23, for 2.1.2, NOT released, NOT seen on Windows)
+## Clearer Liquid Glass, tabs included (main, 2026-12-23, for 2.1.2, NOT released)
 Owner: "the liquid glass isnt working as good as in the repo.. pls fix", "add the liquid glass to this too" (the tab column),
 "make the customisation way better".
 - Why it looked worse: our glass had 50-84 % colour of its own and 3.5 px blur, his 20-46 % and 0.6-3 px. Now 27-40 % and 2 px
@@ -70,9 +70,20 @@ Owner: "the liquid glass isnt working as good as in the repo.. pls fix", "add th
   so nothing in the page can bend it. Switching tabs: the highlight slides there as his real lens (`glide()`), hidden at rest.
 - Settings: Glass look (Clear / Balanced / Frosted, `liquidStyle`), Bend (`liquidBend`), with a live sample. They replace the
   "Blur behind menus" row while Liquid Glass is on.
-- Two copies of the picture per filter now (one before), as less blur shows jagged edges: expect more GPU memory while the command bar
-  is open than the ~45 MB measured. Not measured.
-- Checked: glass.js 39 (at 1x and 2x), and children, bars, leaks, layouts with glass on and off, welcome, pagelook; cargo check for Windows.
+- Two copies of the picture per filter (one before), as less blur shows jagged edges; the command bar keeps one.
+- Tried on the owner's PC (10277ff, one test window, 100 % scaling, 2026-12-23): menus bend clearly, tab lens smooth 12 of 12, page
+  comes back. GPU process: search closed 176-191 MB, open with glass 332-341, open without 247-250, 178 again 30 s after closing.
+- Fixed after it, NOT seen on Windows yet:
+  - White, then dark, on the first search over a dark page: the tab's hover picture now tells the tone beforehand (`foresee()`). Without
+    hover pictures (setting off, or in the first second of a page) it can still happen once per page.
+  - Menu over the tab column took the page's dark tone; a theme change left open surfaces without any ground.
+  - Names shown twice with see-through on: menus over the tabs get the frame's colour in between; the lens carries a copy of
+    the tabs and cuts the real ones out under itself.
+  - Page words distracted behind search: the command bar is softer now (5 px, 36-50 % colour), menus stay clear. With one copy
+    of the picture again for the bar, which should bring memory back towards the +45 MB of 2.1.0. Not measured.
+  - One dark frame in 12 openings: the page waits one more frame before it hides. Cause not proven.
+  - The Bend sample has stronger lines, so the difference shows.
+- Checked: glass.js 43, children, bars, leaks, layouts, welcome, settings, edit, pagelook. No Rust change since the PC try.
 
 ## Liquid Glass by BitBoxBusiness (released in 2.1.0)
 Owner: "My friend made this github repo add it to the browser so we have real liquid glass. Let the Users know we also use his
