@@ -19,7 +19,12 @@ pub const FILL_JS: &str = include_str!("../scripts/fill.js");
 pub const MEDIA_JS: &str = include_str!("../scripts/media.js");
 /// Ctrl+F for Seek's own find box; WebKit's versions listen to the key in Rust.
 pub const FINDKEY_JS: &str = if cfg!(windows) { include_str!("../scripts/findkey.js") } else { "" };
+/// Only WebView2 freezes pages, so only there they are asked first.
+pub const TYPED_JS: &str = if cfg!(windows) { include_str!("../scripts/typed.js") } else { "" };
+#[cfg(windows)]
 const DRAFT_JS: &str = include_str!("../scripts/draft.js");
+#[cfg(windows)]
+const LEAVE_JS: &str = include_str!("../scripts/leave.js");
 const CARDFRAME_JS: &str = include_str!("../scripts/cardframe.js");
 
 /// Each tab's main frame id (tab id -> frame id), for memory per tab.
@@ -1334,6 +1339,23 @@ mod imp {
     /// would lose; also true when the page doesn't answer. Ask before freezing
     /// it: a frozen page can't. Never call on the main thread.
     pub fn has_draft<R: Runtime>(wv: &Webview<R>, id: u64) -> bool {
+        ask_page(wv, id, DRAFT_JS)
+    }
+
+    /// Whether closing the page would lose something: typed text, or the page
+    /// itself objects (beforeunload). Wakes a frozen page to ask it.
+    /// Never call on the main thread.
+    pub fn wants_to_stay<R: Runtime>(wv: &Webview<R>, id: u64) -> bool {
+        let _ = wv.with_webview(|pw| {
+            if let Some(c3) = core(&pw).and_then(|c| c.cast::<ICoreWebView2_3>().ok()) {
+                let _ = unsafe { c3.Resume() };
+            }
+        });
+        ask_page(wv, id, DRAFT_JS) || ask_page(wv, id, LEAVE_JS)
+    }
+
+    /// Asks the page and its frames a yes-or-no question; no answer counts as yes.
+    fn ask_page<R: Runtime>(wv: &Webview<R>, id: u64, question: &'static str) -> bool {
         let (tx, rx) = mpsc::channel::<String>();
         let asked = wv.with_webview(move |pw| {
             let Some(c) = core(&pw) else { return };
@@ -1341,13 +1363,58 @@ mod imp {
                 let _ = tx.send(if res.is_ok() { json } else { String::new() });
                 Ok(())
             }));
-            let _ = unsafe { c.ExecuteScript(&HSTRING::from(DRAFT_JS), &done) };
+            let _ = unsafe { c.ExecuteScript(&HSTRING::from(question), &done) };
         });
         if asked.is_err() || rx.recv_timeout(Duration::from_secs(2)).map_or(true, |a| a != "false") {
             return true;
         }
-        let (answers, all) = ask_frames(wv, id, DRAFT_JS.into(), None, Duration::from_secs(2));
+        let (answers, all) = ask_frames(wv, id, question.into(), None, Duration::from_secs(2));
         !all || answers.iter().any(|(_, a)| a != "false")
+    }
+
+    // ---- uploads: a tab that sends something big stays awake until it's through
+
+    /// Requests smaller than this are over in a moment.
+    const BIG: i64 = 256 * 1024;
+
+    /// (tab, address, since when)
+    static SENDING: Mutex<Vec<(u64, String, std::time::Instant)>> = Mutex::new(Vec::new());
+
+    /// Tabs that are sending something big. One the page gave up on never
+    /// answers, so after an hour it doesn't count any more.
+    pub fn sending() -> Vec<u64> {
+        let mut s = SENDING.lock().unwrap();
+        s.retain(|(_, _, at)| at.elapsed().as_secs() < 3600);
+        s.iter().map(|(id, ..)| *id).collect()
+    }
+
+    /// How much a request sends, in bytes.
+    fn body_size(req: &ICoreWebView2WebResourceRequest) -> i64 {
+        use windows::Win32::System::Com::{STATFLAG_NONAME, STATSTG};
+        let Ok(body) = (unsafe { req.Content() }) else { return 0 };
+        let mut st = STATSTG::default();
+        if unsafe { body.Stat(&mut st, STATFLAG_NONAME) }.is_ok() { st.cbSize as i64 } else { 0 }
+    }
+
+    /// Notes a big request, and listens for its answer (only pages that send
+    /// something get that listener: it costs a call for each answer).
+    fn note_upload(c: &ICoreWebView2, id: u64, url: &str, listening: &std::cell::Cell<bool>) -> windows::core::Result<()> {
+        SENDING.lock().unwrap().push((id, url.to_string(), std::time::Instant::now()));
+        if listening.replace(true) {
+            return Ok(());
+        }
+        let c2 = c.cast::<ICoreWebView2_2>()?;
+        let answered = WebResourceResponseReceivedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let url = read(|p| unsafe { args.Request()?.Uri(p) });
+            let mut s = SENDING.lock().unwrap();
+            if let Some(i) = s.iter().position(|(t, u, _)| *t == id && *u == url) {
+                s.remove(i);
+            }
+            Ok(())
+        }));
+        let mut token = 0i64;
+        unsafe { c2.add_WebResourceResponseReceived(&answered, &mut token) }
     }
 
     pub fn playing_audio<R: Runtime>(wv: &Webview<R>) -> bool {
@@ -1745,6 +1812,7 @@ mod imp {
                         let _ = c.AddWebResourceRequestedFilter(&filter, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
                     }
                 }
+                let listening = std::cell::Cell::new(false);
                 let blocker = WebResourceRequestedEventHandler::create(Box::new(move |sender, args| {
                     let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
                     let req = args.Request()?;
@@ -1752,8 +1820,12 @@ mod imp {
                     let mut ctx = COREWEBVIEW2_WEB_RESOURCE_CONTEXT::default();
                     args.ResourceContext(&mut ctx)?;
                     let page = read(|p| sender.Source(p));
+                    let sent = if matches!(read(|p| req.Method(p)).as_str(), "POST" | "PUT" | "PATCH") { body_size(&req) } else { 0 };
+                    if sent >= BIG {
+                        note_upload(&sender, id, &url, &listening)?;
+                    }
                     if std::env::var_os("SEEK_DEBUG_BLOCK").is_some() {
-                        eprintln!("req {} kind={} page={} block={}", url, kind(ctx), page, crate::shield::should_block(&url, &page, kind(ctx)));
+                        eprintln!("req {} sent={sent} kind={} page={} block={}", url, kind(ctx), page, crate::shield::should_block(&url, &page, kind(ctx)));
                     }
                     if crate::shield::should_block(&url, &page, kind(ctx)) {
                         let empty = env.CreateWebResourceResponse(None, 403, &HSTRING::from("Blocked"), &HSTRING::new())?;
@@ -1894,6 +1966,7 @@ mod imp {
                         let mut total = 0i64;
                         let _ = op.TotalBytesToReceive(&mut total);
                         let did = crate::downloads::add(url, path.clone(), total.max(0) as u64, is_private(&app, id));
+                        crate::downloads::update(did, |d| d.tab = id);
                         take_early(&app, did, &path);
                         OPS.with(|m| m.borrow_mut().insert(did, (op.clone(), c9.clone())));
                         let mut tok = 0i64;

@@ -1219,6 +1219,7 @@ pub fn run_behind<R: Runtime>(app: &AppHandle<R>, id: u64) -> Result<Webview<R>,
             t.state = if t.state.has_webview() { State::Hidden } else { t.state };
             t.hidden_since = Some(Instant::now());
             t.crashed = false;
+            t.holds = false;
         }
         Some((on, t.state.has_webview(), t.url.clone(), t.private, t.win().to_string()))
     })
@@ -1336,6 +1337,7 @@ pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
                 }
                 t.state = State::Awake;
                 t.hidden_since = None;
+                t.holds = false;
                 t.last_seen = crate::history::now();
                 Some((tid, wake, t.private))
             })
@@ -1650,6 +1652,7 @@ fn make_webview<R: Runtime>(
         .initialization_script(webview2::FILL_JS)
         .initialization_script(webview2::MEDIA_JS)
         .initialization_script(webview2::FINDKEY_JS)
+        .initialization_script(webview2::TYPED_JS)
         // Site CSS, hidden elements, dark pages: also on the tab's first page
         // (prepare() re-registers it with fresh styles when they change).
         .initialization_script(&webview2::doc_script())
@@ -1677,6 +1680,7 @@ fn make_webview<R: Runtime>(
                     if started {
                         t.reader = false;
                         t.media = Default::default();
+                        t.holds = false;
                     }
                     (t.title.clone(), t.private)
                 })

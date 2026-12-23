@@ -22,6 +22,9 @@ pub struct Download {
     pub started: u64,
     /// A program waiting for "Keep this file?" in Seek's list.
     pub check: bool,
+    /// The tab it came from, which must stay loaded until it's done (0: unknown).
+    #[serde(skip)]
+    pub tab: u64,
     /// From a private tab: in the list until Seek closes, never written down.
     #[serde(skip)]
     pub private: bool,
@@ -105,7 +108,7 @@ fn save(v: &[Download]) {
 pub fn add(url: String, file: String, total: u64, private: bool) -> u64 {
     let mut v = cell().lock().unwrap();
     let id = v.iter().map(|d| d.id).max().unwrap_or(0) + 1;
-    v.insert(0, Download { id, name: name_of(&file), url, file, total, received: 0, state: "in_progress".into(), started: crate::history::now(), check: false, private });
+    v.insert(0, Download { id, name: name_of(&file), url, file, total, received: 0, state: "in_progress".into(), started: crate::history::now(), check: false, tab: 0, private });
     v.truncate(300);
     id
 }
