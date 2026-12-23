@@ -63,6 +63,7 @@ javascriptcore-rs = "2"
 javascriptcore-rs-sys = "2"
 gtk = { version = "0.19", features = ["v3_24"] }
 gdk = "0.19"
+tempfile = "3"
 cairo-rs = "0.22"
 soup3 = "0.9"
 # Where the key for saved passwords is kept (GNOME Keyring, KWallet).

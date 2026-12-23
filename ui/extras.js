@@ -1047,8 +1047,8 @@
       out.push(
         el("h4", "perm-h", "Websites"), ...(siteGroups.length ? siteGroups : [el("p", "lead", "No answers yet. A website that wants your camera, location or notifications asks on a card.")]),
         el("h4", "perm-h", "AI apps"), ...(agents.length ? agents : [el("p", "lead", "No AI app has permission. One that wants to work in Seek asks on a card.")]),
-        ...(SeekOS.win ? [el("h4", "perm-h", "Extensions"), extRows.length ? group("", ...extRows) : el("p", "lead", "No extensions.")] : []),
-        group("Reset", opt("Reset all permissions", "Websites and AI apps ask again." + (SeekOS.win ? " Extensions stay: remove them in Extensions." : ""), reset)),
+        ...(SeekOS.win || SeekOS.mac ? [el("h4", "perm-h", "Extensions"), extRows.length ? group("", ...extRows) : el("p", "lead", "No extensions.")] : []),
+        group("Reset", opt("Reset all permissions", "Websites and AI apps ask again." + (SeekOS.win || SeekOS.mac ? " Extensions stay: remove them in Extensions." : ""), reset)),
       );
       page.replaceChildren(...out);
     }
@@ -1096,7 +1096,9 @@
     addRow.append(input, add);
     const list = el("div", "list-rows");
     body.append(
-      head("Extensions", "Chrome extensions, run by WebView2. Many work; some only partly, because WebView2 doesn't have every Chrome extension feature. Each one uses a little extra memory."),
+      head("Extensions", SeekOS.mac
+        ? "Chrome extensions, run by Safari's engine. Many work; some only partly, because it doesn't have every Chrome extension feature. Needs macOS 15.4 or newer. Each one uses a little extra memory."
+        : "Chrome extensions, run by WebView2. Many work; some only partly, because WebView2 doesn't have every Chrome extension feature. Each one uses a little extra memory."),
       group("Add an extension", addRow, msg),
       group("Installed", list),
     );
@@ -1127,7 +1129,7 @@
         yes.disabled = no.disabled = true;
         try {
           const x = await invoke("extension_add", { id: o.id });
-          msg.textContent = `Added ${x.name}.` + (x.hasPopup ? " Click the puzzle button at the bottom of the column to open it." : "");
+          msg.textContent = `Added ${x.name}.` + (x.hasPopup ? " Click the puzzle button at the bottom of the column to open it." : "") + (SeekOS.mac ? " Restart Seek to use it in tabs that are already open." : "");
           input.value = "";
         } catch (e) { msg.textContent = String(e); }
         offer.replaceChildren();

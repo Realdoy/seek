@@ -39,6 +39,11 @@ thread_local! {
     static MENU: RefCell<Option<Box<dyn Fn(&NSMenu, Clicked)>>> = const { RefCell::new(None) };
 }
 
+/// A tab's page, if it has one now. On the main thread.
+pub fn view_of(id: u64) -> Option<Retained<WKWebView>> {
+    PAGES.with(|p| p.borrow().iter().find(|(_, i)| *i == id).and_then(|(v, _)| v.load()))
+}
+
 fn ns(s: &str) -> Retained<NSString> {
     NSString::from_str(s)
 }

@@ -36,6 +36,8 @@ mod island;
 #[cfg(windows)]
 mod pagelook;
 mod keys;
+#[cfg(target_os = "macos")]
+mod macext;
 mod skins;
 mod sync;
 mod shortcuts;
@@ -523,9 +525,13 @@ fn main() {
             // Last session's tabs come back as names only. Only the one you
             // were on gets a webview.
             let restored = session::load();
+            #[cfg(target_os = "macos")]
+            let extensions = macext::start(app.handle());
             let handle = app.handle().clone();
             let link = link_in(&args);
             tauri::async_runtime::spawn(async move {
+                #[cfg(target_os = "macos")]
+                let _ = tauri::async_runtime::spawn_blocking(move || macext::wait(extensions)).await;
                 browser::restore(&handle, restored);
                 #[cfg(target_os = "macos")]
                 handed_over(&handle, None);
@@ -545,6 +551,8 @@ fn main() {
             extensions::start(app.handle().clone());
             #[cfg(windows)]
             interface::bring_old_things(app.handle().clone());
+            #[cfg(all(debug_assertions, target_os = "macos"))]
+            extensions::try_one(app.handle().clone());
             island::start(app.handle().clone());
             bench::start(app.handle().clone());
             Ok(())

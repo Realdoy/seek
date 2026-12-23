@@ -621,7 +621,8 @@ pub async fn update_status(app: AppHandle) -> serde_json::Value {
 
 #[tauri::command]
 pub async fn update_install(app: AppHandle) -> Res<()> {
-    crate::updater::install(&app)
+    // Linux waits for your password meanwhile.
+    aside(move || crate::updater::install(&app)).await
 }
 
 #[tauri::command]

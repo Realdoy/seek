@@ -3,6 +3,9 @@
 // downloaded in the background and the column offers "Restart to update".
 // Updates are signed; the public key is in tauri.conf.json. Off in
 // Settings › About ("Update Seek by itself").
+// Windows runs the new installer. The Mac puts the new Seek.app in place of the
+// old one, and Linux installs the new package after your password
+// (tools/mac-update.ps1 signs those and lists them in latest.json).
 
 use serde_json::json;
 use std::sync::Mutex;
@@ -31,7 +34,15 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
         tokio_sleep(Duration::from_secs(25)).await;
         loop {
             if crate::settings::get().auto_update {
-                let _ = check(&app).await;
+                let _found = check(&app).await;
+                // Only in debug builds, for .github/workflows/mac-update.yml: nobody is there to click.
+                #[cfg(debug_assertions)]
+                if std::env::var_os("SEEK_TRY_UPDATE").is_some() {
+                    eprintln!("update: {_found:?}");
+                    if ready_version().is_some() {
+                        eprintln!("installed: {:?}", install(&app));
+                    }
+                }
             }
             tokio_sleep(Duration::from_secs(24 * 3600)).await;
         }
@@ -52,6 +63,8 @@ pub async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<Option<String>, Str
     if let Some(v) = ready_version() {
         return Ok(Some(v));
     }
+    #[cfg(target_os = "macos")]
+    replaceable()?;
     {
         let mut busy = BUSY.lock().unwrap();
         if *busy {
@@ -76,11 +89,107 @@ pub async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<Option<String>, Str
     result
 }
 
-/// Installs the downloaded version. Seek closes, the installer runs (a small
-/// progress window) and starts the new Seek, which reopens your tabs.
+/// Opened straight from the disk image, or from Downloads (macOS then runs a
+/// read-only copy), Seek can't be replaced by a newer one.
+#[cfg(target_os = "macos")]
+fn replaceable() -> Result<(), String> {
+    use std::os::unix::ffi::OsStrExt;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let path = std::ffi::CString::new(exe.as_os_str().as_bytes()).map_err(|e| e.to_string())?;
+    // SAFETY: a valid path that outlives the call, which only reads it.
+    let writable = unsafe { libc::access(path.as_ptr(), libc::W_OK) } == 0;
+    if !writable && std::io::Error::last_os_error().raw_os_error() == Some(libc::EROFS) {
+        return Err("Seek can only update itself from the Applications folder. Quit Seek, drag it there, and open it from there.".into());
+    }
+    Ok(())
+}
+
+/// Installs the downloaded version, and the new Seek reopens your tabs.
+/// Windows: Seek closes, the installer runs (a small progress window) and
+/// starts the new one. Elsewhere the files are replaced first, then Seek restarts.
 pub fn install<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     let Some((update, bytes)) = READY.lock().unwrap().take() else { return Err("No update is downloaded yet.".into()) };
-    crate::browser::save_now(app);
-    crate::control::shutdown();
-    update.install(bytes).map_err(|e| e.to_string())
+    #[cfg(windows)]
+    {
+        crate::browser::save_now(app);
+        crate::control::shutdown();
+    }
+    #[cfg(not(target_os = "linux"))]
+    let done = update.install(&bytes).map_err(|e| e.to_string());
+    #[cfg(target_os = "linux")]
+    let done = install_package(&update.version, &bytes);
+    if let Err(e) = done {
+        // Still there for another try.
+        *READY.lock().unwrap() = Some((update, bytes));
+        return Err(e);
+    }
+    // Tabs are saved on the way out (RunEvent::Exit in main.rs).
+    #[cfg(target_os = "macos")]
+    if start_when_gone() {
+        app.exit(0);
+        return Ok(());
+    }
+    #[cfg(target_os = "linux")]
+    {
+        crate::browser::save_now(app);
+        crate::control::shutdown();
+        crate::assistant::shutdown(app);
+    }
+    #[cfg(not(windows))]
+    app.request_restart();
+    Ok(())
+}
+
+/// Linux: the system's own package tool, after its own password question.
+/// (The updater's way asks again in other windows when you say no, and takes
+/// your password itself.) The package's signature was checked when it came.
+#[cfg(target_os = "linux")]
+fn install_package(version: &str, bytes: &[u8]) -> Result<(), String> {
+    use tauri::utils::{config::BundleType, platform::bundle_type};
+    let (end, tool): (_, &[&str]) = match bundle_type() {
+        // apt also brings packages a newer Seek may need.
+        Some(BundleType::Deb) => ("deb", &["apt-get", "install", "-y", "--reinstall"]),
+        Some(BundleType::Rpm) => ("rpm", &["rpm", "-U"]),
+        _ => return Err("This Seek wasn't installed from a package, so it can't replace itself.".into()),
+    };
+    let dir = tempfile::Builder::new().prefix("seek-update-").tempdir().map_err(|e| e.to_string())?;
+    let file = dir.path().join(format!("seek-{}.{end}", version.replace(|c: char| !c.is_ascii_alphanumeric() && c != '.', "")));
+    std::fs::write(&file, bytes).map_err(|e| e.to_string())?;
+    let out = std::process::Command::new("pkexec").args(tool).arg(&file).stdin(std::process::Stdio::null()).output().map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => "This system has no way to ask for your password (pkexec). Download the new Seek from its website instead.".to_string(),
+        _ => e.to_string(),
+    })?;
+    match out.status.code() {
+        Some(0) => Ok(()),
+        // pkexec's own answers: said no, or may not.
+        Some(126) | Some(127) => Err("Not updated: it needs your password to replace the installed Seek.".into()),
+        _ => {
+            let said = String::from_utf8_lossy(&out.stderr);
+            let last = said.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim();
+            Err(format!("Not updated: {last}"))
+        }
+    }
+}
+
+/// Tauri's own restart opens the new Seek behind the other apps. This opens it
+/// in front, once this one is gone.
+#[cfg(target_os = "macos")]
+fn start_when_gone() -> bool {
+    use std::os::unix::process::CommandExt;
+    const WAIT: &str = r#"pid=$1 app=$2; shift 2; n=0
+while kill -0 "$pid" 2>/dev/null && [ $n -lt 100 ]; do sleep 0.2; n=$((n+1)); done
+exec /usr/bin/open -n "$app" --args "$@""#;
+    let Ok(exe) = std::env::current_exe() else { return false };
+    let Some(bundle) = exe.ancestors().nth(3).filter(|b| b.extension().is_some_and(|e| e == "app")) else { return false };
+    let null = std::process::Stdio::null;
+    std::process::Command::new("/bin/sh")
+        .args(["-c", WAIT, "sh", &std::process::id().to_string()])
+        .arg(bundle)
+        .args(std::env::args_os().skip(1))
+        .stdin(null())
+        .stdout(null())
+        .stderr(null())
+        .process_group(0)
+        .spawn()
+        .is_ok()
 }

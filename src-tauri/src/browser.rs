@@ -368,6 +368,8 @@ pub fn changed<R: Runtime>(app: &AppHandle<R>) {
             send_state(app, &mut sent);
         }
     }
+    #[cfg(target_os = "macos")]
+    crate::macext::tabs_changed();
     let app = app.clone();
     session::save_soon(move || with(&app, |b| b.session()));
 }
@@ -1822,6 +1824,8 @@ fn make_webview<R: Runtime>(
         Some(p) => separate_logins(app, builder, p),
         None => builder,
     };
+    #[cfg(target_os = "macos")]
+    let builder = if private { builder } else { crate::macext::equip(app, builder, url, profile) };
     let wv = add_page(app, &window, builder, area, id, asked)?;
     #[cfg(windows)]
     webview2::new_windows(&wv, app.clone(), id);
@@ -1839,12 +1843,19 @@ fn make_webview<R: Runtime>(
 pub fn own_storage<R: Runtime>(builder: WebviewBuilder<R>) -> WebviewBuilder<R> {
     let Some(dir) = crate::bench::webview_dir() else { return builder };
     #[cfg(target_os = "macos")]
-    let builder = {
-        use sha2::Digest;
-        let hash = sha2::Sha256::digest(dir.to_string_lossy().as_bytes());
-        builder.profile_identifier(hash[..16].try_into().unwrap_or_default())
+    let builder = match storage_id() {
+        Some(id) => builder.profile_identifier(id),
+        None => builder,
     };
     builder.data_directory(dir)
+}
+
+/// That name, on the Mac. None: the usual one.
+#[cfg(target_os = "macos")]
+pub fn storage_id() -> Option<[u8; 16]> {
+    use sha2::Digest;
+    let hash = sha2::Sha256::digest(crate::bench::webview_dir()?.to_string_lossy().as_bytes());
+    Some(hash[..16].try_into().unwrap_or_default())
 }
 
 /// How Seek's own windows look: no title bar of the system's; the interface

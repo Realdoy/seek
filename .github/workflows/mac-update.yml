@@ -1,0 +1,131 @@
+# Tries, on a real Mac, Chrome extensions (tools/smoke/extensions.py) and Seek
+# updating itself: an old test Seek (0.0.1) in
+# Applications finds a newer one (0.0.2), puts it in its own place and starts it.
+# Test key, test versions, nothing is published.
+name: mac update and extensions
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main", "claude/project-thread-08g298"]
+    paths: ["src-tauri/src/updater.rs", "tools/mac-update.ps1", "src-tauri/src/macext.rs", "src-tauri/src/extensions.rs", "tools/smoke/update.py", "tools/smoke/update-linux.py", "tools/smoke/extensions.py", "tools/smoke/extension/**", ".github/workflows/mac-update.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    env:
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build an old and a new Seek
+        run: |
+          set -euo pipefail
+          T="$RUNNER_TEMP"; mkdir -p "$T/old" "$T/new"
+          npx --yes @tauri-apps/cli@2 signer generate --ci -p test -w "$T/key"
+          cd src-tauri
+          for v in old:0.0.1 new:0.0.2; do
+            jq -n --arg v "${v#*:}" --arg k "$(cat "$T/key.pub")" '{version:$v,plugins:{updater:{pubkey:$k,endpoints:["http://127.0.0.1:8765/latest.json"],dangerousInsecureTransportProtocol:true}}}' > "$T/conf.json"
+            npx --yes @tauri-apps/cli@2 build --debug --bundles app --config "$T/conf.json"
+            cp -R target/debug/bundle/macos/Seek.app "$T/${v%:*}/"
+          done
+          COPYFILE_DISABLE=1 tar -czf "$T/new/Seek_0.0.2_mac.app.tar.gz" -C "$T/new" Seek.app
+          echo '{"version":"0.0.2","notes":"a > b","pub_date":"2026-01-01T00:00:00Z","platforms":{"windows-x86_64":{"signature":"x","url":"https://example.com/x.exe"}}}' > "$T/new/latest.json"
+      - name: Sign it the way the owner's PC does
+        shell: pwsh
+        run: |
+          $env:TAURI_SIGNING_PRIVATE_KEY = Get-Content "$env:RUNNER_TEMP/key" -Raw
+          ./tools/mac-update.ps1 -Tag v0.0.2 -Dir "$env:RUNNER_TEMP/new" -Base "http://127.0.0.1:8765"
+      - name: Chrome extensions
+        run: python3 tools/smoke/extensions.py "$RUNNER_TEMP/new/Seek.app/Contents/MacOS/seek" pictures
+      - name: Let the old one update itself
+        if: always()
+        run: python3 tools/smoke/update.py "$RUNNER_TEMP/old/Seek.app" "$RUNNER_TEMP/new" pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-update-${{ matrix.os }}
+          path: pictures
+
+  # The same on Ubuntu, with the .deb. (A stand-in types the password.)
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    env:
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev patchelf xvfb openbox dbus-x11
+      - name: Build an old and a new Seek
+        run: |
+          set -euo pipefail
+          T="$RUNNER_TEMP"; mkdir -p "$T/new"
+          npx --yes @tauri-apps/cli@2 signer generate --ci -p test -w "$T/key"
+          export TAURI_SIGNING_PRIVATE_KEY="$(cat "$T/key")"
+          cd src-tauri
+          for v in 0.0.1 0.0.2; do
+            jq -n --arg v "$v" --arg k "$(cat "$T/key.pub")" '{version:$v,plugins:{updater:{pubkey:$k,endpoints:["http://127.0.0.1:8765/latest.json"],dangerousInsecureTransportProtocol:true}}}' > "$T/conf.json"
+            npx --yes @tauri-apps/cli@2 build --debug --bundles deb --config "$T/conf.json"
+          done
+          cp target/debug/bundle/deb/Seek_0.0.1_amd64.deb "$T/"
+          cp target/debug/bundle/deb/Seek_0.0.2_amd64.deb "$T/new/"
+          echo '{"version":"0.0.2","notes":"a > b","pub_date":"2026-01-01T00:00:00Z","platforms":{"windows-x86_64":{"signature":"x","url":"https://example.com/x.exe"}}}' > "$T/new/latest.json"
+          # mac-update.ps1 reads the .deb with Windows' and the Mac's tar (libarchive).
+          sudo apt-get install -yq libarchive-tools; mkdir -p "$T/bin"; ln -s "$(which bsdtar)" "$T/bin/tar"; echo "$T/bin" >> "$GITHUB_PATH"
+      - name: Sign it the way the owner's PC does
+        shell: pwsh
+        run: |
+          $env:TAURI_SIGNING_PRIVATE_KEY = Get-Content "$env:RUNNER_TEMP/key" -Raw
+          ./tools/mac-update.ps1 -Tag v0.0.2 -Dir "$env:RUNNER_TEMP/new" -Base "http://127.0.0.1:8765"
+      - name: Let the old one update itself
+        run: |
+          cat > /tmp/try.sh <<X
+          openbox & sleep 1
+          python3 tools/smoke/update-linux.py "$RUNNER_TEMP/Seek_0.0.1_amd64.deb" "$RUNNER_TEMP/new" logs
+          X
+          LIBGL_ALWAYS_SOFTWARE=1 dbus-run-session -- xvfb-run -a -s "-screen 0 1400x900x24" bash /tmp/try.sh
+
+  # The same script in Windows' own PowerShell, which is what the PC has.
+  sign-on-windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: |
+          $d = "$env:RUNNER_TEMP\new"; New-Item "$d\Seek.app\Contents" -ItemType Directory | Out-Null
+          [IO.File]::WriteAllText("$d\Seek.app\Contents\Info.plist", "<dict><key>CFBundleShortVersionString</key>`n<string>0.0.2</string></dict>")
+          Push-Location $d; tar -czf Seek_0.0.2_mac.app.tar.gz Seek.app; Pop-Location
+          [IO.File]::WriteAllText("$d\latest.json", '{"version":"0.0.2","notes":"a > b","pub_date":"2026-01-01T00:00:00Z","platforms":{"windows-x86_64":{"signature":"x","url":"https://example.com/x.exe"}}}')
+          npx --yes "@tauri-apps/cli@2" signer generate --ci -p test -w "$env:RUNNER_TEMP\key"
+          $env:TAURI_SIGNING_PRIVATE_KEY = (Get-Content "$env:RUNNER_TEMP\key" -Raw).Trim()
+          $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "test"
+          .\tools\mac-update.ps1 -Tag v0.0.2 -Dir $d
+          Get-Content "$d\latest.json"
+          $l = Get-Content "$d\latest.json" -Raw | ConvertFrom-Json
+          if ($l.platforms.'windows-x86_64'.signature -ne "x") { throw "the Windows entry changed" }
+          if (-not $l.platforms.'darwin-aarch64'.signature -or $l.platforms.'darwin-x86_64'.url -notlike "*/v0.0.2/Seek_0.0.2_mac.app.tar.gz") { throw "no Mac entry" }

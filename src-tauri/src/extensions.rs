@@ -5,6 +5,7 @@
 // extension's popup or options page opens in a small window of its own.
 // WebView2 supports only part of Chrome's extension APIs: some extensions
 // work fully, some partly, some not at all.
+// On the Mac WebKit runs them instead (macext.rs), with popups at their button.
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -82,6 +83,8 @@ pub struct Meta {
     pub version: String,
     pub popup: String,
     pub options: String,
+    /// It has a button, with or without a popup.
+    pub button: bool,
     /// What you agreed to when you added it.
     pub access: Vec<String>,
     /// Turned off, as last seen (WebView2 keeps the real switch).
@@ -246,7 +249,7 @@ fn localized(dir: &std::path::Path, manifest: &serde_json::Value, s: &str) -> St
 }
 
 /// What an extension may use, in plain words, from its manifest.
-fn access(manifest: &serde_json::Value) -> Vec<String> {
+pub fn access(manifest: &serde_json::Value) -> Vec<String> {
     let list = |k: &str| manifest[k].as_array().into_iter().flatten().filter_map(|v| v.as_str()).map(String::from).collect::<Vec<_>>();
     let every = |h: &str| h == "<all_urls>" || h.split_once("://").map_or(false, |(_, r)| r.starts_with("*/") || r == "*");
     let mut hosts = list("host_permissions");
@@ -337,6 +340,7 @@ fn meta_of(id: &str, dir: &std::path::Path, manifest: &serde_json::Value) -> Met
         version: manifest["version"].as_str().unwrap_or("").to_string(),
         popup,
         options,
+        button: manifest["action"].is_object() || manifest["browser_action"].is_object(),
         access: access(manifest),
         off: false,
     }
@@ -534,7 +538,8 @@ pub fn list<R: Runtime>(app: &AppHandle<R>) -> Result<Vec<Extension>, String> {
                 enabled: !m.off,
                 version: m.version,
                 store_id: m.store_id,
-                has_popup: !m.popup.is_empty(),
+                // On the Mac a button without a popup works too.
+                has_popup: !m.popup.is_empty() || (cfg!(target_os = "macos") && m.button),
                 has_options: !m.options.is_empty(),
                 access,
                 newer,
@@ -571,6 +576,10 @@ pub fn enable<R: Runtime>(app: &AppHandle<R>, id: &str, on: bool) -> Result<(), 
 
 /// Opens an extension's popup or options page in a small window.
 pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, which: &str) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    if true {
+        return crate::macext::open(id, which);
+    }
     let m = metas().get(id).cloned().ok_or("Seek doesn't know that extension's pages.")?;
     let page = if which == "options" { &m.options } else { &m.popup };
     if page.is_empty() {
@@ -611,6 +620,26 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, which: &str) -> Result<(),
     let w = b.build().map_err(|e| e.to_string())?;
     crate::webview2::full_screen_key(&w);
     Ok(())
+}
+
+/// Only in debug builds, for tools/smoke/extensions.py: adds one from the Web
+/// Store the way Settings does, and presses its button.
+#[cfg(all(debug_assertions, target_os = "macos"))]
+pub fn try_one(app: AppHandle) {
+    let Ok(ids) = std::env::var("SEEK_TRY_EXTENSION") else { return };
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(4));
+        for id in ids.split(',') {
+            let added = check(id).and_then(|o| add(&app, &o.id));
+            eprintln!("added {id}: {added:?}");
+            std::thread::sleep(std::time::Duration::from_secs(8));
+            eprintln!("popup {id}: {:?}", open(&app, id, "popup"));
+            std::thread::sleep(std::time::Duration::from_secs(6));
+            crate::macext::look(id);
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+        eprintln!("tried all");
+    });
 }
 
 #[cfg(test)]
