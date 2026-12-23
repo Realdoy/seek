@@ -2,6 +2,11 @@
 
 _Last updated: 2026-12-23 (security fixes, less memory with many tabs and the search speed work joined into main, not released; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Column goes dark when another app is in use (branch claude/project-thread-8dvagb, 2026-12-23, NOT on main, NOT in 2.1.2)
+Owner: "sometimes the side bar is being darkened and when i click on it again it is lighter again". With Glass (see-through window)
+on, Windows turns Acrylic/Mica into a flat colour behind any window that isn't in use. backdrop.rs answers WM_NCACTIVATE so the
+frame stays lit; focus events in Seek are unchanged. Only cargo check so far: try it on the PC (ask first) before it goes to main.
+
 ## 2.1.2 (2026-12-23): being released for Windows, Linux and the Mac (beta), on the owner's word ("yes publish right now")
 Everything on main. The sections below down to 2.0.2 that say "not released" are in it or in 2.1.0. There is no 2.1.1.
 Text: docs/release-notes-2.1.2.md.
