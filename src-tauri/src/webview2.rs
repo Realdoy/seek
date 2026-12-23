@@ -1413,6 +1413,79 @@ mod imp {
         !all || answers.iter().any(|(_, a)| a != "false")
     }
 
+    // ---- the ad blocker: which page a request belongs to
+
+    /// WebView2 tells neither which frame a request comes from nor whether a
+    /// document is the page or a frame in it. So Seek notes where a tab and its
+    /// frames go.
+    #[derive(Default)]
+    struct FrameSites {
+        /// Where the tab itself goes.
+        top: String,
+        /// Frames on their way.
+        loading: Vec<String>,
+        /// Sites (origins) that have had a frame on this page.
+        sites: Vec<String>,
+    }
+
+    impl FrameSites {
+        /// Is this document a frame's? Unknown ones count as the page's, which
+        /// is never blocked.
+        fn loads(&self, url: &str) -> bool {
+            url != self.top && self.loading.iter().any(|u| u == url)
+        }
+    }
+
+    fn watch_frames(c: &ICoreWebView2) -> std::rc::Rc<std::cell::RefCell<FrameSites>> {
+        let frames = std::rc::Rc::new(std::cell::RefCell::new(FrameSites::default()));
+        // As the request has it: without the part after "#".
+        let target = |args: &ICoreWebView2NavigationStartingEventArgs| {
+            let mut u = read(|p| unsafe { args.Uri(p) });
+            u.truncate(u.find('#').unwrap_or(u.len()));
+            u
+        };
+        let f = frames.clone();
+        let top = NavigationStartingEventHandler::create(Box::new(move |_, args| {
+            if let Some(args) = args {
+                f.borrow_mut().top = target(&args);
+            }
+            Ok(())
+        }));
+        // A new page: the old one's frames are gone. (Not when it sets off:
+        // it may turn out to be a download.)
+        let f = frames.clone();
+        let fresh = ContentLoadingEventHandler::create(Box::new(move |_, _| {
+            let mut f = f.borrow_mut();
+            f.loading.clear();
+            f.sites.clear();
+            Ok(())
+        }));
+        let f = frames.clone();
+        let frame = NavigationStartingEventHandler::create(Box::new(move |_, args| {
+            let Some(url) = args.map(|a| target(&a)) else { return Ok(()) };
+            let Some(site) = crate::permissions::origin_of(&url) else { return Ok(()) };
+            let mut f = f.borrow_mut();
+            if !f.sites.contains(&site) {
+                f.sites.push(site);
+            }
+            if !f.loading.contains(&url) {
+                // Ad boxes load new frames for as long as the page is open.
+                if f.loading.len() >= 64 {
+                    f.loading.remove(0);
+                }
+                f.loading.push(url);
+            }
+            Ok(())
+        }));
+        let mut token = 0i64;
+        unsafe {
+            let _ = c.add_NavigationStarting(&top, &mut token);
+            let _ = c.add_ContentLoading(&fresh, &mut token);
+            let _ = c.add_FrameNavigationStarting(&frame, &mut token);
+        }
+        frames
+    }
+
     // ---- uploads: a tab that sends something big stays awake until it's through
 
     /// Requests smaller than this are over in a moment.
@@ -1853,6 +1926,7 @@ mod imp {
                         let _ = c.AddWebResourceRequestedFilter(&filter, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
                     }
                 }
+                let frames = watch_frames(&c);
                 let listening = std::cell::Cell::new(false);
                 let blocker = WebResourceRequestedEventHandler::create(Box::new(move |sender, args| {
                     let (Some(sender), Some(args)) = (sender, args) else { return Ok(()) };
@@ -1865,10 +1939,26 @@ mod imp {
                     if sent >= BIG {
                         note_upload(&sender, id, &url, &listening)?;
                     }
-                    if std::env::var_os("SEEK_DEBUG_BLOCK").is_some() {
-                        eprintln!("req {} sent={sent} kind={} page={} block={}", url, kind(ctx), page, crate::shield::should_block(&url, &page, kind(ctx)));
+                    let mut kind = kind(ctx);
+                    let mut from = page.clone();
+                    {
+                        let frames = frames.borrow();
+                        if kind == "document" && frames.loads(&url) {
+                            kind = "subdocument";
+                        }
+                        // Without frames it can only be the page itself.
+                        if !frames.sites.is_empty() && kind != "document" {
+                            let sender = req.Headers().map(|h| read(|p| h.GetHeader(windows::core::w!("Referer"), p))).unwrap_or_default();
+                            if crate::permissions::origin_of(&sender).is_some_and(|o| frames.sites.contains(&o)) {
+                                from = sender;
+                            }
+                        }
                     }
-                    if crate::shield::should_block(&url, &page, kind(ctx)) {
+                    let block = crate::shield::should_block(&url, &page, &from, kind);
+                    if debug() {
+                        eprintln!("req {url} sent={sent} kind={kind} page={from} block={block}");
+                    }
+                    if block {
                         let empty = env.CreateWebResourceResponse(None, 403, &HSTRING::from("Blocked"), &HSTRING::new())?;
                         args.SetResponse(&empty)?;
                     }
@@ -2106,6 +2196,9 @@ mod imp {
                         }
                         return Ok(());
                     }
+                    if debug() {
+                        eprintln!("message {} from {page}", v["seek"]);
+                    }
                     page_message(&app_msg, id, &v, &page);
                     Ok(())
                 }));
@@ -2168,6 +2261,9 @@ mod imp {
                         let Some(args) = args else { return Ok(()) };
                         let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
                         args.ProcessFailedKind(&mut kind)?;
+                        if debug() {
+                            eprintln!("process failed {}", kind.0);
+                        }
                         if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED {
                             let app = app.clone();
                             tauri::async_runtime::spawn(async move { browser::page_crashed(&app, id) });
