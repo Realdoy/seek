@@ -1,7 +1,7 @@
 # To do
 
-## Settings in 9 pages (status.md, branch claude/project-thread-t08gav, for 2.1.2)
-- [ ] The owner says yes to the pictures, then merge into main.
+## Settings in 9 pages (status.md, main, for 2.1.2)
+- [x] The owner said yes to the pictures; merged into main.
 - [ ] A look on Windows; website text "Settings > AI agents" when it is released.
 
 ## Linux and Mac (linux-mac.md)
