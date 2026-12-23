@@ -1,8 +1,8 @@
 # Status
 
-_Last updated: 2026-12-23 (2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-23 (2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## 2.1.3 (2026-12-23): being released, on the owner's word ("When both pass", then "if everything done publish everyhing")
+## 2.1.3 (2026-12-23): released for Windows and Linux, the Mac (beta) follows when its build passes, on the owner's word ("When both pass", then "if everything done publish everyhing")
 Everything on main; the sections below down to 2.1.2 that say "not released" are in it. Tab groups for opened links come after, on their own.
 Text: docs/release-notes-2.1.3.md. Also in it: a profile that is slow to start leaves the old one on screen for up to 12 s (was 5 s, then
 an empty see-through window). The "profiles" test failing on GitHub was those machines standing still 7 to 10 minutes after they start:
@@ -1119,7 +1119,7 @@ Results go here when the owner reports back.
   Linux PC the Linux button comes first. app.js asks GitHub's API and takes each file from the newest of the last 30
   releases that has it ; tools/bake_downloads.py also writes direct links at
   every deploy (and daily), so a click downloads even when that API fails. Phones: the top button scrolls to the choice. After a release the backup links
-  follow at the next deploy; home/index.html has its own by hand (now 2.1.2). The mini home page (home/) has the same two buttons.
+  follow at the next deploy; home/index.html has its own by hand (now 2.1.3). The mini home page (home/) has the same two buttons.
   Since 2026-12-22 the Mac beta (.dmg,
   macOS 14+, blocked until "Open Anyway") is a real button too, first and black on a Mac. When it leaves beta or gets
   signed, change the buttons, the small line, the Linux/Mac question (page + JSON-LD + tools/de.json) and home/. The compare table is about Windows (Linux, Mac: WebKit, no extensions).
