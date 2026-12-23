@@ -48,6 +48,8 @@
     { t: "Tabs down the side (column)", i: "sidebar", run: () => invoke("set_settings", { patch: { layout: "side" } }) },
     { t: "Tabs on the side, bar across the top", i: "layout", run: () => invoke("set_settings", { patch: { layout: "sidetop" } }) },
     { t: "Slim bar layout", i: "layout", run: () => invoke("set_settings", { patch: { layout: "arc" } }) },
+    { t: "Edit mode: move and resize everything", i: "edit", run: () => Seek.edit.start() },
+    { t: "Put the layout back (undo edit mode)", i: "reload", run: () => Seek.edit.putBack() },
     { t: "New space", i: "plus", run: () => invoke("add_space", { name: "", color: "" }) },
     { t: "Dark theme", i: "moon", run: () => invoke("set_settings", { patch: { theme: "dark" } }) },
     { t: "Light theme", i: "sun", run: () => invoke("set_settings", { patch: { theme: "light" } }) },

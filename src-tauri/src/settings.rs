@@ -62,6 +62,9 @@ pub struct Settings {
     pub toolbar_top: Vec<String>, // button names; both empty = Seek's own arrangement
     pub toolbar_bottom: Vec<String>,
     pub hidden_parts: Vec<String>,
+    /// Edit mode: where each part sits and its size, per layout (ui/arrange.js,
+    /// which also checks every name and number in it before using it).
+    pub arrange: serde_json::Value,
 
     // Tab looks
     pub tab_width: f64,  // top bar: the widest a tab gets
@@ -194,6 +197,7 @@ impl Default for Settings {
             toolbar_top: vec![],
             toolbar_bottom: vec![],
             hidden_parts: vec![],
+            arrange: serde_json::json!({}),
             tab_width: 220.0,
             tab_height: 0.0,
             tab_shape: "rounded".into(),
@@ -324,6 +328,10 @@ impl Settings {
             self.tab_height = self.tab_height.clamp(24.0, 48.0);
         }
         self.preview_delay = self.preview_delay.clamp(100.0, 1500.0);
+        // Every layout filled in is about 5 KB: anything far beyond isn't ours.
+        if !self.arrange.is_object() || self.arrange.to_string().len() > 40_000 {
+            self.arrange = serde_json::json!({});
+        }
     }
 
     /// (suspend after, sleep after) in seconds; None means never.
@@ -416,4 +424,24 @@ pub fn update(patch: serde_json::Value) -> Settings {
     s.tidy();
     crate::store::save(FILE, &*s);
     s.clone()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_arrangement_is_kept_and_junk_is_not() {
+        let mine = serde_json::json!({ "side": { "col": [{ "i": ["tabs"], "a": "" }] } });
+        let mut s: Settings = serde_json::from_value(serde_json::json!({ "arrange": mine.clone() })).unwrap();
+        s.tidy();
+        assert_eq!(s.arrange, mine);
+        for junk in [serde_json::json!(5), serde_json::json!(["x"]), serde_json::json!({ "side": "x".repeat(50_000) })] {
+            s.arrange = junk;
+            s.tidy();
+            assert_eq!(s.arrange, serde_json::json!({}));
+        }
+        let old: Settings = serde_json::from_str("{}").unwrap();
+        assert!(old.arrange.is_object());
+    }
 }

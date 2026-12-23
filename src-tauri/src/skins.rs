@@ -59,6 +59,87 @@ struct Rule {
     layout: bool,
     /// Stays as you have it if the skin doesn't say.
     yours: bool,
+    /// What you moved in edit mode.
+    arrange: Option<Arrange>,
+}
+/// Edit mode's arrangement: known parts and numbers only. ui/arrange.js then
+/// fits every part to its own limits.
+#[derive(Deserialize)]
+struct Arrange {
+    layouts: Vec<String>,
+    parts: Vec<String>,
+    /// Parts a skin can't put away.
+    keep: Vec<String>,
+    start: Vec<String>,
+    align: Vec<String>,
+    sides: Vec<String>,
+    size: std::collections::BTreeMap<String, [f64; 2]>,
+    place: [f64; 2],
+}
+
+impl Arrange {
+    fn names(&self, v: Option<&Value>) -> Vec<Value> {
+        let mut out: Vec<Value> = vec![];
+        for n in v.and_then(Value::as_array).into_iter().flatten() {
+            if n.as_str().map_or(false, |s| self.parts.iter().any(|p| p == s)) && !out.contains(n) {
+                out.push(n.clone());
+            }
+        }
+        out
+    }
+
+    fn sizes(&self, v: &Value) -> Map<String, Value> {
+        self.size.iter().filter_map(|(k, r)| Some((k.clone(), v.get(k)?.as_f64()?.clamp(r[0], r[1]).into()))).collect()
+    }
+
+    fn clean(&self, v: &Value) -> Option<Value> {
+        v.as_object()?;
+        let mut out = Map::new();
+        for l in &self.layouts {
+            let Some(raw) = v.get(l).filter(|r| r.is_object()) else { continue };
+            let mut col: Vec<Value> = vec![];
+            for line in raw.get("col").and_then(Value::as_array).into_iter().flatten().take(self.parts.len()) {
+                let i = self.names(line.get("i"));
+                let a = line.get("a").and_then(Value::as_str).filter(|a| self.align.iter().any(|x| x == a)).unwrap_or("");
+                if !i.is_empty() {
+                    col.push(serde_json::json!({ "i": i, "a": a }));
+                }
+            }
+            let mut size = Map::new();
+            for n in &self.parts {
+                let mut z = raw.get("size").and_then(|s| s.get(n)).map(|s| self.sizes(s)).unwrap_or_default();
+                if n == "address" {
+                    z.remove("w"); // it always has room to say where you are
+                }
+                if !z.is_empty() {
+                    size.insert(n.clone(), z.into());
+                }
+            }
+            let mut hide = self.names(raw.get("hide"));
+            hide.retain(|n| !self.keep.iter().any(|k| n == k));
+            out.insert(l.clone(), serde_json::json!({ "col": col, "bar": self.names(raw.get("bar")), "size": size, "hide": hide }));
+        }
+        if let Some(raw) = v.get("start").filter(|r| r.is_object()) {
+            let mut start = Map::new();
+            for n in &self.start {
+                let Some(p) = raw.get(n).filter(|p| p.is_object()) else { continue };
+                let mut one = self.sizes(p);
+                for k in ["x", "y"] {
+                    if let Some(at) = p.get(k).and_then(Value::as_f64) {
+                        one.insert(k.into(), at.clamp(self.place[0], self.place[1]).into());
+                    }
+                }
+                for k in ["ax", "ay"] {
+                    if let Some(side) = p.get(k).and_then(Value::as_str).filter(|a| self.sides.iter().any(|x| x == a)) {
+                        one.insert(k.into(), side.into());
+                    }
+                }
+                start.insert(n.clone(), one.into());
+            }
+            out.insert("start".into(), start.into());
+        }
+        Some(out.into())
+    }
 }
 
 fn rules() -> &'static Rules {
@@ -91,6 +172,9 @@ fn allowed(rule: &Rule, v: &Value) -> Option<Value> {
     }
     if rule.switch {
         return v.as_bool().map(Value::from);
+    }
+    if let Some(a) = &rule.arrange {
+        return a.clean(v);
     }
     if !rule.of.is_empty() {
         return v.as_str().filter(|s| rule.of.iter().any(|o| o == s)).map(Value::from);
@@ -342,6 +426,11 @@ pub fn save_mine(name: &str, by: &str, about: &str, tags: Vec<String>, accent: &
     let _one = LOCK.lock().unwrap();
     let usual = serde_json::to_value(crate::settings::Settings::default()).unwrap_or_default();
     let mut look = look_now();
+    // Only the layout on screen and the new tab, not how you arranged the others.
+    let shown = look.get("layout").cloned().unwrap_or_default();
+    if let Some(a) = look.get_mut("arrange").and_then(Value::as_object_mut) {
+        a.retain(|k, _| k == "start" || shown == k.as_str());
+    }
     look.retain(|k, v| {
         let same = usual.get(k) == Some(v);
         k == "theme" || (!same && (layout || !rules().look[k].layout))
@@ -426,6 +515,11 @@ pub struct Sharing {
 
 pub fn share(id: &str) -> Result<Sharing, String> {
     let skin = mine().into_iter().find(|s| s.id == id && s.own).ok_or("You can share skins you made yourself.")?;
+    let json = serde_json::to_string(&public(&skin)).map_err(|e| e.to_string())?;
+    let url = format!("{SHARE}&title={}&skin={}", enc(&format!("Skin: {}", skin.name)), enc(&json));
+    if url.len() > 8000 {
+        return Err("This skin is too long for GitHub's form. Save it without its layout and share that.".into());
+    }
     let file = if skin.picture {
         let bytes = picture(id).and_then(|p| crate::import::base64(&p[JPEG.len()..])).ok_or("This skin's picture is missing.")?;
         let file = download_name(&format!("{} picture", skin.id), "jpg")?;
@@ -436,8 +530,6 @@ pub fn share(id: &str) -> Result<Sharing, String> {
     } else {
         None
     };
-    let json = serde_json::to_string(&public(&skin)).map_err(|e| e.to_string())?;
-    let url = format!("{SHARE}&title={}&skin={}", enc(&format!("Skin: {}", skin.name)), enc(&json));
     Ok(Sharing { url, picture: file.is_some(), file })
 }
 
@@ -551,6 +643,17 @@ mod tests {
         v["name"] = "x".into();
         v["format"] = 2.into();
         assert!(clean(&v).is_none());
+    }
+
+    #[test]
+    fn an_arrangement_holds_known_parts_only() {
+        let s = clean(&skin(json!({ "arrange": {
+            "side": { "col": [{ "i": ["address", "evil", "address", 3], "a": "x" }, 5, { "i": [] }], "bar": "no", "css": "x",
+                "size": { "address": { "w": 1, "h": 9e9 }, "tabs": { "w": "url(x)" }, "music": { "w": 40, "z": 1 } }, "hide": ["address", "music", "tabs"] },
+            "nope": {}, "start": { "clock": { "ax": "l", "x": 1e9, "ay": "}", "s": 2 }, "evil": { "x": 1 } } } }))).unwrap();
+        assert_eq!(s.look["arrange"], json!({
+            "side": { "col": [{ "i": ["address"], "a": "" }], "bar": [], "size": { "address": { "h": 110.0 }, "music": { "w": 40.0 } }, "hide": ["music"] },
+            "start": { "clock": { "ax": "l", "x": 3000.0, "s": 2.0 } } }));
     }
 
     #[test]

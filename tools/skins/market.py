@@ -25,8 +25,51 @@ class Bad(Exception):
     """Something to tell the person who sent it."""
 
 
+def number(v, low, high):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        return None
+    v = min(max(v, low), high)
+    return int(v) if v == int(v) else v
+
+
+def arrangement(rule, v):
+    """What was moved in Seek's edit mode: known parts and numbers only (skins.rs, Arrange)."""
+    if not isinstance(v, dict):
+        return None
+    names = lambda l: list(dict.fromkeys(n for n in l if isinstance(n, str) and n in rule["parts"])) if isinstance(l, list) else []
+    inside = lambda o, k: o[k] if isinstance(o.get(k), dict) else {}
+    sizes = lambda o: {k: number(o[k], *r) for k, r in rule["size"].items() if k in o and number(o[k], *r) is not None}
+    out = {}
+    for name in rule["layouts"]:
+        if not isinstance(v.get(name), dict):
+            continue
+        raw, col, size = v[name], [], {}
+        for l in (raw["col"] if isinstance(raw.get("col"), list) else [])[:len(rule["parts"])]:
+            if isinstance(l, dict) and names(l.get("i")):
+                col.append({"i": names(l["i"]), "a": l["a"] if isinstance(l.get("a"), str) and l["a"] in rule["align"] else ""})
+        for n in rule["parts"]:
+            z = sizes(inside(inside(raw, "size"), n))
+            if n == "address":
+                z.pop("w", None)  # it always has room to say where you are
+            if z:
+                size[n] = z
+        out[name] = {"col": col, "bar": names(raw.get("bar")), "size": size, "hide": [n for n in names(raw.get("hide")) if n not in rule["keep"]]}
+    if isinstance(v.get("start"), dict):
+        out["start"] = {}
+        for n in rule["start"]:
+            p = v["start"].get(n)
+            if isinstance(p, dict):
+                one = sizes(p)
+                one.update({k: number(p[k], *rule["place"]) for k in ("x", "y") if k in p and number(p[k], *rule["place"]) is not None})
+                one.update({k: p[k] for k in ("ax", "ay") if isinstance(p.get(k), str) and p[k] in rule["sides"]})
+                out["start"][n] = one
+    return out
+
+
 def allowed(rule, v):
     """The value if the rules allow it, else None."""
+    if "arrange" in rule:
+        return arrangement(rule["arrange"], v)
     if rule.get("colour"):
         return v.lower() if isinstance(v, str) and HEX.fullmatch(v) else None
     if rule.get("switch"):
@@ -35,11 +78,9 @@ def allowed(rule, v):
         return v if isinstance(v, str) and v in rule["of"] else None
     if "names" in rule:
         return list(dict.fromkeys(n for n in v if isinstance(n, str) and n in rule["names"])) if isinstance(v, list) else None
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
-        return None
-    if v != rule.get("or"):
-        v = min(max(v, rule["from"]), rule["to"])
-    return int(v) if v == int(v) else v
+    if not isinstance(v, bool) and v == rule.get("or", math.nan):
+        return v
+    return number(v, rule["from"], rule["to"])
 
 
 def line(v, most):

@@ -51,6 +51,16 @@
     "newTabButton": { "of": ["default", "after", "bottom"], "layout": true },
     "toolbarTop": { "names": ["back", "forward", "reload", "settings", "claude", "music", "downloads", "extensions", "newspace"], "layout": true },
     "toolbarBottom": { "names": ["back", "forward", "reload", "settings", "claude", "music", "downloads", "extensions", "newspace"], "layout": true },
-    "hiddenParts": { "names": ["spacename", "nowplaying", "clock", "hint"], "layout": true }
+    "hiddenParts": { "names": ["spacename", "nowplaying", "clock", "hint", "mark", "field", "tiles"], "layout": true },
+    "arrange": { "layout": true, "arrange": {
+      "layouts": ["side", "sidetop", "pagebar", "arc", "top"],
+      "parts": ["back", "forward", "reload", "win", "address", "pins", "spacename", "profile", "newtab", "tabs", "nowplaying", "settings", "claude", "music", "downloads", "extensions", "spaces", "newspace"],
+      "keep": ["address", "tabs", "settings", "win", "pins", "profile", "spaces"],
+      "start": ["mark", "clock", "field", "tiles", "hint"],
+      "align": ["", "center", "end", "spread"],
+      "sides": ["l", "r", "t", "b", "c"],
+      "size": { "w": [15, 2400], "h": [16, 110], "r": [0, 55], "s": [0.4, 64] },
+      "place": [-3000, 3000]
+    } }
   }
 }

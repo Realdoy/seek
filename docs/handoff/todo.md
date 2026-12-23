@@ -3,8 +3,14 @@
 ## Skins (status.md top, not released)
 - [ ] On the PC, ask the owner first: put on Neon Night, restart Seek (still on), take it off (old look and picture back); with Glass
       on; Island and top layouts; share one (picture shows up in Downloads, form is filled in).
-- [ ] Holiday looks and edit mode: allow their settings in skins/rules.json once they're on main (holiday: christmas and newyear only, "yours").
+- [x] Edit mode's arrangement travels in skins (rules.json "arrange": a new part in arrange.js needs its name there too).
+- [ ] Holiday looks: allow `holiday` in skins/rules.json once it's on main (christmas and newyear only, "yours").
 - [ ] Later: a page on the website showing the skins; how often each was put on.
+
+## Edit mode (status.md top, main, not released): on the PC, ask the owner first
+- [ ] With a page open: it gives way without a flash and comes back; pull the sidebar's edge, drop it on the other side; bar height.
+- [ ] Moving the window by the sidebar's empty bits still works after parts were moved; close, minimise, maximise too.
+- [ ] Restart Seek: the arrangement is still there. A second window follows. 125 % screen scaling.
 
 ## Settings in 9 pages (status.md, main, for 2.1.2)
 - [x] The owner said yes to the pictures; merged into main.

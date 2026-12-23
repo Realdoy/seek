@@ -242,3 +242,7 @@
 - **Skins are data, not CSS** (2026-12-23): Opera GX mods carry CSS and scripts; Seek's hold only named settings with fixed choices, so a
   stranger's skin can't run, load or imitate anything, and one file of rules serves the app and GitHub. Hosted in the main
   repository (free, no server); people upload with an issue form, and the owner's label is the only way in.
+- **Edit mode snaps, except on the new tab screen** (2026-12-23): sidebar and bar are lines of parts, so nothing can overlap the tabs or leave the
+  window at another size. One setting, `arrange`; empty = Seek's own (toolbar.js), which a layout never touched keeps. Rust only checks it's an
+  object under 40 KB; arrange.js trusts nothing in it (`SeekArrange.cleanAll`), so skins may carry it. A new part of the interface goes into
+  `PARTS` there; it then finds a place in old arrangements by itself. hiddenParts stays the one list for parts Settings can hide too.

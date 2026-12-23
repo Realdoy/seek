@@ -11,7 +11,7 @@
   const TAGS = ["dark", "light", "colourful", "calm", "neon", "nature", "space", "gaming", "retro", "minimal", "cute", "holiday"];
   // Things a skin can move or resize, besides colours (rules.json: "layout").
   const LAYOUT = ["layout", "columnWidth", "columnRight", "pageInset", "barHeight", "centerAddress", "islandTop", "iconTabs", "tabWidth",
-    "newTabButton", "toolbarTop", "toolbarBottom", "hiddenParts"];
+    "newTabButton", "toolbarTop", "toolbarBottom", "hiddenParts", "arrange"];
   const movesThings = (skin) => LAYOUT.some((k) => k in skin.look);
   const moveToo = () => localStorage.getItem("seek.skins.layout") === "1";
   const say = (e) => Seek.toast(String(e), 5000);
@@ -256,7 +256,7 @@
       form.append(
         group("This is your skin: how Seek looks right now", now, opt("Change it first", "Colours, glow, patterns, glass, corners, and the new tab.", change)),
         group("About it", opt("Name", "", name), opt("Made by", "Shown to others if you share it.", by), opt("About", "", about), opt("Kind", "Up to four.", chips),
-          opt("Keep the layout in it", "Where tabs and buttons are, and their sizes.", lay)),
+          opt("Keep the layout in it", "Where tabs and buttons are, and their sizes, as you set them in edit mode.", lay)),
         save,
       );
       shelf.replaceChildren(form);

@@ -48,6 +48,18 @@ class Market(unittest.TestCase):
         self.assertEqual(skin["look"], {"accent": "#ff00aa", "tint": 400, "hiddenParts": ["clock"]})
         self.assertEqual(sorted(left), ["bgDark", "css", "customSearch"])
 
+    def test_arrangement(self):
+        raw = {"side": {"col": [{"i": ["address", "evil", "address", 3], "a": "x"}, 5, {"i": []}], "bar": "no", "css": "x",
+                        "size": {"address": {"w": 1, "h": 9e9}, "tabs": {"w": "url(x)"}, "music": {"w": 40, "z": 1}}, "hide": ["address", "music", "tabs"]},
+               "nope": {}, "start": {"clock": {"ax": "l", "x": 1e9, "ay": "}", "s": 2}, "evil": {"x": 1}}}
+        good = {"side": {"col": [{"i": ["address"], "a": ""}], "bar": [], "size": {"address": {"h": 110}, "music": {"w": 40}}, "hide": ["music"]},
+                "start": {"clock": {"ax": "l", "x": 3000, "s": 2}}}
+        rule = m.RULES["look"]["arrange"]
+        self.assertEqual(m.allowed(rule, raw), good)
+        self.assertEqual(m.allowed(rule, good), good)
+        for junk in ([], "x", 3, None):
+            self.assertIsNone(m.allowed(rule, junk))
+
     def test_bad_ones(self):
         ok = {"accent": "#ff00aa"}
         for e in [event({}), event({"css": "x"}), event(ok, tick=" "), event(ok, name="\u202e "), event({"bgDark": "#000000", "fgDark": "#111111"}),
