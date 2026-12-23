@@ -43,6 +43,8 @@ page, n = re.subn(r'<script type="application/ld\+json">\s*\{\s*"@context": "htt
 if n != 1 or not faq:
     print("::warning::German page: the FAQ structured data wasn't replaced")
 
+page = page.replace('"../skins.html"', '"../skins.html?de"')
+
 js = json.dumps(data["js"], ensure_ascii=False).replace("</", "<\\/")
 page = page.replace('<script src="../app.js', f"<script>window.SEEK_T = {js};</script>\n<script src=\"../app.js")
 

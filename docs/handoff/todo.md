@@ -4,7 +4,7 @@
 - [ ] On the PC, ask the owner first: put on Neon Night, restart Seek (still on), take it off (old look and picture back); with Glass
       on; Island and top layouts; share one (picture shows up in Downloads, form is filled in).
 - [x] Edit mode's arrangement travels in skins (rules.json "arrange": a new part in arrange.js needs its name there too).
-- [ ] Later: a page on the website showing the skins; how often each was put on.
+- [ ] Later: how often each was put on.
 
 ## Before the next release (security, memory, speed: on main, not released; the owner says when)
 - [ ] The PC lists below (saved passwords first): only the owner's PC can show them.

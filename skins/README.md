@@ -1,6 +1,6 @@
 # Skins for Seek
 
-This folder is Seek's skin marketplace. Seek shows it under **Settings › Appearance › Skins**, where one click puts a skin on and one takes it off.
+This folder is Seek's skin marketplace. Seek shows it under **Settings › Appearance › Skins**, where one click puts a skin on and one takes it off. On the web: <https://realdoy.github.io/seek/skins.html>.
 
 ## Share yours
 1. In Seek, make it look the way you like (Settings › Appearance), then **Skins › Make one**.

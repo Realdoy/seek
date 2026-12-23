@@ -1,0 +1,61 @@
+/* The skins page (skins.html). The little Seek in a card is drawn like in the app: ui/skins.css. */
+.nav > .btn { margin-left: auto; }
+.skins { padding-top: 56px; padding-bottom: 90px; }
+.skins h1 { font-size: 34px; font-weight: 600; letter-spacing: -.03em; line-height: 1.15; }
+.how { list-style: none; margin: 30px 0 36px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.how li { background: var(--soft); border-radius: 18px; padding: 16px 18px; font-size: 13.5px; }
+.how b { display: block; font-weight: 600; margin-bottom: 3px; }
+.how span { color: #6a6a70; }
+.find { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 20px; }
+.find input { height: 38px; width: 230px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; }
+.find input:focus-visible, .tags button:focus-visible, .skin .btn:focus-visible { outline: 2px solid #5b6cff; outline-offset: 2px; }
+.tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.tags button { height: 32px; padding: 0 13px; border-radius: 999px; background: var(--soft); color: #6a6a70; font-size: 13px; transition: background .2s, color .2s; }
+.tags button:hover { color: var(--ink); background: var(--soft-2); }
+.tags button.on { background: var(--ink); color: #fff; }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 18px; min-height: 300px; align-content: start; }
+.shelf > .lead { grid-column: 1 / -1; }
+.skin { display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px var(--line); scroll-margin-top: 80px; transition: transform .3s var(--ease), box-shadow .3s; }
+.skin:hover { transform: translateY(-3px); box-shadow: 0 0 0 1px var(--line), 0 18px 40px -20px rgba(0, 0, 0, .3); }
+.skin:target { box-shadow: 0 0 0 2px var(--ink); }
+.skin .words { padding: 16px 18px 0; flex: 1; overflow-wrap: anywhere; }
+.skin h2 { font-size: 16px; }
+.skin small { color: #6a6a70; font-size: 13px; }
+.skin p { margin-top: 6px; color: #55555b; font-size: 13.5px; }
+.skin .acts { padding: 14px 18px 18px; }
+@media (max-width: 760px) { .how { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .skin, .skin:hover { transition: none; transform: none; } }
+
+.sk-mini.pat-dots { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='2' cy='2' r='1.1'/%3E%3C/svg%3E"); }
+.sk-mini.pat-grid { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 .5h24M.5 0v24' stroke='%23000' fill='none'/%3E%3C/svg%3E"); }
+.sk-mini.pat-lines { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M-3 3l6-6M0 12L12 0M9 15l6-6' stroke='%23000' fill='none'/%3E%3C/svg%3E"); }
+.sk-mini.pat-stars { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Ccircle cx='12' cy='18' r='1.2'/%3E%3Ccircle cx='47' cy='8' r='.7'/%3E%3Ccircle cx='76' cy='31' r='1'/%3E%3Ccircle cx='31' cy='49' r='.8'/%3E%3Ccircle cx='62' cy='64' r='1.4'/%3E%3Ccircle cx='9' cy='77' r='.9'/%3E%3Ccircle cx='84' cy='82' r='.6'/%3E%3C/svg%3E"); }
+.sk-mini.pat-waves { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14'%3E%3Cpath d='M0 7q10-8 20 0t20 0' stroke='%23000' fill='none'/%3E%3C/svg%3E"); }
+.sk-mini[class*="pat-"]::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--space); opacity: .2; -webkit-mask: var(--pat); mask: var(--pat); }
+.sk-mini.pat-stars::before { opacity: .55; }
+
+/* the little Seek in a card */
+.sk-mini { position: relative; isolation: isolate; aspect-ratio: 16 / 10; display: flex; gap: 6px; padding: 7px; overflow: hidden; background-color: color-mix(in srgb, var(--space) calc(9% * var(--tint-k)), var(--base)); }
+.sk-mini.right { flex-direction: row-reverse; }
+.sk-side { width: 30%; display: flex; flex-direction: column; gap: 5px; }
+.sk-side i { height: 11px; border-radius: min(var(--r), 5px); background: color-mix(in srgb, var(--ink) 13%, transparent); }
+.sk-side i:not(.f, .on) { background: linear-gradient(color-mix(in srgb, var(--ink) 30%, transparent), color-mix(in srgb, var(--ink) 30%, transparent)) 5px 50% / 60% 3px no-repeat; }
+.sk-side i.f { margin-bottom: 3px; }
+.sk-side i.on { background: linear-gradient(var(--space), var(--space)) 5px 50% / 60% 3px no-repeat, var(--chosen); }
+.sk-mini.t-pill .sk-side i { border-radius: 9px; }
+.sk-mini.t-square .sk-side i { border-radius: 1px; }
+.sk-mini.t-underline .sk-side i.on { border-radius: 0; background: linear-gradient(var(--space), var(--space)) 0 100% / 100% 2px no-repeat; }
+.sk-mini.flat { flex-direction: column; }
+.sk-mini.flat .sk-side { width: auto; flex-direction: row; }
+.sk-mini.flat .sk-side i { flex: 1; }
+.sk-mini.flat .sk-side i.f { order: 9; margin: 0; }
+.sk-mini.glows .sk-side i.on, .sk-mini.glows .sk-page { box-shadow: 0 0 calc(3px + 7px * var(--glow)) color-mix(in srgb, var(--space) calc(80% * var(--glow)), transparent), 0 0 0 1px color-mix(in srgb, var(--space) calc(85% * var(--glow)), transparent); }
+.sk-page { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border-radius: var(--r); background: var(--chosen); }
+.sk-page b { width: 30%; height: 9px; border-radius: 3px; background: var(--ink); opacity: .75; }
+.sk-page i { width: 62%; height: 12px; border-radius: 6px; background: var(--chosen); box-shadow: 0 1px 5px rgba(0, 0, 0, .25), 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); }
+.sk-page:is(.nt-image, .nt-own) b { background: #fff; opacity: .9; }
+.sk-page.nt-gradient { background: radial-gradient(70% 60% at 15% 5%, color-mix(in srgb, var(--space) 34%, transparent), transparent 70%), radial-gradient(60% 70% at 95% 95%, color-mix(in srgb, var(--space) 26%, transparent), transparent 70%), var(--chosen); }
+.sk-page.nt-dots { background: radial-gradient(color-mix(in srgb, var(--space) 45%, transparent) 1px, transparent 1px) 0 0 / 8px 8px, var(--chosen); }
+.sk-page.nt-aurora { background: radial-gradient(70% 60% at 15% 0%, #3ddc9766, transparent 70%), radial-gradient(60% 60% at 90% 20%, color-mix(in srgb, var(--space) 45%, transparent), transparent 70%), radial-gradient(80% 60% at 50% 110%, #7b5cff55, transparent 70%), var(--chosen); }
+.sk-page.nt-sunset { background: radial-gradient(90% 65% at 50% 115%, #ff7a4599, transparent 70%), radial-gradient(70% 60% at 10% 10%, #ff4d8d44, transparent 70%), var(--chosen); }
+.sk-page.nt-paper { background: color-mix(in srgb, #e9dcbb 60%, var(--chosen)); }

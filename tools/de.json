@@ -1,5 +1,6 @@
 {
  "html": {
+    "<a class=\"btn btn-ink\" href=\"skins.html\">See the skins</a>": "<a class=\"btn btn-ink\" href=\"skins.html\">Zu den Skins</a>",
   "Free and open source. Built on the WebView2 already in Windows, so it's a 3.5 MB download that uses less memory than Chrome.": "Kostenlos und Open Source. Nutzt das WebView2, das schon in Windows steckt: nur 3,5 MB Download und weniger Arbeitsspeicher als Chrome.",
   "Free and open source. A 3.5 MB download that uses less memory than Chrome.": "Kostenlos und Open Source. Nur 3,5 MB Download und weniger Arbeitsspeicher als Chrome.",
   "The logo above sand dunes": "Das Logo über Sanddünen",

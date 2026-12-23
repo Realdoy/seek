@@ -40,6 +40,8 @@ marketplace also on github if possible". Settings › Appearance › Skins: Mark
 - The marketplace is `skins/` on main, read from raw.githubusercontent.com when the page is opened (no account, nothing sent).
 - Sharing: ⋯ › Share opens GitHub's form filled in; skins.yml checks it and answers; the owner adds the label `approved` and it goes
   live by itself; `removed` takes it out. How-to: skins/README.md.
+- On the web: realdoy.github.io/seek/skins.html (German: ?de), linked from the main page. site/skins.js reads the same index.json live, so an
+  approved skin shows up without a deploy, and builds the .seekskin file in the browser. Its little previews copy ui/skins.js and ui/skins.css.
 - Putting one on keeps your old look (skin-before.json, picture too); "Take it off" brings it back. Layout changes only if you
   switch on "Skins may change the layout". Skins can't hide the address, tuck the bar away or use unreadable text.
 - New in Appearance: Glow, Pattern, and "Two colours" for the new tab. 12 skins by Seek, pictures drawn by tools/skins/make_starters.js.
