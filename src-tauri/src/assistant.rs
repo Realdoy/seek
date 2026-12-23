@@ -532,6 +532,7 @@ fn make_page<R: Runtime>(app: &AppHandle<R>, window: &Window<R>, area: (f64, f64
     let mut b = WebviewBuilder::new(tab::label(ID), WebviewUrl::External(start.parse().map_err(|e| format!("{e}"))?))
         .background_color(paper(app))
         .disable_drag_drop_handler() // a file dropped on the chat is the chat's
+        .zoom_hotkeys_enabled(browser::PAGE_ZOOM)
         .initialization_script(webview2::FILL_JS)
         .initialization_script(webview2::FINDKEY_JS)
         .browser_extensions_enabled(crate::extensions::enabled())

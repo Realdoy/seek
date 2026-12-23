@@ -1326,6 +1326,10 @@ pub fn popup_size(_opener: u64, features: &tauri::webview::NewWindowFeatures) ->
     features.size().map(|s| (s.width, s.height))
 }
 
+/// Ctrl+wheel, Ctrl+plus/minus/0 and pinching zoom a page. Only WebView2 does it
+/// itself: on Linux and the Mac Seek handles the keys (webview2::engine_key).
+pub const PAGE_ZOOM: bool = cfg!(windows);
+
 /// A popup window for window.open() that keeps its link to the page that
 /// opened it, closes when the page calls window.close(), and fills passwords.
 pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url, features: tauri::webview::NewWindowFeatures, size: Option<(f64, f64)>, private: bool, profile: Option<[u8; 16]>) -> Result<tauri::WebviewWindow<R>, String> {
@@ -1359,6 +1363,7 @@ pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url
         .incognito(private)
         // Tauri's file-drop catcher would take the page's own drag and drop away (Windows).
         .disable_drag_drop_handler()
+        .zoom_hotkeys_enabled(PAGE_ZOOM)
         .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars())
         .initialization_script(webview2::FILL_JS)
         .on_page_load(move |w, load| {
@@ -1422,6 +1427,7 @@ fn make_webview<R: Runtime>(
         .incognito(private)
         // Tauri's file-drop catcher would take the page's own drag and drop away (Windows).
         .disable_drag_drop_handler()
+        .zoom_hotkeys_enabled(PAGE_ZOOM)
         // Seek's own interface never opens in a tab.
         .on_navigation(|url| !crate::omnibox::is_internal(url))
         // Set before the first page starts loading (prepare() below comes too

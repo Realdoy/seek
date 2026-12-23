@@ -260,6 +260,12 @@ fn page_message<R: Runtime>(app: &AppHandle<R>, id: u64, v: &serde_json::Value, 
         }
         return;
     }
+    // Ctrl+0 (findkey.js): WebView2 would only go back to the site's remembered zoom.
+    #[cfg(windows)]
+    if v["seek"] == "zoom0" {
+        reset_zoom(app, id, page);
+        return;
+    }
     // The page has card fields: Seek's interface offers saved cards.
     // The page itself never gets a card unless you pick one there.
     if v["seek"] == "cardfields" {
@@ -342,6 +348,21 @@ fn zoom_changed<R: Runtime>(app: &AppHandle<R>, id: u64, page: &str, z: f64) {
         }
     }
     browser::update_tab(app, id, |t| t.zoom = z);
+}
+
+/// Ctrl+0: Seek's default again, for this site too.
+#[cfg(windows)]
+fn reset_zoom<R: Runtime>(app: &AppHandle<R>, id: u64, page: &str) {
+    let (app, page) = (app.clone(), page.to_string());
+    tauri::async_runtime::spawn(async move {
+        let z = crate::settings::get().page_zoom / 100.0;
+        zoom_changed(&app, id, &page, z);
+        if let Some(wv) = app.get_webview(&crate::tab::label(id)) {
+            let _ = wv.with_webview(move |pw| {
+                let _ = unsafe { pw.controller().SetZoomFactor(z) };
+            });
+        }
+    });
 }
 
 /// Camera or microphone allowed for a tab: the field shows an icon.
@@ -481,6 +502,10 @@ mod imp {
             let Some(v) = message_value(&args) else { return Ok(()) };
             let page = read(|p| unsafe { args.Source(p) });
             let top = browser::with(&app, |b| b.get(id).map(|t| t.url.clone())).unwrap_or_default();
+            if v["seek"] == "zoom0" {
+                reset_zoom(&app, id, &top);
+                return Ok(());
+            }
             if let Some(Some(reply)) = password_message(&app, id, &v, &page, &top) {
                 if let Ok(f2) = sender.cast::<ICoreWebView2Frame2>() {
                     let _ = unsafe { f2.PostWebMessageAsJson(&HSTRING::from(reply)) };
@@ -1920,6 +1945,9 @@ mod imp {
                         let Some(ctl) = sender else { return Ok(()) };
                         let mut z = 1.0f64;
                         ctl.ZoomFactor(&mut z)?;
+                        // WebView2 drops what you zoomed at the next page, and goes back
+                        // to what the app set last: so now that's this.
+                        ctl.SetZoomFactor(z)?;
                         let page = ctl.CoreWebView2().map(|c| read(|p| c.Source(p))).unwrap_or_default();
                         let app = app.clone();
                         tauri::async_runtime::spawn(async move { zoom_changed(&app, id, &page, z) });
