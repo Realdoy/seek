@@ -485,7 +485,7 @@ if MAC:
     def _():
         size = subprocess.run(["osascript", "-e", 'tell application "Finder" to get bounds of window of desktop'], capture_output=True, text=True, timeout=30).stdout
         w, h = [int(n) for n in size.split(",")[2:]] if size.count(",") == 3 else (1024, 768)
-        press = lambda *a: subprocess.run(["osascript", "-l", "JavaScript", os.path.join(os.path.dirname(os.path.abspath(__file__)), "mac-menu.js"), *map(str, a)], capture_output=True, text=True, timeout=60)
+        press = lambda *a: subprocess.run(["osascript", "-l", "JavaScript", os.path.join(os.path.dirname(os.path.abspath(__file__)), "mac-menu.js"), *map(str, a)], capture_output=True, text=True, timeout=120)
         # macOS asks about Python and the local network: no menu opens until "Don't Allow".
         press(w // 2 - 60, 393, "left")
         t = call("open_url", url=f"{BASE}/biglink.html", show=True)["tabId"]

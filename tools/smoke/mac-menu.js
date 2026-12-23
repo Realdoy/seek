@@ -15,7 +15,7 @@ function run(a) {
   }
   mouse($.kCGEventRightMouseDown, $.kCGMouseButtonRight);
   mouse($.kCGEventRightMouseUp, $.kCGMouseButtonRight);
-  wait(2);
+  wait(30); // the first menu waits for macOS's Services: 25 s on GitHub's Macs
   const sh = Application.currentApplication();
   sh.includeStandardAdditions = true;
   sh.doShellScript("/usr/sbin/screencapture -x " + JSON.stringify(a[3]));

@@ -254,7 +254,8 @@ fn add_item(menu: &NSMenu, after: &str, label: &str, run: impl Fn() + 'static) {
 extern "C-unwind" fn menu_opens(view: &WKWebView, _: Sel, menu: &NSMenu, event: &NSEvent) {
     // SAFETY: WKWebView has this from NSView; wry's class, which it is put on, adds nothing to it.
     let _: () = unsafe { msg_send![super(view, objc2::class!(WKWebView)), willOpenMenu: menu, withEvent: event] };
-    let Some(c) = CLICKED.with(|c| c.borrow_mut().take()).filter(|c| c.at.elapsed() < Duration::from_secs(3)) else { return };
+    // The first menu can take macOS a long while (it looks for its Services first).
+    let Some(c) = CLICKED.with(|c| c.borrow_mut().take()).filter(|c| c.at.elapsed() < Duration::from_secs(60)) else { return };
     // A popup's menu is not the tab's.
     if !PAGES.with(|p| p.borrow().iter().any(|(v, id)| *id == c.id && same(v, view))) {
         return;
