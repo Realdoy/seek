@@ -551,23 +551,24 @@ mod imp {
 
     /// WebView2 doesn't run Seek's scripts on the page an opened window starts
     /// with (only on a blank one, and on every page after it), so they're put in
-    /// as it begins to load.
+    /// once it is there. (As it begins to load they'd still land in the blank one.)
     fn first_page_scripts(c: &ICoreWebView2) {
         let first = std::cell::Cell::new(true);
-        let loading = ContentLoadingEventHandler::create(Box::new(move |sender, _| {
+        let ready = DOMContentLoadedEventHandler::create(Box::new(move |sender, _| {
             let Some(c) = sender.filter(|_| first.get()) else { return Ok(()) };
             if read(|p| unsafe { c.Source(p) }).starts_with("about:") {
                 return Ok(());
             }
             first.set(false);
-            // At once and not only if they're missing: asking first takes longer than a
-            // small page needs to load. Each one stops if it is there already.
+            // Each one stops if it is there already.
             let all = [FILL_JS, MEDIA_JS, FINDKEY_JS, TYPED_JS, &own_doc_script(&read(|p| unsafe { c.Source(p) }))].join("\n;\n");
             let none = ExecuteScriptCompletedHandler::create(Box::new(|_, _| Ok(())));
             unsafe { c.ExecuteScript(&HSTRING::from(all), &none) }
         }));
         let mut token = 0i64;
-        let _ = unsafe { c.add_ContentLoading(&loading, &mut token) };
+        if let Ok(c2) = c.cast::<ICoreWebView2_2>() {
+            let _ = unsafe { c2.add_DOMContentLoaded(&ready, &mut token) };
+        }
     }
 
     /// Runs one of Seek's own scripts in a page.
@@ -2024,14 +2025,14 @@ mod imp {
                     let mut kind = kind(ctx);
                     let mut from = page.clone();
                     {
-                        let frames = frames.borrow();
-                        if kind == "document" && frames.loads(&url) {
+                        if kind == "document" && frames.borrow().loads(&url) {
                             kind = "subdocument";
                         }
                         // Without frames it can only be the page itself.
-                        if !frames.sites.is_empty() && kind != "document" {
+                        let framed = !frames.borrow().sites.is_empty();
+                        if framed && kind != "document" {
                             let sender = req.Headers().map(|h| read(|p| h.GetHeader(windows::core::w!("Referer"), p))).unwrap_or_default();
-                            if crate::permissions::origin_of(&sender).is_some_and(|o| frames.sites.contains(&o)) {
+                            if crate::permissions::origin_of(&sender).is_some_and(|o| frames.borrow().sites.contains(&o)) {
                                 from = sender;
                             }
                         }
