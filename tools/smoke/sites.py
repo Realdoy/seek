@@ -349,13 +349,17 @@ def _():
 @check("a page that hangs for a while is asked about, not closed")
 def _():
     t = s.open("/page.html?do=hang")
+    at = find("drop it here")
     s.press(t)
+    click(at)
     for _ in range(10):  # it only counts as hanging once it leaves keys unanswered
         time.sleep(1.2)
         keys(0x41)
     time.sleep(3)
     screen("sites-hanging")
     asks = find("Wait", 2)
+    s.log.flush()
+    print([l.strip() for l in open(f"{OUT}/seek-pages.log", errors="replace") if l.startswith("process failed")])
     ok = logged("hang-over", 30) and until(lambda: s.tab(t)["title"] == "back again", 5)
     time.sleep(2)
     screen("sites-hanging-after")

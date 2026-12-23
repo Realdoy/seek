@@ -146,21 +146,25 @@ pub fn toggle_reader<R: Runtime>(app: &AppHandle<R>) {
 /// tab: for the next pages through the before-draw script, and now.
 pub fn refresh_site_styles<R: Runtime>(app: &AppHandle<R>) {
     let script = doc_script();
-    let (all, dark_sites) = (crate::sites::css_by_host(), crate::sites::dark_hosts());
     for (label, wv) in app.webviews() {
         if !label.starts_with("tab-") {
             continue;
         }
         set_doc_script(&wv, label.clone(), script.clone());
-        // The open page follows now. It gets only what is its own: this runs
-        // among the page's scripts, which could look at what passes by.
+        // The open page follows now.
         let Some(id) = label.strip_prefix("tab-").and_then(|n| n.parse::<u64>().ok()) else { continue };
         let url = browser::with(app, |b| b.get(id).map(|t| t.url.clone())).unwrap_or_default();
-        let host = crate::sites::host_of(&url);
-        let own: HashMap<_, _> = all.get(&host).map(|css| (host.clone(), css.clone())).into_iter().collect();
-        let dark = crate::settings::get().dark_pages || dark_sites.contains(&host);
-        let _ = wv.eval(with_style(&format!("({DOC_JS})({}, {dark}, [])", serde_json::to_string(&own).unwrap_or_else(|_| "{}".into()))));
+        let _ = wv.eval(own_doc_script(&url));
     }
+}
+
+/// The same script for a page that is already there. It gets only what is its
+/// own: this runs among the page's scripts, which could look at what passes by.
+fn own_doc_script(url: &str) -> String {
+    let host = crate::sites::host_of(url);
+    let own: HashMap<_, _> = crate::sites::css_by_host().into_iter().filter(|(h, _)| *h == host).collect();
+    let dark = crate::settings::get().dark_pages || crate::sites::dark_hosts().contains(&host);
+    with_style(&format!("({DOC_JS})({}, {dark}, [])", serde_json::to_string(&own).unwrap_or_else(|_| "{}".into())))
 }
 
 /// Theme and password settings, on every open tab.
@@ -459,6 +463,7 @@ mod imp {
                 let a = a.borrow();
                 let w = a.get(&key).ok_or("that page is gone")?;
                 let c = core(&pw).ok_or("no page")?;
+                first_page_scripts(&c);
                 unsafe { w.args.SetNewWindow(&c) }.map_err(|e| e.message())
             });
             let _ = tx.send(done);
@@ -531,6 +536,38 @@ mod imp {
             let mut token = 0i64;
             let _ = unsafe { c.add_NewWindowRequested(&handler, &mut token) };
         });
+    }
+
+    /// For tests: what pages ask for, and what the blocker says to it.
+    fn debug() -> bool {
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *ON.get_or_init(|| std::env::var_os("SEEK_DEBUG_BLOCK").is_some())
+    }
+
+    /// WebView2 doesn't run Seek's scripts on the page an opened window starts
+    /// with (only on a blank one, and on every page after it), so they're put in
+    /// as it begins to load.
+    fn first_page_scripts(c: &ICoreWebView2) {
+        let first = std::cell::Cell::new(true);
+        let loading = ContentLoadingEventHandler::create(Box::new(move |sender, _| {
+            let Some(c) = sender.filter(|_| first.get()) else { return Ok(()) };
+            if read(|p| unsafe { c.Source(p) }).starts_with("about:") {
+                return Ok(());
+            }
+            first.set(false);
+            let c2 = c.clone();
+            let missing = ExecuteScriptCompletedHandler::create(Box::new(move |_, json| {
+                if json == "true" {
+                    let none = ExecuteScriptCompletedHandler::create(Box::new(|_, _| Ok(())));
+                    let all = [FILL_JS, MEDIA_JS, FINDKEY_JS, TYPED_JS, &own_doc_script(&read(|p| unsafe { c2.Source(p) }))].join("\n;\n");
+                    unsafe { c2.ExecuteScript(&HSTRING::from(all), &none) }?;
+                }
+                Ok(())
+            }));
+            unsafe { c.ExecuteScript(&HSTRING::from("!('__seekTyped' in window)"), &missing) }
+        }));
+        let mut token = 0i64;
+        let _ = unsafe { c.add_ContentLoading(&loading, &mut token) };
     }
 
     /// Runs one of Seek's own scripts in a page.
@@ -2159,6 +2196,9 @@ mod imp {
                     let handler = ZoomFactorChangedEventHandler::create(Box::new(move |sender, _| {
                         let Some(ctl) = sender else { return Ok(()) };
                         let mut z = 1.0f64;
+                    if debug() {
+                        eprintln!("message {} from {page}", v["seek"]);
+                    }
                         ctl.ZoomFactor(&mut z)?;
                         // WebView2 drops what you zoomed at the next page, and goes back
                         // to what the app set last: so now that's this.
@@ -2221,6 +2261,9 @@ mod imp {
                     });
                     Ok(())
                 }));
+                        if debug() {
+                            eprintln!("process failed {}", kind.0);
+                        }
                 let _ = controller.add_AcceleratorKeyPressed(&keys, &mut token);
             }
         });
