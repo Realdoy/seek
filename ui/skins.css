@@ -1,0 +1,87 @@
+/* What skins add to the look (glow, a pattern on the frame, your own two
+   colours on the new tab), and Settings › Skins. Nothing moves, so it costs
+   nothing once drawn. */
+
+/* ---- glow */
+:root.glows .row.active, :root.glows .pin.active {
+  box-shadow: 0 0 calc(4px + 14px * var(--glow)) color-mix(in srgb, var(--space) calc(75% * var(--glow)), transparent), 0 0 0 1px color-mix(in srgb, var(--space) calc(90% * var(--glow)), var(--line));
+}
+:root.glows #frame {
+  box-shadow: 0 0 calc(4px + 12px * var(--glow)) color-mix(in srgb, var(--space) calc(65% * var(--glow)), transparent), 0 0 0 1px color-mix(in srgb, var(--space) calc(85% * var(--glow)), var(--line));
+}
+:root.glows:not(.settings-window) .address, :root.glows .big-field { box-shadow: 0 0 0 1px color-mix(in srgb, var(--space) calc(60% * var(--glow)), var(--line)); }
+:root.glows .dock { box-shadow: 0 0 calc(4px + 14px * var(--glow)) color-mix(in srgb, var(--space) calc(60% * var(--glow)), transparent), 0 0 0 1px color-mix(in srgb, var(--space) calc(70% * var(--glow)), var(--line)); }
+
+/* ---- dark words on buttons in a bright accent colour */
+:root.bright-accent .btn.primary { color: #16161a; }
+
+/* ---- a pattern in the accent colour, behind the tabs and bars */
+:root.pat-dots, .sk-mini.pat-dots { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='2' cy='2' r='1.1'/%3E%3C/svg%3E"); }
+:root.pat-grid, .sk-mini.pat-grid { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 .5h24M.5 0v24' stroke='%23000' fill='none'/%3E%3C/svg%3E"); }
+:root.pat-lines, .sk-mini.pat-lines { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M-3 3l6-6M0 12L12 0M9 15l6-6' stroke='%23000' fill='none'/%3E%3C/svg%3E"); }
+:root.pat-stars, .sk-mini.pat-stars { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Ccircle cx='12' cy='18' r='1.2'/%3E%3Ccircle cx='47' cy='8' r='.7'/%3E%3Ccircle cx='76' cy='31' r='1'/%3E%3Ccircle cx='31' cy='49' r='.8'/%3E%3Ccircle cx='62' cy='64' r='1.4'/%3E%3Ccircle cx='9' cy='77' r='.9'/%3E%3Ccircle cx='84' cy='82' r='.6'/%3E%3C/svg%3E"); }
+:root.pat-waves, .sk-mini.pat-waves { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='14'%3E%3Cpath d='M0 7q10-8 20 0t20 0' stroke='%23000' fill='none'/%3E%3C/svg%3E"); }
+:root.patterned:not(.settings-window) body:not(.dock-body)::before, .sk-mini[class*="pat-"]::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--space); opacity: .2; -webkit-mask: var(--pat); mask: var(--pat);
+}
+:root.patterned.pat-stars:not(.settings-window) body:not(.dock-body)::before, .sk-mini.pat-stars::before { opacity: .55; }
+
+/* ---- your own two colours on the new tab */
+:root.look-own #empty { background: var(--nt-own); }
+:root.look-own.nt-dark #empty :is(.clock, .hint) { color: #fff; opacity: .92; }
+:root.look-own:not(.nt-dark) #empty :is(.clock, .hint) { color: #1d1d1f; opacity: .85; }
+.look-swatch.look-own i { background: linear-gradient(160deg, #ff8a5c, #7b5cff); }
+
+/* ---- Settings › Skins */
+.sk-tabs { margin-bottom: 16px; }
+.sk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.sk-bar .text-in { width: 200px; min-width: 0; }
+.sk-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt .sk-tags { justify-content: flex-end; max-width: 380px; }
+.sk-tag { height: 26px; padding: 0 11px; border-radius: 13px; color: var(--quiet); background: var(--hover); font-size: calc(12px * var(--fs, 1)); }
+.sk-tag:hover { color: var(--ink); background: var(--press); }
+.sk-tag.on { background: color-mix(in srgb, var(--space) 20%, transparent); color: var(--ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--space) 45%, transparent); }
+.sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.sk-grid > .lead { grid-column: 1 / -1; }
+.sk-card { display: flex; flex-direction: column; border-radius: var(--r-l); background: var(--raise); box-shadow: var(--shadow); overflow: hidden; transition: transform .18s var(--ease), box-shadow .18s var(--ease); content-visibility: auto; contain-intrinsic-size: 210px 250px; }
+.sk-card:hover { transform: translateY(-2px); box-shadow: var(--lift); }
+.sk-card.on { box-shadow: 0 0 0 2px var(--space); }
+.sk-words { padding: 11px 13px 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sk-words b { display: block; font-weight: 600; }
+.sk-words small { color: var(--quiet); font-size: calc(12px * var(--fs, 1)); }
+.sk-words p { margin: 5px 0 0; color: var(--quiet); font-size: calc(12px * var(--fs, 1)); line-height: 1.4; }
+.sk-foot { display: flex; align-items: center; gap: 8px; padding: 10px 8px 10px 13px; }
+.sk-foot .btn { flex: none; white-space: nowrap; }
+.sk-foot .ib { margin-left: auto; }
+.sk-moves { color: var(--quiet); font-size: calc(11px * var(--fs, 1)); }
+.sk-now { padding: 14px 18px; display: flex; justify-content: center; }
+.sk-now .sk-mini { width: min(420px, 100%); border-radius: var(--r-m); }
+@media (prefers-reduced-motion: reduce) { .sk-card, .sk-card:hover { transition: none; transform: none; } }
+
+/* the little Seek in a card */
+.sk-mini { position: relative; isolation: isolate; aspect-ratio: 16 / 10; display: flex; gap: 6px; padding: 7px; overflow: hidden; background-color: color-mix(in srgb, var(--space) calc(9% * var(--tint-k)), var(--base)); }
+.sk-mini[class*="pat-"]::before { position: absolute; }
+.sk-mini.right { flex-direction: row-reverse; }
+.sk-side { width: 30%; display: flex; flex-direction: column; gap: 5px; }
+.sk-side i { height: 11px; border-radius: min(var(--r), 5px); background: color-mix(in srgb, var(--ink) 13%, transparent); }
+.sk-side i:not(.f, .on) { background: linear-gradient(color-mix(in srgb, var(--ink) 30%, transparent), color-mix(in srgb, var(--ink) 30%, transparent)) 5px 50% / 60% 3px no-repeat; }
+.sk-side i.f { margin-bottom: 3px; }
+.sk-side i.on { background: linear-gradient(var(--space), var(--space)) 5px 50% / 60% 3px no-repeat, var(--chosen); }
+.sk-mini.t-pill .sk-side i { border-radius: 9px; }
+.sk-mini.t-square .sk-side i { border-radius: 1px; }
+.sk-mini.t-underline .sk-side i.on { border-radius: 0; background: linear-gradient(var(--space), var(--space)) 0 100% / 100% 2px no-repeat; }
+.sk-mini.flat { flex-direction: column; }
+.sk-mini.flat .sk-side { width: auto; flex-direction: row; }
+.sk-mini.flat .sk-side i { flex: 1; }
+.sk-mini.flat .sk-side i.f { order: 9; margin: 0; }
+.sk-mini.glows .sk-side i.on, .sk-mini.glows .sk-page { box-shadow: 0 0 calc(3px + 7px * var(--glow)) color-mix(in srgb, var(--space) calc(80% * var(--glow)), transparent), 0 0 0 1px color-mix(in srgb, var(--space) calc(85% * var(--glow)), transparent); }
+.sk-page { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border-radius: var(--r); background: var(--chosen); }
+.sk-page b { width: 30%; height: 9px; border-radius: 3px; background: var(--ink); opacity: .75; }
+.sk-page i { width: 62%; height: 12px; border-radius: 6px; background: var(--chosen); box-shadow: 0 1px 5px rgba(0, 0, 0, .25), 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent); }
+.sk-page:is(.nt-image, .nt-own) b { background: #fff; opacity: .9; }
+.sk-page.nt-gradient { background: radial-gradient(70% 60% at 15% 5%, color-mix(in srgb, var(--space) 34%, transparent), transparent 70%), radial-gradient(60% 70% at 95% 95%, color-mix(in srgb, var(--space) 26%, transparent), transparent 70%), var(--chosen); }
+.sk-page.nt-dots { background: radial-gradient(color-mix(in srgb, var(--space) 45%, transparent) 1px, transparent 1px) 0 0 / 8px 8px, var(--chosen); }
+.sk-page.nt-aurora { background: radial-gradient(70% 60% at 15% 0%, #3ddc9766, transparent 70%), radial-gradient(60% 60% at 90% 20%, color-mix(in srgb, var(--space) 45%, transparent), transparent 70%), radial-gradient(80% 60% at 50% 110%, #7b5cff55, transparent 70%), var(--chosen); }
+.sk-page.nt-sunset { background: radial-gradient(90% 65% at 50% 115%, #ff7a4599, transparent 70%), radial-gradient(70% 60% at 10% 10%, #ff4d8d44, transparent 70%), var(--chosen); }
+.sk-page.nt-paper { background: color-mix(in srgb, #e9dcbb 60%, var(--chosen)); }

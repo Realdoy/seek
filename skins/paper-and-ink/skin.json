@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "paper-and-ink",
+  "name": "Paper and Ink",
+  "by": "Seek",
+  "about": "Like a good book: serif letters, no fuss.",
+  "tags": [
+    "light",
+    "calm",
+    "minimal"
+  ],
+  "look": {
+    "theme": "light",
+    "accent": "#8a3b2a",
+    "bgLight": "#f4ecdb",
+    "fgLight": "#2e261c",
+    "iconColor": "#7a6a53",
+    "tint": 30,
+    "corners": "custom",
+    "cornerRadius": 4,
+    "font": "serif",
+    "newTabLook": "paper",
+    "tabShape": "underline"
+  },
+  "picture": false,
+  "added": "2026-12-23"
+}

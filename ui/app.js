@@ -105,7 +105,7 @@ function applyLook() {
   root.classList.toggle("folded", !!s.folded && s.layout !== "top");
   root.classList.toggle("right", !!s.columnRight);
   root.classList.toggle("no-inset", !s.pageInset);
-  for (const look of ["plain", "gradient", "dots", "aurora", "sunset", "paper", "image"]) root.classList.toggle("look-" + look, s.newTabLook === look);
+  for (const look of ["plain", "gradient", "dots", "aurora", "sunset", "paper", "own", "image"]) root.classList.toggle("look-" + look, s.newTabLook === look);
   // Your own picture: read once from Seek's folder, then kept.
   if (s.newTabLook === "image" && !Seek.ntImage) {
     Seek.ntImage = "loading";

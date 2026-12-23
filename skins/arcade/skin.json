@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "id": "arcade",
+  "name": "Arcade",
+  "by": "Seek",
+  "about": "Orange on purple. Brings tabs across the top.",
+  "tags": [
+    "dark",
+    "gaming",
+    "retro"
+  ],
+  "look": {
+    "theme": "dark",
+    "accent": "#ff9f1c",
+    "bgDark": "#1d1036",
+    "fgDark": "#fff3df",
+    "iconColor": "#c79bff",
+    "glow": 45,
+    "framePattern": "dots",
+    "newTabLook": "own",
+    "ntFrom": "#5b21b6",
+    "ntTo": "#1d1036",
+    "tabShape": "classic",
+    "layout": "top",
+    "barHeight": 48,
+    "toolbarTop": [
+      "back",
+      "forward",
+      "reload"
+    ],
+    "toolbarBottom": [
+      "claude",
+      "music",
+      "downloads",
+      "extensions",
+      "settings"
+    ]
+  },
+  "picture": false,
+  "added": "2026-12-23"
+}

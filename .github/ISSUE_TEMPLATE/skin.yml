@@ -1,0 +1,32 @@
+name: Share a skin
+description: Put a skin you made into Seek's marketplace
+title: "Skin: "
+labels: ["skin"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The easy way here: in Seek, open **Settings › Skins › Yours**, then **⋯ › Share in the marketplace**. That fills this in for you.
+        This page is public, and so is your GitHub name on it.
+  - type: textarea
+    id: skin
+    attributes:
+      label: The skin
+      description: Filled in by Seek. Leave it as it is.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: picture
+    attributes:
+      label: The picture
+      description: Only if your skin has a picture on the new tab. Seek put it in your Downloads folder. Drag it in here.
+    validations:
+      required: false
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: One question
+      options:
+        - label: I made this skin, I may share everything in it, and anyone may use it for free.
+          required: true

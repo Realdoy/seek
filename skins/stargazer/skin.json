@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "stargazer",
+  "name": "Stargazer",
+  "by": "Seek",
+  "about": "The Milky Way over the mountains.",
+  "tags": [
+    "dark",
+    "space",
+    "calm"
+  ],
+  "look": {
+    "theme": "dark",
+    "accent": "#8f9dff",
+    "bgDark": "#0a0f22",
+    "fgDark": "#e8ecff",
+    "iconColor": "#a9b3ea",
+    "glow": 25,
+    "framePattern": "stars",
+    "newTabLook": "image"
+  },
+  "picture": true,
+  "added": "2026-12-23"
+}

@@ -31,6 +31,7 @@ mod island;
 #[cfg(windows)]
 mod pagelook;
 mod keys;
+mod skins;
 mod sync;
 mod shortcuts;
 mod history;
@@ -359,6 +360,16 @@ fn main() {
             commands::sync_status,
             commands::newtab_image_set,
             commands::newtab_image_get,
+            commands::skins_mine,
+            commands::skins_market,
+            commands::skin_picture,
+            commands::skin_get,
+            commands::skin_wear,
+            commands::skin_remove,
+            commands::skin_save,
+            commands::skin_import,
+            commands::skin_export,
+            commands::skin_share,
             commands::sync_now,
             commands::sync_passphrase,
             commands::sync_onedrive,

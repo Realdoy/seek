@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "candy",
+  "name": "Candy",
+  "by": "Seek",
+  "about": "Sweet and bright.",
+  "tags": [
+    "light",
+    "cute",
+    "colourful"
+  ],
+  "look": {
+    "theme": "light",
+    "accent": "#a63df0",
+    "bgLight": "#fbf0ff",
+    "fgLight": "#3b1d52",
+    "iconColor": "#c04fd0",
+    "gradient": true,
+    "gradientFrom": "#ff8ac6",
+    "gradientTo": "#7cc7ff",
+    "gradientAngle": 150,
+    "corners": "custom",
+    "cornerRadius": 18,
+    "density": "roomy",
+    "newTabLook": "own",
+    "ntFrom": "#ffc2e2",
+    "ntTo": "#bfe3ff",
+    "tabShape": "pill",
+    "activeStyle": "fill"
+  },
+  "picture": false,
+  "added": "2026-12-23"
+}

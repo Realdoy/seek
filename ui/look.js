@@ -40,6 +40,22 @@
   // A font's name goes into CSS between quotes: nothing that could end them.
   const fontName = (n) => String(n || "").replace(/["'\\;{}<>]/g, "").trim();
 
+  // The main colours a look comes down to (the previews in Settings › Skins).
+  function colours(s, space) {
+    const picked = themeDark(s);
+    const own = hex(picked ? s.bgDark : s.bgLight);
+    const dark = own ? luminance(own) < 0.2 : picked;
+    const bg = own || (dark ? "#161618" : "#f4f4f6");
+    return {
+      dark, bg,
+      accent: hex((s.accentMode !== "one" && space && space.color) || s.accent) || "#5b6cff",
+      ink: hex(picked ? s.fgDark : s.fgLight) || (dark ? "#f2f2f4" : "#1c1c1e"),
+      chosen: `color-mix(in srgb, ${bg}, #fff ${dark ? 11 : 80}%)`,
+    };
+  }
+  // New tab "Two colours": empty ones are the accent and the background.
+  const ownBackground = (s, c) => `linear-gradient(160deg, ${hex(s.ntFrom) || c.accent}, ${hex(s.ntTo) || c.bg})`;
+
   // `space`: the space on screen (its colour is the accent, unless one accent
   // is used everywhere).
   function apply(s, space) {
@@ -53,6 +69,7 @@
 
     const accent = (s.accentMode !== "one" && space && space.color) || s.accent || "#5b6cff";
     prop("--space", accent);
+    flag("bright-accent", hex(accent) && luminance(accent) > 0.4);
 
     flag("own-bg", bg);
     prop("--base", bg);
@@ -70,6 +87,16 @@
     prop("--g-from", s.gradient ? hex(s.gradientFrom) || accent : "");
     prop("--g-to", s.gradient ? hex(s.gradientTo) || "#d6409f" : "");
     prop("--g-angle", s.gradient ? (s.gradientAngle ?? 160) + "deg" : "");
+
+    const own = s.newTabLook === "own" ? colours(s, space) : null;
+    prop("--nt-own", own ? ownBackground(s, own) : "");
+    flag("nt-dark", own && (luminance(hex(s.ntFrom) || own.accent) + luminance(hex(s.ntTo) || own.bg)) / 2 < 0.3);
+
+    flag("glows", s.glow > 0);
+    prop("--glow", s.glow > 0 ? s.glow / 100 : "");
+    const pattern = ["dots", "grid", "lines", "stars", "waves"].includes(s.framePattern);
+    flag("patterned", pattern);
+    oneOf("pat-", ["dots", "grid", "lines", "stars", "waves"], s.framePattern);
 
     flag("own-icons", hex(s.iconColor));
     prop("--icon", hex(s.iconColor));
@@ -125,5 +152,5 @@
     ["pins", "Pinned tabs"], ["nowplaying", "Now playing"], ["clock", "Clock on the new tab"], ["hint", "Key hints on the new tab"],
   ];
 
-  window.SeekLook = { apply, themeDark, darkAt, luminance, contrast, closeButton, PARTS };
+  window.SeekLook = { apply, colours, ownBackground, themeDark, darkAt, luminance, contrast, closeButton, PARTS };
 })();

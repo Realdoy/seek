@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "deep-forest",
+  "name": "Deep Forest",
+  "by": "Seek",
+  "about": "Pines in the morning mist.",
+  "tags": [
+    "dark",
+    "nature",
+    "calm"
+  ],
+  "look": {
+    "theme": "dark",
+    "accent": "#7fc79b",
+    "bgDark": "#12211c",
+    "fgDark": "#e6f0e6",
+    "iconColor": "#9cc3ab",
+    "gradient": true,
+    "gradientFrom": "#2f5749",
+    "gradientTo": "#5f8a77",
+    "newTabLook": "image"
+  },
+  "picture": true,
+  "added": "2026-12-23"
+}

@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "id": "lagoon",
+  "name": "Lagoon",
+  "by": "Seek",
+  "about": "Clear water, from shallow to deep.",
+  "tags": [
+    "dark",
+    "calm",
+    "colourful"
+  ],
+  "look": {
+    "theme": "dark",
+    "accent": "#2dd4bf",
+    "bgDark": "#06222b",
+    "fgDark": "#e2fbf8",
+    "iconColor": "#7fd8d0",
+    "gradient": true,
+    "gradientFrom": "#0ea5b7",
+    "gradientTo": "#1d4ed8",
+    "framePattern": "waves",
+    "newTabLook": "own",
+    "ntFrom": "#0b6f80",
+    "ntTo": "#071a3a",
+    "tabShape": "pill",
+    "activeStyle": "fill"
+  },
+  "picture": false,
+  "added": "2026-12-23"
+}

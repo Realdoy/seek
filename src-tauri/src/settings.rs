@@ -16,7 +16,7 @@ pub struct Settings {
     pub density: String,      // comfortable | compact | roomy
     pub corners: String,      // rounded | square | custom
     pub font: String,         // system | serif | mono | custom
-    pub new_tab_look: String, // plain | gradient | dots
+    pub new_tab_look: String, // plain | gradient | dots | aurora | sunset | paper | own | image
     pub show_close_buttons: bool,
     pub show_controls: bool, // back / forward / reload above the field
 
@@ -40,6 +40,11 @@ pub struct Settings {
     pub corner_radius: f64,
     pub font_name: String, // font "custom": an installed font
     pub font_size: f64,
+    pub glow: f64,             // a neon edge in the accent colour, 0..100
+    pub frame_pattern: String, // none | dots | grid | lines | stars | waves
+    pub nt_from: String,       // new_tab_look "own": its two colours
+    pub nt_to: String,
+    pub skin: String,          // the skin that's on (skins.rs), "" = none
 
     // Layout
     pub layout: String, // side | sidetop | pagebar | arc | top | island
@@ -167,6 +172,11 @@ impl Default for Settings {
             corner_radius: 10.0,
             font_name: String::new(),
             font_size: 13.0,
+            glow: 0.0,
+            frame_pattern: "none".into(),
+            nt_from: String::new(),
+            nt_to: String::new(),
+            skin: String::new(),
             layout: "side".into(),
             column_width: 260.0,
             column_right: false,
@@ -301,6 +311,7 @@ impl Settings {
         self.blur = self.blur.clamp(0.0, 30.0);
         self.corner_radius = self.corner_radius.clamp(0.0, 18.0);
         self.font_size = self.font_size.clamp(11.0, 17.0);
+        self.glow = self.glow.clamp(0.0, 100.0);
         self.bar_height = self.bar_height.clamp(40.0, 64.0);
         self.ai_dock_width = self.ai_dock_width.clamp(320.0, 720.0);
         self.tab_width = self.tab_width.clamp(100.0, 320.0);

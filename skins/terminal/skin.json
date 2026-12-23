@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "terminal",
+  "name": "Terminal",
+  "by": "Seek",
+  "about": "Green letters on black, all in one width.",
+  "tags": [
+    "dark",
+    "retro",
+    "minimal"
+  ],
+  "look": {
+    "theme": "dark",
+    "accent": "#3dff8a",
+    "bgDark": "#050a07",
+    "fgDark": "#b9f7cf",
+    "iconColor": "#4fc27c",
+    "tint": 20,
+    "glow": 30,
+    "corners": "square",
+    "density": "compact",
+    "font": "mono",
+    "newTabLook": "dots",
+    "tabShape": "square",
+    "activeStyle": "outline"
+  },
+  "picture": false,
+  "added": "2026-12-23"
+}

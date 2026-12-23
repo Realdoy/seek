@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "fjord",
+  "name": "Fjord",
+  "by": "Seek",
+  "about": "Cool grey-blue that stays out of your way.",
+  "tags": [
+    "dark",
+    "calm",
+    "minimal"
+  ],
+  "look": {
+    "theme": "dark",
+    "accent": "#88b4d8",
+    "bgDark": "#232a35",
+    "fgDark": "#e4eaf1",
+    "iconColor": "#93a4b8",
+    "tint": 50,
+    "newTabLook": "gradient",
+    "activeStyle": "flat"
+  },
+  "picture": false,
+  "added": "2026-12-23"
+}

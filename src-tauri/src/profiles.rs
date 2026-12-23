@@ -36,7 +36,7 @@ const NEXT: &str = "look-next.json";
 const MAX_PHOTO: usize = 200_000;
 const MAX_WALLPAPER: usize = 4_000_000;
 const THEMES: &[&str] = &["system", "light", "dark", "time"];
-const LOOKS: &[&str] = &["plain", "gradient", "dots", "aurora", "sunset", "paper", "image"];
+const LOOKS: &[&str] = &["plain", "gradient", "dots", "aurora", "sunset", "paper", "own", "image"];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -541,6 +541,7 @@ fn keep_photo(root: &Path, p: &mut Profile, new: Option<&str>) -> Result<(), Str
 fn starting_settings(from: &crate::settings::Settings, color: &str) -> crate::settings::Settings {
     let mut s = from.clone();
     s.accent = color.into();
+    s.skin = String::new(); // its look comes along, taking it off doesn't
     s.sync_folder = String::new();
     s.sync_history = false;
     s.claude_control = false;

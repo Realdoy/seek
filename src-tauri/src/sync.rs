@@ -31,7 +31,7 @@ const SETTINGS: &[&str] = &[
     "darkPages", "sleepPace", "newTabPosition", "showShortcuts", "doubleClickTabs", "tabPreviews", "batterySaver",
     "pageZoom", "showClaudeButton", "claudeBeside", "aiOpen", "aiToggle", "aiOnTop", "aiResume", "aiDockWidth",
     "darkFrom", "lightFrom", "accentMode", "bgLight", "bgDark", "fgLight", "fgDark", "iconColor", "gradient", "gradientFrom",
-    "gradientTo", "gradientAngle", "tint", "seeThrough", "blur", "cornerRadius", "fontName", "fontSize", "pageInset",
+    "gradientTo", "gradientAngle", "tint", "seeThrough", "blur", "cornerRadius", "fontName", "fontSize", "glow", "framePattern", "ntFrom", "ntTo", "pageInset",
     "minimalist", "barAutohide", "barHeight", "centerAddress", "islandTop", "toolbarTop", "toolbarBottom", "hiddenParts",
     "tabWidth", "tabHeight", "tabShape", "tabAnimations", "previewDelay", "previewPicture", "closeButton", "pinStyle",
     "activeStyle", "iconTabs", "newTabButton", "groupStyle",

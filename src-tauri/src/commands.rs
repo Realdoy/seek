@@ -150,6 +150,84 @@ pub async fn newtab_image_get() -> Option<String> {
     std::fs::read_to_string(crate::store::path("newtab-image.txt")).ok()
 }
 
+// ---- skins (skins.rs)
+
+async fn aside<T: Send + 'static>(f: impl FnOnce() -> Res<T> + Send + 'static) -> Res<T> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn skins_mine() -> Vec<crate::skins::Skin> {
+    crate::skins::mine()
+}
+
+#[tauri::command]
+pub async fn skins_market(again: bool) -> Res<Vec<crate::skins::Skin>> {
+    aside(move || crate::skins::market(again)).await
+}
+
+#[tauri::command]
+pub async fn skin_picture(id: String) -> Option<String> {
+    crate::skins::picture(&id)
+}
+
+#[tauri::command]
+pub async fn skin_get(id: String) -> Res<crate::skins::Skin> {
+    aside(move || crate::skins::get(&id)).await
+}
+
+/// Puts a skin on, or with no id takes it off.
+#[tauri::command]
+pub async fn skin_wear(app: AppHandle, id: Option<String>, layout: bool) -> Res<Settings> {
+    let patch = aside(move || match id {
+        Some(id) => crate::skins::wear(&id, layout),
+        None => crate::skins::off(),
+    })
+    .await?;
+    let s = apply_settings(&app, patch);
+    let _ = tauri::Emitter::emit(&app, "newtab-image", ());
+    Ok(s)
+}
+
+#[tauri::command]
+pub async fn skin_remove(id: String) {
+    crate::skins::remove(&id);
+}
+
+#[tauri::command]
+pub async fn skin_save(name: String, by: String, about: String, tags: Vec<String>, accent: String, layout: bool) -> Res<crate::skins::Skin> {
+    crate::skins::save_mine(&name, &by, &about, tags, &accent, layout)
+}
+
+#[tauri::command]
+pub async fn skin_import(text: String) -> Res<crate::skins::Skin> {
+    aside(move || crate::skins::import(&text)).await
+}
+
+/// Saves a skin as a file in Downloads and shows it there.
+#[tauri::command]
+pub async fn skin_export(id: String) -> Res<()> {
+    show_file(&aside(move || crate::skins::export(&id)).await?);
+    Ok(())
+}
+
+/// Gets a skin of yours ready for GitHub's form; its picture goes to Downloads.
+#[tauri::command]
+pub async fn skin_share(id: String) -> Res<crate::skins::Sharing> {
+    let s = aside(move || crate::skins::share(&id)).await?;
+    if let Some(f) = &s.file {
+        show_file(f);
+    }
+    Ok(s)
+}
+
+fn show_file(file: &std::path::Path) {
+    #[cfg(windows)]
+    let _ = std::process::Command::new("explorer").arg(format!("/select,{}", file.display())).spawn();
+    #[cfg(not(windows))]
+    crate::os::show(file);
+}
+
 // ---- sync between PCs
 
 #[tauri::command]

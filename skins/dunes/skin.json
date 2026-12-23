@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "dunes",
+  "name": "Dunes",
+  "by": "Seek",
+  "about": "The desert just before dark.",
+  "tags": [
+    "dark",
+    "nature",
+    "colourful"
+  ],
+  "look": {
+    "theme": "dark",
+    "accent": "#f29a5f",
+    "bgDark": "#241722",
+    "fgDark": "#fdeede",
+    "iconColor": "#dd9c7c",
+    "gradient": true,
+    "gradientFrom": "#a34d62",
+    "gradientTo": "#f29a5f",
+    "gradientAngle": 200,
+    "newTabLook": "image"
+  },
+  "picture": true,
+  "added": "2026-12-23"
+}

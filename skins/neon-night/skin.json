@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "neon-night",
+  "name": "Neon Night",
+  "by": "Seek",
+  "about": "A synthwave sunset, with a pink glow around your tabs.",
+  "tags": [
+    "dark",
+    "neon",
+    "retro"
+  ],
+  "look": {
+    "theme": "dark",
+    "accent": "#ff2bd6",
+    "bgDark": "#0d0718",
+    "fgDark": "#f7eaff",
+    "iconColor": "#c58cff",
+    "gradient": true,
+    "gradientFrom": "#7a1cff",
+    "gradientTo": "#ff2bd6",
+    "gradientAngle": 170,
+    "glow": 75,
+    "framePattern": "grid",
+    "newTabLook": "image",
+    "activeStyle": "fill"
+  },
+  "picture": true,
+  "added": "2026-12-23"
+}

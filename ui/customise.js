@@ -72,6 +72,7 @@
     bgLight: "", bgDark: "", fgLight: "", fgDark: "", iconColor: "", gradient: false, gradientFrom: "", gradientTo: "",
     gradientAngle: 160, tint: 100, liquidGlass: SeekOS.win, glass: false, glassStyle: "acrylic", seeThrough: 55, blur: 0, corners: "rounded",
     cornerRadius: 10, density: "comfortable", font: "system", fontName: "", fontSize: 13,
+    glow: 0, framePattern: "none", ntFrom: "", ntTo: "", skin: "",
   };
 
   function look(body) {
@@ -138,6 +139,12 @@
       );
     }
 
+    tintRows.push(
+      opt("Glow", "A neon edge around the page and the current tab.", slider("glow", 0, 100, 5, (v) => (v ? v + " %" : "Off"))),
+      opt("Pattern", "Drawn on Seek's frame in the accent colour.", seg(S().framePattern || "none",
+        [["none", "None"], ["dots", "Dots"], ["grid", "Grid"], ["lines", "Lines"], ["stars", "Stars"], ["waves", "Waves"]], (v) => choose({ framePattern: v }))),
+    );
+
     const glassRows = !SeekOS.win ? [] : [opt("Glass", "See-through frame (Windows 11). Uses a little more GPU.", toggle("glass", again))];
     if (S().glass && SeekOS.win) {
       glassRows.push(
@@ -188,7 +195,10 @@
       ),
       group("Glass", ...glassRows),
       group("Shape and text", ...shape),
-      group("New tab", opt("New tab screen", "", Seek.newTabGallery())),
+      group("New tab", opt("New tab screen", "", Seek.newTabGallery(again)), ...(S().newTabLook === "own" ? [
+        opt("New tab, top colour", "", colour("ntFrom", "#5b6cff", again)),
+        opt("New tab, bottom colour", "", colour("ntTo", "#161618", again)),
+      ] : [])),
       startOver(() => choose(APPEARANCE)),
     );
   }

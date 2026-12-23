@@ -43,8 +43,8 @@
   // The new-tab screen's look: built-in backgrounds, or your own picture
   // (made small first and kept in Seek's folder, so it costs little memory).
   Seek.newTabGallery = newTabGallery;
-  function newTabGallery() {
-    const looks = [["plain", "Plain"], ["gradient", "Gradient"], ["dots", "Dots"], ["aurora", "Aurora"], ["sunset", "Sunset"], ["paper", "Paper"], ["image", "Your picture"]];
+  function newTabGallery(after) {
+    const looks = [["plain", "Plain"], ["gradient", "Gradient"], ["dots", "Dots"], ["aurora", "Aurora"], ["sunset", "Sunset"], ["paper", "Paper"], ["own", "Two colours"], ["image", "Your picture"]];
     const box = el("div", "looks");
     const draw = () => {
       box.replaceChildren(...looks.map(([v, t]) => {
@@ -59,13 +59,13 @@
               if (!file) return;
               await invoke("newtab_image_set", { data: await Seek.shrinkPicture(file) });
               await set({ newTabLook: "image" });
-              draw();
+              after ? after() : draw();
             });
             f.click();
             return;
           }
           await set({ newTabLook: v });
-          draw();
+          after ? after() : draw();
         });
         return b;
       }));
@@ -189,6 +189,7 @@
   // ------------------------------------------------------------ settings sections
   const SECTIONS = {
     look: { t: "Appearance", i: "palette" },
+    skins: { t: "Skins", i: "sparkle" },
     profiles: { t: "Profiles", i: "user" },
     layout: { t: "Layout", i: "layout" },
     toolbar: { t: "Toolbar", i: "grid" },
@@ -215,6 +216,7 @@
 
   const draw = {
     look: (body) => Seek.pages.look(body),
+    skins: (body) => Seek.pages.skins(body),
     layout: (body) => Seek.pages.layout(body),
     toolbar: (body) => Seek.pages.toolbar(body),
     tablook: (body) => Seek.pages.tablook(body),
@@ -682,6 +684,7 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
   // Dark pages), across every section.
   const KEYWORDS = {
     look: "appearance theme dark light colour color accent glass mica acrylic blur transparency gradient tint background text icon font size corners rounded square density compact new tab wallpaper picture time schedule",
+    skins: "skin skins theme themes marketplace store download upload share make look opera gx mods customise glow neon",
     profiles: "profile profiles person people account user users work school switch guest",
     layout: "column sidebar side top tabs island floating dock fold hide width right toolbar bar height address centred arc page compact minimalist vertical",
     toolbar: "toolbar buttons drag arrange order hide show elements back forward reload customise",

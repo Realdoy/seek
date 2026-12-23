@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "sakura",
+  "name": "Sakura",
+  "by": "Seek",
+  "about": "Cherry blossom, soft and pink.",
+  "tags": [
+    "light",
+    "cute",
+    "nature"
+  ],
+  "look": {
+    "theme": "light",
+    "accent": "#d6447a",
+    "bgLight": "#fdeff4",
+    "fgLight": "#4a2433",
+    "iconColor": "#b5557a",
+    "tint": 120,
+    "corners": "custom",
+    "cornerRadius": 16,
+    "newTabLook": "image",
+    "tabShape": "pill"
+  },
+  "picture": true,
+  "added": "2026-12-23"
+}

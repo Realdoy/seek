@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "id": "red-core",
+  "name": "Red Core",
+  "by": "Seek",
+  "about": "Black, sharp and red. For playing.",
+  "tags": [
+    "dark",
+    "gaming",
+    "neon"
+  ],
+  "look": {
+    "theme": "dark",
+    "accent": "#fa1e4e",
+    "bgDark": "#0e0c12",
+    "fgDark": "#f5f1f4",
+    "iconColor": "#fa5c7c",
+    "tint": 60,
+    "glow": 60,
+    "framePattern": "lines",
+    "corners": "square",
+    "newTabLook": "own",
+    "ntFrom": "#3a0716",
+    "ntTo": "#0e0c12",
+    "tabShape": "square",
+    "activeStyle": "outline"
+  },
+  "picture": false,
+  "added": "2026-12-23"
+}
