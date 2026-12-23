@@ -206,7 +206,7 @@ if WIN or (not MAC and shutil.which("xdotool")):
             if not WIN:
                 subprocess.run(["xdotool", "key", name], timeout=20)
             else:
-                codes = [{"ctrl": 0x11, "comma": 0xBC, "Escape": 0x1B, "Return": 0x0D, "F11": 0x7A}.get(k) or ord(k.upper()) for k in name.split("+")]
+                codes = [{"ctrl": 0x11, "alt": 0x12, "F4": 0x73, "comma": 0xBC, "Escape": 0x1B, "Return": 0x0D, "F11": 0x7A}.get(k) or ord(k.upper()) for k in name.split("+")]
                 for k in codes:
                     ctypes.windll.user32.keybd_event(k, 0, 0, 0)
                 for k in reversed(codes):
@@ -281,7 +281,7 @@ if WIN or (not MAC and shutil.which("xdotool")):
             hit("Return")
             time.sleep(1.5)
         ok = front() != was and there_and_back("popup")
-        hit("x")  # closes itself
+        hit("alt+F4")
         ok = ok and front() == was
         call("close_tab", tabId=t)
         return ok

@@ -2,6 +2,17 @@
 
 _Last updated: 2026-12-23 (2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## F11: full screen from anywhere (2026-12-23, main, NOT released, for after 2.1.4)
+Owner: "make it so F11 is fullscreen in anything!"
+- `toggle_full` in browser.rs, for any of Seek's windows: a Seek window, Settings, the AI window, popups, extensions' windows. In a Seek
+  window the page gets the whole screen; pointing at the left (or top) edge brings the column and the bar out. Island: the dock and
+  the window buttons hide too. The side panel of the AI chat stays. F11 again, or the maximise button, goes back.
+- It works whatever is open (command bar, dialogs, edit mode): one listener at the top of app.js; pages through keys.rs like other
+  shortcuts, so it can be changed in Settings > Shortcuts. Also in Ctrl+K ("Full screen"). Someone's own F11 shortcut keeps winning.
+- `FULL` (F11) is apart from `Browser::fullscreen` (a page's own, a video): a video that ends leaves F11 on; F11 during a video ends both.
+- Switching profile in the same window leaves full screen first. The window isn't full screen again after a restart.
+- Tests: tools/ui-tests/full.js, and real key presses in tools/smoke/smoke.py (Windows and Linux; not the Mac).
+
 ## 2.1.4 (2026-12-23): tab groups for opened links, on the owner's word ("make this in in a seperate updadte!", "if everything done publish everyhing"), being tested
 Text: docs/release-notes-2.1.4.md. Also in it, Mac only: `leave_fullscreen` (wkwebview.rs). WebKit gives a full-screen page a screen of its own;
 hiding or closing the page there left it black, or crashed Seek. Now `select` and `close` (browser.rs) first bring it back, then go on.
@@ -418,7 +429,7 @@ Final audit (same day, interface only; checked in Chromium: layouts x sizes x li
 - Then: deleting a space from its menu closed its own question (dismiss.js gave the page the keyboard); a middle click on
   a tab or space was lost while the page had the keyboard (now press + release by id, like the left button).
 - Last PC build tested: 95c4254. Only 414e2e5 (dock: middle click keeps pinned tabs) came after it, checked in Chromium.
-- Known, left as is: no F11 for the whole window; a tab opened only for a download stays empty; real Windows display
+- Known, left as is: a tab opened only for a download stays empty; real Windows display
   scaling, Claude signed in and its microphone question are untested.
 - Settings > Music added a Spotify listener per opening (fixed; the test stand-in now keeps every listener).
 - Screen readers: every control has a name, switches and choices say their state (Seek.speak in panels.js).
