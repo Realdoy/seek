@@ -1,5 +1,11 @@
 # To do
 
+## Skins (status.md top, not released)
+- [ ] On the PC, ask the owner first: put on Neon Night, restart Seek (still on), take it off (old look and picture back); with Glass
+      on; Island and top layouts; share one (picture shows up in Downloads, form is filled in).
+- [ ] Holiday looks and edit mode: allow their settings in skins/rules.json once they're on main (holiday: christmas and newyear only, "yours").
+- [ ] Later: a page on the website showing the skins; how often each was put on.
+
 ## Linux and Mac (linux-mac.md)
 - [x] Released with 2.0.0 (Linux, Mac beta).
 - [ ] Import a file that Safari itself exported (only made-up ones tried so far).

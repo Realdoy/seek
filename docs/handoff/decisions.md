@@ -239,3 +239,6 @@
 
 - **VirusTotal** (2026-12-22): its website in a tab, no API key: a key in Seek would be public and shared by everyone (its free
   limit is per key), and an own key means an account. Files are never uploaded; only the fingerprint goes out.
+- **Skins are data, not CSS** (2026-12-23): Opera GX mods carry CSS and scripts; Seek's hold only named settings with fixed choices, so a
+  stranger's skin can't run, load or imitate anything, and one file of rules serves the app and GitHub. Hosted in the main
+  repository (free, no server); people upload with an issue form, and the owner's label is the only way in.

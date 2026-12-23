@@ -2,6 +2,20 @@
 
 _Last updated: 2026-12-23 (2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Skins and the skin marketplace (2026-12-23, NOT released)
+Owner: "make like a little marketplace where ppl can download/upload skins for the browser just like in opera GX ... host the
+marketplace also on github if possible". Settings › Skins: Marketplace (search, kinds), Yours, Make one.
+- A skin is data only: look settings + one JPEG. `skins/rules.json` is the one list of what's allowed; src-tauri/src/skins.rs and
+  tools/skins/market.py both read it. New look setting that skins may hold: one line there (tests compare it with settings.rs).
+- The marketplace is `skins/` on main, read from raw.githubusercontent.com when the page is opened (no account, nothing sent).
+- Sharing: ⋯ › Share opens GitHub's form filled in; skins.yml checks it and answers; the owner adds the label `approved` and it goes
+  live by itself; `removed` takes it out. How-to: skins/README.md.
+- Putting one on keeps your old look (skin-before.json, picture too); "Take it off" brings it back. Layout changes only if you
+  switch on "Skins may change the layout". Skins can't hide the address, tuck the bar away or use unreadable text.
+- New in Appearance: Glow, Pattern, and "Two colours" for the new tab. 12 skins by Seek, pictures drawn by tools/skins/make_starters.js.
+- Checked: skins.rs tests, tools/skins/test_market.py, tools/ui-tests/skins.js and all other UI tests, cargo check for Windows.
+  Not tried on the owner's PC.
+
 ## 2.1.0 (2026-12-23): released for Windows, Linux and the Mac (beta), on the owner's word ("publish ALL")
 Everything on main. The sections below down to 2.0.2 that say "not released" are in it. Text: docs/release-notes-2.1.0.md.
 

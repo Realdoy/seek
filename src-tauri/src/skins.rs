@@ -579,6 +579,16 @@ mod tests {
         assert!(!picture_ok("data:image/svg+xml;base64,/9j/"));
     }
 
+    /// Goes online: cargo test --bin seek live_marketplace -- --ignored
+    #[test]
+    #[ignore]
+    fn live_marketplace() {
+        let list = market(true).unwrap();
+        assert!(!list.is_empty());
+        let s = list.iter().find(|s| s.picture).unwrap();
+        assert!(is_jpeg(&fetch(&format!("{}/picture.jpg", s.id), rules().picture.bytes).unwrap()));
+    }
+
     #[test]
     fn the_marketplace_in_this_version_is_good() {
         let raw = include_bytes!("../../skins/index.json");
