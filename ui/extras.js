@@ -1129,11 +1129,11 @@
         opt("Pause music apps", "A video in Seek pauses Spotify, Apple Music and other apps that are playing.", toggle("pauseOtherApps")),
         opt("Play them again afterwards", "When Seek is quiet again, those apps carry on.", toggle("resumeOtherApps")),
       ),
-      group("", more("More playback options",
+      group("Playback",
         opt("Windowed YouTube fullscreen", "Use the entire Seek window. Turn off to fill the monitor.", toggle("youtubeWindowed")),
         opt("Smooth song changes", "The new cover and title glide in when the song changes.", toggle("smoothTracks")),
         opt("Soft skip", "Next and Previous fade the music out and back in instead of cutting it off. For Spotify's own blend between songs, turn on Crossfade in Spotify's Settings › Playback.", toggle("musicSoftSkip")),
-      )),
+      ),
       spotifyGroup(group, opt, more),
     );
   };
@@ -1743,7 +1743,7 @@
   };
 
   Seek.pages.claude = function (body) {
-    const { head, group, opt, toggle, seg, set, more } = U();
+    const { head, group, opt, toggle, seg, set } = U();
     const url = el("input", "text-in");
     url.value = Seek.settings.claudeUrl || "https://claude.ai/new";
     url.addEventListener("change", () => set({ claudeUrl: url.value.trim() }));
@@ -1760,12 +1760,12 @@
         opt("Address", "Where Claude opens. claude.ai/new starts a fresh chat.", url),
         opt("Try it", "", tryIt),
       ),
-      group("", more("Window and shortcut",
+      group("Window and shortcut",
         opt("Always on top", "The chat's window stays above your other windows.", toggle("aiOnTop")),
         opt("Press the shortcut again to hide it", "Off: the shortcut only brings the window to the front.", toggle("aiToggle")),
         opt("Side panel width", "", Seek.range(Seek.settings.aiDockWidth || 420, 320, 720, 20, (v) => v + " px", null, (v) => set({ aiDockWidth: v }))),
         opt("Shortcut", "Change the key that opens the chat.", keys),
-      )),
+      ),
     );
   };
 

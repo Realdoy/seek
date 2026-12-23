@@ -397,7 +397,7 @@
   };
 
   function tablook(body) {
-    const { set, opt, group, toggle, more } = U();
+    const { set, opt, group, toggle } = U();
     const again = () => redraw(tablook, body);
     const choose = (patch) => set(patch).then(again);
     const top = S().layout === "top";
@@ -427,7 +427,8 @@
         opt("Tab shape", "", pick("tabShape", [["rounded", "Rounded"], ["pill", "Pill"], ["square", "Square"], ["underline", "Line"], ["classic", "Classic"]])),
         opt("Current tab", "How the tab you're on stands out.", pick("activeStyle", [["card", "Card"], ["fill", "Colour"], ["flat", "Soft"], ["outline", "Outline"], ["underline", "Line"]])),
         opt("Icons only", "Tabs show just the site's icon.", toggle("iconTabs")),
-        more("More", opt("Tab height", "", height), opt("Tab animations", "", toggle("tabAnimations"))),
+        opt("Tab height", "", height),
+        opt("Tab animations", "", toggle("tabAnimations")),
       ),
       group("Buttons, pins and groups",
         opt("Close button", "", seg(SeekLook.closeButton(S()), [["always", "Always"], ["active", "Current + hover"], ["hover", "Hover"], ["never", "Never"]],

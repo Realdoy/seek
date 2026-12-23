@@ -1,0 +1,43 @@
+# A picture of every skin, for the Discord server. They live alone on the branch
+# "skin-previews" (always one commit), so they never touch main or the app.
+name: skin-previews
+on:
+  push:
+    branches: [main]
+    paths: ["skins/**", "site/skins.*", "tools/skins/previews.py", ".github/workflows/skin-previews.yml"]
+  workflow_run: # the marketplace pushes with its own token, which starts no "push" workflow
+    workflows: [skins]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: skin-previews
+  cancel-in-progress: false
+
+jobs:
+  pictures:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -q playwright==1.56.0
+      - run: python3 tools/skins/previews.py "$RUNNER_TEMP/previews"
+      - name: Put them on their branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan previews-new
+          git rm -rfq --cached . && git clean -fdxq
+          cp "$RUNNER_TEMP"/previews/* .
+          git add . && git commit -qm "Pictures of the skins"
+          git push -qf origin HEAD:refs/heads/skin-previews

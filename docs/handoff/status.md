@@ -50,6 +50,8 @@ Owner: "make like a little marketplace where ppl can download/upload skins for t
 marketplace also on github if possible". Settings › Appearance › Skins: Marketplace (search, kinds), Yours, Make one.
 - A skin is data only: look settings + one JPEG. `skins/rules.json` is the one list of what's allowed; src-tauri/src/skins.rs and
   tools/skins/market.py both read it. New look setting that skins may hold: one line there (tests compare it with settings.rs).
+- Discord: `.github/workflows/skin-previews.yml` runs `tools/skins/previews.py` (takes the little Seek from site/skins.html with Chrome) and puts
+  one picture per skin on the branch `skin-previews`. The Seek Discord bot shows them in its skins channel. Changing `.sk-mini` changes them too.
 - The marketplace is `skins/` on main, read from raw.githubusercontent.com when the page is opened (no account, nothing sent).
 - Sharing: ⋯ › Share opens GitHub's form filled in; skins.yml checks it and answers; the owner adds the label `approved` and it goes
   live by itself; `removed` takes it out. How-to: skins/README.md.
@@ -78,6 +80,8 @@ real app or on the owner's PC.
 Owner: pleased with the settings, "but there are just A LOT". Every setting is still there; only the order changed.
 - panels.js `PAGES`: a page has parts, shown as tabs under its title. Parts keep their old keys ("passwords", "sites"), so
   every `Seek.openPanel("settings", key)` still works. New setting page = one line in PAGES, one in `draw`, one in KEYWORDS.
+- Basics also has copies of what people look for first (theme, layout, new tab, text size, ad blocker, sleep, import): owner found
+  basic settings "a lil too hidden" (2026-12-23). A copied row has `data-copy`, so search shows the original only. Fewer folds too.
 - `Seek.ui.more(title, ...rows)`: rarely used rows, folded away. Search opens the fold a found row is in.
 - Moved: Downloads into General; reopen tabs into General; HTTPS and clearing history on close into Privacy; the new tab
   background into Appearance > New tab. Settings opens on General. The custom search address shows only when "Custom" is picked.

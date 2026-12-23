@@ -270,9 +270,38 @@
       showCustom();
       const downloads = el("button", "btn", "Open downloads");
       downloads.addEventListener("click", () => Seek.openPanel("downloads"));
+      // What most people look for first, also on its own page. Search leaves
+      // these copies out, so each setting is found once.
+      const copy = (row) => { row.dataset.copy = "1"; return row; };
+      const go = (text, key) => {
+        const b = el("button", "btn", esc(text));
+        b.addEventListener("click", () => Seek.openPanel("settings", key));
+        return b;
+      };
+      const layout = el("div", "opt lay-row");
+      layout.append(el("div", "l", "<span>Where your tabs go</span>"), Seek.layoutCards());
+      const looks = opt("New tab background", "", newTabGallery());
+      looks.classList.add("lay-row");
       body.append(
         head("Basics", ""),
-        group("", defaultRow, opt("Reopen last session's tabs", "Restored tabs cost nothing until you click them.", toggle("restoreSession"))),
+        group("",
+          defaultRow,
+          copy(opt("Bring your things over", "Bookmarks, history and passwords from Chrome, Edge, Firefox and others.", go("Import…", "import"))),
+          opt("Reopen last session's tabs", "Restored tabs cost nothing until you click them.", toggle("restoreSession")),
+        ),
+        group("Look",
+          copy(opt("Theme", "", seg("theme", [["system", SeekOS.win ? "Windows" : "System"], ["light", "Light"], ["dark", "Dark"], ["time", "By time"]]))),
+          copy(layout),
+          copy(looks),
+          copy(opt("Text size", "In Seek itself, not on pages.", Seek.range(Seek.settings.fontSize || 13, 11, 17, 0.5, (v) => v + " px", null, (v) => set({ fontSize: v })))),
+          copy(opt("More looks", "Colours, glass, skins, toolbar buttons and how tabs look.", go("Appearance", "look"))),
+        ),
+        group("Everyday",
+          copy(opt("Block ads and trackers", "", toggle("adblock"))),
+          copy(opt("Offer to save passwords", "", toggle("savePasswords"))),
+          copy(opt("Put unused tabs to sleep", "Saves memory. They wake up when you click them.", seg("sleepPace", [["sooner", "Sooner"], ["normal", "Normal"], ["later", "Later"], ["never", "Never"]]))),
+          copy(opt("Keyboard shortcuts", "See them all, and change any key.", go("Shortcuts", "keys"))),
+        ),
         group("Searching",
           opt("Search engine", "", engine),
           customRow,
@@ -765,7 +794,7 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
       try { await draw[key](box); } catch (e) { continue; }
       for (const row of box.querySelectorAll(".opt")) {
         const title = (row.querySelector(".l > span") || {}).textContent || "";
-        if (!title.trim() || row.hidden) continue;
+        if (!title.trim() || row.hidden || row.dataset.copy) continue;
         const help = (row.querySelector(".l > small") || {}).textContent || "";
         out.push({ key, title, help, section: sec.path, words: ROW_KEYS[title] || "" });
       }

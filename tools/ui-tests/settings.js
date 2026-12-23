@@ -34,6 +34,18 @@ const PARTS = ["browsing", "tabs", "keys", "import", "look", "skins", "layout", 
   await page.locator("#overlay .more > summary").first().click();
   await page.locator("#overlay .more .opt", { hasText: "Gradient" }).locator(".switch").click(); await settle(page);
   check(await page.locator("#overlay .more .opt", { hasText: "Gradient angle" }).isVisible(), "the fold stays open after a choice in it");
+  // The basics are on the first page, and search finds each setting once.
+  await open("browsing");
+  for (const what of ["Theme", "Where your tabs go", "New tab background", "Text size", "Block ads and trackers", "Offer to save passwords", "Put unused tabs to sleep", "Bring your things over"])
+    check(await page.locator("#overlay .part .opt", { hasText: what }).first().isVisible(), `Basics has ${what}`);
+  await page.locator("#overlay .part .seg button", { hasText: "Dark" }).click(); await settle(page);
+  check(await page.evaluate(() => document.documentElement.classList.contains("dark")), "Basics: Dark turns Seek dark");
+  await page.locator("#overlay .part .seg button", { hasText: "Light" }).click(); await settle(page);
+  await page.locator("#overlay .part button", { hasText: "Import…" }).click(); await settle(page);
+  check((await on()).join() === "General,Import", "Basics: Import opens Import");
+  await page.locator(".nav-search").fill("block ads"); await page.waitForTimeout(500);
+  check((await page.locator(".search-hit", { hasText: "Block ads and trackers" }).count()) === 1, "search shows a setting once");
+  await page.locator(".nav-search").fill(""); await page.waitForTimeout(200);
   // Its own search address shows only for that engine.
   await open("browsing");
   const custom = page.locator("#overlay .opt", { hasText: "Custom search address" });
