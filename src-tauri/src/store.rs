@@ -30,9 +30,15 @@ pub fn save<T: Serialize>(name: &str, value: &T) {
     }
 }
 
-pub fn write(file: &std::path::Path, bytes: &[u8]) {
+/// False if it couldn't be written. A virus scanner or backup may hold the file
+/// for a moment on Windows, so it tries a few times.
+pub fn write(file: &std::path::Path, bytes: &[u8]) -> bool {
     let tmp = file.with_extension("tmp");
-    if std::fs::write(&tmp, bytes).is_ok() {
-        let _ = std::fs::rename(&tmp, file);
+    for wait in [0, 20, 60, 150] {
+        std::thread::sleep(std::time::Duration::from_millis(wait));
+        if std::fs::write(&tmp, bytes).is_ok() && std::fs::rename(&tmp, file).is_ok() {
+            return true;
+        }
     }
+    false
 }

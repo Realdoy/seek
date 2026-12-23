@@ -1023,7 +1023,7 @@ pub async fn password_delete(host: String, user: String) {
 
 /// The column's "Save password?" card: "save", "never" or "dismiss".
 #[tauri::command]
-pub async fn password_answer(tab_id: u64, action: String) {
+pub async fn password_answer(tab_id: u64, action: String) -> Res<()> {
     crate::passwords::answer(tab_id, &action)
 }
 

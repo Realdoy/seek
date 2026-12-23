@@ -29,11 +29,10 @@ fn load() -> Vec<Login> {
         .unwrap_or_default()
 }
 
-fn save(list: &[Login]) {
-    let Ok(json) = serde_json::to_vec(list) else { return };
-    if let Some(sealed) = crate::vault::protect(&json) {
-        crate::store::write(&crate::store::path(FILE), &sealed);
-    }
+/// False if it didn't reach the disk.
+fn save(list: &[Login]) -> bool {
+    let Ok(json) = serde_json::to_vec(list) else { return false };
+    crate::vault::protect(&json).is_some_and(|sealed| crate::store::write(&crate::store::path(FILE), &sealed))
 }
 
 /// Every saved login (for sync, encrypted there with your passphrase).
@@ -211,8 +210,7 @@ pub fn upsert(host: &str, user: &str, pass: &str, old_user: Option<&str>) -> Res
         v.retain(|l| !(l.host == host && l.user == user));
         v.push(Login { host, user: user.to_string(), pass: pass.to_string() });
     }
-    save(&v);
-    Ok(())
+    if save(&v) { Ok(()) } else { Err("Seek couldn't write the password to disk. Try again in a moment.".into()) }
 }
 
 pub fn delete(host: &str, user: &str) {
@@ -296,15 +294,20 @@ pub fn pending_user(tab: u64) -> Option<String> {
     pending().lock().unwrap().get(&tab).map(|l| l.user.clone())
 }
 
-/// "save", "never" or anything else (not now).
-pub fn answer(tab: u64, action: &str) {
-    let Some(l) = pending().lock().unwrap().remove(&tab) else { return };
-    match action {
-        "save" => {
-            let _ = upsert(&l.host, &l.user, &l.pass, None);
+/// "save", "never" or anything else (not now). If saving fails the offer keeps
+/// waiting, so Save can be clicked again.
+pub fn answer(tab: u64, action: &str) -> Result<(), String> {
+    let l = pending().lock().unwrap().remove(&tab);
+    match (action, l) {
+        ("save", Some(l)) => upsert(&l.host, &l.user, &l.pass, None).inspect_err(|_| {
+            pending().lock().unwrap().entry(tab).or_insert(l);
+        }),
+        ("save", None) => Err("That password isn't waiting any more. Sign in again to save it.".into()),
+        ("never", Some(l)) => {
+            set_never(&l.host, true);
+            Ok(())
         }
-        "never" => set_never(&l.host, true),
-        _ => {}
+        _ => Ok(()),
     }
 }
 

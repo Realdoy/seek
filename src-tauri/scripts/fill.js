@@ -43,7 +43,15 @@
   // Shown on screen. (offsetParent is null for fixed-position fields too.)
   const visible = (el) => !el.disabled && el.type !== "hidden" && el.getClientRects().length > 0
     && getComputedStyle(el).visibility !== "hidden";
-  const passFields = () => [...document.querySelectorAll("input[type=password]")].filter(visible);
+  // "Show password" turns the field into a text one: it's still the password.
+  // (Unless the page now uses the same box for something else.)
+  const wasPass = new WeakMap(); // field -> its names when it was a password field
+  const names = (i) => [i.name, i.id, i.autocomplete].join(" ");
+  function isPass(i) {
+    if (i.type === "password") { wasPass.set(i, names(i)); return true; }
+    return i.type === "text" && (wasPass.get(i) === names(i) || /(current|new)-password/.test(i.autocomplete));
+  }
+  const passFields = () => [...document.querySelectorAll("input")].filter((i) => isPass(i) && visible(i));
   const isUserish = (i) => /^(text|email|tel)?$/.test(i.type) && visible(i);
   const USERISH = /user|mail|login|name|phone|id|account|konto|benutzer|identifiant/i;
   const attrs = (i) => (i.name || "") + " " + (i.id || "") + " " + (i.autocomplete || "") + " " + i.type;
