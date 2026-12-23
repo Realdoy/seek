@@ -282,7 +282,9 @@ fn clean(v: &Value) -> Option<Skin> {
 // ---------------------------------------------------------------- pictures
 
 fn picture_path(id: &str) -> PathBuf {
-    crate::store::path(&format!("skin-{id}.txt"))
+    let file = format!("skin-{id}.txt");
+    // A skin called "Before picture" isn't the picture you had before.
+    crate::store::path(if file == BEFORE_PICTURE { "skin_before-picture.txt" } else { &file })
 }
 
 fn is_jpeg(bytes: &[u8]) -> bool {
@@ -305,6 +307,10 @@ pub fn picture(id: &str) -> Option<String> {
 
 fn write(path: &std::path::Path, data: &str) -> Result<(), String> {
     if crate::store::write(path, data.as_bytes()) { Ok(()) } else { Err("Seek couldn't write that file. Is the disk full?".into()) }
+}
+
+fn save<T: Serialize>(file: &str, value: &T) -> Result<(), String> {
+    write(&crate::store::path(file), &serde_json::to_string_pretty(value).map_err(|e| e.to_string())?)
 }
 
 // ---------------------------------------------------------------- yours
@@ -331,8 +337,7 @@ fn keep(skin: Skin, picture: Option<&str>) -> Result<(), String> {
     let mut list = mine();
     list.retain(|s| s.id != skin.id);
     list.insert(0, skin);
-    crate::store::save(MINE, &list);
-    Ok(())
+    save(MINE, &list)
 }
 
 /// `id`, or `id-2`, `id-3`... if you have a skin called that.
@@ -350,6 +355,48 @@ fn free_id(id: &str) -> String {
 fn look_now() -> Map<String, Value> {
     let all = serde_json::to_value(crate::settings::get()).unwrap_or_default();
     rules().look.keys().filter_map(|k| Some((k.clone(), all.get(k)?.clone()))).collect()
+}
+
+/// The same value; 400 and 400.0 are.
+fn same(a: Option<&Value>, b: Option<&Value>) -> bool {
+    match (a, b) {
+        (Some(Value::Number(x)), Some(Value::Number(y))) => x.as_f64() == y.as_f64(),
+        (Some(Value::Array(x)), Some(Value::Array(y))) => x.len() == y.len() && x.iter().zip(y).all(|(x, y)| same(Some(x), Some(y))),
+        (Some(Value::Object(x)), Some(Value::Object(y))) => x.len() == y.len() && x.iter().all(|(k, v)| same(Some(v), y.get(k))),
+        (x, y) => x == y,
+    }
+}
+
+/// `before`, with what you moved or chose yourself while wearing `worn`: a
+/// layout setting that is neither what it was nor what the skin made it is
+/// yours, and stays when the skin comes off. (An arrangement: per layout.)
+fn with_yours(before: &Map<String, Value>, now: &Map<String, Value>, worn: Option<&Skin>) -> Map<String, Value> {
+    let mut out = before.clone();
+    for (key, rule) in rules().look.iter().filter(|(_, r)| r.layout || r.yours) {
+        let (was, is, skins) = (before.get(key), now.get(key), worn.and_then(|s| s.look.get(key)));
+        if rule.arrange.is_some() {
+            let part = |v: Option<&Value>, k: &str| v.and_then(|v| v.get(k)).cloned();
+            let mut all = was.and_then(Value::as_object).cloned().unwrap_or_default();
+            let names = [was, is].into_iter().flatten().filter_map(Value::as_object).flat_map(|m| m.keys().cloned());
+            for k in names.collect::<std::collections::BTreeSet<_>>() {
+                let mine = part(is, &k);
+                let its = part(skins, &k);
+                if same(mine.as_ref(), part(was, &k).as_ref()) || (its.is_some() && same(mine.as_ref(), its.as_ref())) {
+                    continue;
+                }
+                // Gone while the skin brought its own arrangement: the skin's doing, not yours.
+                match mine {
+                    Some(v) => drop(all.insert(k, v)),
+                    None if skins.is_none() => drop(all.remove(&k)),
+                    None => {}
+                }
+            }
+            out.insert(key.clone(), all.into());
+        } else if let Some(v) = is.filter(|_| !same(is, was) && !same(is, skins)) {
+            out.insert(key.clone(), v.clone());
+        }
+    }
+    out
 }
 
 /// What to change in the settings to wear `skin`: the looks it doesn't mention
@@ -380,26 +427,40 @@ pub fn wear(id: &str, layout: bool) -> Result<Value, String> {
     let skin = mine().into_iter().find(|s| s.id == id).ok_or("That skin isn't here any more.")?;
     let pic = if skin.picture { Some(picture(id).ok_or("This skin's picture is missing. Remove the skin and get it again.")?) } else { None };
     let new_tab = crate::store::path(NEW_TAB_PICTURE);
-    if crate::settings::get().skin.is_empty() || !crate::store::path(BEFORE).exists() {
+    let worn = crate::settings::get().skin;
+    let before = if worn.is_empty() || !crate::store::path(BEFORE).exists() {
         let mut before = look_now();
         before.insert("accentMode".into(), crate::settings::get().accent_mode.into());
-        crate::store::save(BEFORE, &before);
+        // Without it there would be no way back: then the skin stays off.
+        save(BEFORE, &before)?;
         match std::fs::read_to_string(&new_tab) {
             Ok(p) => write(&crate::store::path(BEFORE_PICTURE), &p)?,
             Err(_) => drop(std::fs::remove_file(crate::store::path(BEFORE_PICTURE))),
         }
-    }
+        before
+    } else {
+        let saved: Map<String, Value> = crate::store::load(BEFORE);
+        let before = with_yours(&saved, &look_now(), mine().iter().find(|s| s.id == worn));
+        if before != saved {
+            save(BEFORE, &before)?;
+        }
+        before
+    };
     if let Some(p) = pic {
         write(&new_tab, &p)?;
     }
-    let before: Map<String, Value> = crate::store::load(BEFORE);
     Ok(Value::Object(patch_for(&skin, &before, layout)))
 }
 
-/// Takes the skin off: your look from before comes back, picture and all.
+/// Takes the skin off: your look from before comes back, picture and all. What
+/// you arranged yourself meanwhile stays.
 pub fn off() -> Result<Value, String> {
     let _one = LOCK.lock().unwrap();
     let mut before: Map<String, Value> = crate::store::load(BEFORE);
+    let worn = crate::settings::get().skin;
+    if !before.is_empty() {
+        before = with_yours(&before, &look_now(), mine().iter().find(|s| s.id == worn));
+    }
     if let Ok(p) = std::fs::read_to_string(crate::store::path(BEFORE_PICTURE)) {
         write(&crate::store::path(NEW_TAB_PICTURE), &p)?;
     }
@@ -671,6 +732,38 @@ mod tests {
         assert_eq!(p["newTabLook"], "gradient"); // says picture, has none
         let p = patch_for(&s, &before, true);
         assert_eq!((&p["layout"], &p["columnWidth"]), (&json!("island"), &json!(300.0)));
+    }
+
+    #[test]
+    fn what_you_arranged_while_wearing_a_skin_stays() {
+        let map = |v: Value| v.as_object().unwrap().clone();
+        let before = map(json!({ "layout": "side", "theme": "dark", "columnWidth": 260, "accent": "#111111", "hiddenParts": [], "arrange": { "top": { "bar": ["tabs"] } } }));
+        let s = clean(&skin(json!({ "accent": "#ff00aa", "layout": "arc", "columnWidth": 400, "arrange": { "arc": { "bar": ["back"] } } }))).unwrap();
+        let skins = s.look["arrange"]["arc"].clone();
+        // Untouched: exactly what was before, also with 400 for 400.0.
+        let now = map(json!({ "layout": "arc", "theme": "dark", "columnWidth": 400, "accent": "#ff00aa", "hiddenParts": [], "arrange": { "arc": skins } }));
+        assert_eq!(with_yours(&before, &now, Some(&s)), before);
+        // Moved by hand: that stays, the rest goes back. Colours always go back.
+        let mut now = now;
+        now.extend(map(json!({ "columnWidth": 300, "theme": "light", "accent": "#222222", "hiddenParts": ["clock"] })));
+        now["arrange"]["side"] = json!({ "bar": [], "col": [{ "i": ["tabs"], "a": "" }] });
+        let kept = with_yours(&before, &now, Some(&s));
+        assert_eq!(Value::Object(kept.clone()), json!({ "layout": "side", "theme": "light", "columnWidth": 300, "accent": "#111111", "hiddenParts": ["clock"],
+            "arrange": { "top": { "bar": ["tabs"] }, "side": { "bar": [], "col": [{ "i": ["tabs"], "a": "" }] } } }));
+        // The next skin leaves it alone too.
+        assert_eq!(patch_for(&s, &kept, false)["columnWidth"], json!(300));
+        // "Use Seek's" while the skin has no arrangement of its own: yours is gone.
+        let plain = clean(&skin(json!({ "accent": "#ff00aa" }))).unwrap();
+        let mut now = before.clone();
+        now.insert("arrange".into(), json!({}));
+        assert_eq!(with_yours(&before, &now, Some(&plain))["arrange"], json!({}));
+    }
+
+    #[test]
+    fn no_skin_can_take_the_place_of_your_picture() {
+        assert_eq!(slug("Before picture"), "before-picture");
+        assert_ne!(picture_path("before-picture"), crate::store::path(BEFORE_PICTURE));
+        assert_eq!(picture_path("neon"), crate::store::path("skin-neon.txt"));
     }
 
     #[test]

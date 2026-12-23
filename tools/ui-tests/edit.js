@@ -72,6 +72,15 @@ const box = (page, sel) => page.locator(sel).boundingBox();
     check(n.r === 20 && n.h === Math.round(a1.height), `sizes are saved (${JSON.stringify(n)})`);
     await page.keyboard.press("Control+z"); await settle(page);
     check((await saved(page)).side.size.address.r == null, "a slider is one step back");
+    // A slider let go where it started: everything else still works.
+    const sl = await box(page, '.ed-sliders input[aria-label="Address field: Roundness"]'), sy = sl.y + sl.height / 2;
+    const at0 = await page.evaluate(() => { const i = document.querySelector('.ed-sliders input[aria-label="Address field: Roundness"]'); return (i.value - i.min) / (i.max - i.min); });
+    const sx = sl.x + 8 + (sl.width - 16) * at0;
+    await page.mouse.move(sx, sy); await page.mouse.down(); await page.mouse.move(sx + 40, sy, { steps: 4 }); await page.mouse.move(sx, sy, { steps: 4 }); await page.mouse.up(); await settle(page);
+    const pos0 = await lines(page);
+    await drag(page, (await mid(page, part("reload"))).slice(0, 2), await mid(page, part("address")).then((m) => [m[2].x + 6, m[1]]));
+    check(JSON.stringify(await lines(page)) !== JSON.stringify(pos0), "after a slider goes back to where it was, dragging still works");
+    await page.keyboard.press("Control+z"); await settle(page);
     // A button bigger.
     await page.click(part("settings"));
     h = await mid(page, ".ed-h.h-se");
@@ -189,6 +198,19 @@ const box = (page, sel) => page.locator(sel).boundingBox();
     await edit(page); await page.getByRole("button", { name: "Done" }).click(); await settle(page);
     check(!errors.length, `junk ${i}: ${errors.join()}`);
     await page.close();
+  }
+  // A skin can't squeeze the address away, whatever it puts beside it.
+  {
+    const rest = ["back", "forward", "reload", "win", "pins", "spacename", "profile", "newtab", "nowplaying", "settings", "claude", "music", "downloads", "extensions", "spaces", "newspace"];
+    const big = Object.fromEntries(rest.map((n) => [n, { w: 1200, h: 72, s: 64 }]));
+    const cases = [["side", "#address", { col: [{ i: [...rest, "address"] }, { i: ["tabs"] }], size: big }], ["side", "#address", { col: [{ i: ["address", "tabs"] }], size: { tabs: { w: 100 } } }], ["side", "#address", { col: [{ i: ["address"] }], size: { address: { w: 15 } } }],
+      ["top", "#t-address", { bar: ["tabs", ...rest, "address"], size: { ...big, tabs: { w: 2400 } } }], ["top", "#t-address", { bar: ["address"], size: { address: { w: 80 }, tabs: { w: 2400 } } }]];
+    for (const [i, [layout, sel, m]] of cases.entries()) for (const columnWidth of [180, 260]) {
+      const { page } = await start(b, { layout, area: AREA[layout], settings: { arrange: { [layout]: m }, columnWidth } });
+      const r = await page.evaluate((q) => { const x = document.querySelector(q), h = x.querySelector(".host").getBoundingClientRect(), hit = document.elementFromPoint(h.left + h.width / 2, h.top + h.height / 2); return { w: Math.round(h.width), l: h.left, r: h.right, seen: x.contains(hit) }; }, sel);
+      check(r.w >= 60 && r.seen && r.l >= 0 && r.r <= (layout === "side" ? columnWidth : 1280), `squeezed ${i} at ${columnWidth}: the address can still be read (${JSON.stringify(r)})`);
+      await page.close();
+    }
   }
   {
     // A narrow column, folded; right-click; the Settings pages.

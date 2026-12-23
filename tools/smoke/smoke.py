@@ -170,6 +170,33 @@ def _():
     return d
 
 
+@check("another tab while a page is full screen: it shows, and full screen ends")
+def _():
+    one = call("open_url", url=f"{BASE}/full.html?1", show=True)["tabId"]
+    two = call("open_url", url=f"{BASE}/full.html?2", show=True)["tabId"]
+    if not until(lambda: "visible, normal" in text(two)):
+        return False
+    call("select_tab", tabId=one)
+    until(lambda: "visible, normal" in text(one))
+    call("click", tabId=one, selector="#name")
+    call("press_key", tabId=one, key="f")
+    if not until(lambda: "visible, full" in text(one), 6):
+        print("no full screen from a key press here:", text(one))
+        return True
+    time.sleep(1)
+    screen("3-full")
+    call("select_tab", tabId=two)
+    ok = until(lambda: "visible, normal" in text(two), 6)
+    time.sleep(1)
+    screen("3-after-full")
+    ok = ok and "visible, normal" in text(two)
+    print("the other tab:", text(two).split("\n")[-1])
+    for t in (one, two):
+        call("close_tab", tabId=t)
+    call("select_tab", tabId=tab)
+    return ok
+
+
 @check("back and forward")
 def _():
     call("navigate", tabId=tab, url=f"{BASE}/two.html")
@@ -214,6 +241,30 @@ if WIN:
             user.keybd_event(k, 0, 0, 0)
         for k in reversed(codes):
             user.keybd_event(k, 0, 2, 0)
+
+    @check("a download leaves its page there; one that can't be reached gets the card")
+    def _():
+        call("navigate", tabId=tab, url=f"{BASE}/index.html")
+        until(lambda: "Seek smoke" in text(tab))
+        call("click", tabId=tab, selector="#save")
+        time.sleep(3)
+        screen("4-after-download")
+        if find("Try again", 2):
+            print("the card shows over a page that is there")
+            return False
+        try:
+            call("navigate", tabId=tab, url="http://localhost:47999/")
+        except RuntimeError as e:
+            print(e)
+        card = find("Try again", 10)
+        # Away and back with the card showing: the next page must show (the
+        # menu's check, next, needs to see it).
+        other = next(t["tabId"] for t in call("list_tabs")["tabs"] if t["tabId"] != tab)
+        call("select_tab", tabId=other)
+        call("select_tab", tabId=tab)
+        time.sleep(1)
+        screen("4-card")
+        return bool(card)
 
     @check("right-click after resting on a link: Seek's menu shows and stays")
     def _():

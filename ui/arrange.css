@@ -15,6 +15,7 @@
 .ar-line > :is(.address, .row, .space-title, .pins, .spaces, .nowplaying, .tabs) { flex: 1 1 0; width: auto; }
 .ar-line > .ar-w:is(.address, .row, .space-title, .pins, .spaces, .nowplaying, .tabs) { flex: 0 1 var(--ar-w); }
 .ar-line > :is(.address, .row, .space-title, .pins, .spaces, .nowplaying) { min-width: 28px; }
+.ar-line > .address { min-width: 80px; container-type: inline-size; }
 .ar-line > .tabs { margin: 0 -4px; min-width: 70px; }
 .ar-line > .win { flex: none; }
 .ar-line:not([class*="at-"]) > .win:last-child:not(:first-child) { margin-left: auto; }
@@ -43,7 +44,10 @@
 :root.arranged #topbar > .ib { flex: 0 1 28px; min-width: 20px; }
 :root.arranged #topbar > .ib + .ib { margin-left: -4px; }
 :root.arranged #topbar > .win { flex: none; }
-:root.arranged #topbar > .address { min-width: 60px; }
+:root.arranged #topbar > .address { min-width: 110px; container-type: inline-size; }
+/* Small: the site's name comes before the little pictures around it. */
+@container (max-width: 110px) { .address > .star { display: none; } }
+@container (max-width: 80px) { .address > :is(.lock, .key, .card, .media) { display: none !important; } }
 :root.arranged #topbar > #t-new { order: 0; }
 :root.arranged.newtab-after #topbar > .strip-tabs:not(:has(+ #t-new)) { flex: 1; }
 :root.arranged.newtab-after #topbar > #t-new { margin-right: 0; }

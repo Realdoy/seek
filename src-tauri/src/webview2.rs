@@ -2173,16 +2173,17 @@ mod imp {
                                             std::thread::sleep(Duration::from_secs(3));
                                             let main = app.clone();
                                             let _ = main.run_on_main_thread(move || {
+                                                let asked = key.clone();
                                                 let left = EARLY.with(|v| {
                                                     let mut v = v.borrow_mut();
                                                     v.iter().position(|(p, ..)| *p == key).map(|i| v.remove(i))
                                                 });
                                                 if let Some((_, args, deferral)) = left {
                                                     // Its download may have been renamed ("x (1).exe"):
-                                                    // the newest program still running without a check.
-                                                    let d = crate::downloads::list().into_iter().find(|d| {
-                                                        d.state == "in_progress" && !d.check && is_program(&ext_of(&d.file))
-                                                    });
+                                                    // the program that can only be this one. Else Windows'
+                                                    // own rules: your Keep must never count for another file.
+                                                    let running: Vec<_> = crate::downloads::list().into_iter().filter(|d| d.state == "in_progress" && !d.check).collect();
+                                                    let d = crate::downloads::renamed(&asked, running.iter().map(|d| d.file.as_str())).map(|i| running[i].clone());
                                                     match d {
                                                         Some(d) => {
                                                             CHECKS.with(|m| m.borrow_mut().insert(d.id, (args, deferral)));

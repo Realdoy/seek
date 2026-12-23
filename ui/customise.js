@@ -42,8 +42,12 @@
     Object.assign(input, { min, max, step });
     input.value = value;
     const out = el("output", "", esc(show(Number(value))));
-    input.addEventListener("input", () => { out.textContent = show(Number(input.value)); onMove && onMove(Number(input.value)); });
-    input.addEventListener("change", () => onDone(Number(input.value)));
+    let moving = false;
+    const done = () => { moving = false; onDone(Number(input.value)); };
+    input.addEventListener("input", () => { moving = true; out.textContent = show(Number(input.value)); onMove && onMove(Number(input.value)); });
+    input.addEventListener("change", done);
+    // Let go right where it started: no "change" comes then.
+    for (const e of ["pointerup", "pointercancel", "blur"]) input.addEventListener(e, () => setTimeout(() => moving && done()));
     box.append(input, out);
     return box;
   }

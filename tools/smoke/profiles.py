@@ -192,7 +192,8 @@ def switch(old):
     first = windows()[old]
     t, fewest, last = time.time(), 9, None
     click(first[0] + 100, first[1] + (200 if old == MAIN else 168))
-    while time.time() - t < 25:
+    # GitHub's Windows machines stand still for some seconds about 7 to 10 minutes after they start.
+    while time.time() - t < 40:
         now = windows()
         if os.environ.get("SEEK_TRACE") and str(now) != str(last):
             print(f"  {time.time() - t:.2f}", now)

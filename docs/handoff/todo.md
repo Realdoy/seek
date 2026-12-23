@@ -52,6 +52,11 @@ None of these real sites was tried: they need accounts and the PC.
 - [ ] Drop a link and a file on the column: nothing opens in Seek's place. Drag a tab out, then Esc: it stays.
 - [ ] Private tab: zoom, download something, close: nothing in sites.json or downloads.json.
 
+## Second check (status.md top, main, not released): on the PC, ask the owner first
+- [ ] A video in full screen, then Ctrl+Tab: the other tab shows, with the sidebar.
+- [ ] Download a file with a comma in its name: Open and Show in folder.
+- [ ] Two programs downloading at once: Keep on one leaves the other waiting.
+
 ## Security: known, not fixed (bigger, or the owner's choice)
 - [ ] Extensions share WebView2's profile with Seek's own interface, so a bad extension with access to all sites could
       probably reach saved passwords. Fix: a profile of its own for the interface; needs trying on the PC.
@@ -59,6 +64,8 @@ None of these real sites was tried: they need accounts and the PC.
 - [ ] An agent you Connect may use every site without asking (owner's choice); an agent's name is what it calls itself.
 - [ ] A saved login is handed to its page on request, so a script running on that very site could read it (as in Chrome).
 - [ ] Extensions: Google's signature isn't checked (only the secure connection), and they never update.
+- [ ] Marketplace: someone can edit their skin's form between the owner's look and the `approved` label. It is checked again and
+      can only hold colours, words and a picture; look at the skin once more after it goes live.
 - [ ] The public repo shows the PC's Windows user name (CLAUDE.md, bench/*.json, docs, tools/promo).
 
 ## Christmas and New Year look (status.md top)
@@ -76,6 +83,9 @@ None of these real sites was tried: they need accounts and the PC.
 - [ ] A look on Windows; website text "Settings > AI agents" when it is released.
 
 ## Linux and Mac (linux-mac.md)
+- [ ] Ubuntu 22.04 (WebKit 2.50.4): Seek crashes, 5 of 5, when a page goes full screen (a video), inside WebKit's own code. 2.1.2 does it
+      too, 24.04 (WebKit 2.52.6) doesn't. Seen without a real screen only. Look: `connect_enter_fullscreen` in webkitgtk.rs; the smoke
+      test's full screen check finds it. Until then "linux and mac" stays red for Linux.
 - [x] Released with 2.0.0 (Linux, Mac beta).
 - [ ] Import a file that Safari itself exported (only made-up ones tried so far).
 - [ ] Someone with a Mac tries it by hand: passwords, permissions, full-screen video, several windows, default browser.

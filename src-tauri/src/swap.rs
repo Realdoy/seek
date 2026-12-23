@@ -248,7 +248,8 @@ pub fn coming<R: Runtime>(app: &AppHandle<R>, window: &Window<R>, place: Place) 
     }
     let app = app.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(5));
+        // The profile you leave stays on screen meanwhile; before its PATIENCE runs out.
+        std::thread::sleep(Duration::from_secs(12));
         drawn(&app); // whatever happened, there must be a window
     });
 }

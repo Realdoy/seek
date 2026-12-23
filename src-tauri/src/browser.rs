@@ -1336,6 +1336,7 @@ pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
     let same_pair = with(app, |b| {
         b.active.map_or(false, |a| b.partner(a).map_or(false, |(x, y, _)| x == id || y == id))
     });
+    end_fullscreen(app, id);
     if !already && !same_pair {
         hide_front(app);
     }
@@ -1396,8 +1397,16 @@ pub fn select<R: Runtime>(app: &AppHandle<R>, id: u64) {
             None => {
                 if let Some(wv) = app.get_webview(&tab::label(tid)) {
                     place(&wv, area);
-                    reveal(app, &wv, tid);
-                    webview2::wake(&wv);
+                    // Waking makes it visible, so a page that stays hidden under
+                    // the "can't reach" card is hidden after that: else showing
+                    // it later changes nothing for WebView2 and it stays white.
+                    if failed_card(app, tid) {
+                        webview2::wake(&wv);
+                        reveal(app, &wv, tid);
+                    } else {
+                        reveal(app, &wv, tid);
+                        webview2::wake(&wv);
+                    }
                 }
             }
         }
@@ -2242,6 +2251,17 @@ pub fn page_fullscreen<R: Runtime>(app: &AppHandle<R>, id: u64, on: bool) {
     let _ = app.emit_to(ui_of(&win).as_str(), "fullscreen", on);
 }
 
+/// Another tab comes to the front of a window whose page is full screen (a
+/// video, then Ctrl+Tab): that ends, or the new page would get no place.
+fn end_fullscreen<R: Runtime>(app: &AppHandle<R>, next: u64) {
+    let old = with(app, |b| b.fullscreen.filter(|f| *f != next && b.get(*f).map(|t| t.win()) == b.get(next).map(|t| t.win())));
+    let Some(old) = old else { return };
+    if let Some(wv) = app.get_webview(&tab::label(old)) {
+        let _ = wv.eval("document.fullscreenElement && document.exitFullscreen()");
+    }
+    page_fullscreen(app, old, false);
+}
+
 /// A page's webview on screen again, unless its page couldn't be reached: then
 /// the interface's card shows in its place. In a split view the card would lie
 /// under the other page, so there the engine's own page stays.
@@ -2304,6 +2324,9 @@ pub fn page_crashed<R: Runtime>(app: &AppHandle<R>, id: u64) {
     }
     if let Some(wv) = app.get_webview(&tab::label(id)) {
         let _ = wv.close();
+    }
+    if with(app, |b| b.fullscreen == Some(id)) {
+        page_fullscreen(app, id, false);
     }
     crate::preview::forget(id);
     changed(app);

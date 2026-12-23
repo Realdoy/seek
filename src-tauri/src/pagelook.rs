@@ -7,6 +7,7 @@
 // Whenever one of them can't work (a PDF, a page without scripts), the
 // engine's own shows as before.
 
+use std::{cell::Cell, rc::Rc};
 use tauri::{AppHandle, Manager, Runtime, Webview};
 use webview2_com::{take_pwstr, CallDevToolsProtocolMethodCompletedHandler, ContentLoadingEventHandler, Microsoft::Web::WebView2::Win32::*, NavigationCompletedEventHandler, StatusBarTextChangedEventHandler};
 use windows::core::{Interface, BOOL, HSTRING, PWSTR};
@@ -177,6 +178,34 @@ fn reason(e: COREWEBVIEW2_WEB_ERROR_STATUS) -> Option<&'static str> {
     })
 }
 
+/// Whether a page is lost. A link that turns out to be a download "fails" with
+/// the same error as a site that refuses, but its page is still there: so a
+/// failure counts only with an error page, whichever of the two comes first.
+#[derive(Default)]
+struct Lost {
+    error_page: Cell<bool>,
+    why: Cell<Option<&'static str>>,
+}
+
+impl Lost {
+    /// The engine shows another page. Some: tell the browser this.
+    fn page(&self, error: bool) -> Option<Option<&'static str>> {
+        self.error_page.set(error);
+        let why = self.why.take();
+        if error { why.map(Some) } else { Some(None) }
+    }
+
+    /// Going to a page ended, with `why` it failed.
+    fn ended(&self, why: Option<&'static str>) -> Option<Option<&'static str>> {
+        if why.is_none() || self.error_page.get() {
+            self.why.set(None);
+            return Some(why);
+        }
+        self.why.set(why);
+        None
+    }
+}
+
 /// Everything but the menu, once per page webview (webview2::prepare).
 pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
     let _ = wv.with_webview(move |pw| {
@@ -199,14 +228,15 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
                 }
             }
             // The next page is there (not an error page): the card goes at once.
-            let app2 = app.clone();
+            let lost = Rc::new(Lost::default());
+            let (app2, lost2) = (app.clone(), lost.clone());
             let handler = ContentLoadingEventHandler::create(Box::new(move |_, args| {
                 let Some(args) = args else { return Ok(()) };
                 let mut bad = BOOL(0);
                 args.IsErrorPage(&mut bad)?;
-                if !bad.as_bool() {
+                if let Some(why) = lost2.page(bad.as_bool()) {
                     let app = app2.clone();
-                    tauri::async_runtime::spawn(async move { crate::browser::page_failed(&app, id, None) });
+                    tauri::async_runtime::spawn(async move { crate::browser::page_failed(&app, id, why) });
                 }
                 Ok(())
             }));
@@ -223,8 +253,10 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
                         return c.Navigate(&HSTRING::from(http));
                     }
                 }
-                let app = app.clone();
-                tauri::async_runtime::spawn(async move { crate::browser::page_failed(&app, id, why) });
+                if let Some(why) = lost.ended(why) {
+                    let app = app.clone();
+                    tauri::async_runtime::spawn(async move { crate::browser::page_failed(&app, id, why) });
+                }
                 Ok(())
             }));
             let _ = c.add_NavigationCompleted(&handler, &mut token);
@@ -238,6 +270,22 @@ mod tests {
     fn menu_letters() {
         assert_eq!(super::plain("Copy &link"), "Copy link");
         assert_eq!(super::plain("Save && quit"), "Save & quit");
+    }
+
+    #[test]
+    fn a_download_is_no_lost_page() {
+        let l = super::Lost::default();
+        assert_eq!(l.page(false), Some(None));
+        assert_eq!(l.ended(Some("refused")), None, "a download: the page is still there");
+        assert_eq!(l.page(false), Some(None), "and so is the next one");
+        assert_eq!(l.ended(None), Some(None));
+        // Really lost, in either order, and again after "Try again".
+        assert_eq!(l.ended(Some("refused")), None);
+        assert_eq!(l.page(true), Some(Some("refused")));
+        assert_eq!(l.ended(Some("slow")), Some(Some("slow")));
+        assert_eq!(l.page(false), Some(None));
+        assert_eq!(l.page(true), None);
+        assert_eq!(l.ended(Some("name")), Some(Some("name")));
     }
 
     #[test]

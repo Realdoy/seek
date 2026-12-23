@@ -125,7 +125,9 @@ pub async fn newtab_image_set(app: AppHandle, data: String) -> Res<()> {
     if !data.starts_with("data:image/jpeg;base64,") || data.len() > 4_000_000 {
         return Err("That picture can't be used.".into());
     }
-    crate::store::write(&crate::store::path("newtab-image.txt"), data.as_bytes());
+    if !crate::store::write(&crate::store::path("newtab-image.txt"), data.as_bytes()) {
+        return Err("That picture couldn't be saved. Is the disk full?".into());
+    }
     let _ = tauri::Emitter::emit(&app, "newtab-image", ());
     Ok(())
 }
@@ -208,7 +210,7 @@ pub async fn skin_share(id: String) -> Res<crate::skins::Sharing> {
 
 fn show_file(file: &std::path::Path) {
     #[cfg(windows)]
-    let _ = std::process::Command::new("explorer").arg(format!("/select,{}", file.display())).spawn();
+    explorer("/select,", file);
     #[cfg(not(windows))]
     crate::os::show(file);
 }
@@ -407,10 +409,12 @@ pub async fn download_cancel(app: AppHandle, id: u64) {
     let _ = app.run_on_main_thread(move || webview2::cancel_download(id));
 }
 
+/// Opens or shows (`/select,`) a file or folder in File Explorer. Quoted by
+/// hand: Explorer cuts an unquoted "Invoice, May.pdf" off at the comma.
 #[cfg(windows)]
-fn run_hidden(cmd: &str, args: &[&str]) {
+fn explorer(how: &str, file: &std::path::Path) {
     use std::os::windows::process::CommandExt;
-    let _ = std::process::Command::new(cmd).args(args).creation_flags(0x0800_0000).spawn();
+    let _ = std::process::Command::new("explorer").raw_arg(format!("{how}\"{}\"", file.display())).creation_flags(0x0800_0000).spawn();
 }
 
 /// Keep or Delete for a program waiting for Windows' "Keep this file?" question.
@@ -430,7 +434,7 @@ pub async fn downloads_folder() -> Res<()> {
         .or_else(|| crate::os::home().map(|h| h.join("Downloads")))
         .ok_or("Couldn't find the Downloads folder.")?;
     #[cfg(windows)]
-    run_hidden("explorer", &[&dir.to_string_lossy()]);
+    explorer("", &dir);
     #[cfg(not(windows))]
     crate::os::open(dir.as_os_str());
     Ok(())
@@ -444,7 +448,7 @@ pub async fn download_open(id: u64) -> Res<()> {
         return Err("The file isn't there any more.".into());
     }
     #[cfg(windows)]
-    run_hidden("explorer", &[&d.file]);
+    explorer("", d.file.as_ref());
     #[cfg(not(windows))]
     crate::os::open(d.file.as_ref());
     Ok(())
@@ -457,9 +461,9 @@ pub async fn download_show(id: u64) -> Res<()> {
     #[cfg(windows)]
     {
         if std::path::Path::new(&d.file).exists() {
-            let _ = std::process::Command::new("explorer").arg(format!("/select,{}", d.file)).spawn();
+            explorer("/select,", d.file.as_ref());
         } else if let Some(dir) = std::path::Path::new(&d.file).parent() {
-            run_hidden("explorer", &[&dir.to_string_lossy()]);
+            explorer("", dir);
         }
     }
     #[cfg(not(windows))]
