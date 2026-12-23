@@ -392,8 +392,8 @@ fn update_all() -> bool {
     asks
 }
 
-/// Put in place at this start. The engine goes on with the background part of
-/// the old version until the extension has been off for a moment.
+/// The folders put in place at this start. The engine goes on with the background
+/// part of the old version until the extension is added again (seen on Windows).
 static FRESH: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 #[cfg(windows)]
@@ -406,16 +406,9 @@ fn refresh<R: Runtime>(app: &AppHandle<R>) {
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(2));
         let Ok(host) = host(&app) else { return };
-        for id in fresh {
-            let turn = |on| crate::webview2::enable_extension(&host.0, id.clone(), on);
-            if turn(false).is_err() {
-                continue;
-            }
-            for _ in 0..3 {
-                std::thread::sleep(std::time::Duration::from_millis(500));
-                if turn(true).is_ok() {
-                    break;
-                }
+        for dir in fresh {
+            if let Err(e) = crate::webview2::add_extension(&host.0, dir) {
+                eprintln!("extension: {e}");
             }
         }
     });
@@ -426,7 +419,7 @@ fn refresh<R: Runtime>(app: &AppHandle<R>) {
 pub fn put_in_place() {
     let mut all = metas();
     let mut changed = false;
-    for (known, m) in all.iter_mut() {
+    for m in all.values_mut() {
         let (id, dir) = (m.store_id.clone(), std::path::PathBuf::from(&m.dir));
         let ready = ready_dir(&id);
         if id.is_empty() || !ready.exists() {
@@ -436,7 +429,7 @@ pub fn put_in_place() {
             *m = new;
             changed = true;
             if !m.off {
-                FRESH.lock().unwrap().push(known.clone());
+                FRESH.lock().unwrap().push(m.dir.clone());
             }
         }
     }

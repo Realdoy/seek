@@ -483,12 +483,15 @@ if WIN or (not MAC and shutil.which("xdotool")):
 if MAC:
     @check("the right-click menu on a link has VirusTotal")
     def _():
+        size = subprocess.run(["osascript", "-e", 'tell application "Finder" to get bounds of window of desktop'], capture_output=True, text=True, timeout=30).stdout
+        w, h = [int(n) for n in size.split(",")[2:]] if size.count(",") == 3 else (1024, 768)
+        press = lambda *a: subprocess.run(["osascript", "-l", "JavaScript", os.path.join(os.path.dirname(os.path.abspath(__file__)), "mac-menu.js"), *map(str, a)], capture_output=True, text=True, timeout=60)
+        # macOS asks about Python and the local network: no menu opens until "Don't Allow".
+        press(w // 2 - 60, 393, "left")
         t = call("open_url", url=f"{BASE}/biglink.html", show=True)["tabId"]
         until(lambda: "a link everywhere" in text(t))
         time.sleep(2)
-        size = subprocess.run(["osascript", "-e", 'tell application "Finder" to get bounds of window of desktop'], capture_output=True, text=True, timeout=30).stdout
-        w, h = [int(n) for n in size.split(",")[2:]] if size.count(",") == 3 else (1024, 768)
-        r = subprocess.run(["osascript", "-l", "JavaScript", os.path.join(os.path.dirname(os.path.abspath(__file__)), "mac-menu.js"), str(w // 2 + 60), str(h // 2), "check", f"{OUT}/4-menu.png"], capture_output=True, text=True, timeout=180)
+        r = press(w // 2 + 60, h // 2, "check", f"{OUT}/4-menu.png")
         print("screen", w, h, r.stdout.strip(), r.stderr[-400:])
         ok = until(lambda: any("virustotal.com" in x["url"] for x in call("list_tabs")["tabs"]), 10)
         screen("4-after-menu")

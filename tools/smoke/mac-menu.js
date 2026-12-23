@@ -8,6 +8,11 @@ function run(a) {
   const mouse = (type, button) => { $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent(null, type, at, button)); wait(0.15); };
   const key = (code) => [true, false].forEach((down) => { $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateKeyboardEvent(null, code, down)); wait(0.05); });
   mouse($.kCGEventMouseMoved, $.kCGMouseButtonLeft);
+  if (a[2] === "left") { // just a click
+    mouse($.kCGEventLeftMouseDown, $.kCGMouseButtonLeft);
+    mouse($.kCGEventLeftMouseUp, $.kCGMouseButtonLeft);
+    return;
+  }
   mouse($.kCGEventRightMouseDown, $.kCGMouseButtonRight);
   mouse($.kCGEventRightMouseUp, $.kCGMouseButtonRight);
   wait(2);
