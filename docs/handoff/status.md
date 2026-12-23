@@ -2,7 +2,10 @@
 
 _Last updated: 2026-12-22 (2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## Profiles open in the same window (2026-12-23): NOT released
+## 2.1.0 (2026-12-23): being released for Windows, Linux and the Mac (beta), on the owner's word ("publish ALL")
+Everything on main. The sections below down to 2.0.2 that say "not released" are in it. Text: docs/release-notes-2.1.0.md.
+
+## Profiles open in the same window (2026-12-23)
 Owner: "mache auch, dass die einzelnen profiles innerhalb des selben fensters geöffnet werden anstelle dass ein ganz neues
 fenster geöffnet wird". Switching (face menu, Ctrl+Shift+U, Ctrl+K, Settings, a new profile) now changes the window you're in:
 - swap.rs: the other profile's window comes up unseen, at the same place and size (also full size), shows once its interface is

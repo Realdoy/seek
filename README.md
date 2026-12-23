@@ -22,7 +22,7 @@ No code is shared with either; they're design inspiration only.
 
 **Seek × BitBoxBusiness:** the liquid glass on Seek's menus, search and new tab is
 [Liquid Glass](https://github.com/BitBoxBusiness/liquid-glass) by [BitBoxBusiness](https://github.com/BitBoxBusiness).
-Its files in `ui/liquid-glass/` are theirs and not part of Seek's MIT licence.
+Its files in `ui/liquid-glass/` are theirs, under their own MIT licence.
 
 **Status:** in daily use, new versions often, updates itself. See the [releases](https://github.com/Realdoy/seek/releases).
 
