@@ -36,6 +36,11 @@
 - [ ] Extensions: Google's signature isn't checked (only the secure connection), and they never update.
 - [ ] The public repo shows the PC's Windows user name (CLAUDE.md, bench/*.json, docs, tools/promo).
 
+## Christmas and New Year look (status.md top)
+- [x] The owner said yes; on main.
+- [ ] Release it in time: Christmas is over on 26 December.
+- [ ] On the PC (ask first): the new tab with Glass and Liquid Glass on, a wallpaper, and the Island; memory with the new tab open.
+
 ## Edit mode (status.md top, main, not released): on the PC, ask the owner first
 - [ ] With a page open: it gives way without a flash and comes back; pull the sidebar's edge, drop it on the other side; bar height.
 - [ ] Moving the window by the sidebar's empty bits still works after parts were moved; close, minimise, maximise too.

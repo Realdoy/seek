@@ -18,6 +18,20 @@ and "Security and bug check" below) and claude/project-thread-shed7g (speed).
   profiles.py and sleep.py and 76 Rust tests. Six heavy tabs there, on "Sooner": 690 MB, 495 MB after three minutes. Linux passed too.
 - Not tried: the owner's PC (they said no to speed tests there). The list is in todo.md.
 
+## Christmas and New Year look (2026-12-23, main, NOT released; owner said yes to the pictures)
+Owner: "make the browser more christmas themed, and also new years themed when the time has come".
+- ui/holiday.js decides by date: Christmas 1-26 December, New Year 27 December - 3 January. Setting `holiday` (auto, christmas,
+  newyear, off) and `holidayColors`, in Settings > Appearance > Holidays. It sits on top of your look (look.js: accent) and
+  writes nothing, so your own look is back after. A skin (`skin` not empty) or a gradient of your own keeps its colours.
+- Christmas: string of lights above the column's buttons (or on the top bar), snow on the address field, red and green frame; new tab
+  with garland, Santa hat, forest, a tree (click: lights off/on), days until Christmas, now and then a sleigh; snow.js as before.
+- New Year: gold lights, midnight frame; new tab with night sky, a Luxembourg-like town, party hat, countdown (in seconds for the last
+  hour), fireworks (click the sky for one; 30 seconds of them at midnight). Your own new tab picture stays, only without trees or town.
+- Cost: small repeating SVGs (ui/holiday/, drawn by tools/make_holiday.py, 40 KB). Lights rest after 12 s unless the new tab shows; the
+  fireworks canvas draws only while something flies, nothing after a minute without moving. On battery or reduced motion: still.
+Tested: tools/ui-tests/holiday.js (each day, midnight, off again) and the other interface tests, in Chromium. Not on the owner's PC;
+memory not measured. The Island dock only takes the colours.
+
 ## Edit mode (2026-12-23, main, NOT released)
 Owner: "add an edit mode where u can drag every UI element and reshape/size them to make it fit your liking!!!"
 Open it: right-click an empty bit of the sidebar, the bar or the new tab; Settings › Appearance › Layout or Toolbar; Ctrl+K "Edit mode".

@@ -126,6 +126,8 @@
     if (img.hidden) {
       const start = document.querySelector("#empty");
       img = wall.small;
+      // The New Year look (holiday.css) puts a night sky there, in the light theme too.
+      if (!img && root.classList.contains("hol-newyear") && start.contains(node)) return Array(96).fill(0.1);
       if (!img || !start.offsetWidth) return null;
       p = start.getBoundingClientRect(); // the wallpaper fills it, cut to fit
       const k = Math.max(p.width / img.width, p.height / img.height), cw = img.width * k, ch = img.height * k;
@@ -253,7 +255,7 @@
       return;
     }
     // Another theme or wallpaper: the glass is chosen anew.
-    const now = tone() + (root.classList.contains("look-image") ? (Seek.ntImage || "").length : "-") + tuned;
+    const now = tone() + (root.classList.contains("look-image") ? (Seek.ntImage || "").length : "-") + root.classList.contains("hol-newyear") + tuned;
     if (now !== made) document.querySelectorAll(".glass-pane").forEach((p) => p.remove());
     if (now !== made) document.querySelectorAll(".glass-try").forEach(put);
     made = now;

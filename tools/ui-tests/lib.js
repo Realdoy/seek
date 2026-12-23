@@ -11,7 +11,7 @@ async function start(browser, { layout = "side", area, size = [1280, 800], setti
   page.on("pageerror", (e) => errors.push(e.message + " @ " + String(e.stack).split("\n").slice(1, 3).join(" ")));
   page.on("console", (m) => m.type() === "error" && !/ERR_|net::/.test(m.text()) && errors.push(m.text()));
   await page.addInitScript({ path: path.join(__dirname, "stub.js") });
-  await page.addInitScript(([s, a]) => { Object.assign(window.__settings, s); window.__area = a; }, [{ layout, ...settings }, area || null]);
+  await page.addInitScript(([s, a]) => { Object.assign(window.__settings, s); window.__area = a; }, [{ layout, holiday: "off", ...settings }, area || null]);
   await page.goto(UI + url);
   await page.waitForTimeout(150);
   return { page, errors };
