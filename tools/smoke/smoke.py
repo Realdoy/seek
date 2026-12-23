@@ -50,6 +50,8 @@ server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Sit
 threading.Thread(target=server.serve_forever, daemon=True).start()
 BASE = f"http://localhost:{server.server_port}"
 
+ONLY = os.environ.get("SEEK_SMOKE_ONLY")  # part of a check's name: just that one
+
 data = tempfile.mkdtemp(prefix="seek-smoke-")
 json.dump({"onboardingDone": "99", "claudeControl": True, "askedDefault": True, "askedClaudePlugin": True, "claudeUrl": f"{BASE}/link.html"}, open(f"{data}/settings.json", "w"))
 everything = {"read": "allow", "act": "allow", "upload": "allow"}
@@ -97,6 +99,8 @@ def screen(name):
 
 def check(name):
     def run(f):
+        if ONLY and not re.search(ONLY + "|typed in|starts and opens", name):
+            return
         try:
             ok = bool(f())
         except Exception:
@@ -465,8 +469,8 @@ if MAC:
         time.sleep(2)
         size = subprocess.run(["osascript", "-e", 'tell application "Finder" to get bounds of window of desktop'], capture_output=True, text=True, timeout=30).stdout
         w, h = [int(n) for n in size.split(",")[2:]] if size.count(",") == 3 else (1024, 768)
-        r = subprocess.run(["swift", os.path.join(os.path.dirname(os.path.abspath(__file__)), "mac-menu.swift"), str(w // 2 + 60), str(h // 2), "check", f"{OUT}/4-menu.png"], capture_output=True, text=True, timeout=180)
-        print("screen", w, h, r.stderr[-400:])
+        r = subprocess.run(["osascript", "-l", "JavaScript", os.path.join(os.path.dirname(os.path.abspath(__file__)), "mac-menu.js"), str(w // 2 + 60), str(h // 2), "check", f"{OUT}/4-menu.png"], capture_output=True, text=True, timeout=180)
+        print("screen", w, h, r.stdout.strip(), r.stderr[-400:])
         ok = until(lambda: any("virustotal.com" in x["url"] for x in call("list_tabs")["tabs"]), 10)
         screen("4-after-menu")
         call("select_tab", tabId=tab)

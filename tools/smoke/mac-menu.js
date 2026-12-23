@@ -1,0 +1,21 @@
+// Presses the right mouse button at x, y, types the start of a menu entry's
+// name and Return: real input, for smoke.py on the Mac. GitHub's Macs only let
+// osascript do that: osascript -l JavaScript mac-menu.js x y check picture.png
+ObjC.import("CoreGraphics");
+ObjC.import("stdlib");
+function run(a) {
+  const at = { x: +a[0], y: +a[1] }, wait = (s) => delay(s);
+  const mouse = (type, button) => { $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent(null, type, at, button)); wait(0.15); };
+  const key = (code) => [true, false].forEach((down) => { $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateKeyboardEvent(null, code, down)); wait(0.05); });
+  mouse($.kCGEventMouseMoved, $.kCGMouseButtonLeft);
+  mouse($.kCGEventRightMouseDown, $.kCGMouseButtonRight);
+  mouse($.kCGEventRightMouseUp, $.kCGMouseButtonRight);
+  wait(2);
+  const sh = Application.currentApplication();
+  sh.includeStandardAdditions = true;
+  sh.doShellScript("/usr/sbin/screencapture -x " + JSON.stringify(a[3]));
+  const codes = { c: 8, h: 4, e: 14, k: 40 };
+  for (const c of a[2]) key(codes[c]);
+  key(36);
+  return "may post: " + $.CGPreflightPostEventAccess();
+}
