@@ -43,6 +43,8 @@ Owner: "make like a little marketplace where ppl can download/upload skins for t
 marketplace also on github if possible". Settings › Appearance › Skins: Marketplace (search, kinds), Yours, Make one.
 - A skin is data only: look settings + one JPEG. `skins/rules.json` is the one list of what's allowed; src-tauri/src/skins.rs and
   tools/skins/market.py both read it. New look setting that skins may hold: one line there (tests compare it with settings.rs).
+- Discord: `.github/workflows/skin-previews.yml` runs `tools/skins/previews.py` (takes the little Seek from site/skins.html with Chrome) and puts
+  one picture per skin on the branch `skin-previews`. The Seek Discord bot shows them in its skins channel. Changing `.sk-mini` changes them too.
 - The marketplace is `skins/` on main, read from raw.githubusercontent.com when the page is opened (no account, nothing sent).
 - Sharing: ⋯ › Share opens GitHub's form filled in; skins.yml checks it and answers; the owner adds the label `approved` and it goes
   live by itself; `removed` takes it out. How-to: skins/README.md.
