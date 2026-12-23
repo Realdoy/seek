@@ -17,7 +17,7 @@
     body.scrollTop = at;
   }
   // The look while a slider or colour is being moved, before it's saved.
-  const preview = (patch) => SeekLook.apply({ ...S(), ...patch }, Seek.currentSpace());
+  const preview = (patch) => { SeekLook.apply({ ...S(), ...patch }, Seek.currentSpace()); SeekGlass.apply({ ...S(), ...patch }); };
 
   function startOver(reset) {
     const b = el("button", "btn", "Reset");
@@ -70,7 +70,7 @@
   const APPEARANCE = {
     theme: "light", darkFrom: "19:00", lightFrom: "07:00", accentMode: "space", accent: "#5b6cff",
     bgLight: "", bgDark: "", fgLight: "", fgDark: "", iconColor: "", gradient: false, gradientFrom: "", gradientTo: "",
-    gradientAngle: 160, tint: 100, liquidGlass: SeekOS.win, glass: false, glassStyle: "acrylic", seeThrough: 55, blur: 0, corners: "rounded",
+    gradientAngle: 160, tint: 100, liquidGlass: SeekOS.win, liquidStyle: "balanced", liquidBend: 80, glass: false, glassStyle: "acrylic", seeThrough: 55, blur: 0, corners: "rounded",
     cornerRadius: 10, density: "comfortable", font: "system", fontName: "", fontSize: 13,
     glow: 0, framePattern: "none", ntFrom: "", ntTo: "", skin: "",
   };
@@ -152,12 +152,20 @@
         opt("See-through amount", "Windows decides how strong the blur is; this is how much of it shows.", slider("seeThrough", 0, 100, 5, (v) => v + " %")),
       );
     }
-    const credit = opt("Liquid Glass", SeekOS.win ? "Menus, search and the new tab bend what's behind them, like real glass. Uses a little GPU while one is open." : "See-through menus, search and new tab. The full effect needs Windows.", toggle("liquidGlass", again));
+    const credit = opt("Liquid Glass", SeekOS.win ? "Menus, search, tabs and the new tab look and move like real glass. Uses a little GPU while one is open." : "See-through menus, search and new tab. The full effect needs Windows.", toggle("liquidGlass", again));
     const by = el("button", "cz-by", "Made with Liquid Glass by BitBoxBusiness");
     by.addEventListener("click", () => invoke("open_url", { input: SeekGlass.BY }));
     credit.querySelector(".l").append(by);
-    glassRows.unshift(credit);
-    glassRows.push(opt("Blur behind menus and search", S().liquidGlass ? "How soft the page behind Liquid Glass gets. Off: just enough to read." : "Frosted menus. Uses a little GPU while one is open.", slider("blur", 0, 30, 2, (v) => (v ? v + " px" : "Off"))));
+    const liquid = [credit];
+    if (S().liquidGlass) {
+      const sample = el("div", "glass-sample", `<div class="glass-try"><b>Liquid Glass</b><small>This is how menus and search will look.</small></div>`);
+      SeekGlass.put(sample.firstChild);
+      liquid.push(sample,
+        opt("Glass look", "How much of the page shows through.", seg(S().liquidStyle || "balanced", [["clear", "Clear"], ["balanced", "Balanced"], ["frosted", "Frosted"]], (v) => choose({ liquidStyle: v }))));
+      if (SeekOS.win) liquid.push(opt("Bend", "How strongly the edge bends what's behind it.", slider("liquidBend", 0, 100, 5, (v) => (v ? v + " %" : "Flat"))));
+    }
+    glassRows.unshift(...liquid);
+    if (!S().liquidGlass) glassRows.push(opt("Blur behind menus and search", "Frosted menus. Uses a little GPU while one is open.", slider("blur", 0, 30, 2, (v) => (v ? v + " px" : "Off"))));
 
     const shape = [opt("Corners", "", seg(S().corners, [["rounded", "Rounded"], ["square", "Square"], ["custom", "My own"]], (v) => choose({ corners: v })))];
     if (S().corners === "custom") shape.push(opt("Corner radius", "", slider("cornerRadius", 0, 18, 1, (v) => v + " px")));

@@ -13,6 +13,8 @@ pub struct Settings {
     pub glass: bool,          // glass behind the column (Windows 11)
     pub glass_style: String,  // acrylic (frosted) | mica (subtle)
     pub liquid_glass: bool,   // menus, search and the new tab as liquid glass (ui/liquid.js)
+    pub liquid_style: String, // clear | balanced | frosted
+    pub liquid_bend: f64,     // how much its edge bends: 0..100
     pub density: String,      // comfortable | compact | roomy
     pub corners: String,      // rounded | square | custom
     pub font: String,         // system | serif | mono | custom
@@ -148,6 +150,8 @@ impl Default for Settings {
             glass: false,
             glass_style: "acrylic".into(),
             liquid_glass: cfg!(windows), // WebKit can't bend what's behind: off there
+            liquid_style: "balanced".into(),
+            liquid_bend: 80.0,
             density: "comfortable".into(),
             corners: "rounded".into(),
             font: "system".into(),
@@ -309,6 +313,7 @@ impl Settings {
         self.tint = self.tint.clamp(0.0, 400.0);
         self.see_through = self.see_through.clamp(0.0, 100.0);
         self.blur = self.blur.clamp(0.0, 30.0);
+        self.liquid_bend = self.liquid_bend.clamp(0.0, 100.0);
         self.corner_radius = self.corner_radius.clamp(0.0, 18.0);
         self.font_size = self.font_size.clamp(11.0, 17.0);
         self.glow = self.glow.clamp(0.0, 100.0);
