@@ -29,7 +29,7 @@ const ROUNDS: u32 = 210_000;
 
 /// Settings that follow you (looks and browsing), not this PC's own ones.
 const SETTINGS: &[&str] = &[
-    "theme", "accent", "glass", "glassStyle", "liquidGlass", "density", "corners", "font", "newTabLook", "showCloseButtons",
+    "theme", "accent", "glass", "glassStyle", "liquidGlass", "liquidStyle", "liquidBend", "density", "corners", "font", "newTabLook", "showCloseButtons",
     "showControls", "layout", "columnWidth", "columnRight",
     "darkPages", "sleepPace", "newTabPosition", "showShortcuts", "doubleClickTabs", "tabPreviews", "batterySaver",
     "pageZoom", "showClaudeButton", "claudeBeside", "aiOpen", "aiToggle", "aiOnTop", "aiResume", "aiDockWidth",

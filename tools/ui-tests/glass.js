@@ -58,7 +58,7 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
     await page.keyboard.type("se");
     await page.waitForTimeout(500);
     check(/url\(/.test(await bent(page, ".palette")), `${theme}: the command bar bends the page (${await bent(page, ".palette")})`);
-    check(await page.evaluate(() => [...document.querySelectorAll("body > svg filter")].every((f) => f.querySelectorAll("feImage").length === 1)), "each filter keeps one copy of the picture");
+    check(await page.evaluate(() => [...document.querySelectorAll("body > svg filter")].every((f) => f.querySelectorAll("feImage").length === 2)), "each filter keeps two copies of the picture");
     await snap(page, `search-${theme}`);
     await page.keyboard.press("Escape");
     await settle(page);
@@ -111,16 +111,18 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
       (function look() { const g = document.querySelector(".palette .lg"); if (g) __fills.push(getComputedStyle(g, "::before").backgroundColor); requestAnimationFrame(look); })();
     }, src);
     await bent(page, ".palette");
-    await page.waitForTimeout(300);
+    // The dimming around it has come to rest too.
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect.getTiming().iterations === Infinity));
+    await page.waitForTimeout(150);
     const fills = await page.evaluate(() => window.__fills);
     check(fills.length > 3 && new Set(fills).size === 1, `${theme} over ${back}: the glass has its final fill from its first frame (${[...new Set(fills)].length} fills)`);
     const box = await page.locator(".palette").boundingBox();
-    const ground = (await page.screenshot({ clip: { x: box.x + box.width / 2, y: box.y + 8, width: 1, height: 1 } })).toString("base64");
-    const bad = await page.evaluate(async (ground) => {
+    const ground = (await page.screenshot()).toString("base64"); // whole: in a tiny cut-out the glass isn't drawn at every scale
+    const bad = await page.evaluate(async ([ground, x, y]) => {
       const c = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
       const img = new Image(); img.src = "data:image/png;base64," + ground; await img.decode();
       const lum = () => { const [r, g, b] = [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-      const on = (color) => { c.drawImage(img, 0, 0); if (color) { c.fillStyle = color; c.fillRect(0, 0, 1, 1); } return lum(); };
+      const on = (color) => { c.drawImage(img, x * devicePixelRatio, y * devicePixelRatio, 1, 1, 0, 0, 1, 1); if (color) { c.fillStyle = color; c.fillRect(0, 0, 1, 1); } return lum(); };
       const under = on(), out = {};
       const p = document.querySelector(".palette");
       for (const [name, color] of Object.entries({
@@ -129,9 +131,37 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
         const t = on(color); out[name] = +((Math.max(t, under) + 0.05) / (Math.min(t, under) + 0.05)).toFixed(1);
       }
       return out;
-    }, ground);
+    }, [ground, box.x + box.width / 2, box.y + 8]);
     check(Object.values(bad).every((v) => v >= 4.5), `${theme} over ${back}: contrast ${JSON.stringify(bad)}`);
     if (shots) console.log(theme, back, JSON.stringify(bad));
+    await page.close();
+  }
+
+  // Another tab: the highlight slides there as a lens, every time, and leaves nothing behind.
+  {
+    const page = await open({ liquidGlass: true, liquidStyle: "balanced", liquidBend: 80 });
+    for (const id of [2, 1, 2]) {
+      await page.evaluate((id) => { __state.active = id; __emit("tabs", structuredClone(__state)); }, id);
+      const seen = await page.waitForFunction(() => {
+        const l = document.querySelector(".tab-lens:not([hidden])"), a = l && l.getAnimations()[0];
+        if (!a) return false;
+        a.pause();
+        const f = /url\("#(\w+)"\)/.exec(getComputedStyle(l, "::before").backdropFilter);
+        return !!f && !!document.getElementById(f[1]);
+      }, null, { timeout: 4000 }).then(() => true, () => false);
+      check(seen, `switching to tab ${id}: the lens bends what it passes`);
+      await page.evaluate(() => document.querySelector(".tab-lens")?.getAnimations().forEach((a) => a.finish()));
+      await page.waitForTimeout(60);
+      check(await page.evaluate(() => !document.querySelector(".tab-lens:not([hidden]), .gliding")), "the lens is gone once it's there");
+    }
+    // The choices in Settings show at once.
+    await page.evaluate(() => Seek.openPanel("settings", "look"));
+    const amount = () => page.waitForFunction(() => document.querySelector(".glass-try.glassed > .glass-pane"), null, { timeout: 4000 })
+      .then((h) => h.evaluate((n) => [parseFloat(n.style.getPropertyValue("--fill")), parseFloat(n.firstChild.style.getPropertyValue("--lg-strength"))]));
+    const [fill, strength] = await amount();
+    await page.evaluate(() => SeekGlass.apply({ ...Seek.settings, liquidStyle: "frosted", liquidBend: 20 }));
+    const [more, less] = await amount();
+    check(more > fill && less < strength, `Frosted and less bend change the sample (${fill} to ${more}, ${strength} to ${less})`);
     await page.close();
   }
 

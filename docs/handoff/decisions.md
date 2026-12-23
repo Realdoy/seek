@@ -94,6 +94,7 @@
   (prevent_close) reparents back first. Not a full second Seek window yet.
 - **Glass**: the window's theme is set to Seek's theme so Windows tints Mica/Acrylic correctly;
   default style Acrylic ("Frosted"), Mica as "Subtle".
+- **Glass stays clear**: readability comes from its tone, dimming and a halo round the text, not from more white. That's the original's rule too.
 - **Liquid Glass** (BitBoxBusiness, ui/liquid-glass/): glass can only bend what is in the same document. That works because a
   page under a menu is a still picture there (#cover-pic); it can't work over a live page, nor on the Island dock (its own
   webview). The glass is a separate pane behind the content, so his styles never meet Seek's. Its size follows late and only

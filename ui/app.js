@@ -99,7 +99,7 @@ function applyLook() {
   for (const l of ["sidetop", "pagebar", "arc"]) root.classList.toggle(l + "-layout", s.layout === l);
   const bar = ["top", "sidetop", "pagebar", "arc"].includes(s.layout);
   root.classList.toggle("bar-tucks", !!s.barAutohide && bar);
-  SeekGlass.apply(s.liquidGlass);
+  SeekGlass.apply(s);
   SeekToolbar.apply(s);
   placeBar();
   root.classList.toggle("folded", !!s.folded && s.layout !== "top");
@@ -313,6 +313,7 @@ function draw() {
   $("#strip-tabs").replaceChildren(...pins.map(pinTile), ...loose.map(tabRow));
   // The tab you switched to is in sight, however many there are. Only then:
   // a redraw doesn't undo your own scrolling.
+  SeekGlass.glide();
   const shown = `${Seek.state.active} ${Seek.settings.layout}`;
   if (shown !== inSight) {
     inSight = shown;
