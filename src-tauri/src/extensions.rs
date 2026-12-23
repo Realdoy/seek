@@ -634,9 +634,7 @@ pub fn try_one(app: AppHandle) {
             eprintln!("added {id}: {added:?}");
             std::thread::sleep(std::time::Duration::from_secs(8));
             eprintln!("popup {id}: {:?}", open(&app, id, "popup"));
-            std::thread::sleep(std::time::Duration::from_secs(6));
-            crate::macext::look(id);
-            std::thread::sleep(std::time::Duration::from_secs(5));
+            std::thread::sleep(std::time::Duration::from_secs(8));
         }
         eprintln!("tried all");
     });

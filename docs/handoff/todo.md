@@ -96,6 +96,8 @@ None of these real sites was tried: they need accounts and the PC.
 - [x] Ubuntu 22.04: full screen crashed Seek. Fixed for 2.2 (status.md top).
 - [x] The .rpm: installed and tried on Fedora 43 (2026-12-23).
 - [ ] The .rpm updating itself was never tried (the .deb was). pkexec's real password window neither.
+- [ ] Next release: publish `Seek_<version>_mac.app.tar.gz` with the .dmg, then `tools\mac-update.ps1 -Tag v<version>` on the PC, and see a Mac take it.
+- [ ] Extensions on the Mac: their right-click items and keyboard shortcuts.
 - [x] Mac: Ctrl+Tab while a page is full screen left a black screen, and closing that tab then crashes Seek (3 of 3; 2.1.2 too).
       2.1.3 passes everything else, 3 of 3 (Intel Mac), so it was released. Fix in 2.1.4 (status.md).
 - [x] Released with 2.0.0 (Linux, Mac beta).

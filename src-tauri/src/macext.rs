@@ -328,25 +328,6 @@ pub fn open(id: &str, which: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Debug builds: what an extension's popup looks like from the inside, for tools/smoke/extensions.py.
-#[cfg(debug_assertions)]
-pub fn look(id: &str) {
-    let id = id.to_string();
-    on_main(move || unsafe {
-        let Some(c) = state(|s| s.contexts.get(&id).cloned()).flatten() else { return };
-        for e in c.errors().iter() {
-            eprintln!("error {id}: {e:?}");
-        }
-        let Some(v) = c.actionForTab(None).and_then(|a| a.popupWebView()) else { return eprintln!("inside {id}: no popup") };
-        let js = "const last = await Promise.race([new Promise((r) => chrome.runtime.sendMessage({ command: 'x' }, () => r('answered ' + chrome.runtime.lastError?.message))), new Promise((r) => setTimeout(r, 2000, 'background silent'))]); return JSON.stringify({ ua: navigator.userAgent, has: Object.keys(chrome), last, text: document.body.innerText.slice(0, 300) })";
-        let of = id.clone();
-        let block = RcBlock::new(move |r: *mut objc2::runtime::AnyObject, e: *mut NSError| {
-            eprintln!("inside {of}: {:?} {:?}", r.as_ref().and_then(|r| r.downcast_ref::<NSString>()).map(|s| s.to_string()), e.as_ref());
-        });
-        v.callAsyncJavaScript_arguments_inFrame_inContentWorld_completionHandler(&ns(js), None, None, &WKContentWorld::pageWorld(main_thread()), Some(&block));
-    });
-}
-
 fn options_page(c: &WKWebExtensionContext) -> Option<String> {
     unsafe { c.optionsPageURL() }?.absoluteString().map(|s| s.to_string())
 }

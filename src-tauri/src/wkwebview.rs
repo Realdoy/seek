@@ -645,10 +645,15 @@ fn type_key(view: &WKWebView, p: &serde_json::Value) -> Result<(), String> {
 fn guard(view: &WKWebView, url: &str) {
     let c = controller(view);
     unsafe {
-        c.removeAllContentRuleLists();
-        if crate::shield::on_for(url) {
-            FILTER.with(|f| f.borrow().iter().for_each(|f| c.addContentRuleList(f)));
-        }
+        // Only Seek's own (WebKit goes by its name): extensions have theirs here too.
+        FILTER.with(|f| {
+            for f in f.borrow().iter() {
+                c.removeContentRuleList(f);
+                if crate::shield::on_for(url) {
+                    c.addContentRuleList(f);
+                }
+            }
+        });
     }
 }
 

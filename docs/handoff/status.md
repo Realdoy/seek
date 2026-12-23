@@ -32,6 +32,13 @@ new name in the app (his licence text stays word for word, with the old one).
 **Tested**: Rust tests, all UI tests, tools/smoke on Ubuntu 22.04 and 24.04 and Fedora 43, an old .deb updating itself to a newer one.
 RESULTS_HERE
 
+## Mac: updates by itself and Chrome extensions (2026-12-23, NOT released, linux-mac.md)
+Owner: "also mac cannot find the new updates", "on mac you cannot use chrome" (asked: extensions). How: linux-mac.md; the first Mac update
+needs `tools/mac-update.ps1` on the PC after the release. Tested on GitHub's Macs (macOS 15 and 26) with debug builds: an old Seek updated
+itself, came back in front with its tab; extensions added from the Web Store: uBlock Origin Lite and Dark Reader work, Bitwarden opens on
+macOS 26 and says "WebAssembly is not supported" on 15. Not tried: Settings > Extensions by hand on a Mac, signing in to Bitwarden,
+a Mac update to a real release. Found on the way: `guard` (wkwebview.rs) took away extensions' blocking rules at every page; fixed.
+
 ## main is protected (2026-12-23)
 Owner: "Yes, protect both". Rule "Owner checks changes": others open a pull request and Realdoy approves it (`.github/CODEOWNERS`);
 nobody else can push to, force-push or delete main. Realdoy can still push directly. The skin marketplace
