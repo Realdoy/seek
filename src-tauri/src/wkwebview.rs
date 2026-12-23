@@ -169,6 +169,7 @@ const ICON_JS: &str = r##"(() => {
 /// Seek's scripts for passwords, cards, "hide anything" and find.
 fn seek_scripts<R: Runtime>(view: &WKWebView, app: AppHandle<R>, id: u64) {
     let tab = Weak::from(view);
+    let frames = Frames::new(id);
     on_message(view, true, BRIDGE, move |view, outer, reply| {
         let Some(m) = Message::read(&outer) else { return reply(None) };
         // A popup has its tab's scripts too. It counts as the tab for passwords
@@ -181,6 +182,7 @@ fn seek_scripts<R: Runtime>(view: &WKWebView, app: AppHandle<R>, id: u64) {
                 return reply(None);
             }
             _ if popup => return reply(None),
+            Some("frame") => return frames.heard(&m, reply),
             Some("icon") => {
                 if let Some(icon) = m.v["url"].as_str().filter(|u| u.starts_with("http") || u.starts_with("data:image/")).map(String::from) {
                     let app = app.clone();
@@ -209,7 +211,7 @@ fn seek_scripts<R: Runtime>(view: &WKWebView, app: AppHandle<R>, id: u64) {
         });
     });
     let c = controller(view);
-    unsafe { c.addUserScript(&script(&(bridged(FILL_JS) + &bridged(LINKS_JS) + &bridged(ICON_JS)), false, true)) }
+    unsafe { c.addUserScript(&script(&(bridged(FILL_JS) + &bridged(LINKS_JS) + &bridged(ICON_JS) + &bridged(FRAME_JS)), false, true)) }
 }
 
 fn same(tab: &Weak<WKWebView>, view: &WKWebView) -> bool {
@@ -1176,7 +1178,10 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
             match what {
                 // The blocker follows the site before anything of its page is fetched.
                 Did::Start => guard(view, &url),
-                Did::Come => drop(tauri::async_runtime::spawn(async move { browser::page_moved(&a, id, url, false) })),
+                Did::Come => {
+                    frames_left(id);
+                    drop(tauri::async_runtime::spawn(async move { browser::page_moved(&a, id, url, false) }))
+                }
                 Did::Move if url.is_empty() || url.starts_with("about:") => {}
                 Did::Move => drop(tauri::async_runtime::spawn(async move { browser::page_moved(&a, id, url, true) })),
                 Did::Crash => drop(tauri::async_runtime::spawn(async move { browser::page_crashed(&a, id) })),
@@ -1229,12 +1234,6 @@ pub fn page_processes<R: Runtime>(_: &AppHandle<R>) -> HashMap<u64, u32> {
 }
 pub fn process_memory(_: u32) -> u64 {
     0
-}
-
-/// Scripts can't be sent into iframes here.
-pub fn card_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String) {}
-pub fn eval_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String, _: Option<usize>, _: Duration) -> Vec<(usize, String)> {
-    vec![]
 }
 
 #[cfg(test)]

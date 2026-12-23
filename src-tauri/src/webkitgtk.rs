@@ -121,8 +121,12 @@ fn on_message(view: &WebView, world: Option<&str>, name: &str, f: impl Fn(serde_
 /// A popup counts as its tab for passwords and links only: its card fields
 /// aren't the tab's.
 fn seek_scripts<R: Runtime>(view: &WebView, app: AppHandle<R>, id: u64, popup: bool) {
+    let frames = (!popup).then(|| Frames::new(id));
     on_message(view, Some(WORLD), BRIDGE, move |outer, reply| {
         let Some(m) = Message::read(&outer) else { return reply(None) };
+        if let (Some(f), true) = (&frames, m.v["seek"] == "frame") {
+            return f.heard(&m, reply);
+        }
         if !matches!(m.v["seek"].as_str(), Some("pw" | "pwuser" | "pwsave")) {
             if m.v["seek"] == "newtab" {
                 link_tab(&app, id, &m);
@@ -140,7 +144,7 @@ fn seek_scripts<R: Runtime>(view: &WebView, app: AppHandle<R>, id: u64, popup: b
     });
     if let Some(m) = view.user_content_manager() {
         m.add_script(&UserScript::for_world(
-            &(bridged(FILL_JS) + &bridged(LINKS_JS)),
+            &(bridged(FILL_JS) + &bridged(LINKS_JS) + &bridged(FRAME_JS)),
             UserContentInjectedFrames::AllFrames,
             UserScriptInjectionTime::Start,
             WORLD,
@@ -952,6 +956,7 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
             match e {
                 webkit2gtk::LoadEvent::Started | webkit2gtk::LoadEvent::Redirected => guard(v, &url),
                 webkit2gtk::LoadEvent::Committed => {
+                    frames_left(id);
                     let a = a.clone();
                     tauri::async_runtime::spawn(async move { browser::page_moved(&a, id, url, false) });
                 }
@@ -1099,12 +1104,6 @@ pub fn page_processes<R: Runtime>(_: &AppHandle<R>) -> HashMap<u64, u32> {
 }
 pub fn process_memory(_: u32) -> u64 {
     0
-}
-
-/// Scripts can't be sent into iframes here.
-pub fn card_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String) {}
-pub fn eval_frames<R: Runtime>(_: &Webview<R>, _: u64, _: String, _: Option<usize>, _: Duration) -> Vec<(usize, String)> {
-    vec![]
 }
 
 #[cfg(test)]

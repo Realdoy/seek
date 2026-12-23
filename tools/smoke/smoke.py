@@ -238,6 +238,29 @@ def _():
     return ok and back and again and esc and all(framed.values())
 
 
+@check("a frame of another site: an agent reads it and clicks in it")
+def _():
+    t = call("open_url", url=f"{BASE}/box.html", show=True)["tabId"]
+    def button():
+        frames = call("read_page", tabId=t)["page"].get("frames") or []
+        return next((e["ref"] for f in frames for e in f["elements"] if e.get("label") == "button in a frame"), None)
+    ref = until(button)
+    start = time.time()
+    button()
+    took = time.time() - start
+    print("the button:", ref, f"read in {took:.2f} s")
+    call("click", tabId=t, ref=ref)
+    ok = until(lambda: "frame: frame clicked" in text(t), 6)
+    # The same frame again, and after a new page its number starts over.
+    again = until(lambda: button() == ref)
+    call("navigate", tabId=t, url=f"{BASE}/box.html?closed")
+    call("click", tabId=t, ref=until(button))
+    ok = ok and again and took < 3 and until(lambda: "frame: closed clicked" in text(t), 6)
+    call("close_tab", tabId=t)
+    call("select_tab", tabId=tab)
+    return ok
+
+
 @check("back and forward")
 def _():
     call("navigate", tabId=tab, url=f"{BASE}/two.html")

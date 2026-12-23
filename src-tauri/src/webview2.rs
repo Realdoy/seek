@@ -2563,6 +2563,148 @@ mod webkit {
         label.strip_prefix("tab-")?.parse().ok()
     }
 
+    // ---- scripts into frames (frame.js)
+
+    pub const FRAME_JS: &str = include_str!("../scripts/frame.js");
+    type Reply = Box<dyn FnOnce(Option<String>)>;
+
+    /// One frame of a page: its number is its place in the list, for as long
+    /// as the page is there.
+    struct Frame {
+        me: String,
+        page: String,
+        /// Its open question. None: busy with a script, or gone.
+        waits: Option<Reply>,
+    }
+    type List = std::rc::Rc<std::cell::RefCell<Vec<Frame>>>;
+    thread_local! {
+        static FRAMES: std::cell::RefCell<HashMap<u64, List>> = Default::default();
+    }
+    /// Scripts sent, and who waits for what they say.
+    static ASKED: Mutex<Option<HashMap<u64, (usize, std::sync::mpsc::Sender<(usize, String)>)>>> = Mutex::new(None);
+
+    /// A tab's frames; its message listener keeps this, and with the tab they go.
+    pub struct Frames(u64, List);
+
+    impl Frames {
+        pub fn new(id: u64) -> Frames {
+            let list = List::default();
+            FRAMES.with(|f| f.borrow_mut().insert(id, list.clone()));
+            Frames(id, list)
+        }
+
+        /// A message of frame.js. The reply is kept until there is work.
+        pub fn heard(&self, m: &Message, reply: Reply) {
+            let me = m.v["me"].as_str().unwrap_or("");
+            if m.top || me.is_empty() {
+                return reply(None);
+            }
+            if let (Some(ask), Some(out)) = (m.v["ask"].as_u64(), m.v["out"].as_str()) {
+                if let Some((n, tx)) = ASKED.lock().unwrap().get_or_insert_default().remove(&ask) {
+                    let _ = tx.send((n, out.to_string()));
+                }
+            }
+            let mut list = self.1.borrow_mut();
+            let at = list.iter().position(|f| f.me == me);
+            let old = if m.v["bye"] == true {
+                let old = at.and_then(|i| list[i].waits.take());
+                drop(list);
+                reply(None);
+                old
+            } else if let Some(i) = at {
+                list[i].page = m.page.clone();
+                list[i].waits.replace(reply)
+            } else {
+                list.push(Frame { me: me.into(), page: m.page.clone(), waits: Some(reply) });
+                None
+            };
+            if let Some(old) = old {
+                old(None); // every question gets an answer: the Mac insists on it
+            }
+        }
+    }
+
+    impl Drop for Frames {
+        fn drop(&mut self) {
+            let _ = FRAMES.try_with(|f| {
+                let mut f = f.borrow_mut();
+                if f.get(&self.0).is_some_and(|l| std::rc::Rc::ptr_eq(l, &self.1)) {
+                    f.remove(&self.0);
+                }
+            });
+            forget(&self.1);
+        }
+    }
+
+    fn forget(list: &List) {
+        let old: Vec<Frame> = list.borrow_mut().drain(..).collect();
+        for f in old {
+            if let Some(reply) = f.waits {
+                reply(None);
+            }
+        }
+    }
+
+    /// The tab shows another page now: call on the main thread.
+    pub fn frames_left(id: u64) {
+        if let Some(l) = FRAMES.with(|f| f.borrow().get(&id).cloned()) {
+            forget(&l);
+        }
+    }
+
+    /// Sends a script to the frames `which` picks (number, address). Main thread.
+    fn send_frames(id: u64, script: &str, which: impl Fn(usize, &str) -> bool, tx: &std::sync::mpsc::Sender<(usize, String)>) -> Vec<u64> {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let Some(list) = FRAMES.with(|f| f.borrow().get(&id).cloned()) else { return vec![] };
+        let mut work = vec![];
+        for (i, f) in list.borrow_mut().iter_mut().enumerate() {
+            if which(i + 1, &f.page) {
+                work.extend(f.waits.take().map(|r| (i + 1, r)));
+            }
+        }
+        let mut asks = vec![];
+        for (n, reply) in work {
+            let ask = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            ASKED.lock().unwrap().get_or_insert_default().insert(ask, (n, tx.clone()));
+            asks.push(ask);
+            reply(Some(serde_json::json!({ "ask": ask, "frameJs": script }).to_string()));
+        }
+        asks
+    }
+
+    /// Runs the card script in a tab's frames that show a payment company's
+    /// page: by the address Seek's own script world gives, which a page can't change.
+    pub fn card_frames<R: Runtime>(wv: &Webview<R>, id: u64, script: String) {
+        let _ = wv.with_webview(move |_| {
+            let (tx, _) = std::sync::mpsc::channel();
+            send_frames(id, &script, |_, page| is_payment_page(page), &tx);
+        });
+    }
+
+    /// Runs a script in a tab's frames, also other sites', and returns what each
+    /// gave back, as JSON, with the frame's number. `only`: just that frame.
+    /// Never call on the main thread.
+    pub fn eval_frames<R: Runtime>(wv: &Webview<R>, id: u64, script: String, only: Option<usize>, timeout: std::time::Duration) -> Vec<(usize, String)> {
+        let (asks_tx, asks_rx) = std::sync::mpsc::channel();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let sent = wv.with_webview(move |_| {
+            let _ = asks_tx.send(send_frames(id, &script, |n, _| only.is_none_or(|o| o == n), &tx));
+        });
+        let Some(asks) = sent.ok().and_then(|_| asks_rx.recv_timeout(timeout).ok()) else { return vec![] };
+        let until = std::time::Instant::now() + timeout;
+        let mut out = vec![];
+        while out.len() < asks.len() {
+            match rx.recv_timeout(until.saturating_duration_since(std::time::Instant::now())) {
+                Ok(r) => out.push(r),
+                Err(_) => break,
+            }
+        }
+        // Frames that went away without a word are not waited for again.
+        ASKED.lock().unwrap().get_or_insert_default().retain(|a, _| !asks.contains(a));
+        out.sort_by_key(|r| r.0);
+        out
+    }
+
     // ---- keys WebView2 handles by itself
 
     #[derive(Debug, PartialEq)]
@@ -2810,6 +2952,8 @@ mod webkit {
 }
 #[cfg(not(windows))]
 use webkit::*;
+#[cfg(not(windows))]
+pub use webkit::{card_frames, eval_frames};
 /// Only WebView2's pages become another page's window (browser::window_asked).
 #[cfg(not(windows))]
 pub fn become_window<R: Runtime>(_: &Webview<R>, _: u64) -> Result<(), String> {
