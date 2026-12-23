@@ -53,10 +53,10 @@ jobs:
         if: always()
         run: |
           pip install websocket-client
-          python tools/smoke/extensions.py src-tauri/target/release/seek.exe
+          python tools/smoke/extensions-windows.py src-tauri/target/release/seek.exe
       - name: Memory of the interface's own profile
         if: always() && inputs.memory
-        run: python tools/smoke/extensions.py src-tauri/target/release/seek.exe memory
+        run: python tools/smoke/extensions-windows.py src-tauri/target/release/seek.exe memory
       - name: Tests
         if: always()
         working-directory: src-tauri

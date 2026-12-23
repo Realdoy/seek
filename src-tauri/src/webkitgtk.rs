@@ -34,6 +34,8 @@ thread_local! {
     static DOC: RefCell<HashMap<String, UserScript>> = Default::default();
     /// Downloads in progress.
     static OPS: RefCell<HashMap<u64, webkit2gtk::Download>> = Default::default();
+    /// The pages, to know which tab a download came from.
+    static PAGES: RefCell<Vec<(glib::WeakRef<WebView>, u64)>> = Default::default();
     /// Web contexts (one per set of logins) whose downloads Seek already follows.
     static CONTEXTS: RefCell<Vec<glib::WeakRef<webkit2gtk::WebContext>>> = Default::default();
     /// The compiled ad-block list.
@@ -596,6 +598,12 @@ fn take_over(d: &webkit2gtk::Download) {
     }
 }
 
+/// The tab this download came from, if no page has come up in it.
+fn empty_tab(d: &webkit2gtk::Download) -> Option<u64> {
+    let view = d.web_view().filter(|v| v.back_forward_list().and_then(|l| webkit2gtk::BackForwardListExt::current_item(&l)).is_none())?;
+    PAGES.with(|p| p.borrow().iter().find(|(v, _)| v.upgrade().as_ref() == Some(&view)).map(|(_, id)| *id))
+}
+
 /// Every download of a set of logins goes into Seek's own list.
 fn follow_downloads<R: Runtime>(view: &WebView, app: &AppHandle<R>) {
     // Private tabs have logins (a context) of their own that nothing else shares.
@@ -631,6 +639,9 @@ fn follow_downloads<R: Runtime>(view: &WebView, app: &AppHandle<R>) {
                     }
                     None => {
                         d.cancel();
+                        if let Some(tab) = empty_tab(d) {
+                            browser::only_a_download(&a, tab, true);
+                        }
                         return true;
                     }
                 }
@@ -642,6 +653,9 @@ fn follow_downloads<R: Runtime>(view: &WebView, app: &AppHandle<R>) {
             let total = d.response().map_or(0, |r| r.content_length());
             id.set(crate::downloads::add(url, path.to_string_lossy().into_owned(), total, private));
             OPS.with(|m| m.borrow_mut().insert(id.get(), d.clone()));
+            if let Some(tab) = empty_tab(d) {
+                browser::only_a_download(&a, tab, false);
+            }
             crate::downloads::changed(&a);
             true
         });
@@ -677,6 +691,9 @@ fn follow_downloads<R: Runtime>(view: &WebView, app: &AppHandle<R>) {
                 }
                 x.state = end.get().into();
             });
+            if let Some(tab) = empty_tab(d) {
+                browser::only_a_download(&a, tab, true);
+            }
             crate::downloads::changed(&a);
         });
     });
@@ -962,6 +979,11 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
         }
         seek_scripts(&view, app.clone(), id, false);
         media_scripts(&view, app.clone(), id);
+        PAGES.with(|p| {
+            let mut p = p.borrow_mut();
+            p.retain(|(v, other)| *other != id && v.upgrade().is_some());
+            p.push((view.downgrade(), id));
+        });
         follow_downloads(&view, &app);
         guard(&view, &first);
 

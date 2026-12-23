@@ -260,7 +260,7 @@ fn main() {
             commands::switch_space,
             commands::add_space,
             commands::edit_space,
-            commands::delete_space,
+            commands::delete_space, commands::close_space,
             commands::profiles,
             commands::profile_open,
             commands::profile_add,

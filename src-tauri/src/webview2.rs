@@ -1035,6 +1035,13 @@ mod imp {
         });
     }
 
+    /// Nothing has come up in this tab yet.
+    fn still_empty(c: &ICoreWebView2) -> bool {
+        let mut back = BOOL(0);
+        let _ = unsafe { c.CanGoBack(&mut back) };
+        !back.as_bool() && matches!(read(|p| unsafe { c.Source(p) }).as_str(), "" | "about:blank")
+    }
+
     /// Reads a download's state and bytes into Seek's list (main thread).
     /// false once it has finished, failed or gone.
     fn poll_download<R: Runtime>(app: &AppHandle<R>, did: u64) -> bool {
@@ -1072,7 +1079,11 @@ mod imp {
             }
             let after = crate::downloads::get(did);
             if state != "in_progress" {
-                OPS.with(|m| m.borrow_mut().remove(&did));
+                let was = OPS.with(|m| m.borrow_mut().remove(&did));
+                let empty = was.and_then(|(_, c)| c?.cast::<ICoreWebView2>().ok()).is_some_and(|c| still_empty(&c));
+                if let (true, Some(d)) = (empty, &after) {
+                    browser::only_a_download(app, d.tab, true);
+                }
             }
             let moved = match (&before, &after) {
                 (Some(b), Some(a)) => b.state != a.state || b.received != a.received || b.total != a.total,
@@ -2283,8 +2294,9 @@ mod imp {
                         }
                         Err(_) => false,
                     };
-                    let handler = DownloadStartingEventHandler::create(Box::new(move |_sender, args| {
+                    let handler = DownloadStartingEventHandler::create(Box::new(move |sender, args| {
                         let Some(args) = args else { return Ok(()) };
+                        let only = sender.as_ref().is_some_and(still_empty);
                         let op = args.DownloadOperation()?;
                         let mut path = read(|p| args.ResultFilePath(p));
                         if crate::settings::get().ask_where_to_save {
@@ -2295,6 +2307,9 @@ mod imp {
                                 }
                                 None => {
                                     args.SetCancel(true)?;
+                                    if only {
+                                        browser::only_a_download(&app, id, true);
+                                    }
                                     return Ok(());
                                 }
                             }
@@ -2313,6 +2328,9 @@ mod imp {
                         let _ = op.TotalBytesToReceive(&mut total);
                         let did = crate::downloads::add(url, path.clone(), total.max(0) as u64, is_private(&app, id));
                         crate::downloads::update(did, |d| d.tab = id);
+                        if only {
+                            browser::only_a_download(&app, id, false);
+                        }
                         take_early(&app, did, &path);
                         OPS.with(|m| m.borrow_mut().insert(did, (op.clone(), c9.clone())));
                         let mut tok = 0i64;

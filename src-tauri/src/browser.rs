@@ -1114,10 +1114,27 @@ fn profile_of<R: Runtime>(app: &AppHandle<R>, id: u64) -> (Option<[u8; 16]>, boo
     })
 }
 
+/// A link opened a tab that turned out to be a file: it never shows a page.
+/// You are back where you were at once; the empty tab goes when the download
+/// has ended (closing it sooner would stop the download on Windows).
+pub fn only_a_download<R: Runtime>(app: &AppHandle<R>, id: u64, ended: bool) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if !with(&app, |b| b.get(id).is_some_and(|t| t.opener.is_some() && !t.pinned)) {
+            return;
+        }
+        if ended { page_closed(&app, id) } else { back_to_opener(&app, id) }
+    });
+}
+
 /// A page closed its own window (window.close()): the tab goes, and you are
 /// back on the page that opened it.
-#[cfg(windows)]
 pub fn page_closed<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    back_to_opener(app, id);
+    close(app, id);
+}
+
+fn back_to_opener<R: Runtime>(app: &AppHandle<R>, id: u64) {
     let back = with(app, |b| {
         let t = b.get(id)?;
         let from = b.get(t.opener?)?;
@@ -1126,7 +1143,6 @@ pub fn page_closed<R: Runtime>(app: &AppHandle<R>, id: u64) {
     if let Some(from) = back {
         select(app, from);
     }
-    close(app, id);
 }
 
 // ---- windows nobody asked for
@@ -1623,6 +1639,10 @@ pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url
             b.with_environment(webview2::window_env(app, key)?.0)
         }
     };
+    #[cfg(target_os = "macos")]
+    {
+        b = b.user_agent(webview2::agent());
+    }
     // Links into new windows, in the popup itself ("Forgot your password?").
     #[cfg(not(windows))]
     {
@@ -1781,6 +1801,8 @@ fn make_webview<R: Runtime>(
                 page_language(&on_load, id);
             }
         });
+    #[cfg(target_os = "macos")]
+    let builder = builder.user_agent(webview2::agent());
     #[cfg(not(windows))]
     let builder = {
         let on_new = app.clone();

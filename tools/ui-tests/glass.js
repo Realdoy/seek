@@ -78,11 +78,11 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
     await snap(start, `new-tab-${theme}`);
     await start.evaluate(() => Seek.openPanel("settings", "about"));
     await start.waitForTimeout(500);
-    check(await start.evaluate(() => /BitBoxBusiness/.test(document.querySelector(".collab").textContent)), "About names BitBoxBusiness");
+    check(await start.evaluate(() => /Joschy186/.test(document.querySelector(".collab").textContent)), "About names Joschy186");
     await snap(start, `about-${theme}`);
     await start.evaluate(() => Seek.openPanel("settings", "look"));
     await start.waitForTimeout(300);
-    check(await start.evaluate(() => !!document.querySelector(".cz-by")), "Appearance names BitBoxBusiness");
+    check(await start.evaluate(() => !!document.querySelector(".cz-by")), "Appearance names Joschy186");
     await start.evaluate(() => document.querySelector(".cz-by").scrollIntoView({ block: "center" }));
     await snap(start, `settings-${theme}`);
     await start.close();

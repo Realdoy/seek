@@ -1299,7 +1299,7 @@
     const logo = el("img", "about-logo");
     logo.src = "logo.png";
     // The friends behind parts of Seek.
-    const collab = el("button", "collab", `<span class="collab-card"><b>Seek × BitBoxBusiness</b><small>The liquid glass in Seek is Liquid Glass by BitBoxBusiness. See it on GitHub.</small></span>`);
+    const collab = el("button", "collab", `<span class="collab-card"><b>Seek × Joschy186</b><small>The liquid glass in Seek is Liquid Glass by Joschy186. See it on GitHub.</small></span>`);
     collab.addEventListener("click", () => { invoke("close_settings_window"); invoke("open_url", { input: SeekGlass.BY }); });
     SeekGlass.put(collab.firstChild);
     body.append(

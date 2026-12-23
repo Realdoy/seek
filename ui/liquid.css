@@ -1,5 +1,5 @@
 /* Seek's side of Liquid Glass (see liquid.js). The glass itself is
-   liquid-glass/liquid-glass.css, by BitBoxBusiness. */
+   liquid-glass/liquid-glass.css, by Joschy186. */
 .glass-pane { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; }
 /* Not positioned: what it draws (::before, ::after) fills the pane, whatever its own size is just now. */
 .glass-pane > .lg { display: block; position: static; border-radius: inherit; box-shadow: none; transition: none; }

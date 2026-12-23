@@ -81,7 +81,7 @@ def add(name, text):
     groups.setdefault(" ".join(text.split()), (text, []))[1].append(name)
 
 add("Feather icons (some of Seek's icons are based on them)", read(extra / "feather.txt"))
-add("Liquid Glass by BitBoxBusiness", read(root / "ui/liquid-glass/LICENSE"))
+add("Liquid Glass by Joschy186", read(root / "ui/liquid-glass/LICENSE"))
 add("Microsoft WebView2 loader (Windows)", read(extra / "webview2-loader.txt"))
 add("The Rust standard library", read(extra / "rust.txt"))
 add("Readability by Arc90 and Mozilla", read(root / "src-tauri/scripts/Readability.LICENSE.md"))

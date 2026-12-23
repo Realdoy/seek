@@ -269,7 +269,7 @@ Owner: "the liquid glass isnt working as good as in the repo.. pls fix", "add th
   the text stood on nothing meanwhile. It is there at once now (glass.js failed before, passes now).
 - Checked: glass.js 43, children, bars, leaks, layouts, welcome, settings, edit, pagelook. No Rust change since the PC try.
 
-## Liquid Glass by BitBoxBusiness (released in 2.1.0)
+## Liquid Glass by Joschy186 (released in 2.1.0)
 Owner: "My friend made this github repo add it to the browser so we have real liquid glass. Let the Users know we also use his
 plugin!" His two files are in ui/liquid-glass/, unchanged; ui/liquid.js and liquid.css put them on the command bar, menus, the
 downloads card, the tab preview, and the new tab's field and shortcuts. Setting: Appearance > Glass > Liquid Glass (on for
@@ -709,7 +709,7 @@ Owner: "add easter eggs!". All in `ui/eggs.js` (UI only, nothing runs until trig
 top of that file). Ctrl+K phrases (palette.js asks `Seek.eggFor(q)`, shown above or under the search so real
 searches still work): "do a barrel roll" (whole window spins), "hide and seek" (a tiny Seek arrow hides in the
 column/top bar for 60 s; click it), "moien" (Luxembourg-coloured arrow confetti), "party", "credits" (Realdoy +
-BitBoxBusiness), "let it snow" (switch). Konami code anywhere in Seek's UI; 7 clicks on the About logo. Snow on the
+Joschy186), "let it snow" (switch). Konami code anywhere in Seek's UI; 7 clicks on the About logo. Snow on the
 new tab screen 1-26 Dec (30 fps, only while that screen shows, off on battery / reduced motion); 1 Jan cheer once.
 "Easter egg n of 7" counter in localStorage `seek-eggs`. Effects over a page use `cover` (the page's picture) for
 their length. `toast(text, ms)` now takes a duration. Checked: node --check, and every egg in a mock page in a

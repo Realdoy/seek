@@ -164,7 +164,7 @@
       );
     }
     const credit = opt("Liquid Glass", SeekOS.win ? "Menus, search, tabs and the new tab look and move like real glass. Uses a little GPU while one is open." : "See-through menus, search and new tab. The full effect needs Windows.", toggle("liquidGlass", again));
-    const by = el("button", "cz-by", "Made with Liquid Glass by BitBoxBusiness");
+    const by = el("button", "cz-by", "Made with Liquid Glass by Joschy186");
     by.addEventListener("click", () => invoke("open_url", { input: SeekGlass.BY }));
     credit.querySelector(".l").append(by);
     const liquid = [credit];

@@ -4,7 +4,7 @@ they run on pages but never on Seek's interface, update themselves, and what the
 interface kept in the old shared profile comes along.
 
     pip install websocket-client
-    python tools/smoke/extensions.py <seek.exe> [memory]
+    python tools/smoke/extensions-windows.py <seek.exe> [memory]
 
 "memory": only compares the memory of one shared profile with two.
 """

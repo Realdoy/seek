@@ -979,6 +979,12 @@ pub async fn delete_space(app: AppHandle, id: u64) {
     browser::delete_space(&app, id);
 }
 
+/// Middle click on a space in the dock: the interface asks what the column asks.
+#[tauri::command]
+pub async fn close_space(app: AppHandle, id: u64) {
+    browser::ui_open(&app, "close-space", serde_json::json!({ "id": id }));
+}
+
 #[tauri::command]
 pub async fn move_to_space(app: AppHandle, id: u64, space: u64) {
     browser::move_to_space(&app, id, space);

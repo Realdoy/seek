@@ -15,7 +15,7 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, Bool, NSObject, ProtocolObject, Sel};
 use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly, Message as _};
 use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSBitmapImageFileType, NSBitmapImageRep, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSImage, NSMenu, NSMenuItem, NSModalResponseOK, NSPrintInfo, NSSavePanel, NSTextField, NSUserInterfaceItemIdentification, NSWindowOrderingMode};
-use objc2_foundation::{NSData, NSDataBase64EncodingOptions, NSDictionary, NSError, NSHTTPURLResponse, NSNumber, NSObjectProtocol, NSPoint, NSProgressReporting, NSRect, NSSize, NSString, NSURL, NSURLResponse};
+use objc2_foundation::{NSBundle, NSData, NSDataBase64EncodingOptions, NSDictionary, NSError, NSHTTPURLResponse, NSNumber, NSObjectProtocol, NSPoint, NSProgressReporting, NSRect, NSSize, NSString, NSURL, NSURLResponse};
 use objc2_web_kit::*;
 
 /// Seek's own script world in each page.
@@ -41,6 +41,21 @@ thread_local! {
 
 fn ns(s: &str) -> Retained<NSString> {
     NSString::from_str(s)
+}
+
+/// What pages are told this browser is: this Mac's Safari, whose engine it is.
+/// Without a name some sites say "unsupported browser" (Apple's web view names
+/// only the engine).
+pub fn agent() -> &'static str {
+    static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    NAME.get_or_init(|| {
+        let version = ["/Applications/Safari.app", "/System/Cryptexes/App/System/Applications/Safari.app"].iter().find_map(|p| {
+            let v = NSBundle::bundleWithPath(&ns(p))?.objectForInfoDictionaryKey(&ns("CFBundleShortVersionString"))?;
+            let v = v.downcast_ref::<NSString>()?.to_string();
+            (!v.is_empty() && v.bytes().all(|b| b.is_ascii_digit() || b == b'.')).then_some(v)
+        });
+        format!("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/{} Safari/605.1.15", version.as_deref().unwrap_or("18.0"))
+    })
 }
 
 /// Everything here runs on the main thread: with_webview sees to it.
@@ -681,6 +696,8 @@ pub fn refresh_guards<R: Runtime>(app: &AppHandle<R>) {
 
 struct Follows {
     changed: Box<dyn Fn()>,
+    /// This tab was only opened for a download (ended, or just begun).
+    only: Box<dyn Fn(u64, bool)>,
     /// Known when it starts: its tab can be gone before it has a name.
     private: bool,
 }
@@ -702,7 +719,10 @@ define_class!(
             let _ = std::fs::create_dir_all(&dir);
             let name = crate::downloads::safe_name(&suggested.to_string());
             let path = if crate::settings::get().ask_where_to_save {
-                let Some(p) = save_dialog(&dir, &name) else { return answer.call((null_mut(),)) };
+                let Some(p) = save_dialog(&dir, &name) else {
+                    self.only(d, true);
+                    return answer.call((null_mut(),));
+                };
                 p
             } else {
                 crate::downloads::free_name(&dir, &name)
@@ -719,6 +739,7 @@ define_class!(
                 path
             };
             OPS.with(|m| m.borrow_mut().insert(id, d.retain()));
+            self.only(d, false);
             (self.ivars().changed)();
             let to = NSURL::fileURLWithPath(&ns(&to.to_string_lossy()));
             answer.call((Retained::as_ptr(&to) as *mut NSURL,));
@@ -736,7 +757,19 @@ define_class!(
     }
 );
 
+/// The tab this download came from, if no page has come up in it.
+fn empty_tab(d: &WKDownload) -> Option<u64> {
+    let view = unsafe { d.webView() }.filter(|v| unsafe { v.backForwardList().currentItem() }.is_none())?;
+    PAGES.with(|p| p.borrow().iter().find(|(v, _)| v.load().is_some_and(|v| std::ptr::eq(&*v, &*view))).map(|(_, id)| *id))
+}
+
 impl Keeper {
+    fn only(&self, d: &WKDownload, ended: bool) {
+        if let Some(tab) = empty_tab(d) {
+            (self.ivars().only)(tab, ended);
+        }
+    }
+
     fn end(&self, d: &WKDownload, how: &str) {
         let id = OPS.with(|m| m.borrow().iter().find(|(_, x)| std::ptr::eq(&***x, d)).map(|(id, _)| *id));
         // One that was cancelled is gone from the list of running ones already.
@@ -756,6 +789,7 @@ impl Keeper {
             }
             x.state = how.into();
         });
+        self.only(d, true);
         (self.ivars().changed)();
     }
 }
@@ -781,8 +815,12 @@ fn follow<R: Runtime>(view: &WKWebView, d: &WKDownload, app: &AppHandle<R>) {
     let keeper = KEEPER.with(|k| {
         k.borrow_mut()[private as usize]
             .get_or_insert_with(|| {
-                let app = app.clone();
-                let k = main_thread().alloc::<Keeper>().set_ivars(Follows { changed: Box::new(move || crate::downloads::changed(&app)), private });
+                let (app, app2) = (app.clone(), app.clone());
+                let k = main_thread().alloc::<Keeper>().set_ivars(Follows {
+                    changed: Box::new(move || crate::downloads::changed(&app)),
+                    only: Box::new(move |tab, ended| browser::only_a_download(&app2, tab, ended)),
+                    private,
+                });
                 unsafe { msg_send![super(k), init] }
             })
             .clone()
@@ -820,6 +858,7 @@ fn follow<R: Runtime>(view: &WKWebView, d: &WKDownload, app: &AppHandle<R>) {
 /// Stops a download (call on the main thread).
 pub fn cancel_download(id: u64) {
     if let Some(d) = OPS.with(|m| m.borrow_mut().remove(&id)) {
+        KEEPER.with(|k| if let Some(k) = k.borrow().iter().flatten().next() { k.only(&d, true) });
         unsafe { d.cancel(None) };
         if let Some(part) = OVER.with(|m| m.borrow_mut().remove(&id)) {
             let _ = std::fs::remove_file(part);
@@ -1154,8 +1193,8 @@ pub fn cdp<R: Runtime>(wv: &Webview<R>, method: &str, params: String, timeout: D
                 ok()
             }
             "Emulation.setUserAgentOverride" => {
-                let ua = p["userAgent"].as_str().filter(|u| !u.is_empty()).map(ns);
-                unsafe { view.setCustomUserAgent(ua.as_deref()) };
+                let ua = p["userAgent"].as_str().filter(|u| !u.is_empty()).unwrap_or(agent());
+                unsafe { view.setCustomUserAgent(Some(&ns(ua))) };
                 ok()
             }
             // The rest of phone preview is Chromium's; the size and the user agent do most of it.

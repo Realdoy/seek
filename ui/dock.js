@@ -87,14 +87,7 @@
       for (const s of state.spaces) {
         const d = btn("dot" + (s.id === state.activeSpace ? " on" : ""), s.icon ? `<span class="emoji">${esc(s.icon)}</span>` : "<i></i>", s.name, () => invoke("switch_space", { id: s.id }));
         d.style.setProperty("--c", s.color);
-        // Middle click closes the space (asks first when it still has tabs).
-        d.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
-        d.addEventListener("auxclick", (e) => {
-          if (e.button !== 1) return;
-          e.preventDefault();
-          const n = state.tabs.filter((t) => t.space === s.id).length;
-          if (!n || confirm(`Close "${s.name || "space"}" and its ${n} tab${n > 1 ? "s" : ""}?`)) invoke("delete_space", { id: s.id });
-        });
+        d.dataset.space = s.id;
         sp.append(d);
       }
       items.push(sp);
@@ -130,12 +123,12 @@
     if (!e.repeat) invoke("full_screen");
   });
   Promise.all([invoke("snapshot"), invoke("get_settings")]).then(([s, st]) => { state = s; settings = st; applyLook(); draw(); });
-  // Middle button on a tab closes it. Press and release by id: a redraw in
+  // Middle button on a tab or a space closes it. Press and release by id: a redraw in
   // between (Seek getting the keyboard) loses a click.
   let pressed = null;
-  const tabAt = (e) => (e.button === 1 && e.target.closest("[data-id]")?.dataset.id) || null;
+  const tabAt = (e) => { const b = e.button === 1 && e.target.closest("[data-id], [data-space]"); return b ? (b.dataset.id ? "tab " + b.dataset.id : "space " + b.dataset.space) : null; };
   dock.addEventListener("mousedown", (e) => { pressed = tabAt(e); if (pressed) e.preventDefault(); });
-  dock.addEventListener("mouseup", (e) => { const id = tabAt(e); if (id && id === pressed) invoke("close_tab", { id: Number(id) }); pressed = null; });
+  dock.addEventListener("mouseup", (e) => { const id = tabAt(e); if (id && id === pressed) invoke(id.startsWith("tab") ? "close_tab" : "close_space", { id: Number(id.split(" ")[1]) }); pressed = null; });
   // Wheel over the tab icons scrolls them sideways.
   dock.addEventListener("wheel", (e) => {
     const f = dock.querySelector(".favs");

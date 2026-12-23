@@ -7,7 +7,7 @@ pages in it and checks what depends on the system's web engine.
 Needs a screen (on Linux without one: xvfb-run, with a window manager) and
 python only. Uses SEEK_DATA_DIR, so your own Seek isn't touched.
 """
-import base64, ctypes, functools, http.server, json, os, shutil, subprocess, sys, tempfile, threading, time, traceback
+import base64, ctypes, functools, http.server, json, os, re, shutil, subprocess, sys, tempfile, threading, time, traceback
 import urllib.error, urllib.request
 if sys.platform == "win32":
     import ctypes.wintypes
@@ -19,9 +19,13 @@ os.makedirs(OUT, exist_ok=True)
 asked, failed = [], []
 
 
+agents = {}
+
+
 class Site(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         asked.append(self.path)
+        agents[self.path] = self.headers.get("User-Agent")
 
     def end_headers(self):
         if "attached" in self.path:
@@ -170,6 +174,35 @@ def _():
     if d:
         os.remove(d["file"])
     return d
+
+
+@check("a tab opened only for a download goes by itself")
+def _():
+    call("select_tab", tabId=tab)
+    before = {t["tabId"] for t in call("list_tabs")["tabs"]}
+    list0 = len(json.load(open(f"{data}/downloads.json")))
+    call("click", tabId=tab, selector="#savenew")
+    def there():
+        d = json.load(open(f"{data}/downloads.json"))
+        return len(d) > list0 and d[0]["state"] == "done" and d[0]
+    d = until(there)
+    if not d:
+        return False
+    os.remove(d["file"])
+    def back():
+        now = call("list_tabs")["tabs"]
+        return {t["tabId"] for t in now} == before and next(t for t in now if t["tabId"] == tab).get("active", True)
+    if not until(back, 8):
+        print(call("list_tabs"))
+        return False
+    return True
+
+
+@check("websites see a browser they know")
+def _():
+    ua = agents.get("/index.html")
+    print(ua)
+    return re.search(r"(Chrome|Version)/\d+[\d.]* .*Safari/", str(ua))
 
 
 @check("another tab while a page is full screen: it shows, and full screen ends")
