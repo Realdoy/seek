@@ -1,8 +1,8 @@
 # Status
 
-_Last updated: 2026-12-24 (2.2.4 prepared, not released: YouTube's ads, closing a tab goes back to where it was opened, videos go on where you were after a sleep; 2.2.3 released for Windows, Linux and the Mac beta: drop a tab on another for a group, Watch goes along with the agent; 2.2.2 released for Windows, Linux and the Mac beta: links from a pin form a group, videos behind wait, small number on pins; 2.2.1 released for Windows, Linux and the Mac beta: closed pins keep their icon; 2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-24 (2.2.4 released for Windows, Linux and the Mac beta: YouTube's ads, closing a tab goes back to where it was opened, videos go on where you were after a sleep; 2.2.3 released for Windows, Linux and the Mac beta: drop a tab on another for a group, Watch goes along with the agent; 2.2.2 released for Windows, Linux and the Mac beta: links from a pin form a group, videos behind wait, small number on pins; 2.2.1 released for Windows, Linux and the Mac beta: closed pins keep their icon; 2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## Videos go on where you were after a sleep (2026-12-24, for 2.2.4, not released)
+## Videos go on where you were after a sleep (2026-12-24, released as 2.2.4)
 Owner: "when a window goes to sleep it doesnt remember the time i was on when i closed on the vid".
 - Cause: a sleeping tab closes its page and kept only the address. YouTube's own memory doesn't always help (signed out, history off).
 - `scripts/video.js` (every frame, so embedded players too) notes the time on pause, when the tab leaves the screen and every 5 s while playing;
@@ -13,7 +13,7 @@ Owner: "when a window goes to sleep it doesnt remember the time i was on when i 
 Tested: tools/smoke/video.py in a real Seek on Linux and on GitHub's Windows machine: plain, in a frame, after an ad, after a restart; the version before fails all four.
 YouTube itself wasn't tried (it asks build machines to sign in).
 
-## Closing a tab goes back to the one it was opened from (2026-12-24, for 2.2.4, not released)
+## Closing a tab goes back to the one it was opened from (2026-12-24, released as 2.2.4)
 Owner: "wenn ich zb nen neuen link öffne und der ist ganz unten, und ich mache den link zu, möchte ich dass es wieder zurück zu dem tab geht".
 - Before: the neighbour below took its place, so a link at the bottom ended on some other tab. Only pages that closed themselves went back.
 - `Tab.back` (the page a link came from, or the tab you were on for Ctrl+T and the like), used in `Browser::take_away`. If that tab was closed
@@ -21,7 +21,7 @@ Owner: "wenn ich zb nen neuen link öffne und der ist ganz unten, und ich mache 
 - In a split the other half still stays; the page in another space or window, or after a restart: the neighbour, as before.
 Tested: Rust tests (`closing_a_link_goes_back_to_its_page`) on Linux. Not tried on Windows.
 
-## YouTube's video ads (2026-12-24, for 2.2.4, not released)
+## YouTube's video ads (2026-12-24, released as 2.2.4)
 Owner: "why am i looking at youtube ads right now!??? add blocker not working??"
 - Why: the blocker only stopped requests and hid boxes (shield.rs). YouTube's video ads come from YouTube's own servers, listed in the same answer
   as the video, so no version of Seek ever blocked them on purpose.

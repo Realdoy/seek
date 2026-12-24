@@ -1,7 +1,7 @@
 # Seek on Linux and the Mac
 
 Owner, 2026-12-22: "can u make it usable for linux and mac too?" On main since 2.0.1.
-**Released on the v2.0.0, v2.0.1, v2.0.2, v2.1.0, v2.1.2, v2.1.3, v2.1.4, v2.2.0, v2.2.1, v2.2.2 and v2.2.3 pages** (owner's word, 2026-12-22: "publish everything"), Windows' files unchanged:
+**Released on the v2.0.0, v2.0.1, v2.0.2, v2.1.0, v2.1.2, v2.1.3, v2.1.4, v2.2.0, v2.2.1, v2.2.2, v2.2.3 and v2.2.4 pages** (owner's word, 2026-12-22: "publish everything"), Windows' files unchanged:
 - Linux .deb: all of tools/smoke passes on Ubuntu 22.04 and 24.04. The .rpm too, on Fedora 43 (2026-12-23, with the code for 2.2).
 - Mac beta (one .dmg for Intel and Apple chips): all of tools/smoke passes on GitHub's Macs, Intel (macOS 15) and Apple
   chip (macOS 26). Nobody has used it by hand yet.
