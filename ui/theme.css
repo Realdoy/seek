@@ -112,6 +112,8 @@ kbd { font: 11px var(--font); color: var(--faint); }
   border-radius: calc(8px * var(--rs, 1)); background: var(--space); color: #fff; font-size: calc(10px * var(--fs, 1)); font-weight: 600;
   display: grid; place-items: center;
 }
+/* On a pin it sits in the corner, so the site's icon stays in sight. */
+.pin .badge { top: 1px; right: 1px; min-width: 13px; height: 13px; padding: 0 3px; font-size: 9px; line-height: 1; box-shadow: 0 0 0 1px rgba(0,0,0,.3); }
 .pin.drop-before { box-shadow: -3px 0 0 var(--space); }
 
 .space-title {
