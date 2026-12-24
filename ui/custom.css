@@ -71,6 +71,7 @@
 :root.pins-rows .pin { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 0 10px; height: var(--row); flex: none; }
 :root.pins-rows .pin .fav, :root.pins-rows .pin .fav img, :root.pins-rows .pin .letter { width: 16px; height: 16px; }
 :root.pins-rows .pin .pt { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:root.pins-rows .pin .badge { position: static; margin-left: auto; flex: none; }
 :root.pins-rows .strip-tabs .pin { width: auto; max-width: 150px; height: 32px; }
 
 /* ---- icon-only tabs */

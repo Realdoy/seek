@@ -273,8 +273,9 @@ function pinTile(tab) {
   if (tab.id === Seek.state.active) b.classList.add("active");
   if (tab.loading) b.classList.add("loading");
   const badge = badgeOf(tab);
-  b.innerHTML = favicon(tab, 20) + `<span class="pt">${esc(nameOf(tab))}</span>` + (badge ? `<span class="badge">${esc(badge)}</span>` : "");
-  b.title = `${nameOf(tab)}\n${tab.url}`;
+  b.innerHTML = favicon(tab, 20) + `<span class="pt">${esc(nameOf(tab))}</span>` + (badge ? `<span class="badge">${parseInt(badge, 10) > 9 ? "9+" : esc(badge)}</span>` : "");
+  // The small tile has room for one digit; the whole number is in the hint.
+  b.title = `${nameOf(tab)}${badge ? ` (${badge})` : ""}\n${tab.url}`;
   return b;
 }
 

@@ -2,6 +2,10 @@
 
 _Last updated: 2026-12-24 (2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## The number on a pin (2026-12-24, after 2.2.1, not released)
+Owner's picture: "456" covered the pinned YouTube icon. Now a small badge in the corner, "9+" above nine; the whole number is in the
+hint. Pins as rows: at the end of the row. Seen in Chromium in the four pin looks.
+
 ## Closing a pinned tab keeps its icon (2026-12-24, for 2.2.1: owner said "done ig release!!!")
 Owner: a pinned YouTube left nothing at the top once closed. Closing removed the tab, pinned or not.
 - `Browser::take_away`: a pin's page closes (its memory is given back), the icon stays, back on the page that was pinned (`Tab::home`, saved
