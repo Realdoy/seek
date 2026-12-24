@@ -18,6 +18,6 @@ test the Rust side or real web pages. Needs Node with `playwright` and its Chrom
     node tools/ui-tests/leaks.js      # opening and closing everything leaves nothing in memory
     node tools/ui-tests/pagelook.js   # the right-click menu, link preview and find box on pages
     node tools/ui-tests/guards.js     # what a web page could try on the interface
-    node tools/ui-tests/ytads.js      # YouTube ads: taken out of its answers, skipped if one starts
+    node tools/ui-tests/ytads.js      # YouTube ads: taken out of its answers, nothing YouTube's own checks notice
     node tools/ui-tests/news.js       # what's new: the cards around an update, Settings > About (SHOTS=<folder>)
     node tools/ui-tests/settings.js   # Settings: pages, their tabs, folded rows, search (SHOTS=<folder>)
