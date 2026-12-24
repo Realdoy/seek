@@ -4,8 +4,6 @@
 - [ ] On the PC after the release: open a link in a new tab (page and link form a group), close one (the group goes), Ctrl+T from it.
 
 ## After 2.2.0 (released 2026-12-24)
-- [ ] `tools\mac-update.ps1 -Tag v2.2.0` on the PC (auto mode there blocked it; owner asked 2026-12-24). Until then Macs and Linux don't update themselves.
-- [ ] Then the website and README lines about it.
 - [ ] The live home page (its own repo, realdoy.github.io) needs home/index.html from here: its backup links still say 2.1.4.
 - [ ] Someone with a Mac or Linux on 2.2.0 sees the next version arrive by itself: the first real one.
 

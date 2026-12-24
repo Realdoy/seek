@@ -86,3 +86,5 @@ then tools/smoke/smoke.py as on Ubuntu.
 ## Not there, compared with Windows
 - Chrome extensions on Linux (WebKitGTK has none); memory per tab; website notifications and music from other apps on the Mac;
   "is it you?" before a password on Linux.
+
+2.2.0 is the first release whose latest.json has the Mac and Linux entries (`mac-update.ps1`, 2026-12-24; its .rpm check was wrong until 42a5713).

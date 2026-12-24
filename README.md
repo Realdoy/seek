@@ -36,7 +36,7 @@ Get it from the **[latest release](https://github.com/Realdoy/seek/releases/late
 | | File | Good to know |
 |---|---|---|
 | **Windows** 10 and 11 | `…x64-setup.exe` (about 4 MB) | Seek is new, so Windows may say "Windows protected your PC". Choose **More info**, then **Run anyway**. Updates itself. |
-| **Linux** | `…amd64.deb` or `….rpm` | The .deb is for Ubuntu 22.04 or newer. The .rpm, for Fedora, isn't tested yet. |
+| **Linux** | `…amd64.deb` or `….rpm` | The .deb is for Ubuntu 22.04 or newer. The .rpm is for Fedora. |
 | **Mac** (beta) | `…mac_beta.dmg` | macOS 14 or newer. Your Mac blocks it the first time: choose **Open Anyway** in System Settings › Privacy & Security. |
 
 The welcome tour brings over your bookmarks, history and passwords from Chrome, Edge, Brave, Vivaldi, Opera or Firefox.
@@ -114,12 +114,12 @@ Put on a skin with one click, or make your own and share it in the [marketplace]
 - **Hide anything on a page for good** (`Ctrl+Shift+H`): point at it and it's gone. Plus your own CSS per site.
 - **Reading mode** (`Ctrl+Shift+R`) and **floating video** (`Ctrl+Shift+P`).
 - **Website broken?** Right-click the page and Seek loads it again without the ad blocker, and remembers that for the site.
-- **Chrome extensions** on Windows: paste a Chrome Web Store link.
+- **Chrome extensions** on Windows, and on macOS 15.4 or newer (not every one works there): paste a Chrome Web Store link.
 
 **Everyday**
 - **Passwords and cards**, encrypted on your computer and filled in for you.
 - **Your AI, if you want one** (`Ctrl+J`): Claude, ChatGPT, Gemini or Perplexity, in its own window or beside the page. You can turn it off.
-- **Check with VirusTotal**: right-click a link or a download (not on the Mac yet).
+- **Check with VirusTotal**: right-click a link or a download.
 - **Liquid Glass** on Windows: menus, search and the new tab bend the page behind them.
 
 ## Light on memory
@@ -155,7 +155,7 @@ See them all, and change them, in Settings › General › Shortcuts. On a Mac, 
 
 - New Chrome and Edge lock their saved passwords to themselves. For those, use the browser's export file (Settings › General › Import).
 - Spaces share cookies and logins unless you turn on "Separate logins". Profiles and private tabs don't.
-- On Linux and the Mac, Chrome extensions, Liquid Glass and updating by itself aren't there yet.
+- Liquid Glass is only on Windows, and Chrome extensions aren't on Linux yet.
 
 ## For developers
 
