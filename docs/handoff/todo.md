@@ -8,7 +8,7 @@
 - [ ] On the PC 2.2.4: a YouTube video at some minute, pause, other tab, right-click > sleep, back: same minute. Also with an ad first.
 
 ## YouTube's ads, closing a tab (status.md top, in 2.2.4)
-- [ ] Release 2.2.5 (on main, needs the owner's yes): YouTube's "Ad blockers are not allowed" message.
+- [ ] The "linux and mac" job on the Apple chip: "a tab opened behind plays nothing" failed once for 2.2.5, never repeated (no free machine).
 - [ ] On the PC after 2.2.5: a few YouTube videos, one opened by middle click, one after another, Shorts: no ads, the video starts from 0 with sound and at normal speed.
 - [ ] Open a link from a tab (also from the pinned YouTube), close it: you are back on that tab.
 
@@ -28,7 +28,7 @@
 - [ ] On the PC after the release: open a link in a new tab (page and link form a group), close one (the group goes), Ctrl+T from it.
 
 ## After 2.2.0 (released 2026-12-24)
-- [ ] The live home page (its own repo, realdoy.github.io) needs home/index.html from here: its backup links still say 2.1.4 (now 2.2.4).
+- [ ] The live home page (its own repo, realdoy.github.io) needs home/index.html from here: its backup links still say 2.1.4 (now 2.2.5).
 - [ ] Someone with a Mac or Linux on 2.2.0 sees the next version arrive by itself: the first real one.
 
 ## 2.2 on the PC, ask the owner first (status.md top)

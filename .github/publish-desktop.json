@@ -1,20 +1,20 @@
 {
-  "release": "v2.2.4",
+  "release": "v2.2.5",
   "builds": [
     {
-      "run": 51660848792,
+      "run": 51667349591,
       "artifact": "seek-mac-intel",
       "files": {
-        "Seek_2.2.4_universal.dmg": "Seek_2.2.4_mac_beta.dmg",
-        "Seek_2.2.4_mac.app.tar.gz": "Seek_2.2.4_mac.app.tar.gz"
+        "Seek_2.2.5_universal.dmg": "Seek_2.2.5_mac_beta.dmg",
+        "Seek_2.2.5_mac.app.tar.gz": "Seek_2.2.5_mac.app.tar.gz"
       }
     },
     {
-      "run": 51660848792,
+      "run": 51667349591,
       "artifact": "seek-linux",
       "files": {
-        "Seek_2.2.4_amd64.deb": "Seek_2.2.4_amd64.deb",
-        "Seek-2.2.4-1.x86_64.rpm": "Seek-2.2.4-1.x86_64.rpm"
+        "Seek_2.2.5_amd64.deb": "Seek_2.2.5_amd64.deb",
+        "Seek-2.2.5-1.x86_64.rpm": "Seek-2.2.5-1.x86_64.rpm"
       }
     }
   ]
