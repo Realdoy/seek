@@ -3,6 +3,7 @@
 ## 2.2.4: YouTube's ads (status.md top, prepared, not released)
 - [ ] Publish only on the owner's yes: release.ps1 on the PC, publish-desktop.json with the run of the version commit, mac-update.ps1, home/index.html links.
 - [ ] On the PC after the release: a few YouTube videos, one opened by middle click, one after another, Shorts: no ads, the video starts from 0 with sound and at normal speed.
+- [ ] Open a link from a tab (also from the pinned YouTube), close it: you are back on that tab.
 
 ## Watching an agent (status.md top, in 2.2.3)
 - [ ] On the PC, 2.2.3: give Claude a task with two or three pages, press Watch: the view goes along, the cursor is always there; pick a tab of your own: it leaves you alone.
