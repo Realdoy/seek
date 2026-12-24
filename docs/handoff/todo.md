@@ -1,5 +1,8 @@
 # To do
 
+## Links from a pin, videos behind (status.md top, not released)
+- [ ] On the PC after the next update: middle-click two videos in the pinned YouTube: one group below the pins, no sound; each starts when opened.
+
 ## Pins (status.md top; staying after a close is in 2.2.1)
 - [ ] The smaller number on pins goes out with the next update (owner, 2026-12-24: not on its own).
 - [ ] On the PC, 2.2.1: pin YouTube, play a video, Ctrl+W: sound stops, icon stays, a press opens YouTube.

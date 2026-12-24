@@ -2,6 +2,18 @@
 
 _Last updated: 2026-12-24 (2.2.1 released for Windows, Linux and the Mac beta: closed pins keep their icon; 2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Links from a pin form a group, videos behind wait (2026-12-24, after 2.2.1, not released)
+Owner: middle clicks in the pinned YouTube tab opened tabs outside any group, and every video started playing at once.
+- `Browser::pin_group` (browser.rs): links from a pin share a group named after the site, below the pins; the pin stays a pin. `Group.from_pin`:
+  it is there from the first link and goes with its last tab. After a restart it is found again by its name.
+- `Tab.quiet`: a tab opened in the background (link, Ctrl+click...) is muted and `scripts/hold.js` pauses whatever starts, also in frames.
+  Looking at it (`select_now` -> `webview2::let_play`) starts it from the beginning, with sound. The page still loads at once.
+- Why it played: such a tab loads just off screen, so for the page it is visible. On Windows Seek's scripts reach the first page of a link tab only
+  when it is read in (`first_page_scripts`); until then the mute keeps it silent, and what already ran goes back to its start.
+- Not covered: a sound that is in no page element (`new Audio()`) or WebAudio isn't paused, only silent until you look.
+Tested: Rust tests; smoke.py "a tab opened behind plays nothing until you look at it" in a real Seek on Linux (Windows: run 51554994558 at GitHub, see its result there); a pin with two link tabs on Linux.
+YouTube itself couldn't be tried: it asks build machines to sign in.
+
 ## The number on a pin (2026-12-24, after 2.2.1, not released)
 Owner's picture: "456" covered the pinned YouTube icon. Now a small badge in the corner, "9+" above nine; the whole number is in the
 hint. Pins as rows: at the end of the row. Seen in Chromium in the four pin looks.
@@ -125,7 +137,7 @@ Left as they are: todo.md "Security: known, not fixed".
 Owner: "when you are on website 1 and open a link on there and it opens a new window, it should automatically create a group for it",
 "in a separate update", so it was kept out of 2.1.3.
 - `Browser::add_link_tab` (browser.rs) places every tab a page opens and makes the group, named after the site. Later links join it.
-  Popups (sign-in, sized windows), VirusTotal's page and pinned pages don't make one.
+  Popups (sign-in, sized windows) and VirusTotal's page don't make one. Links from a pin: see the top (2026-12-24).
 - `Group.auto`: Seek's own group goes away when one tab is left. Renaming or colouring it makes it yours, then it stays.
   A new tab of your own (Ctrl+T) opened from such a page goes below the group, not into it (into a group you made it still does).
 - Settings > General > Tabs: "Group tabs opened from links" (groupLinkTabs, on by default). Also in Ctrl+K, and synced.
