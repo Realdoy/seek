@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-24 (2.2.4 released for Windows, Linux and the Mac beta: YouTube's ads, closing a tab goes back to where it was opened, videos go on where you were after a sleep; 2.2.3 released for Windows, Linux and the Mac beta: drop a tab on another for a group, Watch goes along with the agent; 2.2.2 released for Windows, Linux and the Mac beta: links from a pin form a group, videos behind wait, small number on pins; 2.2.1 released for Windows, Linux and the Mac beta: closed pins keep their icon; 2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-24 (on main as 2.2.5, NOT released: YouTube's "Ad blockers are not allowed"; 2.2.4 released for Windows, Linux and the Mac beta: YouTube's ads, closing a tab goes back to where it was opened, videos go on where you were after a sleep; 2.2.3 released for Windows, Linux and the Mac beta: drop a tab on another for a group, Watch goes along with the agent; 2.2.2 released for Windows, Linux and the Mac beta: links from a pin form a group, videos behind wait, small number on pins; 2.2.1 released for Windows, Linux and the Mac beta: closed pins keep their icon; 2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
 ## Every update says what's new (2026-12-24, on main, NOT released)
 Owner: "make it so it always says what the new update is!!!!!!"
@@ -37,14 +37,23 @@ Tested: Rust tests (`closing_a_link_goes_back_to_its_page`) on Linux. Not tried 
 Owner: "why am i looking at youtube ads right now!??? add blocker not working??"
 - Why: the blocker only stopped requests and hid boxes (shield.rs). YouTube's video ads come from YouTube's own servers, listed in the same answer
   as the video, so no version of Seek ever blocked them on purpose.
-- `scripts/ytads.js`, in front of doc.js in `doc_script`, only acts on YouTube's sites: takes adPlacements, adSlots, playerAds and ad Shorts out of the
-  answers (ytInitialPlayerResponse, JSON.parse, Response.json, also in empty frames). An ad that starts all the same is muted and jumped to its end;
-  if ad and video are one stream it runs at 16x instead, so the video is never skipped.
+- 2.2.4 changed JSON.parse and Response.json for the whole page, jumped ads to their end and pressed "Skip". The same evening the owner got YouTube's
+  "Werbeblocker sind auf YouTube nicht erlaubt". See the next lines for what 2.2.5 does instead.
+- `scripts/ytads.js`, in front of doc.js in `doc_script`, only acts on YouTube's sites: takes adPlacements, adSlots, playerAds and ad Shorts out of
+  ytInitialPlayerResponse and of what `fetch` brings, only if the answer's own address (native `response.url`) is /youtubei/v1/player, get_watch or
+  reel_watch_sequence. JSON.parse, Response.json and Response.text stay YouTube's own.
+- An ad that starts all the same runs silent at 2x, nothing more.
+- What YouTube checks, every 5 s (names change with each of its versions): a made-up answer with ads through JSON.parse, `new Response().json()` and
+  `fetch()` of a data: address posing as /youtubei/v1/player must keep its ads; the page's scripts are searched for code that removes ads; hidden bait
+  boxes; a made-up "Skip" button pressed at once; bait requests. In the player: an ad over in less than 40% of its time, or a "Skip" press that isn't
+  a real one. One failed check brings the message. Its text is in every answer: leave it there, YouTube checks that too.
 - Follows the ad blocker switch and "off for this site", from the next page on. Nothing on the page is touched when it's off.
-- In a tab opened from a link (Windows) the script comes after the first page's own scripts, so there the skipping has to do it.
+- In a tab opened from a link (Windows) the script can come after the first page's own scripts: then an ad can show, silent and fast.
 - Own code; uBlock's rules for YouTube (GPL) only told what the answers hold. YouTube changes this often: when ads are back, compare with
-  uBlock's quick-fixes.txt. Not handled: YouTube's "ad blockers are not allowed" message, and waits it adds before a video.
-Tested: tools/ui-tests/ytads.js (made-up YouTube answers in Chromium). NOT on the real YouTube: it asks build machines to sign in and shows them no ads.
+  uBlock's quick-fixes.txt. Not handled: waits YouTube adds before a video.
+Tested: tools/ui-tests/ytads.js; and with the real YouTube page in Chromium (2026-12-24): ads put into its answers by hand were gone on the first and the
+next video, and YouTube's own checks found nothing (with 2.2.4 they did), also with Seek's request blocking and hiding on. No video plays on build
+machines (sign-in), so not seen with real ads or a signed-in account.
 
 ## Watch: you go along with the agent, its cursor always there (2026-12-24, released as 2.2.3)
 Owner: "when i click watch - the ai - it shows also when its switching the tab and alway the mouse cursor too".

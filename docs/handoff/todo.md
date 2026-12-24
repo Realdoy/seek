@@ -1,14 +1,15 @@
 # To do
 
 ## Every update says what's new (status.md top, on main, not released)
-- [ ] The next version needs docs/release-notes-<version>.md, or release.ps1 stops. Its first run with that is new: check the release page's text.
+- [ ] The next version (after 2.2.5) needs docs/release-notes-<version>.md with a line about this card, or release.ps1 stops. Its first run with that is new: check the release page's text.
 - [ ] After that release, on the PC: the card "New in Seek X" is there after the restart, OK closes it, and it stays away.
 
 ## Videos after a sleep (status.md top, in 2.2.4)
 - [ ] On the PC 2.2.4: a YouTube video at some minute, pause, other tab, right-click > sleep, back: same minute. Also with an ad first.
 
 ## YouTube's ads, closing a tab (status.md top, in 2.2.4)
-- [ ] On the PC after the release: a few YouTube videos, one opened by middle click, one after another, Shorts: no ads, the video starts from 0 with sound and at normal speed.
+- [ ] Release 2.2.5 (on main, needs the owner's yes): YouTube's "Ad blockers are not allowed" message.
+- [ ] On the PC after 2.2.5: a few YouTube videos, one opened by middle click, one after another, Shorts: no ads, the video starts from 0 with sound and at normal speed.
 - [ ] Open a link from a tab (also from the pinned YouTube), close it: you are back on that tab.
 
 ## Watching an agent (status.md top, in 2.2.3)
