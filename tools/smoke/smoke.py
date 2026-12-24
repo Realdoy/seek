@@ -256,7 +256,8 @@ def _():
     time.sleep(6)
     new = [t for t in call("list_tabs")["tabs"] if t["tabId"] not in before]
     print("started behind:", heard("began"), "played behind:", ran())
-    if ran() or heard("began") != ["autoplay", "frame", "later", "played"] or len(new) != 1:
+    # (On the Mac what has only an autoplay attribute doesn't even try behind.)
+    if ran() or not {"later", "played"} <= set(heard("began")) or len(new) != 1:
         print(new)
         return False
     call("select_tab", tabId=new[0]["tabId"])

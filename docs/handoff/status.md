@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-24 (2.2.1 released for Windows, Linux and the Mac beta: closed pins keep their icon; 2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## Links from a pin form a group, videos behind wait (2026-12-24, after 2.2.1, not released)
+## Links from a pin form a group, videos behind wait (2026-12-24, for 2.2.2: owner chose "Ja, 2.2.2 veröffentlichen")
 Owner: middle clicks in the pinned YouTube tab opened tabs outside any group, and every video started playing at once.
 - `Browser::pin_group` (browser.rs): links from a pin share a group named after the site, below the pins; the pin stays a pin. `Group.from_pin`:
   it is there from the first link and goes with its last tab. After a restart it is found again by its name.
@@ -14,7 +14,7 @@ Owner: middle clicks in the pinned YouTube tab opened tabs outside any group, an
 Tested: Rust tests; smoke.py "a tab opened behind plays nothing until you look at it" in a real Seek on Linux and on GitHub's Windows machine (run 51561066008, all Windows tests pass); a pin with two link tabs on Linux.
 YouTube itself couldn't be tried: it asks build machines to sign in.
 
-## The number on a pin (2026-12-24, after 2.2.1, not released)
+## The number on a pin (2026-12-24, for 2.2.2)
 Owner's picture: "456" covered the pinned YouTube icon. Now a small badge in the corner, "9+" above nine; the whole number is in the
 hint. Pins as rows: at the end of the row. Seen in Chromium in the four pin looks.
 
