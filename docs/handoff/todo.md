@@ -3,12 +3,11 @@
 ## Tab groups from links (status.md, for 2.1.4)
 - [ ] On the PC after the release: open a link in a new tab (page and link form a group), close one (the group goes), Ctrl+T from it.
 
-## Release 2.2 (the owner says when; F11 goes with it)
-- [ ] Version 2.2.0 in tauri.conf.json and Cargo.toml; text: docs/release-notes-2.2.0.md.
-- [ ] release.ps1 on the PC (ask first), then Linux and Mac files through .github/publish-desktop.json (also the .app.tar.gz), then
-      `tools\mac-update.ps1 -Tag v2.2.0` on the PC: without it Macs and Linux don't update themselves.
-- [ ] Only then the website and README: Linux and the Mac update themselves, extensions on the Mac, .rpm tested, music apps on Linux,
-      VirusTotal on the Mac ("isn't there yet" lines in README.md, site/index.html, tools/de.json).
+## After 2.2.0 (released 2026-12-24)
+- [ ] `tools\mac-update.ps1 -Tag v2.2.0` on the PC (auto mode there blocked it; owner asked 2026-12-24). Until then Macs and Linux don't update themselves.
+- [ ] Then the website and README lines about it.
+- [ ] The live home page (its own repo, realdoy.github.io) needs home/index.html from here: its backup links still say 2.1.4.
+- [ ] Someone with a Mac or Linux on 2.2.0 sees the next version arrive by itself: the first real one.
 
 ## 2.2 on the PC, ask the owner first (status.md top)
 - [ ] First start: everything there (snow switch, skins' name), new tab and Settings in the right light or dark.
