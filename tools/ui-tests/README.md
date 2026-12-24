@@ -6,6 +6,7 @@ test the Rust side or real web pages. Needs Node with `playwright` and its Chrom
     node tools/ui-tests/layouts.js    # every layout, two window sizes
     node tools/ui-tests/children.js   # menus, dialogs, unsaved forms, focus, command bar
     node tools/ui-tests/bars.js       # top bar and hidden toolbar
+    node tools/ui-tests/dragtabs.js   # dragging tabs: onto another one makes a group, edges and gaps move (SHOTS=<folder>)
     node tools/ui-tests/full.js       # full screen (F11): the key everywhere, what tucks away
     node tools/ui-tests/welcome.js    # the welcome tour: Next does what's ticked, Safari's file
     node tools/ui-tests/passwords.js  # the "Save password?" card, and what a sign-in page tells Seek

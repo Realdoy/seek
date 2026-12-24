@@ -273,6 +273,28 @@ impl Browser {
         self.prune_groups();
     }
 
+    /// One tab dropped on another: it joins that tab's group, right after it.
+    /// With no group yet the two get one, which goes again (like Seek's own)
+    /// once a single tab is left. Not onto a pin: those are in no group.
+    fn group_onto(&mut self, id: u64, onto: u64) -> bool {
+        let (Some(t), Some(o)) = (self.get(id), self.get(onto).cloned()) else { return false };
+        if id == onto || o.pinned || t.space != o.space || t.window != o.window {
+            return false;
+        }
+        let g = o.group.unwrap_or_else(|| self.make_group(o.space, String::new(), true));
+        if let Some(o) = self.get_mut(onto) {
+            o.group = Some(g);
+        }
+        let Some(i) = self.tabs.iter().position(|t| t.id == id) else { return false };
+        let mut t = self.tabs.remove(i);
+        t.pin(false);
+        t.group = Some(g);
+        let at = self.tabs.iter().position(|t| t.id == onto).map_or(self.tabs.len(), |i| i + 1);
+        self.tabs.insert(at, t);
+        self.prune_groups();
+        true
+    }
+
     fn add(&mut self, url: String, title: String, private: bool) -> u64 {
         let id = self.new_id();
         let mut tab = Tab::new(id, self.active_space, url, title);
@@ -2717,6 +2739,13 @@ pub fn group_set<R: Runtime>(app: &AppHandle<R>, tab: u64, group: Option<u64>) {
     changed(app);
 }
 
+/// Drag and drop: `tab` was let go on top of `onto`.
+pub fn group_onto<R: Runtime>(app: &AppHandle<R>, tab: u64, onto: u64) {
+    if with(app, |b| b.group_onto(tab, onto)) {
+        changed(app);
+    }
+}
+
 pub fn group_edit<R: Runtime>(app: &AppHandle<R>, id: u64, name: Option<String>, color: Option<String>, collapsed: Option<bool>) {
     with(app, |b| {
         if let Some(g) = b.groups.iter_mut().find(|g| g.id == id) {
@@ -3292,6 +3321,39 @@ mod tests {
         let q = b.add_link_tab(a, "https://q.com/".into(), true, true);
         assert!(b.get(q).unwrap().private && b.get(q).unwrap().group.is_some());
         assert!(!serde_json::to_string(&b.session()).unwrap().contains("a.com"));
+    }
+
+    #[test]
+    fn a_tab_dropped_on_another_makes_a_group() {
+        let mut b = Browser::default();
+        b.active_space = 1;
+        b.next_id = 100;
+        for id in 1..=6 {
+            b.tabs.push(Tab::new(id, if id == 6 { 2 } else { 1 }, format!("https://s{id}.com/"), String::new()));
+        }
+        b.get_mut(1).unwrap().pin(true);
+        let ids = |b: &Browser| b.tabs.iter().map(|t| t.id).collect::<Vec<_>>();
+        // Not onto itself, a pin, or a tab of another space.
+        assert!(!b.group_onto(2, 2) && !b.group_onto(2, 1) && !b.group_onto(2, 6) && !b.group_onto(2, 99));
+        assert!(b.groups.is_empty() && ids(&b) == [1, 2, 3, 4, 5, 6]);
+        // Two loose tabs: a new group where the lower one was.
+        assert!(b.group_onto(2, 4));
+        assert_eq!(ids(&b), [1, 3, 4, 2, 5, 6]);
+        assert_eq!(b.groups.len(), 1);
+        let g = b.groups[0].id;
+        assert!([4, 2].iter().all(|t| b.get(*t).unwrap().group == Some(g)));
+        // Onto a tab in a group: joins it, right after that tab. A pin comes loose.
+        assert!(b.group_onto(5, 4) && b.group_onto(1, 2));
+        assert_eq!(ids(&b), [3, 4, 5, 2, 1, 6]);
+        assert!(b.groups.len() == 1 && b.get(1).unwrap().group == Some(g) && !b.get(1).unwrap().pinned);
+        // Dragged out until one is left: the group goes, the tab stays.
+        for t in [5, 2, 1] {
+            b.set_group(t, None);
+        }
+        assert!(b.groups.is_empty() && b.get(4).unwrap().group.is_none());
+        // From one group onto a loose tab: the old pair is no group any more.
+        assert!(b.group_onto(3, 4) && b.group_onto(3, 5));
+        assert!(b.groups.len() == 1 && b.get(4).unwrap().group.is_none());
     }
 
     #[test]

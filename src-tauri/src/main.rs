@@ -404,6 +404,7 @@ fn main() {
             commands::sync_onedrive,
             commands::group_new,
             commands::group_set,
+            commands::group_onto,
             commands::group_edit,
             commands::group_delete,
             commands::readlist_add,

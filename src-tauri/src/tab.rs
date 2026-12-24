@@ -270,8 +270,8 @@ pub struct Group {
     pub color: String,
     #[serde(default)]
     pub collapsed: bool,
-    /// Made by Seek for a page and the links opened from it, not by you: it
-    /// goes away once a single tab is left. Naming or colouring it keeps it.
+    /// Made by Seek for a page and the links opened from it, or by dropping
+    /// one tab on another: it goes away once a single tab is left. Naming or colouring it keeps it.
     #[serde(default)]
     pub auto: bool,
     /// Links opened from a pinned tab. The pin itself stays out of it, so it

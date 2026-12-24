@@ -741,7 +741,51 @@ for (const ev of ["dragover", "drop"]) addEventListener(ev, (e) => {
     document.querySelectorAll(".dragging").forEach((r) => r.classList.remove("dragging"));
     if (Seek.pendingDraw) { Seek.pendingDraw = false; draw(); }
   }
-  function clearMarks() { document.querySelectorAll(".drop-before, .drop-into").forEach((x) => x.classList.remove("drop-before", "drop-into")); }
+  function clearMarks() { document.querySelectorAll(".drop-before, .drop-after, .drop-into").forEach((x) => x.classList.remove("drop-before", "drop-after", "drop-into")); }
+  // What letting go here does. The middle of a tab groups the two; its edges,
+  // and the gaps between tabs, put the dragged one there.
+  function dropAt(l, e) {
+    const across = l.id === "strip-tabs" || (l.id === "tabs" && root.classList.contains("icon-tabs"));
+    const head = e.target.closest("[data-group-head]");
+    if (head) return { into: head, group: Number(head.dataset.groupHead) };
+    const tabs = spaceTabs(), tabOf = (r) => tabs.find((t) => t.id === Number(r.dataset.id));
+    let row = e.target.closest("[data-id]");
+    if (!row) {
+      // Between two rows: before the next one. Below them all: to the end.
+      const next = [...l.children].find((r) => {
+        const b = r.getBoundingClientRect();
+        if (l.id === "strip-tabs") return e.clientX < b.left;
+        return across ? e.clientY < b.top || (e.clientY < b.bottom && e.clientX < b.left) : e.clientY < b.top;
+      });
+      if (!next) return { before: null, group: null };
+      if (next.dataset.groupHead) {
+        const first = tabs.find((t) => t.group === Number(next.dataset.groupHead) && t.id !== dragId);
+        return { before: first ? first.id : null, group: null };
+      }
+      row = next;
+      if (Number(row.dataset.id) === dragId) return null;
+      return { mark: row, side: "drop-before", before: Number(row.dataset.id), pinned: row.classList.contains("pin"), group: groupFor(tabs, tabOf(row), false, across) };
+    }
+    const id = Number(row.dataset.id), t = tabOf(row);
+    if (id === dragId || !t) return null;
+    if (t.pinned) return { mark: row, side: "drop-before", before: id, pinned: true };
+    const b = row.getBoundingClientRect();
+    const at = across ? (e.clientX - b.left) / b.width : (e.clientY - b.top) / b.height;
+    const mates = t.group != null && t.group === (tabs.find((x) => x.id === dragId) || {}).group;
+    if (!mates && at > 0.28 && at < 0.72) return { into: row, onto: id };
+    if (at < 0.5) return { mark: row, side: "drop-before", before: id, group: groupFor(tabs, t, false, across) };
+    const rest = tabs.filter((x) => x.id !== dragId), next = rest[rest.indexOf(t) + 1];
+    return { mark: row, side: "drop-after", before: next ? next.id : null, group: groupFor(tabs, t, true, across) };
+  }
+  // The group of a tab put next to `t`: that tab's. In a row of tabs there is
+  // no group header to drop above, so its outer edges are outside the group.
+  function groupFor(tabs, t, after, across) {
+    if (!t || t.group == null) return null;
+    if (!across) return t.group;
+    const rest = tabs.filter((x) => x.id !== dragId), next = rest[rest.indexOf(t) + (after ? 1 : -1)];
+    const own = (tabs.find((x) => x.id === dragId) || {}).group;
+    return own === t.group || (next && next.group === t.group) ? t.group : null;
+  }
   for (const list of ["#tabs", "#pins", "#strip-tabs"]) {
     const l = $(list);
     l.addEventListener("dragstart", (e) => {
@@ -757,29 +801,22 @@ for (const ev of ["dragover", "drop"]) addEventListener(ev, (e) => {
       if (dragId == null) return;
       e.preventDefault();
       clearMarks();
-      const head = e.target.closest("[data-group-head]");
-      if (head) { head.classList.add("drop-into"); return; }
-      const row = e.target.closest("[data-id]");
-      if (row) row.classList.add("drop-before");
+      const to = dropAt(l, e);
+      if (to && to.into) to.into.classList.add("drop-into");
+      else if (to && to.mark) to.mark.classList.add(to.side);
     });
     l.addEventListener("drop", (e) => {
       e.preventDefault();
       clearMarks();
       if (dragId == null) return;
-      const head = e.target.closest("[data-group-head]");
-      if (head) {
-        // Onto a group's header: the tab joins that group.
-        invoke("group_set", { tab: dragId, group: Number(head.dataset.groupHead) });
-        dragId = null;
-        return;
-      }
-      const row = e.target.closest("[data-id]");
-      // In the top strip, pins and tabs share one row: dropping onto a pin pins.
-      const pinned = list === "#pins" || (list === "#strip-tabs" && !!row && row.classList.contains("pin"));
-      // Dropped before a row: it takes that row's group (or leaves its own).
-      const group = row && row.dataset.group ? Number(row.dataset.group) : null;
-      invoke("move_tab", { id: dragId, before: row ? Number(row.dataset.id) : null, pinned, setGroup: list === "#tabs" || pinned, group });
+      const id = dragId, to = dropAt(l, e);
       dragId = null;
+      if (!to) return; // on itself
+      if (to.onto != null) invoke("group_onto", { tab: id, onto: to.onto });
+      // Onto a group's header: the tab joins that group.
+      else if (to.into) invoke("group_set", { tab: id, group: to.group });
+      // In the top strip, pins and tabs share one row: dropping onto a pin pins.
+      else invoke("move_tab", { id, before: to.before, pinned: list === "#pins" || !!to.pinned, setGroup: true, group: to.group ?? null });
     });
     l.addEventListener("dragend", (e) => {
       // Dropped outside Seek's window: the tab gets a window of its own.

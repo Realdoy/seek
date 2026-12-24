@@ -730,6 +730,11 @@ pub async fn group_set(app: AppHandle, tab: u64, group: Option<u64>) {
 }
 
 #[tauri::command]
+pub async fn group_onto(app: AppHandle, tab: u64, onto: u64) {
+    browser::group_onto(&app, tab, onto);
+}
+
+#[tauri::command]
 pub async fn group_edit(app: AppHandle, id: u64, name: Option<String>, color: Option<String>, collapsed: Option<bool>) {
     browser::group_edit(&app, id, name, color, collapsed);
 }

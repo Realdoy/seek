@@ -148,7 +148,6 @@ kbd { font: 11px var(--font); color: var(--faint); }
 .row.new kbd { opacity: 0; }
 .row.new:hover kbd { opacity: 1; }
 .row.private .title::before { content: "Private · "; color: var(--space); }
-.row.drop-before::before { content: ""; position: absolute; left: 6px; right: 6px; top: -1px; height: 2px; border-radius: 1px; background: var(--space); }
 .row.split-mate::after { content: ""; position: absolute; left: 2px; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--space); }
 
 .fav { width: 16px; height: 16px; flex: none; display: grid; place-items: center; position: relative; }
@@ -834,8 +833,9 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 :root.no-close .row:not(:hover) .x { opacity: 0; }
 .row.asleep .title, .row.unloaded .title { color: var(--quiet); }
 .row.dragging, .pin.dragging { opacity: .45; }
-.row.drop-before::before { left: 8px; right: 8px; top: -2px; height: 3px; border-radius: 2px; background: var(--space); box-shadow: 0 0 0 3px var(--tint); }
-.row.active.drop-before::before { width: auto; bottom: auto; }
+/* a dragged tab goes here (over every tab shape's own ::before) */
+:root:root:root .row:is(.drop-before, .drop-after)::before { content: ""; position: absolute; left: 8px; right: 8px; top: -2px; bottom: auto; width: auto; height: 3px; border-radius: 2px; background: var(--space); box-shadow: 0 0 0 3px var(--tint); }
+:root:root:root .row.drop-after::before { top: auto; bottom: -2px; }
 .fav img { border-radius: 4px; }
 .letter { border-radius: 5px; font-weight: 700; }
 .pins { gap: 6px; margin-bottom: 2px; }
@@ -942,6 +942,11 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .group-head .icon { color: var(--faint); transform: rotate(90deg); transition: transform .16s var(--ease); }
 .group-head.collapsed .icon { transform: none; }
 .group-head.drop-into { box-shadow: inset 0 0 0 2px var(--g); }
+/* a tab held over another: let go and the two are a group */
+:root:root:root .row.drop-into { background: color-mix(in srgb, var(--g, var(--space)) 20%, transparent); outline: 2px solid var(--g, var(--space)); outline-offset: -2px; }
+/* tabs side by side: the line stands beside the tab, not above it */
+:root:root:root :is(.strip-tabs, .icon-tabs .tabs) .row:is(.drop-before, .drop-after)::before { top: 4px; bottom: 4px; left: 0; right: auto; width: 3px; height: auto; }
+:root:root:root :is(.strip-tabs, .icon-tabs .tabs) .row.drop-after::before { left: auto; right: 0; }
 .row.in-group { padding-left: 16px; }
 .row.in-group::after { content: ""; position: absolute; left: 7px; top: 4px; bottom: 4px; width: 2px; border-radius: 1px; background: color-mix(in srgb, var(--g) 70%, transparent); }
 .row.in-group.active::before { left: 10px; }
