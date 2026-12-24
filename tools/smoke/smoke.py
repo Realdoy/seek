@@ -249,21 +249,31 @@ def _():
     before = {t["tabId"] for t in call("list_tabs")["tabs"]}
     until(lambda: "Seek smoke" in text(tab))
     call("click", tabId=tab, selector="#playnew")
-    ran = lambda: sorted({a.split("-", 1)[1] for a in asked if a.startswith("/log?ran-")})
+    heard = lambda what: sorted({a.split("-", 1)[1] for a in asked if a.startswith(f"/log?{what}-")})
+    ran = lambda: heard("ran")
     if not until(lambda: "/log?play-page" in asked):
         return False
     time.sleep(6)
     new = [t for t in call("list_tabs")["tabs"] if t["tabId"] not in before]
-    if ran() or len(new) != 1:
-        print("already played:", ran(), new)
+    print("started behind:", heard("began"), "played behind:", ran())
+    if ran() or heard("began") != ["autoplay", "frame", "later", "played"] or len(new) != 1:
+        print(new)
         return False
     call("select_tab", tabId=new[0]["tabId"])
     ok = until(lambda: ran() == ["autoplay", "frame", "later", "played"], 10)
-    if ok:  # its next page plays at once
-        asked[:] = [a for a in asked if "ran-" not in a]
-        call("navigate", tabId=new[0]["tabId"], url=f"{BASE}/play.html?again")
-        ok = until(lambda: "autoplay" in ran() and "frame" in ran(), 10)
-    print("played:", ran())
+    print("played once looked at:", ran())
+    # Its next page is like one in any tab in front (WebView2 itself holds back
+    # some sound on a site nobody has clicked in yet).
+    def plays(go):
+        asked[:] = [a for a in asked if "/log?" not in a]
+        t = go()
+        time.sleep(6)
+        return t, ran()
+    _, after = plays(lambda: call("navigate", tabId=new[0]["tabId"], url=f"{BASE}/play.html?again"))
+    other, usual = plays(lambda: call("open_url", url=f"{BASE}/play.html?front", show=True)["tabId"])
+    call("close_tab", tabId=other)
+    print("its next page:", after, "a tab in front:", usual)
+    ok = ok and usual and set(after) >= set(usual)
     call("close_tab", tabId=new[0]["tabId"])
     call("select_tab", tabId=tab)
     return ok

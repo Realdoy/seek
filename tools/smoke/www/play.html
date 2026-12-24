@@ -3,7 +3,7 @@
 <body style="font:18px system-ui;margin:40px">
 <h1>Plays by itself</h1>
 <!-- Sounds that start in every way a page can, also in a frame. The server
-     hears of each one that really runs: /log?ran-<name>. -->
+     hears of each one that starts (/log?began-<name>) and really runs (/log?ran-<name>). -->
 <script>
   const inner = location.search === "?frame";
   // Ten quiet seconds of a tone, as a WAV made here.
@@ -17,6 +17,7 @@
     const a = document.createElement("audio");
     a.loop = true;
     let told = false;
+    a.addEventListener("play", () => fetch("/log?began-" + name), { once: true });
     a.addEventListener("timeupdate", () => { if (!told && a.currentTime > 0.5) { told = true; fetch("/log?ran-" + name); } });
     start(a);
     document.body.append(a);
