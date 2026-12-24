@@ -1,13 +1,14 @@
 # To do
 
-## Pins that stay (status.md top, on main, not released)
-- [ ] On the PC after the next release: pin YouTube, play a video, Ctrl+W: sound stops, icon stays, a press opens YouTube.
+## Pins (status.md top; staying after a close is in 2.2.1)
+- [ ] The smaller number on pins goes out with the next update (owner, 2026-12-24: not on its own).
+- [ ] On the PC, 2.2.1: pin YouTube, play a video, Ctrl+W: sound stops, icon stays, a press opens YouTube.
 
 ## Tab groups from links (status.md, for 2.1.4)
 - [ ] On the PC after the release: open a link in a new tab (page and link form a group), close one (the group goes), Ctrl+T from it.
 
 ## After 2.2.0 (released 2026-12-24)
-- [ ] The live home page (its own repo, realdoy.github.io) needs home/index.html from here: its backup links still say 2.1.4.
+- [ ] The live home page (its own repo, realdoy.github.io) needs home/index.html from here: its backup links still say 2.1.4 (now 2.2.1).
 - [ ] Someone with a Mac or Linux on 2.2.0 sees the next version arrive by itself: the first real one.
 
 ## 2.2 on the PC, ask the owner first (status.md top)
