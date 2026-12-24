@@ -1,6 +1,7 @@
 # To do
 
-## Drop a tab on another (status.md top, not released)
+## 2.2.3: drop a tab on another (status.md top, prepared, not released)
+- [ ] Publish only on the owner's yes: release.ps1 on the PC, publish-desktop.json with the run of the version commit, mac-update.ps1, home/index.html links.
 - [ ] On the PC after the next release: drag a tab onto another (a group), between two (only moves), back out (the group goes).
 
 ## Links from a pin, videos behind (status.md top, in 2.2.2)
