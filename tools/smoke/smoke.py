@@ -242,6 +242,33 @@ def _():
     return True
 
 
+@check("a tab opened behind plays nothing until you look at it")
+def _():
+    call("navigate", tabId=tab, url=f"{BASE}/index.html")
+    call("select_tab", tabId=tab)
+    before = {t["tabId"] for t in call("list_tabs")["tabs"]}
+    until(lambda: "Seek smoke" in text(tab))
+    call("click", tabId=tab, selector="#playnew")
+    ran = lambda: sorted({a.split("-", 1)[1] for a in asked if a.startswith("/log?ran-")})
+    if not until(lambda: "/log?play-page" in asked):
+        return False
+    time.sleep(6)
+    new = [t for t in call("list_tabs")["tabs"] if t["tabId"] not in before]
+    if ran() or len(new) != 1:
+        print("already played:", ran(), new)
+        return False
+    call("select_tab", tabId=new[0]["tabId"])
+    ok = until(lambda: ran() == ["autoplay", "frame", "later", "played"], 10)
+    if ok:  # its next page plays at once
+        asked[:] = [a for a in asked if "ran-" not in a]
+        call("navigate", tabId=new[0]["tabId"], url=f"{BASE}/play.html?again")
+        ok = until(lambda: "autoplay" in ran() and "frame" in ran(), 10)
+    print("played:", ran())
+    call("close_tab", tabId=new[0]["tabId"])
+    call("select_tab", tabId=tab)
+    return ok
+
+
 @check("websites see a browser they know")
 def _():
     ua = agents.get("/index.html")

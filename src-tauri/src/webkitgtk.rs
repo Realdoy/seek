@@ -981,7 +981,7 @@ fn add_item(menu: &webkit2gtk::ContextMenu, at: i32, name: &str, label: &str, ru
 
 pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
     apply_settings(wv);
-    set_doc_script(wv, wv.label().to_string(), doc_script());
+    set_doc_script(wv, wv.label().to_string(), tab_script(browser::with(&app, |b| b.get(id).is_some_and(|t| t.quiet))));
     let first = wv.url().map(|u| u.to_string()).unwrap_or_default();
     let _ = wv.with_webview(move |pw| {
         let view = pw.inner();

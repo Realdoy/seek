@@ -76,6 +76,9 @@ pub struct Tab {
     pub lang: String,
     /// The tab whose link opened this one (keeps link tabs in order).
     pub opener: Option<u64>,
+    /// Opened in the background and not looked at yet: it plays nothing so far
+    /// (scripts/hold.js) and is silent. Ends with browser::let_play.
+    pub quiet: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
@@ -125,6 +128,7 @@ impl Tab {
             failed: None,
             lang: String::new(),
             opener: None,
+            quiet: false,
         }
     }
 }
@@ -270,6 +274,10 @@ pub struct Group {
     /// goes away once a single tab is left. Naming or colouring it keeps it.
     #[serde(default)]
     pub auto: bool,
+    /// Links opened from a pinned tab. The pin itself stays out of it, so it
+    /// goes away with its last tab, not when one is left.
+    #[serde(default)]
+    pub from_pin: bool,
 }
 
 /// A set of tabs with its own name and colour (Ctrl+1..9 / Alt+1..9).

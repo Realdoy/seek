@@ -19,6 +19,8 @@ const READER_JS: &str = include_str!("../scripts/reader.js");
 const PIP_JS: &str = include_str!("../scripts/pip.js");
 pub const FILL_JS: &str = include_str!("../scripts/fill.js");
 pub const MEDIA_JS: &str = include_str!("../scripts/media.js");
+/// Nothing plays yet in a tab opened in the background (let_play ends it).
+pub const HOLD_JS: &str = include_str!("../scripts/hold.js");
 /// Ctrl+F for Seek's own find box; WebKit's versions listen to the key in Rust.
 pub const FINDKEY_JS: &str = if cfg!(windows) { include_str!("../scripts/findkey.js") } else { "" };
 /// Only WebView2 freezes pages, so only there they are asked first.
@@ -94,6 +96,22 @@ pub fn doc_script() -> String {
     with_style(&format!("({DOC_JS})({map}, {dark}, {dark_sites})"))
 }
 
+/// The same for one tab: while nobody has looked at it, its videos wait.
+pub fn tab_script(quiet: bool) -> String {
+    let doc = doc_script();
+    if quiet { format!("{HOLD_JS}\n;{doc}") } else { doc }
+}
+
+/// A tab opened in the background is looked at: what wanted to play there
+/// starts now, with sound (unless the tab is muted). Also the next pages.
+/// Doing it twice does no harm.
+pub fn let_play<R: Runtime>(wv: &Webview<R>, muted: bool) {
+    set_doc_script(wv, wv.label().to_string(), doc_script());
+    // Not there yet: then it finds this and stays out.
+    let _ = wv.eval("'__seekHold' in window?__seekHold():Object.defineProperty(window,'__seekHold',{value(){}})");
+    set_muted(wv, muted);
+}
+
 /// A script that uses `seekStyle` (style.js).
 fn with_style(js: &str) -> String {
     format!("(()=>{{const seekStyle={};\n{js}}})();", STYLE_JS.trim_end())
@@ -150,10 +168,10 @@ pub fn refresh_site_styles<R: Runtime>(app: &AppHandle<R>) {
         if !label.starts_with("tab-") {
             continue;
         }
-        set_doc_script(&wv, label.clone(), script.clone());
-        // The open page follows now.
         let Some(id) = label.strip_prefix("tab-").and_then(|n| n.parse::<u64>().ok()) else { continue };
-        let url = browser::with(app, |b| b.get(id).map(|t| t.url.clone())).unwrap_or_default();
+        let (url, quiet) = browser::with(app, |b| b.get(id).map(|t| (t.url.clone(), t.quiet))).unwrap_or_default();
+        set_doc_script(&wv, label.clone(), if quiet { tab_script(true) } else { script.clone() });
+        // The open page follows now.
         let _ = wv.eval(own_doc_script(&url));
     }
 }
@@ -265,7 +283,8 @@ fn page_message<R: Runtime>(app: &AppHandle<R>, id: u64, v: &serde_json::Value, 
             if spotify && before.map_or(true, |m| m.title != media.title) && !media.title.is_empty() {
                 crate::spotify::song_changed(&app, "Spotify", &media.title);
             }
-            browser::update_tab(&app, id, |t| t.media = media)
+            // Held back until you look at the tab: it isn't playing anything.
+            browser::update_tab(&app, id, |t| if !t.quiet { t.media = media })
         });
         return;
     }
@@ -571,7 +590,9 @@ mod imp {
             first.set(false);
             // Each one stops if it is there already.
             let line = if tab.is_some() { include_str!("../scripts/firstpage.js") } else { "" };
-            let all = [line, FILL_JS, MEDIA_JS, FINDKEY_JS, TYPED_JS, &own_doc_script(&read(|p| unsafe { c.Source(p) }))].join("\n;\n");
+            let quiet = tab.as_ref().is_some_and(|(app, id)| browser::with(app, |b| b.get(*id).is_some_and(|t| t.quiet)));
+            let hold = if quiet { HOLD_JS } else { "" };
+            let all = [hold, line, FILL_JS, MEDIA_JS, FINDKEY_JS, TYPED_JS, &own_doc_script(&read(|p| unsafe { c.Source(p) }))].join("\n;\n");
             let (tab, c2) = (tab.clone(), c.clone());
             let there = ExecuteScriptCompletedHandler::create(Box::new(move |_, _| {
                 if let Some((app, id)) = tab {
@@ -2164,7 +2185,7 @@ mod imp {
                 }
             }
         });
-        set_doc_script(wv, wv.label().to_string(), doc_script());
+        set_doc_script(wv, wv.label().to_string(), tab_script(browser::with(&app, |b| b.get(id).is_some_and(|t| t.quiet))));
         crate::pagelook::prepare(wv, app.clone(), id);
         let _ = wv.with_webview(move |pw| {
             let controller = pw.controller();

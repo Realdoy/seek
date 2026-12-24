@@ -111,7 +111,7 @@ fn restores_one_space_per_agent_without_mixing_profiles() {
     }
     session.active_space = 2;
     session.windows.push(SavedWindow { active_space: 2, active: Some(2) });
-    session.groups.push(Group { id: 8, space: 2, name: String::new(), color: String::new(), collapsed: false, auto: false });
+    session.groups.push(Group { id: 8, space: 2, name: String::new(), color: String::new(), collapsed: false, auto: false, from_pin: false });
     consolidate_agents(&mut session);
     consolidate_agents(&mut session);
     assert_eq!(session.spaces.len(), 4);

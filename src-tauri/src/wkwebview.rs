@@ -1350,7 +1350,7 @@ pub fn popup_passwords<R: Runtime>(w: &tauri::WebviewWindow<R>, opener: u64) {
 /// its first page has come in: browser.rs makes both in one go).
 pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
     apply_settings(wv);
-    set_doc_script(wv, wv.label().to_string(), doc_script());
+    set_doc_script(wv, wv.label().to_string(), tab_script(browser::with(&app, |b| b.get(id).is_some_and(|t| t.quiet))));
     watch_keys(&app);
     let first = wv.url().map(|u| u.to_string()).unwrap_or_default();
     let _ = wv.with_webview(move |pw| {

@@ -178,12 +178,13 @@ impl Browser {
     }
 
     /// Groups with no tab left go away, and so does one Seek made itself
-    /// once a single tab is left in it (that tab stays, on its own).
+    /// once a single tab is left in it (that tab stays, on its own). One for
+    /// a pin's links keeps its last tab: the pin was never in it.
     fn prune_groups(&mut self) {
         let tabs = &mut self.tabs;
         self.groups.retain(|g| {
             let left = tabs.iter().filter(|t| t.group == Some(g.id)).count();
-            if g.auto && left == 1 {
+            if g.auto && !g.from_pin && left == 1 {
                 tabs.iter_mut().filter(|t| t.group == Some(g.id)).for_each(|t| t.group = None);
                 return false;
             }
@@ -197,17 +198,20 @@ impl Browser {
         let n = self.groups.iter().filter(|g| g.space == space).count();
         let color = SPACE_COLORS[(n + 1) % SPACE_COLORS.len()].to_string();
         let name = if name.trim().is_empty() { format!("Group {}", n + 1) } else { name };
-        self.groups.push(Group { id, space, name, color, collapsed: false, auto });
+        self.groups.push(Group { id, space, name, color, collapsed: false, auto, from_pin: false });
         id
     }
 
     /// A tab for a link opened from `opener`: next to it, after the ones it
     /// opened before, in its group. `group`: with no group yet, the two get
-    /// one, named after the site (not from a pin: pins are in no group).
+    /// one, named after the site. A pin stays where it is: its links share a
+    /// group of their own.
     fn add_link_tab(&mut self, opener: u64, url: String, private: bool, group: bool) -> u64 {
         let Some(src) = self.get(opener).cloned() else { return self.add(url.clone(), url, private) };
         let mut shared = src.group;
-        if group && shared.is_none() && !src.pinned {
+        if group && shared.is_none() && src.pinned {
+            shared = Some(self.pin_group(&src));
+        } else if group && shared.is_none() {
             let g = self.make_group(src.space, crate::sites::host_of(&src.url), true);
             if let Some(t) = self.get_mut(opener) {
                 t.group = Some(g);
@@ -221,11 +225,36 @@ impl Browser {
         tab.group = shared;
         tab.opener = Some(opener);
         let mut at = self.tabs.iter().position(|t| t.id == opener).map_or(self.tabs.len(), |i| i + 1);
+        if src.pinned {
+            // Below its group's tabs, or a new group: below all pins.
+            let last = self.tabs.iter().rposition(|t| t.group.is_some() && t.group == shared);
+            let pins = self.tabs.iter().rposition(|t| t.pinned && t.space == src.space);
+            at = last.or(pins).map_or(at, |i| i + 1);
+        }
         // Only past tabs of the same group: a group's tabs stay together.
         while at < self.tabs.len() && self.tabs[at].opener == Some(opener) && self.tabs[at].group == shared {
             at += 1;
         }
         self.tabs.insert(at, tab);
+        id
+    }
+
+    /// The group for links opened from a pinned tab: the one its earlier links
+    /// are in, else (after a restart) the one with its site's name, else a new one.
+    fn pin_group(&mut self, pin: &Tab) -> u64 {
+        let name = crate::sites::host_of(&pin.url);
+        let ours = |g: &&Group| g.from_pin && g.space == pin.space;
+        // Not one whose tabs were moved to another window.
+        let here = |g: &&Group| self.tabs.iter().any(|t| t.group == Some(g.id) && t.window == pin.window);
+        let its = |g: &&Group| self.tabs.iter().any(|t| t.group == Some(g.id) && t.opener == Some(pin.id));
+        let found = self.groups.iter().filter(ours).filter(here).find(its).or_else(|| self.groups.iter().filter(ours).filter(here).find(|g| g.name == name));
+        if let Some(g) = found {
+            return g.id;
+        }
+        let id = self.make_group(pin.space, name, true);
+        if let Some(g) = self.groups.iter_mut().find(|g| g.id == id) {
+            g.from_pin = true;
+        }
         id
     }
 
@@ -1115,6 +1144,8 @@ pub fn window_asked<R: Runtime>(app: &AppHandle<R>, opener: u64, key: u64, url: 
         }
     }
     let group = crate::settings::get().group_link_tabs;
+    // A window without an address is a script's: it is working in it right now.
+    let front = crate::settings::get().switch_to_link_tabs || url.as_str() == "about:blank";
     let id = with(app, |b| b.add_link_tab(opener, url.to_string(), private, group));
     let win = with(app, |b| {
         let t = b.get_mut(id)?;
@@ -1122,6 +1153,7 @@ pub fn window_asked<R: Runtime>(app: &AppHandle<R>, opener: u64, key: u64, url: 
         t.state = State::Hidden;
         t.hidden_since = Some(Instant::now());
         t.loading = true;
+        t.quiet = !front;
         Some(t.win().to_string())
     })
     .unwrap_or_else(|| MAIN.into());
@@ -1129,8 +1161,6 @@ pub fn window_asked<R: Runtime>(app: &AppHandle<R>, opener: u64, key: u64, url: 
     let area = page_area_of(app, &win);
     let off = (window_size(app, &win).width + 40.0, area.1, area.2, area.3);
     let made = make_webview(app, id, url.as_str(), off, private, Some(key));
-    // A window without an address is a script's: it is working in it right now.
-    let front = crate::settings::get().switch_to_link_tabs || url.as_str() == "about:blank";
     match made {
         Ok(_) if with(app, |b| b.get(id).is_none()) => {
             // Closed again meanwhile.
@@ -1138,7 +1168,11 @@ pub fn window_asked<R: Runtime>(app: &AppHandle<R>, opener: u64, key: u64, url: 
                 let _ = wv.close();
             }
         }
-        Ok(_) if front || with(app, |b| b.on_screen(id)) => select(app, id),
+        Ok(wv) if front || with(app, |b| b.on_screen(id)) => {
+            select(app, id);
+            // Picked while it was being made: it may still wait.
+            webview2::let_play(&wv, with(app, |b| b.get(id).is_some_and(|t| t.muted)));
+        }
         Ok(wv) => rest_when_loaded(app, id, &wv),
         Err(e) => {
             // The plain way: its address, in that same tab.
@@ -1248,10 +1282,15 @@ pub fn popup_blocked<R: Runtime>(app: &AppHandle<R>, id: u64, url: String) {
 }
 
 /// A tab opened in the background starts loading at once (off screen, like an
-/// agent's tab), so it's ready when you switch to it. It sleeps later like any
-/// other tab you don't look at.
+/// agent's tab), so it's ready when you switch to it. Its videos and sounds wait
+/// for that (Tab.quiet). It sleeps later like any other tab you don't look at.
 fn load_behind<R: Runtime>(app: &AppHandle<R>, id: u64) {
     let app = app.clone();
+    with(&app, |b| {
+        if let Some(t) = b.get_mut(id).filter(|t| !t.state.has_webview()) {
+            t.quiet = true;
+        }
+    });
     // Off the caller's thread: this can be inside WebView2's new-window handler.
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(30));
@@ -1275,6 +1314,9 @@ fn rest_when_loaded<R: Runtime>(app: &AppHandle<R>, id: u64, wv: &Webview<R>) {
     if with(app, |b| b.get(id).is_some() && !b.on_screen(id)) {
         let _ = wv.hide();
         webview2::lower(wv);
+    } else if let Some(muted) = with(app, |b| b.get(id).filter(|t| !t.quiet).map(|t| t.muted)) {
+        // Picked while it was being made: it may still wait.
+        webview2::let_play(wv, muted);
     }
 }
 
@@ -1455,6 +1497,7 @@ fn select_now<R: Runtime>(app: &AppHandle<R>, id: u64) {
         COVER_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let _ = app.emit_to(ui_of(&win_now).as_str(), "cover-picture", serde_json::Value::Null);
     }
+    let mut waited: Vec<(u64, bool)> = vec![];
     let showing: Vec<(u64, Option<String>, bool)> = with(app, |b| {
         if b.active_space != space {
             let cur = b.active_space;
@@ -1488,6 +1531,9 @@ fn select_now<R: Runtime>(app: &AppHandle<R>, id: u64) {
                 t.state = State::Awake;
                 t.hidden_since = None;
                 t.holds = false;
+                if std::mem::take(&mut t.quiet) {
+                    waited.push((tid, t.muted));
+                }
                 t.last_seen = crate::history::now();
                 Some((tid, wake, t.private))
             })
@@ -1514,6 +1560,10 @@ fn select_now<R: Runtime>(app: &AppHandle<R>, id: u64) {
                     } else {
                         reveal(app, &wv, tid);
                         webview2::wake(&wv);
+                    }
+                    // Seen for the first time: now its video may start.
+                    if let Some((_, muted)) = waited.iter().find(|(t, _)| *t == tid) {
+                        webview2::let_play(&wv, *muted);
                     }
                 }
             }
@@ -1793,7 +1843,7 @@ fn make_webview<R: Runtime>(
         }
         let t = b.get(id);
         let profile = t.and_then(|t| b.spaces.iter().find(|s| s.id == t.space)).and_then(|s| s.profile());
-        (t.map_or(MAIN.to_string(), |t| t.win().to_string()), profile, t.is_some_and(|t| t.muted))
+        (t.map_or(MAIN.to_string(), |t| t.win().to_string()), profile, t.is_some_and(|t| t.muted || t.quiet))
     });
     let window = app.get_window(&win).ok_or("no window")?;
     if let Some(old) = app.get_webview(&tab::label(id)) {
@@ -1856,6 +1906,11 @@ fn make_webview<R: Runtime>(
                 }
             }
             webview2::page_css(&wv, &url);
+            // A tab's first page can come before the script that runs ahead of
+            // pages is in place: there it goes in now, or once it's loaded.
+            if with(&on_load, |b| b.get(id).is_some_and(|t| t.quiet)) {
+                let _ = wv.eval(webview2::HOLD_JS);
+            }
             if started {
                 webview2::end_picker(id);
                 webview2::drop_permissions(&on_load, crate::permissions::left(id));
@@ -3146,7 +3201,7 @@ pub fn toggle_mute<R: Runtime>(app: &AppHandle<R>, id: u64) {
     let muted = with(app, |b| {
         b.get_mut(id).map(|t| {
             t.muted = !t.muted;
-            t.muted
+            t.muted || t.quiet
         })
     });
     if let (Some(m), Some(wv)) = (muted, app.get_webview(&tab::label(id))) {
@@ -3232,15 +3287,56 @@ mod tests {
         let mine = b.make_group(1, String::new(), false);
         b.set_group(2, Some(mine));
         assert!(b.groups.iter().any(|g| g.id == mine));
-        // From a pin: no group.
-        b.get_mut(x).unwrap().pinned = true;
-        let p = b.add_link_tab(x, "https://p.com/".into(), false, true);
-        assert_eq!(b.get(p).unwrap().group, None);
         // Private: the group's name (a site) isn't written to disk.
         b.get_mut(a).unwrap().private = true;
         let q = b.add_link_tab(a, "https://q.com/".into(), true, true);
         assert!(b.get(q).unwrap().private && b.get(q).unwrap().group.is_some());
         assert!(!serde_json::to_string(&b.session()).unwrap().contains("a.com"));
+    }
+
+    #[test]
+    fn links_from_a_pin_share_a_group_without_it() {
+        let mut b = Browser::default();
+        b.active_space = 1;
+        b.next_id = 100;
+        for (id, url) in [(1, "https://www.youtube.com/"), (2, "https://mail.com/"), (3, "https://a.com/")] {
+            let mut t = Tab::new(id, 1, url.into(), String::new());
+            t.pin(id < 3);
+            b.tabs.push(t);
+        }
+        let ids = |b: &Browser| b.tabs.iter().map(|t| t.id).collect::<Vec<_>>();
+        // Off: below the pins, no group.
+        let x = b.add_link_tab(1, "https://www.youtube.com/watch?v=0".into(), false, false);
+        assert!(b.groups.is_empty());
+        assert_eq!(ids(&b), [1, 2, x, 3]);
+        b.tabs.retain(|t| t.id != x);
+        // The first link has a group at once, the next ones join it, in order.
+        let v = b.add_link_tab(1, "https://www.youtube.com/watch?v=1".into(), false, true);
+        b.prune_groups();
+        let w = b.add_link_tab(1, "https://www.youtube.com/watch?v=2".into(), false, true);
+        assert_eq!(ids(&b), [1, 2, v, w, 3]);
+        assert_eq!(b.groups.len(), 1);
+        let g = b.groups[0].id;
+        assert_eq!(b.groups[0].name, "youtube.com");
+        assert!(b.get(1).unwrap().pinned && b.get(1).unwrap().group.is_none());
+        assert!([v, w].iter().all(|t| b.get(*t).unwrap().group == Some(g)));
+        // Another pin has its own.
+        let m = b.add_link_tab(2, "https://b.com/".into(), false, true);
+        assert_ne!(b.get(m).unwrap().group, Some(g));
+        assert_eq!(b.groups.len(), 2);
+        // After a restart nobody knows who opened what: found by its name.
+        b.tabs.iter_mut().for_each(|t| t.opener = None);
+        let z = b.add_link_tab(1, "https://www.youtube.com/watch?v=3".into(), false, true);
+        assert_eq!(b.get(z).unwrap().group, Some(g));
+        let at = |id| ids(&b).iter().position(|t| *t == id).unwrap();
+        assert_eq!((at(w), at(z)), (at(v) + 1, at(v) + 2));
+        // It keeps its last tab, and goes with it.
+        b.tabs.retain(|t| t.id != v && t.id != w);
+        b.prune_groups();
+        assert_eq!(b.get(z).unwrap().group, Some(g));
+        b.tabs.retain(|t| t.id != z);
+        b.prune_groups();
+        assert!(b.groups.iter().all(|x| x.id != g));
     }
 
     #[test]
