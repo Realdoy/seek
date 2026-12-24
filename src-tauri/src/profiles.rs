@@ -253,6 +253,11 @@ pub fn data_dir() -> Option<PathBuf> {
     HERE.get().filter(|h| h.id != MAIN).map(|h| dirs(h, &h.id).0)
 }
 
+/// Where what all profiles share is.
+pub fn root() -> Option<PathBuf> {
+    HERE.get().map(|h| h.roaming.clone())
+}
+
 /// This profile's WebView2 folder (None: Tauri's usual one).
 pub fn webview_dir() -> Option<PathBuf> {
     HERE.get().filter(|h| h.id != MAIN).map(|h| dirs(h, &h.id).1)

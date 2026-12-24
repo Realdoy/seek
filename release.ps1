@@ -1,16 +1,24 @@
 # Builds the signed Seek installer and publishes it as a GitHub Release that
 # installed copies of Seek update themselves from.
 #   powershell -ExecutionPolicy Bypass -File release.ps1
-# Bump "version" in src-tauri/tauri.conf.json (and Cargo.toml) first.
+# Bump "version" in src-tauri/tauri.conf.json (and Cargo.toml) first, and write
+# docs/release-notes-<version>.md: Seek shows it to everyone who updates.
 # The signing key stays outside the repo: %USERPROFILE%\.seek-keys
 # (seek-updater.key + password.txt). GitHub Actions does the same on a tag
 # push when the repo has the TAURI_SIGNING_PRIVATE_KEY(_PASSWORD) secrets.
-param([string]$Notes = "", [switch]$NoPublish)
+param([switch]$NoPublish)
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $tauri = Join-Path $root "src-tauri"
 $version = (Get-Content (Join-Path $tauri "tauri.conf.json") -Raw | ConvertFrom-Json).version
 $tag = "v$version"
+
+# What's new, for the release page, the "ready" card and the card after the update
+# (built in, so it has to be this file). Without it nothing is released.
+$notesPath = Join-Path $root "docs\release-notes-$version.md"
+if (-not (Test-Path $notesPath)) { throw "Write what's new in docs\release-notes-$version.md first (a line '- ...' for each thing)." }
+$notes = [IO.File]::ReadAllText($notesPath).Replace("`r", "").Trim()
+if ($notes -notmatch "(?m)^- \S") { throw "docs\release-notes-$version.md says nothing new (no line '- ...')." }
 
 if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
   $keys = Join-Path $env:USERPROFILE ".seek-keys"
@@ -37,7 +45,7 @@ $sig = (Get-Content "$($setup.FullName).sig" -Raw).Trim()
 $url = "https://github.com/Realdoy/seek/releases/download/$tag/$($setup.Name)"
 $latest = [ordered]@{
   version   = $version
-  notes     = $(if ($Notes) { $Notes } else { "Seek $version" })
+  notes     = $notes
   pub_date  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
   platforms = [ordered]@{ "windows-x86_64" = [ordered]@{ signature = $sig; url = $url } }
 }
@@ -54,7 +62,7 @@ if (-not $NoPublish) {
   $head = (git -C $root rev-parse HEAD).Trim()
   git -C $root merge-base --is-ancestor $head origin/main
   if ($LASTEXITCODE) { throw "Push your commits to main first (HEAD $head isn't on origin/main)." }
-  gh release create $tag $setup.FullName "$($setup.FullName).sig" $latestPath $mcpb -R Realdoy/seek --target $head --title "Seek $version" --notes $latest.notes
+  gh release create $tag $setup.FullName "$($setup.FullName).sig" $latestPath $mcpb -R Realdoy/seek --target $head --title "Seek $version" --notes-file $notesPath
   if ($LASTEXITCODE) { throw "gh release create failed" }
   Write-Host "Published $tag"
 }

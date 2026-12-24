@@ -1,5 +1,9 @@
 # To do
 
+## Every update says what's new (status.md top, on main, not released)
+- [ ] The next version needs docs/release-notes-<version>.md, or release.ps1 stops. Its first run with that is new: check the release page's text.
+- [ ] After that release, on the PC: the card "New in Seek X" is there after the restart, OK closes it, and it stays away.
+
 ## Videos after a sleep (status.md top, in 2.2.4)
 - [ ] On the PC 2.2.4: a YouTube video at some minute, pause, other tab, right-click > sleep, back: same minute. Also with an ad first.
 

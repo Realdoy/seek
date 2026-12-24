@@ -611,12 +611,18 @@ pub async fn extension_open(app: AppHandle, id: String, page: String) -> Res<()>
 #[tauri::command]
 pub async fn update_check(app: AppHandle) -> Res<serde_json::Value> {
     let v = crate::updater::check(&app).await?;
-    Ok(serde_json::json!({ "current": app.package_info().version.to_string(), "ready": v }))
+    Ok(serde_json::json!({ "current": app.package_info().version.to_string(), "ready": v, "readyNotes": crate::updater::ready_notes() }))
 }
 
 #[tauri::command]
 pub async fn update_status(app: AppHandle) -> serde_json::Value {
-    serde_json::json!({ "current": app.package_info().version.to_string(), "ready": crate::updater::ready_version() })
+    serde_json::json!({ "current": app.package_info().version.to_string(), "ready": crate::updater::ready_version(), "readyNotes": crate::updater::ready_notes(), "news": crate::news::fresh(), "notes": crate::news::current(&app) })
+}
+
+/// The "New in Seek" card was closed.
+#[tauri::command]
+pub async fn news_seen(app: AppHandle) {
+    crate::news::seen(&app);
 }
 
 #[tauri::command]

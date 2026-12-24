@@ -381,6 +381,16 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .prompt.agent.stopped .ps { white-space: normal; }
 .prompt.agent.ask .ask-q { white-space: normal; color: var(--ink); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.4; }
 .prompt .ps.note { white-space: normal; }
+/* What's new: on the card (its own scroll bar when long) and in Settings > About. */
+.news { color: var(--ink); line-height: 1.45; user-select: text; overflow-wrap: anywhere; }
+.news ul { margin: 0; padding: 0 0 0 15px; }
+.news li + li { margin-top: 5px; }
+.news b { display: block; margin: 8px 0 4px; }
+.news p { margin: 6px 0; }
+.prompt > .news, .prompt > .news-all { margin: 6px 0 0 23px; max-height: min(220px, 34vh); overflow-y: auto; }
+.prompt .news-v { margin: 10px 0 4px; color: var(--quiet); }
+.prompts.top .prompt > :is(.news, .news-all) { display: none; }
+.group .news { padding: 12px 14px; }
 .prompt.agent.ask .ask-in { display: block; min-width: 0; width: calc(100% - 23px); margin: 6px 0 0 23px; box-sizing: border-box; }
 .prompt.agent.ask .btn.primary { background: var(--agent, #d97757); border-color: transparent; color: #fff; }
 .prompt.agent.ask { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--agent, #d97757) 55%, transparent); }

@@ -196,6 +196,25 @@
     if (i >= 0) prompts.splice(i, 1);
     drawPrompts();
   }
+  // A release text (docs/release-notes-*.md) as it stands in Seek: its lines, the
+  // small headings, and nothing that is only for other systems.
+  function newsBox(text) {
+    const box = el("div", "news"), mine = SeekOS.win ? "Windows" : SeekOS.mac ? "Mac" : "Linux";
+    let list = null, skip = false;
+    for (const line of String(text || "").split("\n").map((l) => l.trim())) {
+      if (!line || /^\W*(New in )?Seek [\d.]+\W*$/.test(line)) continue;
+      const head = /^\*\*(.+)\*\*$/.exec(line), item = /^- (.+)/.exec(line);
+      if (head) {
+        skip = /^(Windows|Mac|Linux)\b/.test(head[1]) && !head[1].includes(mine);
+        list = null;
+      }
+      if (skip) continue;
+      const row = el(head ? "b" : item ? "li" : "p");
+      row.textContent = (head || item || [0, line])[1].replace(/\*\*/g, "");
+      if (item) { if (!list) box.append(list = el("ul")); list.append(row); } else { list = null; box.append(row); }
+    }
+    return box;
+  }
   function promptCard(p, top) {
     const c = el("div", "prompt");
     // A card that gives something away takes no click in its first moment: a
@@ -285,11 +304,29 @@
       x.addEventListener("click", () => dropPrompt(p));
     } else if (p.kind === "update") {
       c.append(el("div", "pt", `${icon("download", 15)}<span>Seek ${esc(p.version)} is ready</span>`));
-      c.append(el("div", "ps", "Your tabs come back after the restart."));
+      const news = newsBox(p.notes);
+      if (news.firstChild) c.append(news);
+      c.append(el("div", "ps note", "Your tabs come back after the restart."));
       btn("Restart to update", "primary", async () => {
         try { await invoke("update_install"); } catch (e) { Seek.toast(String(e)); }
       });
+      // The bar has no room for the text.
+      if (top && news.firstChild) btn("What's new", "", () => Seek.openPanel("settings", "about"));
       x.addEventListener("click", () => dropPrompt(p));
+    } else if (p.kind === "news") {
+      // The first start after an update (news.rs). It stays until you close it.
+      const seen = () => { dropPrompt(p); invoke("news_seen"); };
+      c.append(el("div", "pt", `${icon("sparkle", 15)}<span>New in Seek ${esc(p.news[0].version)}</span>`));
+      const box = el("div", "news-all");
+      p.news.forEach((n, i) => {
+        if (i) box.append(el("div", "news-v", `Seek ${esc(n.version)}`));
+        box.append(newsBox(n.text));
+      });
+      c.append(box);
+      if (top) btn("See what's new", "primary", () => { seen(); Seek.openPanel("settings", "about"); });
+      else btn("OK", "primary", seen);
+      x.title = "Close";
+      x.addEventListener("click", seen);
     } else if (p.kind === "default") {
       c.append(el("div", "pt", `${icon("globe", 15)}<span>Make Seek your default browser?</span>`));
       c.append(el("div", "ps", "Links you click in other apps will open here."));
@@ -473,6 +510,8 @@
     const s = Seek.settings;
     const out = !Seek.windowed && (s.layout === "island" || Seek.full || (s.layout === "top" ? s.barAutohide : s.folded));
     const line = !out ? [] : waiting.length ? waiting.slice(0, 1) : here.filter((p) => ["pw", "hung", "popup", "broken"].includes(p.kind) || (p.kind === "agent" && p.state !== "done")).slice(-1);
+    // Then updates, but never over something in full screen.
+    if (out && !line.length && !Seek.full) line.push(...here.filter((p) => ["news", "update"].includes(p.kind)).slice(-1));
     putCards("#prompts", shown);
     // The bar on top has room for one; the next comes when it's answered.
     putCards("#t-prompts", first ? [first] : [], true);
@@ -679,7 +718,9 @@
     addPrompt(p);
     setTimeout(() => dropPrompt(p), 30000);
   });
-  listen("update-ready", (e) => addPrompt({ kind: "update", tabId: null, version: e.payload.version }));
+  listen("update-ready", (e) => addPrompt({ kind: "update", tabId: null, version: e.payload.version, notes: e.payload.notes }));
+  // Closed in another window.
+  listen("news-seen", () => { const p = prompts.find((p) => p.kind === "news"); if (p) dropPrompt(p); });
 
   // Claude open in Seek: once per run, a quiet card suggests the Seek plugin for
   // the Claude app. Never blocks Claude; skipped when it's already set up.
@@ -1316,11 +1357,23 @@
       check.textContent = "Checking…";
       try {
         const r = await invoke("update_check");
-        if (r.ready) { check.textContent = `Restart to update to ${r.ready}`; check.dataset.ready = "1"; note.textContent = "Downloaded and ready."; }
+        if (r.ready) { check.textContent = `Restart to update to ${r.ready}`; check.dataset.ready = "1"; note.textContent = "Downloaded and ready."; drawNews(r.ready, r.readyNotes); }
         else { check.textContent = "Check for updates"; note.textContent = `You have the newest Seek (${r.current}).`; }
       } catch (e) { check.textContent = "Check for updates"; note.textContent = "Couldn't check: " + e; }
     });
     if (st.ready) check.dataset.ready = "1";
+    // What's new: in the version that waits, and in this one.
+    const news = el("div");
+    const drawNews = (ready, notes) => {
+      const part = (v, text) => {
+        const g = group(`New in Seek ${v}`, newsBox(text));
+        if (g.querySelector(".news").firstChild) news.append(g);
+      };
+      news.replaceChildren();
+      if (ready) part(ready, notes);
+      if (st.notes) part(st.notes.version, st.notes.text);
+    };
+    drawNews(st.ready, st.readyNotes);
     const row = opt(`Seek ${st.current}`, "", check);
     row.querySelector(".l").append(note);
     const tour = el("button", "btn", "Show the welcome tour");
@@ -1337,6 +1390,7 @@
       logo,
       head(`Seek ${st.current}`, `A small, quiet browser. It uses ${SeekOS.win ? "the WebView2 engine already on your PC" : SeekOS.mac ? "Safari's engine, already on your Mac" : "the WebKitGTK engine of your system"}, so the app itself stays tiny.`),
       group("Updates", row, opt("Update Seek by itself", "New versions download in the background; you choose when to restart." + (SeekOS.win || SeekOS.mac ? " Your extensions too, at the next start." : ""), toggle("autoUpdate"))),
+      news,
       group("", opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour), ...(Seek.coffee ? [opt("Like Seek?", "It's free. A coffee helps keep it going.", coffee)] : [])),
       group("Made together", collab),
       el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy (with uBlock's and Brave's lists of exceptions), and Mozilla's Readability. Other names and logos belong to their owners, who aren't connected to Seek."),
@@ -2046,7 +2100,8 @@
     await Promise.allSettled([loadTiles, Seek.refreshPw, refreshCards, refreshExts].map(async (f) => f()));
     if (!Seek.windowed) {
       const st = await invoke("update_status").catch(() => ({}));
-      if (st.ready) addPrompt({ kind: "update", tabId: null, version: st.ready });
+      if (st.ready) addPrompt({ kind: "update", tabId: null, version: st.ready, notes: st.readyNotes });
+      if (st.news && st.news.length) addPrompt({ kind: "news", tabId: null, news: st.news });
     }
     // The welcome tour asks about the default browser itself.
     const done = (Seek.settings.onboardingDone || "0").split(".").map(Number);

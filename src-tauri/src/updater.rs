@@ -58,6 +58,11 @@ pub fn ready_version() -> Option<String> {
     READY.lock().unwrap().as_ref().map(|(u, _)| u.version.clone())
 }
 
+/// What it brings (latest.json's "notes": the same text on every system).
+pub fn ready_notes() -> String {
+    READY.lock().unwrap().as_ref().and_then(|(u, _)| u.body.clone()).unwrap_or_default()
+}
+
 /// Checks, and downloads a new version if there is one. Returns its version.
 pub async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<Option<String>, String> {
     if let Some(v) = ready_version() {
@@ -81,7 +86,7 @@ pub async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<Option<String>, Str
         let version = update.version.clone();
         let bytes = update.download(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
         *READY.lock().unwrap() = Some((update, bytes));
-        crate::browser::emit_all(app, "update-ready", json!({ "version": version }));
+        crate::browser::emit_all(app, "update-ready", json!({ "version": version, "notes": ready_notes() }));
         Ok(Some(version))
     }
     .await;

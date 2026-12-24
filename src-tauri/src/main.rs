@@ -58,6 +58,7 @@ mod store;
 mod suggest;
 mod swap;
 mod tab;
+mod news;
 mod updater;
 mod trouble;
 mod upload;
@@ -342,6 +343,7 @@ fn main() {
             commands::update_check,
             commands::update_status,
             commands::update_install,
+            commands::news_seen,
             commands::downloads_list,
             commands::download_cancel,
             commands::download_confirm,
@@ -447,6 +449,7 @@ fn main() {
             shield::start(app.handle());
             let s = settings::get();
             bench::mark("settings read");
+            news::start(app.handle());
             // Warm the vault used by the key menu off the UI thread.
             if s.fill_passwords { std::thread::spawn(crate::passwords::count); }
 
