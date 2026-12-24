@@ -386,6 +386,10 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .prompt.agent.ask { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--agent, #d97757) 55%, transparent); }
 @media (prefers-reduced-motion: reduce) { .prompt.agent .pulse { animation: none; } }
 .battery .prompt.agent .pulse { animation: none; }
+/* The agent's cursor over a tab it goes to (extras.js, "agent-goes"). */
+.agent-goes { position: fixed; z-index: 2147483000; width: 0; height: 0; pointer-events: none; }
+.agent-goes svg { position: absolute; left: -3px; top: -2.5px; overflow: visible; fill: var(--agent, #d97757); filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .3)); }
+.agent-goes i { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%; border: 2.5px solid var(--agent, #d97757); opacity: 0; }
 .prompts.top { flex-direction: row; margin: 0; max-width: 46%; }
 .prompts.top .prompt { display: flex; align-items: center; gap: 8px; padding: 4px 30px 4px 10px; }
 .prompts.top .prompt .ps { display: none; }

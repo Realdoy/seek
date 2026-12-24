@@ -654,6 +654,43 @@ if WIN:
         press()
         return until(lambda: len(call("list_tabs")["tabs"]) > before, 8)
 
+    @check("Watch: you go along when the agent changes tabs, and its cursor is always there")
+    def _():
+        front_tab = lambda: next((t["tabId"] for t in call("list_tabs")["tabs"] if t["active"]), None)
+        cursor = lambda t: until(lambda: "cursor here" in text(t), 6)
+        call("select_tab", tabId=tab)
+        one = call("open_url", url=f"{BASE}/watch.html?one")["tabId"]
+        away = front_tab() == tab  # nobody watches yet
+        text(one)
+        move(*find("Watch"))
+        press()
+        steps = {"not before you ask": away, "watch": until(lambda: front_tab() == one, 6), "there at once": cursor(one)}
+        two = call("open_url", url=f"{BASE}/watch.html?two")["tabId"]
+        steps["a new tab"] = front_tab() == two
+        steps["on the new tab"] = cursor(two)
+        screen("7-watch")
+        call("click", tabId=one, selector="#next")
+        steps["back to the first"] = front_tab() == one
+        steps["on the page a click opened"] = until(lambda: "Page next" in text(one), 6) and cursor(one)
+        time.sleep(10)  # it thinks: the card says "finished", you still watch
+        steps["after a pause"] = cursor(one)
+        call("read_page", tabId=two)
+        steps["on after a pause"] = front_tab() == two
+        call("close_tab", tabId=two)
+        three = call("open_url", url=f"{BASE}/watch.html?three")["tabId"]
+        steps["after it closed a tab"] = front_tab() == three
+        # You pick another tab: the agent leaves you there.
+        move(*find("Page next"))
+        press()
+        steps["you pick a tab"] = until(lambda: front_tab() == one, 6)
+        text(three)
+        steps["left alone there"] = front_tab() == one
+        print("     ", steps)
+        for t in (one, three):
+            call("close_tab", tabId=t)
+        call("select_tab", tabId=tab)
+        return all(steps.values())
+
     @check("Ctrl+F with real keys: Seek's box on a page")
     def _():
         t = call("open_url", url=f"{BASE}/index.html", show=True)["tabId"]

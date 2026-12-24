@@ -1328,18 +1328,18 @@ pub async fn claude_app_connected() -> bool {
     crate::control::claude_app_connected()
 }
 
-/// The "Claude is working" card: Watch shows Claude's tab, Stop refuses
+/// The "Claude is working" card: Watch shows Claude's tab and goes along to its next ones, Stop refuses
 /// Claude's next steps, Take over does both.
 #[tauri::command]
 pub async fn agent_watch(app: AppHandle, tab_id: Option<u64>) {
-    crate::control::watch_claude(&app, tab_id);
+    crate::control::watch_claude(&app, tab_id, true);
 }
 
 #[tauri::command]
 pub async fn agent_stop(app: AppHandle, take_over: bool, tab_id: Option<u64>) {
     crate::control::stop_claude(&app);
     if take_over {
-        crate::control::watch_claude(&app, tab_id);
+        crate::control::watch_claude(&app, tab_id, false);
     }
 }
 

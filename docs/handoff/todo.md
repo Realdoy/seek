@@ -1,5 +1,8 @@
 # To do
 
+## Watching an agent (status.md top, not released)
+- [ ] On the PC after the next release: give Claude a task with two or three pages, press Watch: the view goes along, the cursor is always there; pick a tab of your own: it leaves you alone.
+
 ## 2.2.3: drop a tab on another (status.md top, prepared, not released)
 - [ ] Publish only on the owner's yes: release.ps1 on the PC, publish-desktop.json with the run of the version commit, mac-update.ps1, home/index.html links.
 - [ ] On the PC after the next release: drag a tab onto another (a group), between two (only moves), back out (the group goes).

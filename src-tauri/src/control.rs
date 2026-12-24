@@ -194,7 +194,9 @@ fn note<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64, doing: String) {
     let own = browser::in_agent_space(app, id);
     let title = browser::with(app, |b| b.get(id).map(|t| t.title.clone())).unwrap_or_default();
     *LAST_AGENT.lock().unwrap() = agent.to_string();
+    follow(app, agent, id);
     browser::emit_all(app, "agent", json!({ "working": true, "agent": agent, "color": browser::agent_color(agent), "tabId": id, "doing": doing, "title": title, "ownSpace": own }));
+    rest_cursor(app, id, Some(&doing));
     if !WATCHING.swap(true, Ordering::SeqCst) {
         // A new task: what gets written down for "Save as routine" starts over.
         if agent != ROUTINE_AGENT {
@@ -230,6 +232,10 @@ pub fn working() -> bool {
 pub fn stop_claude<R: Runtime>(app: &AppHandle<R>) {
     STOPPED.store(true, Ordering::SeqCst);
     crate::ask::stop();
+    let followed = FOLLOW.lock().unwrap().take();
+    if let Some(id) = followed.and_then(|f| f.tab) {
+        drop_later(app, id);
+    }
     let agent = LAST_AGENT.lock().unwrap().clone();
     browser::emit_all(app, "agent", json!({ "working": false, "stopped": true, "agent": agent, "tabId": *LAST_TAB.lock().unwrap() }));
 }
@@ -237,11 +243,172 @@ pub fn resume_claude<R: Runtime>(app: &AppHandle<R>) {
     STOPPED.store(false, Ordering::SeqCst);
     browser::emit_all(app, "agent", json!({ "working": false, "stopped": false, "gone": true }));
 }
-pub fn watch_claude<R: Runtime>(app: &AppHandle<R>, id: Option<u64>) {
-    if let Some(id) = id.or(*LAST_TAB.lock().unwrap()) {
-        if tab_info(app, id).is_some() {
-            browser::select(app, id);
+/// Shows the tab. `follow`: from now on you go along when the agent changes tabs.
+pub fn watch_claude<R: Runtime>(app: &AppHandle<R>, id: Option<u64>, follow: bool) {
+    let last = *LAST_TAB.lock().unwrap();
+    let Some(id) = id.or(last).filter(|id| tab_info(app, *id).is_some()) else { return };
+    let agent = LAST_AGENT.lock().unwrap().clone();
+    if follow && !agent.is_empty() && !STOPPED.load(Ordering::SeqCst) {
+        *FOLLOW.lock().unwrap() = Some(Follow { agent, tab: Some(id), last: Instant::now() });
+    }
+    browser::select(app, id);
+    if follow {
+        let app = app.clone();
+        std::thread::spawn(move || rest_cursor(&app, id, None));
+    }
+}
+
+// ---------------------------------------------------------------- watching
+
+/// You pressed Watch: which agent you go along with, the tab you were last
+/// shown, and when the agent last did something.
+struct Follow {
+    agent: String,
+    tab: Option<u64>,
+    last: Instant,
+}
+static FOLLOW: Mutex<Option<Follow>> = Mutex::new(None);
+/// A quiet agent is still followed for this long (it may only be thinking).
+/// Its cursor stays on the page as long (agent_cursor.js).
+const FOLLOW_FOR: Duration = Duration::from_secs(120);
+/// Where the cursor was last, as a part of the page's width and height: on the
+/// next page it is there again.
+static CURSOR_AT: Mutex<(f64, f64)> = Mutex::new((0.62, 0.55));
+/// The tab and frame (of another site) that has the cursor instead of the page.
+static CURSOR_FRAME: Mutex<Option<(u64, usize)>> = Mutex::new(None);
+
+#[derive(Debug, PartialEq)]
+enum Along {
+    /// Nobody watches this agent.
+    No,
+    /// Its tab is already in front.
+    There,
+    /// Its tab comes to the front.
+    Go,
+    /// You went to another tab yourself, or the agent was quiet for long.
+    Over,
+}
+
+fn along(f: Option<&Follow>, agent: &str, id: u64, active: Option<u64>) -> Along {
+    match f {
+        Some(f) if f.agent != agent => Along::No,
+        None => Along::No,
+        Some(f) if f.last.elapsed() > FOLLOW_FOR => Along::Over,
+        _ if active == Some(id) => Along::There,
+        Some(f) if f.tab == active => Along::Go,
+        Some(_) => Along::Over,
+    }
+}
+
+/// The agent does something in this tab: if you're watching, you see it.
+fn follow<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64) {
+    let (active, covered) = browser::with(app, |b| (b.active, b.covered));
+    {
+        let mut f = FOLLOW.lock().unwrap();
+        match along(f.as_ref(), agent, id, active) {
+            Along::No => return,
+            Along::Over => {
+                if let Some(old) = f.take().and_then(|f| f.tab) {
+                    drop_later(app, old);
+                }
+                return;
+            }
+            // A menu or Ctrl+K is open: that isn't taken from you. The agent's
+            // next step tries again.
+            Along::Go if covered => return,
+            a => {
+                if let Some(f) = f.as_mut() {
+                    f.tab = Some(id);
+                    f.last = Instant::now();
+                }
+                if a == Along::There {
+                    return;
+                }
+            }
         }
+    }
+    show_switch(app, agent, id);
+    // You may have pressed Stop or another tab meanwhile.
+    let still = watched(id) && browser::with(app, |b| b.active == active && !b.covered);
+    if still {
+        browser::select(app, id);
+        if let Some(old) = active {
+            drop_later(app, old);
+        }
+    } else if let Some(f) = FOLLOW.lock().unwrap().as_mut().filter(|f| f.tab == Some(id)) {
+        f.tab = active;
+    }
+}
+
+/// The agent's cursor goes to the tab in Seek's own column or bar and presses it.
+fn show_switch<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64) {
+    if crate::settings::get().agent_cursor {
+        browser::emit_all(app, "agent-goes", json!({ "tab": id, "color": browser::agent_color(agent) }));
+        std::thread::sleep(Duration::from_millis(560));
+    }
+}
+
+/// You are watching an agent, in this tab.
+fn watched(id: u64) -> bool {
+    FOLLOW.lock().unwrap().as_ref().map_or(false, |f| f.tab == Some(id) && f.last.elapsed() <= FOLLOW_FOR)
+}
+
+/// While you watch, the cursor is always there: also when the agent reads,
+/// waits or thinks. `doing` None: nothing new, only its name.
+fn rest_cursor<R: Runtime>(app: &AppHandle<R>, id: u64, doing: Option<&str>) {
+    if !crate::settings::get().agent_cursor || !watched(id) || !browser::with(app, |b| b.on_screen(id)) {
+        return;
+    }
+    if CURSOR_FRAME.lock().unwrap().map_or(false, |(t, _)| t == id) {
+        return;
+    }
+    // Still loading: page_loaded puts it there.
+    if tab_info(app, id).map_or(true, |t| t.2) {
+        return;
+    }
+    let Some(wv) = app.get_webview(&tab::label(id)) else { return };
+    let Some(agent) = FOLLOW.lock().unwrap().as_ref().map(|f| f.agent.clone()) else { return };
+    let (x, y) = *CURSOR_AT.lock().unwrap();
+    let js = format!("{CURSOR_JS}.stay(true).rest({x},{y},{},{},{})", js_str(browser::agent_color(&agent)), js_str(&agent), js_str(&small(doing.unwrap_or(""))));
+    let _ = crate::webview2::cdp(&wv, "Runtime.evaluate", json!({ "expression": js }).to_string(), Duration::from_secs(2));
+}
+
+/// "Reading example.com" -> "reading example.com", to stand after the name.
+fn small(doing: &str) -> String {
+    let mut c = doing.chars();
+    c.next().map_or(String::new(), |f| f.to_lowercase().chain(c).collect())
+}
+
+/// A page finished loading: the old page took the cursor with it.
+pub fn page_loaded<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    if watched(id) {
+        CURSOR_FRAME.lock().unwrap().take_if(|(t, _)| *t == id);
+        let app = app.clone();
+        std::thread::spawn(move || rest_cursor(&app, id, None));
+    }
+}
+
+const NO_CURSOR_JS: &str = "window.__seekCursor&&window.__seekCursor.gone()";
+
+/// Takes the cursor off a page.
+fn drop_cursor<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    leave_frame(app, id);
+    if let Some(wv) = app.get_webview(&tab::label(id)) {
+        let _ = crate::webview2::cdp(&wv, "Runtime.evaluate", json!({ "expression": NO_CURSOR_JS }).to_string(), Duration::from_secs(2));
+    }
+}
+
+/// The same, without waiting for the page.
+fn drop_later<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    let app = app.clone();
+    std::thread::spawn(move || drop_cursor(&app, id));
+}
+
+/// The cursor comes back out of a frame: there is only ever one.
+fn leave_frame<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    let was = CURSOR_FRAME.lock().unwrap().take_if(|(t, _)| *t == id);
+    if let (Some((_, frame)), Some(wv)) = (was, app.get_webview(&tab::label(id))) {
+        crate::webview2::eval_frames(&wv, id, NO_CURSOR_JS.into(), Some(frame), Duration::from_secs(2));
     }
 }
 
@@ -601,17 +768,35 @@ const CURSOR_JS: &str = include_str!("agent_cursor.js");
 /// doing beside it. When you can see the tab, it slides there and the action
 /// waits for it, so you can follow; otherwise it just appears there.
 fn point_at<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64, frame: Option<usize>, find: &str, doing: &str) {
+    follow(app, agent, id);
     if !crate::settings::get().agent_cursor {
         return;
     }
     let seen = browser::with(app, |b| b.on_screen(id));
+    let stay = watched(id);
     let js = format!(
-        "(()=>{{const e={find};if(!e)return false;e.scrollIntoView({{block:'center',behavior:'instant'}});return {CURSOR_JS}.at(e,{},{},{},{seen})}})()",
+        "(()=>{{const e={find};if(!e)return false;e.scrollIntoView({{block:'center',behavior:'instant'}});return {CURSOR_JS}.stay({stay}).at(e,{},{},{},{seen})}})()",
         js_str(browser::agent_color(agent)),
         js_str(agent),
         js_str(doing)
     );
-    if eval_in(app, id, frame, &js).ok().and_then(|v| v.as_bool()) == Some(true) && seen {
+    let at = eval_in(app, id, frame, &js).unwrap_or(Value::Null);
+    let (Some(x), Some(y)) = (at[0].as_f64(), at[1].as_f64()) else { return };
+    match frame {
+        Some(f) if stay => {
+            let had = *CURSOR_FRAME.lock().unwrap();
+            if had != Some((id, f)) {
+                drop_cursor(app, id);
+                *CURSOR_FRAME.lock().unwrap() = Some((id, f));
+            }
+        }
+        Some(_) => {}
+        None => {
+            leave_frame(app, id);
+            *CURSOR_AT.lock().unwrap() = (x, y);
+        }
+    }
+    if seen {
         std::thread::sleep(Duration::from_millis(430));
     }
 }
@@ -622,13 +807,17 @@ fn point_xy<R: Runtime>(app: &AppHandle<R>, agent: &str, id: u64, doing: &str) {
         return;
     }
     let seen = browser::with(app, |b| b.on_screen(id));
+    leave_frame(app, id);
+    let stay = watched(id);
     let js = format!(
-        "{CURSOR_JS}.to(innerWidth*0.62,innerHeight*0.55,{},{},{},{seen})",
+        "{CURSOR_JS}.stay({stay}).to(innerWidth*0.62,innerHeight*0.55,{},{},{},{seen})",
         js_str(browser::agent_color(agent)),
         js_str(agent),
         js_str(doing)
     );
-    let _ = eval(app, id, &js);
+    if eval(app, id, &js).is_ok() {
+        *CURSOR_AT.lock().unwrap() = (0.62, 0.55);
+    }
 }
 
 /// open_url / navigate with read:true: the page comes back too (one call fewer,
@@ -964,12 +1153,21 @@ fn call_inner<R: Runtime>(app: &AppHandle<R>, agent: &str, tool: &str, args: &Va
         "select_tab" => {
             let id = target(app, args)?;
             note(app, agent, id, "Showing a tab".into());
+            if browser::with(app, |b| b.active) != Some(id) {
+                show_switch(app, agent, id);
+            }
             browser::select(app, id);
             Ok(json!({ "tabId": id }))
         }
         "close_tab" => {
             let id = target(app, args)?;
+            follow(app, agent, id);
             browser::close(app, id);
+            // Watching goes on from the tab you see now.
+            let now = browser::with(app, |b| b.active);
+            if let Some(f) = FOLLOW.lock().unwrap().as_mut().filter(|f| f.tab == Some(id)) {
+                f.tab = now;
+            }
             if *LAST_TAB.lock().unwrap() == Some(id) {
                 *LAST_TAB.lock().unwrap() = None;
             }
@@ -1248,6 +1446,26 @@ pub fn claude_app_connected() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn watching_goes_along_until_you_leave() {
+        let f = |tab| Follow { agent: "Claude".into(), tab, last: Instant::now() };
+        assert_eq!(along(None, "Claude", 2, Some(1)), Along::No);
+        assert_eq!(along(Some(&f(Some(1))), "Codex", 2, Some(1)), Along::No);
+        assert_eq!(along(Some(&f(Some(1))), "Claude", 1, Some(1)), Along::There);
+        assert_eq!(along(Some(&f(Some(1))), "Claude", 2, Some(1)), Along::Go);
+        // You picked tab 7 yourself.
+        assert_eq!(along(Some(&f(Some(1))), "Claude", 2, Some(7)), Along::Over);
+        // It showed the tab itself (open_url with show).
+        assert_eq!(along(Some(&f(Some(1))), "Claude", 2, Some(2)), Along::There);
+        // The last tab was closed.
+        assert_eq!(along(Some(&f(None)), "Claude", 2, None), Along::Go);
+        if let Some(long_ago) = Instant::now().checked_sub(FOLLOW_FOR + Duration::from_secs(1)) {
+            let old = Follow { last: long_ago, ..f(Some(1)) };
+            assert_eq!(along(Some(&old), "Claude", 2, Some(1)), Along::Over);
+        }
+        assert_eq!(small("Reading example.com"), "reading example.com");
+    }
 
     #[test]
     fn agents_only_get_web_pages() {

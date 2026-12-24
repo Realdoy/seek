@@ -507,6 +507,33 @@
     } else addPrompt(p);
     if (state === "done") agentTimer = setTimeout(() => { const q = prompts.find((x) => x.kind === "agent" && x.state === "done" && !x.naming); if (q) dropPrompt(q); }, 20000);
   });
+  // The agent goes to another tab: its cursor flies to that tab and presses it
+  // (control.rs waits for this, then the page changes).
+  listen("agent-goes", (e) => {
+    const { tab, color } = e.payload || {};
+    // A tab made a moment ago isn't in the list yet.
+    let tries = 0;
+    const go = () => {
+      const row = [...document.querySelectorAll(`#pins [data-id="${Number(tab)}"], #tabs [data-id="${Number(tab)}"], #strip-tabs [data-id="${Number(tab)}"]`)].find((r) => r.getClientRects().length);
+      if (!row) { if (tries++ < 10) requestAnimationFrame(go); return; }
+      row.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      const r = row.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 46), y = r.top + r.height / 2;
+      if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return;
+      document.querySelector(".agent-goes")?.remove();
+      const c = el("div", "agent-goes", '<i></i><svg width="22" height="22" viewBox="0 0 22 22"><path d="M3 2.5 L18.6 10.3 L11.5 12.2 L8.3 19.2 Z" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/></svg>');
+      if (/^#[0-9a-f]{3,8}$/i.test(color || "")) c.style.setProperty("--agent", color);
+      c.style.left = `${x}px`;
+      c.style.top = `${y}px`;
+      document.body.append(c);
+      const still = document.documentElement.classList.contains("battery") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!still) {
+        c.lastChild.animate([{ transform: "translate(60px, 90px)", opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: "none", opacity: 1 }], { duration: 340, easing: "cubic-bezier(.3,.7,.2,1)" });
+        c.firstChild.animate([{ transform: "scale(.3)", opacity: 0 }, { transform: "scale(.3)", opacity: 0.95, offset: 0.01 }, { transform: "scale(1.5)", opacity: 0 }], { duration: 480, delay: 340, easing: "ease-out" });
+      }
+      setTimeout(() => c.remove(), 1100);
+    };
+    go();
+  });
   listen("ai", (e) => {
     if (Seek.windowed) return;
     const old = prompts.find((p) => p.kind === "ai");
@@ -2004,7 +2031,7 @@
       group("Connect an agent", rows, opt("Another agent", "Any app that takes MCP servers (Cline, Zed, Goose, Jan...): copies the settings to paste in. The ChatGPT app can only use online connectors, not programs on your PC, so it can't use Seek; Codex (also from OpenAI) can.", other), otherBox, note),
       group("", more("More agent options",
         opt("Agents work in their own space", "Off: pages an agent opens come to the front, in the space you're in.", toggle("agentsOwnSpace")),
-        opt("Show the agent's cursor", "A small cursor in the agent's colour moves over the page to what it clicks or types in, so you can follow along when you watch.", toggle("agentCursor")),
+        opt("Show the agent's cursor", "A small cursor in the agent's colour shows what it clicks, types in and reads. While you watch it's always there, and it goes to the tab when the agent changes tabs.", toggle("agentCursor")),
         opt("Folders agents can upload from", "Agents can put files from these folders (and folders inside them) into a page's upload box, for example a video on YouTube Studio. Nothing else on your PC. One folder per line.", folders))),
     );
     load();

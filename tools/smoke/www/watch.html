@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Watched page</title>
+<body style="font: 18px system-ui; margin: 40px">
+<h1 id="which"></h1>
+<button id="press">Press here</button> <a id="next" href="watch.html?next">The next page</a>
+<p id="now"></p>
+<script>
+  // Says whether the agent's cursor is on this page (its parts are closed to pages).
+  document.title = which.textContent = "Page " + location.search.slice(1);
+  setInterval(() => { now.textContent = document.querySelector("seek-agent-cursor") ? "cursor here" : "no cursor"; }, 100);
+</script>

@@ -41,7 +41,7 @@ struct WinState {
     label: String,
     active_space: u64,
     active: Option<u64>,
-    covered: bool,
+    pub covered: bool,
     peek: bool,
 }
 
@@ -54,7 +54,7 @@ pub struct Browser {
     next_id: u64,
     closed: Vec<(String, String, u64)>,
     /// The interface is showing over the page (command bar, settings).
-    covered: bool,
+    pub covered: bool,
     /// The folded column is out because the pointer is on it.
     peek: bool,
     /// The current window's label ("" = main).
@@ -1942,6 +1942,7 @@ fn make_webview<R: Runtime>(
             if !started {
                 picture_soon(&on_load, id, 1200);
                 page_language(&on_load, id);
+                crate::control::page_loaded(&on_load, id);
             }
         });
     #[cfg(target_os = "macos")]
