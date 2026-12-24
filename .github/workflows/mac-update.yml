@@ -129,3 +129,14 @@ jobs:
           $l = Get-Content "$d\latest.json" -Raw | ConvertFrom-Json
           if ($l.platforms.'windows-x86_64'.signature -ne "x") { throw "the Windows entry changed" }
           if (-not $l.platforms.'darwin-aarch64'.signature -or $l.platforms.'darwin-x86_64'.url -notlike "*/v0.0.2/Seek_0.0.2_mac.app.tar.gz") { throw "no Mac entry" }
+          # A real .rpm (a finished release's): signed in its own version, refused in another.
+          $r = "$env:RUNNER_TEMP\rpm"; New-Item $r -ItemType Directory | Out-Null
+          Invoke-WebRequest "https://github.com/Realdoy/seek/releases/download/v2.2.0/Seek-2.2.0-1.x86_64.rpm" -OutFile "$r\Seek-2.2.0-1.x86_64.rpm" -UseBasicParsing
+          [IO.File]::WriteAllText("$r\latest.json", '{"version":"2.2.0","notes":"n","platforms":{}}')
+          .\tools\mac-update.ps1 -Tag v2.2.0 -Dir $r
+          if (-not (Get-Content "$r\latest.json" -Raw | ConvertFrom-Json).platforms.'linux-x86_64-rpm'.signature) { throw "no .rpm entry" }
+          Rename-Item "$r\Seek-2.2.0-1.x86_64.rpm" "Seek-2.2.1-1.x86_64.rpm"
+          [IO.File]::WriteAllText("$r\latest.json", '{"version":"2.2.1","notes":"n","platforms":{}}')
+          $no = $false
+          try { .\tools\mac-update.ps1 -Tag v2.2.1 -Dir $r } catch { $no = "$_" -like "*isn't Seek 2.2.1*" }
+          if (-not $no) { throw "a wrong .rpm was taken" }

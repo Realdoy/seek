@@ -59,9 +59,26 @@ try {
     Add-Entry $deb "linux-x86_64-deb"
   } else { Write-Host "No $deb, so Ubuntu and Debian don't update themselves to this one" }
   if (Test-Path $rpm) {
-    # Its first bytes: what it is, then its name and version.
+    # Its own description (the header): name and version. The first 96 bytes only have its name.
     $b = [IO.File]::ReadAllBytes((Join-Path $Dir $rpm))
-    if ([BitConverter]::ToString($b, 0, 4) -ne "ED-AB-EE-DB" -or [Text.Encoding]::ASCII.GetString($b, 10, 66).TrimEnd([char]0) -notmatch "^seek-$([regex]::Escape($version))-1") { throw "$rpm isn't Seek $version" }
+    function Read-Number([int]$at) { ([int]$b[$at] -shl 24) -bor ([int]$b[$at + 1] -shl 16) -bor ([int]$b[$at + 2] -shl 8) -bor [int]$b[$at + 3] }
+    $says = @{}
+    if ([BitConverter]::ToString($b, 0, 4) -eq "ED-AB-EE-DB") {
+      # The signature comes first, in the same form, filled up to 8 bytes.
+      $at = 96 + 16 + 16 * (Read-Number 104) + (Read-Number 108)
+      $at += (8 - $at % 8) % 8
+      if ([BitConverter]::ToString($b, $at, 3) -eq "8E-AD-E8") {
+        $count = Read-Number ($at + 8)
+        for ($i = 0; $i -lt $count; $i++) {
+          $e = $at + 16 + 16 * $i
+          $what = Read-Number $e
+          if ($what -ne 1000 -and $what -ne 1001) { continue }
+          $from = $at + 16 + 16 * $count + (Read-Number ($e + 8))
+          $says[$what] = [Text.Encoding]::ASCII.GetString($b, $from, [Array]::IndexOf($b, [byte]0, $from) - $from)
+        }
+      }
+    }
+    if ($says[1000] -ne "seek" -or $says[1001] -ne $version) { throw "$rpm isn't Seek $version" }
     Add-Entry $rpm "linux-x86_64-rpm"
   } else { Write-Host "No $rpm, so Fedora doesn't update itself to this one" }
 } finally { Pop-Location }
