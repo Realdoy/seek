@@ -76,6 +76,8 @@ pub struct Tab {
     pub lang: String,
     /// The tab whose link opened this one (keeps link tabs in order).
     pub opener: Option<u64>,
+    /// The tab you were on when this one was opened: closing this one goes back there.
+    pub back: Option<u64>,
     /// Opened in the background and not looked at yet: it plays nothing so far
     /// (scripts/hold.js) and is silent. Ends with browser::let_play.
     pub quiet: bool,
@@ -174,6 +176,7 @@ impl Tab {
             failed: None,
             lang: String::new(),
             opener: None,
+            back: None,
             quiet: false,
             video: None,
         }

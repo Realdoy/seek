@@ -74,6 +74,11 @@ pub fn all() -> HashMap<String, Site> {
     cell().lock().unwrap().clone()
 }
 
+/// Sites where the ad blocker is off.
+pub fn adblock_off_hosts() -> Vec<String> {
+    cell().lock().unwrap().iter().filter(|(_, s)| s.adblock_off).map(|(h, _)| h.clone()).collect()
+}
+
 pub fn adblock_off(host: &str) -> bool {
     cell().lock().unwrap().get(host).map(|s| s.adblock_off).unwrap_or(false)
 }

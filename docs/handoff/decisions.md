@@ -275,6 +275,7 @@
   windows and passwords. 1 to 4 MB more, measured on GitHub's Windows machines; same browser process.
 - **Seek's own full screen on old Linux systems** (2026-12-23): Ubuntu 22.04's WebKit crashes in its own; waiting for Ubuntu to rebuild it isn't in our hands.
 - **Linux updates ask for the password** (pkexec, 2026-12-23): packages belong to the system. An AppImage that replaces itself wouldn't ask, but is much bigger.
+- **Closing a tab always goes back to where it was opened** (owner, 2026-12-24), also with more links of that page still open (Chrome would show the next of those).
 - Closing a pinned tab keeps its icon and goes back to the page that was pinned (2026-12-24, owner expects a shortcut).
 - **Links from a pin get a group of their own** (owner, 2026-12-24; before, pins made none): the pin stays outside, so one tab is enough to keep it.
 - **Videos in a tab opened behind wait by pausing them** (hold.js, 2026-12-24), not by replacing `play()`: bot checks look for replaced functions.

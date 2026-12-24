@@ -11,6 +11,7 @@ use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Manager, Runtime, Webview};
 
 const DOC_JS: &str = include_str!("../scripts/doc.js");
+const YTADS_JS: &str = include_str!("../scripts/ytads.js");
 /// `seekStyle(id, css)`: see with_style.
 const STYLE_JS: &str = include_str!("../scripts/style.js");
 const PICKER_JS: &str = include_str!("../scripts/picker.js");
@@ -95,10 +96,15 @@ pub fn doc_script() -> String {
     let map = serde_json::to_string(&crate::sites::css_by_host()).unwrap_or_else(|_| "{}".into());
     let dark = crate::settings::get().dark_pages;
     let dark_sites = serde_json::to_string(&crate::sites::dark_hosts()).unwrap_or_else(|_| "[]".into());
-    with_style(&format!("({DOC_JS})({map}, {dark}, {dark_sites})"))
+    format!("{}\n{}", ytads_script(crate::settings::get().adblock, &crate::sites::adblock_off_hosts()), with_style(&format!("({DOC_JS})({map}, {dark}, {dark_sites})")))
 }
 
-/// The same for one tab: while nobody has looked at it, its videos wait.
+/// Keeps YouTube's ads away (ytads.js); does nothing on other sites.
+fn ytads_script(on: bool, off_hosts: &[String]) -> String {
+    format!("({})({on}, {});", YTADS_JS.trim_end(), serde_json::to_string(off_hosts).unwrap_or_else(|_| "[]".into()))
+}
+
+/// doc_script for one tab: while nobody has looked at it, its videos wait.
 pub fn tab_script(quiet: bool) -> String {
     let doc = format!("{VIDEO_JS}\n;{}", doc_script());
     if quiet { format!("{HOLD_JS}\n;{doc}") } else { doc }
@@ -612,7 +618,9 @@ mod imp {
             let line = if tab.is_some() { include_str!("../scripts/firstpage.js") } else { "" };
             let quiet = tab.as_ref().is_some_and(|(app, id)| browser::with(app, |b| b.get(*id).is_some_and(|t| t.quiet)));
             let hold = if quiet { HOLD_JS } else { "" };
-            let all = [hold, line, FILL_JS, MEDIA_JS, VIDEO_JS, FINDKEY_JS, TYPED_JS, &own_doc_script(&read(|p| unsafe { c.Source(p) }))].join("\n;\n");
+            let url = read(|p| unsafe { c.Source(p) });
+            let ads = ytads_script(crate::shield::on_for(&url), &[]);
+            let all = [hold, line, &ads, FILL_JS, MEDIA_JS, VIDEO_JS, FINDKEY_JS, TYPED_JS, &own_doc_script(&url)].join("\n;\n");
             let (tab, c2) = (tab.clone(), c.clone());
             let there = ExecuteScriptCompletedHandler::create(Box::new(move |_, _| {
                 if let Some((app, id)) = tab {

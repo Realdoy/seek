@@ -1,8 +1,8 @@
 # Status
 
-_Last updated: 2026-12-24 (videos go on where you were after a sleep, on main, not released; Watch goes along with the agent, on main, not released; 2.2.3 prepared, not released: drop a tab on another for a group; 2.2.2 released for Windows, Linux and the Mac beta: links from a pin form a group, videos behind wait, small number on pins; 2.2.1 released for Windows, Linux and the Mac beta: closed pins keep their icon; 2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-24 (2.2.4 prepared, not released: YouTube's ads, closing a tab goes back to where it was opened, videos go on where you were after a sleep; 2.2.3 released for Windows, Linux and the Mac beta: drop a tab on another for a group, Watch goes along with the agent; 2.2.2 released for Windows, Linux and the Mac beta: links from a pin form a group, videos behind wait, small number on pins; 2.2.1 released for Windows, Linux and the Mac beta: closed pins keep their icon; 2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## Videos go on where you were after a sleep (2026-12-24, on main, not released)
+## Videos go on where you were after a sleep (2026-12-24, for 2.2.4, not released)
 Owner: "when a window goes to sleep it doesnt remember the time i was on when i closed on the vid".
 - Cause: a sleeping tab closes its page and kept only the address. YouTube's own memory doesn't always help (signed out, history off).
 - `scripts/video.js` (every frame, so embedded players too) notes the time on pause, when the tab leaves the screen and every 5 s while playing;
@@ -10,10 +10,31 @@ Owner: "when a window goes to sleep it doesnt remember the time i was on when i 
 - The page that opens again gets it once (`__seekPlace`) and seeks to it, matched by the video's length: an ad before it is left alone, and a player
   that jumps back to 0 while it gets ready is put back for 10 s, unless you click or press a key.
 - Not for live streams, loops, videos under 30 s, or the first 5 s. Whether it plays or waits is up to the site, as before.
-Tested: tools/smoke/video.py in a real Seek on Linux: plain, in a frame, after an ad, after a restart; the version before fails all four.
+Tested: tools/smoke/video.py in a real Seek on Linux and on GitHub's Windows machine: plain, in a frame, after an ad, after a restart; the version before fails all four.
 YouTube itself wasn't tried (it asks build machines to sign in).
 
-## Watch: you go along with the agent, its cursor always there (2026-12-24, for 2.2.3)
+## Closing a tab goes back to the one it was opened from (2026-12-24, for 2.2.4, not released)
+Owner: "wenn ich zb nen neuen link öffne und der ist ganz unten, und ich mache den link zu, möchte ich dass es wieder zurück zu dem tab geht".
+- Before: the neighbour below took its place, so a link at the bottom ended on some other tab. Only pages that closed themselves went back.
+- `Tab.back` (the page a link came from, or the tab you were on for Ctrl+T and the like), used in `Browser::take_away`. If that tab was closed
+  before, the one it came from itself. A pin you closed isn't opened again; one that only sleeps wakes up.
+- In a split the other half still stays; the page in another space or window, or after a restart: the neighbour, as before.
+Tested: Rust tests (`closing_a_link_goes_back_to_its_page`) on Linux. Not tried on Windows.
+
+## YouTube's video ads (2026-12-24, for 2.2.4, not released)
+Owner: "why am i looking at youtube ads right now!??? add blocker not working??"
+- Why: the blocker only stopped requests and hid boxes (shield.rs). YouTube's video ads come from YouTube's own servers, listed in the same answer
+  as the video, so no version of Seek ever blocked them on purpose.
+- `scripts/ytads.js`, in front of doc.js in `doc_script`, only acts on YouTube's sites: takes adPlacements, adSlots, playerAds and ad Shorts out of the
+  answers (ytInitialPlayerResponse, JSON.parse, Response.json, also in empty frames). An ad that starts all the same is muted and jumped to its end;
+  if ad and video are one stream it runs at 16x instead, so the video is never skipped.
+- Follows the ad blocker switch and "off for this site", from the next page on. Nothing on the page is touched when it's off.
+- In a tab opened from a link (Windows) the script comes after the first page's own scripts, so there the skipping has to do it.
+- Own code; uBlock's rules for YouTube (GPL) only told what the answers hold. YouTube changes this often: when ads are back, compare with
+  uBlock's quick-fixes.txt. Not handled: YouTube's "ad blockers are not allowed" message, and waits it adds before a video.
+Tested: tools/ui-tests/ytads.js (made-up YouTube answers in Chromium). NOT on the real YouTube: it asks build machines to sign in and shows them no ads.
+
+## Watch: you go along with the agent, its cursor always there (2026-12-24, released as 2.2.3)
 Owner: "when i click watch - the ai - it shows also when its switching the tab and alway the mouse cursor too".
 - Before: Watch only showed the tab of that moment, and the cursor came for clicks, typing and scrolling and faded after 8 s.
 - `FOLLOW` (control.rs): from Watch on, each step of that agent in another tab brings that tab to the front (`follow`). It ends when you
@@ -23,9 +44,9 @@ Owner: "when i click watch - the ai - it shows also when its switching the tab a
 - On the page the cursor stays while you watch, also for reading, waiting and thinking, with what the agent does beside it (`rest_cursor`);
   after a new page loads it is back in the same place (`page_loaded`). It is above the page's own dialogs (popover) and never on the agent's screenshots.
 - "Show the agent's cursor" off: Watch still goes along, without a cursor.
-Tested: Rust tests; tools/ui-tests/watch.js; the smoke test "Watch: you go along..." in a real Seek on Linux, by hand (in smoke.py it runs on Windows only).
+Tested: Rust tests; tools/ui-tests/watch.js; the smoke test "Watch: you go along..." in a real Seek on Linux, by hand (in smoke.py it runs on Windows only). Windows: passed on GitHub's machine, run 51653127504.
 
-## Drop a tab on another: a group (2026-12-24, for 2.2.3: "when linux and mac are out pls push/publish")
+## Drop a tab on another: a group (2026-12-24, released as 2.2.3: "when linux and mac are out pls push/publish")
 Owner: tabs dragged onto each other and let go should become a group.
 - `dropAt` (app.js) says what a drop does: the middle 44% of a tab groups (`group_onto`; the tab lights up), its edges and the gaps between
   tabs move the dragged one there (a line shows where, now also after a tab). Dropped on a grouped tab: joins that group. Within one group it only moves.
@@ -33,7 +54,7 @@ Owner: tabs dragged onto each other and let go should become a group.
 - The group is called "Group 1", "Group 2"... and goes away once one tab is left (`Group.auto`), unless you named or coloured it.
 - With the tabs on top, a tab dragged out of a group now really leaves it (it kept the group before).
 Tested: Rust tests, tools/ui-tests/dragtabs.js (real mouse in Chromium, three layouts), the other tests of the interface it touches, and a real Seek on Linux
-(third tab onto the first: "Group 1"; dragged out again: gone). Windows: only checked by the compiler.
+(third tab onto the first: "Group 1"; dragged out again: gone). Windows: built and all its tests passed on GitHub's machine, but the dragging itself wasn't tried there.
 
 ## Links from a pin form a group, videos behind wait (2026-12-24, released as 2.2.2: owner chose "Ja, 2.2.2 veröffentlichen")
 Owner: middle clicks in the pinned YouTube tab opened tabs outside any group, and every video started playing at once.

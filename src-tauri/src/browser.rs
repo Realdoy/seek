@@ -224,6 +224,7 @@ impl Browser {
         tab.window = src.window;
         tab.group = shared;
         tab.opener = Some(opener);
+        tab.back = Some(opener);
         let mut at = self.tabs.iter().position(|t| t.id == opener).map_or(self.tabs.len(), |i| i + 1);
         if src.pinned {
             // Below its group's tabs, or a new group: below all pins.
@@ -299,6 +300,7 @@ impl Browser {
         let id = self.new_id();
         let mut tab = Tab::new(id, self.active_space, url, title);
         tab.private = private;
+        tab.back = self.active;
         tab.window = (self.cur() != MAIN).then(|| self.cur().to_string());
         let at_end = crate::settings::get().new_tab_position == "end";
         let at = if at_end {
@@ -355,6 +357,11 @@ impl Browser {
             self.tabs.remove(i);
             self.prune_groups();
         }
+        // Tabs opened from this one go back to where it came from instead (a
+        // closed pin must not open again by itself).
+        for x in self.tabs.iter_mut().filter(|x| x.back == Some(id)) {
+            x.back = t.back.filter(|b| *b != x.id);
+        }
         // A pin that was on its own page: its icon already brings that back.
         if !t.private && !t.is_start() && !(stays && self.tabs[i].url == t.url) {
             self.closed.push((t.url, t.title, t.space, t.video));
@@ -377,7 +384,11 @@ impl Browser {
         if half.is_some() {
             return half;
         }
-        // The neighbour below in the same space takes its place, or the one
+        // Back to the tab it was opened from, if that is still in this column.
+        if let Some(from) = t.back.and_then(|b| self.get(b)).filter(|f| f.id != id && f.space == t.space && self.here(f)) {
+            return Some(from.id);
+        }
+        // Else the neighbour below in the same space takes its place, or the one
         // above. Never a closed pin: that would open it again.
         let same: Vec<usize> = (0..self.tabs.len()).filter(|&j| self.tabs[j].space == t.space && self.here(&self.tabs[j]) && !self.tabs[j].only_icon()).collect();
         same.iter().find(|&&j| j >= i).or_else(|| same.last()).map(|&j| self.tabs[j].id)
@@ -1116,7 +1127,14 @@ pub fn open_start<R: Runtime>(app: &AppHandle<R>) {
     emit_here(app, "start", ());
     let id = with(app, |b| {
         let empty = b.tabs.iter().find(|t| t.is_start() && t.space == b.active_space && b.here(t)).map(|t| t.id);
-        empty.unwrap_or_else(|| b.add(tab::START_URL.into(), "New Tab".into(), false))
+        let Some(id) = empty else { return b.add(tab::START_URL.into(), "New Tab".into(), false) };
+        // Used again: closing it goes back to where you are now.
+        if let Some(from) = b.active.filter(|a| *a != id) {
+            if let Some(t) = b.get_mut(id) {
+                t.back = Some(from);
+            }
+        }
+        id
     });
     select(app, id);
 }
@@ -3406,6 +3424,44 @@ mod tests {
         b.tabs.retain(|t| t.id != z);
         b.prune_groups();
         assert!(b.groups.iter().all(|x| x.id != g));
+    }
+
+    #[test]
+    fn closing_a_link_goes_back_to_its_page() {
+        let mut b = Browser::default();
+        b.active_space = 1;
+        b.next_id = 100;
+        for (id, url) in [(1, "https://www.youtube.com/"), (2, "https://a.com/"), (3, "https://b.com/")] {
+            let mut t = Tab::new(id, 1, url.into(), String::new());
+            t.pin(id == 1);
+            b.tabs.push(t);
+        }
+        // Another tab is below it, and the page is a pin that fell asleep meanwhile.
+        let v = b.add_link_tab(1, "https://www.youtube.com/watch?v=1".into(), false, true);
+        b.active = Some(v);
+        assert_eq!(b.take_away(v), Some(1));
+        // A link from a link, the one between closed first: back to the first page.
+        let x = b.add_link_tab(3, "https://x.com/".into(), false, true);
+        let y = b.add_link_tab(x, "https://y.com/".into(), false, true);
+        b.active = Some(y);
+        assert_eq!(b.take_away(x), None);
+        assert_eq!(b.take_away(y), Some(3));
+        // Your own new tab: back to where you were.
+        b.active = Some(2);
+        let own = b.add("https://own.com/".into(), String::new(), false);
+        b.active = Some(own);
+        assert_eq!(b.take_away(own), Some(2));
+        // The pin was closed: a link of it doesn't open it again.
+        let w = b.add_link_tab(1, "https://www.youtube.com/watch?v=2".into(), false, true);
+        b.active = Some(1);
+        b.take_away(1);
+        b.active = Some(w);
+        assert!(matches!(b.take_away(w), Some(2 | 3)));
+        // Its page is in another space by now: the neighbour, as before.
+        let z = b.add_link_tab(3, "https://z.com/".into(), false, false);
+        b.get_mut(3).unwrap().space = 2;
+        b.active = Some(z);
+        assert_eq!(b.take_away(z), Some(2));
     }
 
     #[test]

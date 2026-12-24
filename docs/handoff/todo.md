@@ -1,14 +1,18 @@
 # To do
 
 ## Videos after a sleep (status.md top, not released)
-- [ ] On the PC after the next release: a YouTube video at some minute, pause, other tab, right-click > sleep, back: same minute. Also with an ad first.
+- [ ] On the PC 2.2.4: a YouTube video at some minute, pause, other tab, right-click > sleep, back: same minute. Also with an ad first.
 
-## Watching an agent (status.md top, not released)
-- [ ] On the PC after the next release: give Claude a task with two or three pages, press Watch: the view goes along, the cursor is always there; pick a tab of your own: it leaves you alone.
-
-## 2.2.3: drop a tab on another (status.md top, prepared, not released)
+## 2.2.4: YouTube's ads (status.md top, prepared, not released)
 - [ ] Publish only on the owner's yes: release.ps1 on the PC, publish-desktop.json with the run of the version commit, mac-update.ps1, home/index.html links.
-- [ ] On the PC after the next release: drag a tab onto another (a group), between two (only moves), back out (the group goes).
+- [ ] On the PC after the release: a few YouTube videos, one opened by middle click, one after another, Shorts: no ads, the video starts from 0 with sound and at normal speed.
+- [ ] Open a link from a tab (also from the pinned YouTube), close it: you are back on that tab.
+
+## Watching an agent (status.md top, in 2.2.3)
+- [ ] On the PC, 2.2.3: give Claude a task with two or three pages, press Watch: the view goes along, the cursor is always there; pick a tab of your own: it leaves you alone.
+
+## Drop a tab on another (status.md top, in 2.2.3)
+- [ ] On the PC, 2.2.3: drag a tab onto another (a group), between two (only moves), back out (the group goes).
 
 ## Links from a pin, videos behind (status.md top, in 2.2.2)
 - [ ] On the PC, 2.2.2: middle-click two videos in the pinned YouTube: one group below the pins, no sound; each starts when opened.
@@ -20,7 +24,7 @@
 - [ ] On the PC after the release: open a link in a new tab (page and link form a group), close one (the group goes), Ctrl+T from it.
 
 ## After 2.2.0 (released 2026-12-24)
-- [ ] The live home page (its own repo, realdoy.github.io) needs home/index.html from here: its backup links still say 2.1.4 (now 2.2.2).
+- [ ] The live home page (its own repo, realdoy.github.io) needs home/index.html from here: its backup links still say 2.1.4 (now 2.2.3).
 - [ ] Someone with a Mac or Linux on 2.2.0 sees the next version arrive by itself: the first real one.
 
 ## 2.2 on the PC, ask the owner first (status.md top)
