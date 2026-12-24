@@ -21,6 +21,9 @@ if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
 Push-Location $tauri
 try {
   # seek-mcp.exe goes into the installer as a resource, so build it first.
+  # Building anything asks for that file to be there: an empty one in a cleaned folder.
+  $mcp = Join-Path $tauri "target\release\seek-mcp.exe"
+  if (-not (Test-Path $mcp)) { New-Item $mcp -ItemType File -Force | Out-Null }
   cargo build --release --bin seek-mcp
   if ($LASTEXITCODE) { throw "seek-mcp build failed" }
   npx --yes @tauri-apps/cli@2 build
