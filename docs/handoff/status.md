@@ -41,7 +41,7 @@ against two profiles, 4 times each: +4.4 and +0.9 MB). Macs: updates and extensi
 blocking rules came too late: WebKit makes all lists in one queue (its source, safari-7624), so at Seek's very first start an extension's
 wait behind Seek's own; the test waits for them now (c5e7bcf). Passes on macOS 26 too (run 51455499739), also after a second start.
 Also macOS 26: `place` (browser.rs) gave a full-screen page its small place back inside WebKit's full-screen window, and closing it 3 s later
-though it was still full screen most likely crashed Seek. Now `away` (wkwebview.rs) leaves it alone until it's back, and closing waits up to 20 s. That fix hasn't run on any Mac yet: GitHub had none free (run 51455495587). The Mac's right-click items were seen in
+though it was still full screen most likely crashed Seek. Now `away` (wkwebview.rs) leaves it alone until it's back, and closing waits up to 20 s. Passes on macOS 26 and 15 (run 51455495587), also closing the tab 0, 0.3 and 1 s after full screen starts. The Mac's right-click items were seen in
 pictures; the very first menu after a start missed them (fixed in d1a964e). 22.04's F11 check failed once when two test runs shared the machine.
 **Never tried**: the real Windows Hello and Touch ID questions, Keep on a program from a new tab, a real card in a real payment box, the .rpm update.
 
