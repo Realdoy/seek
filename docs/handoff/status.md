@@ -39,7 +39,8 @@ GitHub's Windows machines (87236d7): websites, smoke, profiles, sleeping tabs, e
 (windows.yml), so the old "stands still after 10 minutes" trouble doesn't get in the way. The interface's own profile costs 1 to 4 MB (one
 against two profiles, 4 times each: +4.4 and +0.9 MB). Macs: updates and extensions pass on macOS 15 (Apple chip and Intel). On macOS 26 the test's
 blocking rules came too late: WebKit makes all lists in one queue (its source, safari-7624), so at Seek's very first start an extension's
-wait behind Seek's own; the test waits for them now (c5e7bcf). Passes on macOS 26 too (run 51455499739), also after a second start.
+wait behind Seek's own; the test waits for them now (c5e7bcf). Passes on macOS 26 too (run 51455499739), but not on a slow one (run 51496200146:
+the list was made 23 s after the start and new tabs still didn't have it a few seconds later, behind uBlock's); after a second start it blocked at once.
 Also macOS 26: `place` (browser.rs) gave a full-screen page its small place back inside WebKit's full-screen window, and closing it 3 s later
 though it was still full screen most likely crashed Seek. Now `away` (wkwebview.rs) leaves it alone until it's back, and closing waits up to 20 s. Passes on macOS 26 and 15 (run 51455495587), also closing the tab 0, 0.3 and 1 s after full screen starts. The Mac's right-click items were seen in
 pictures; the very first menu after a start missed them (fixed in d1a964e). 22.04's F11 check failed once when two test runs shared the machine.
