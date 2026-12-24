@@ -41,7 +41,7 @@ const SHORTS = { entries: [{ command: { reelWatchEndpoint: { videoId: "a" } } },
       json: has(await (await get("player")).json()),
       text: has(JSON.parse(await (await get("player")).text())),
       list: has((await (await get("get_watch")).json())[0].playerResponse),
-      frame: has(frames[0].JSON.parse(await (await get("player")).text())),
+      frame: has(await (await frames[0].fetch(location.origin + "/youtubei/v1/player")).json()),
       shorts: (await (await get("reel/reel_watch_sequence")).json()).entries.length > 1,
       rest: ytInitialPlayerResponse.streamingData.a === 1 && ytInitialPlayerResponse.videoDetails.lengthSeconds === "40",
     };
@@ -62,8 +62,21 @@ const SHORTS = { entries: [{ command: { reelWatchEndpoint: { videoId: "a" } } },
     const p = await open(url, ...scripts);
     const got = said(await ads(p));
     check(got === want, `${what}: ${got}, not ${want}`);
-    const native = await p.evaluate(() => JSON.parse('{"a":[1,null]}').a[0] === 1 && JSON.parse("null") === null && /native code/.test(Function.prototype.toString.call(JSON.parse)));
-    check(native, what + ": JSON.parse is as before otherwise");
+    // What YouTube does every few seconds to find ad blockers: made-up answers must keep their ads.
+    const noticed = await p.evaluate(async () => {
+      const made = '{"adPlacements":[1],"adSlots":[2],"playerAds":[3]}', same = (o) => JSON.stringify(o) === made;
+      const asked = new Request("data:application/json;base64," + btoa(made));
+      Object.defineProperty(asked, "url", { get: () => location.origin + "/youtubei/v1/player" });
+      const real = await fetch(location.origin + "/youtubei/v1/player");
+      return Object.entries({
+        parse: same(JSON.parse(made)),
+        response: same(await new Response(made).json()),
+        fetched: same(await (await fetch(asked)).json()),
+        functions: [fetch, JSON.parse, Response.prototype.json, Response.prototype.text].every((f) => /native code/.test(Function.prototype.toString.call(f))),
+        address: real.url === location.origin + "/youtubei/v1/player" && real.ok && real.headers.get("content-type").includes("json"),
+      }).filter(([, ok]) => !ok).map(([k]) => k).join();
+    });
+    check(!noticed, what + ": YouTube notices nothing: " + noticed);
     check(!p.errors.length, what + ": no errors: " + p.errors[0]);
     await p.close();
   }
@@ -85,35 +98,31 @@ const SHORTS = { entries: [{ command: { reelWatchEndpoint: { videoId: "a" } } },
     await p.close();
   }
 
-  // An ad that starts all the same: 30 s, then the video.
+  // An ad that starts all the same: silent and at double speed, until the video comes.
+  // Faster than 2.5x, a jump, or a press on "Skip" by a script and YouTube notices.
   const play = (p, src, ad) => p.evaluate(async ([src, ad]) => {
     const v = document.querySelector("video"), box = document.querySelector("#p");
-    box.getPlayerResponse = () => ({ videoDetails: { lengthSeconds: "40" } });
+    box.innerHTML = "";
+    box.append(v, Object.assign(document.createElement("button"), { className: "ytp-ad-skip-button", onclick: () => { window.pressed = true; } }));
     box.classList.toggle("ad-showing", ad);
-    v.volume = 0.5;
-    v.src = src;
-    const ended = new Promise((r) => v.addEventListener("ended", () => r(true), { once: true }));
-    await v.play();
-    return Promise.race([ended, new Promise((r) => setTimeout(() => r(false), 2000))]);
+    if (src) { v.volume = 0.5; v.src = src; await v.play(); }
+    await new Promise((r) => setTimeout(r, 2000));
+    return { muted: v.muted, rate: v.playbackRate, at: v.currentTime, pressed: !!window.pressed };
   }, [src, ad]);
-  const state = (p) => p.evaluate(() => { const v = document.querySelector("video"); return { muted: v.muted, rate: v.playbackRate, at: v.currentTime }; });
   let p = await open(YT);
-  check(!(await play(p, wav(30), true)), "without Seek the ad goes on");
+  let s = await play(p, wav(30), true);
+  check(!s.muted && s.rate === 1, "without Seek the ad goes on: " + JSON.stringify(s));
   await p.close();
   p = await open(YT, script(true));
-  check(await play(p, wav(30), true), "the ad is over at once");
-  check((await state(p)).muted, "and silent");
-  check(!(await play(p, wav(40), false)), "the video itself isn't skipped");
-  let s = await state(p);
-  check(!s.muted && s.rate === 1 && s.at > 1 && s.at < 4, "it plays with its sound, at its speed: " + JSON.stringify(s));
-  // Ad and video in one stream: never jump to its end.
-  check(!(await play(p, wav(70), true)), "one stream: no jump to the end");
-  s = await state(p);
-  check(s.rate === 16 && s.muted, "one stream: fast and silent: " + JSON.stringify(s));
-  await p.evaluate(() => document.querySelector("#p").classList.remove("ad-showing"));
-  await p.waitForTimeout(600);
-  s = await state(p);
-  check(s.rate === 1 && !s.muted && s.at < 69, "one stream: the video as before: " + JSON.stringify(s));
+  s = await play(p, wav(30), true);
+  check(s.muted && s.rate === 2 && s.at > 2 && s.at < 5 && !s.pressed, "the ad is silent and fast: " + JSON.stringify(s));
+  s = await play(p, wav(40), false);
+  check(!s.muted && s.rate === 1 && s.at > 1 && s.at < 4, "the video plays with its sound, at its speed: " + JSON.stringify(s));
+  // Ad and video in one stream.
+  s = await play(p, wav(70), true);
+  check(s.muted && s.rate === 2 && s.at < 5, "one stream, the ad: " + JSON.stringify(s));
+  s = await play(p, null, false);
+  check(!s.muted && s.rate === 1 && s.at < 9, "one stream, the video: " + JSON.stringify(s));
   check(!p.errors.length, "no errors: " + p.errors[0]);
   await browser.close();
   t.done();

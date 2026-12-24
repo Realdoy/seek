@@ -1,7 +1,7 @@
 // YouTube's ads. They come from YouTube's own servers, inside the same answers
 // and streams as the videos, so stopping requests (shield.rs) can't reach them.
 // Before YouTube's player reads an answer, the list of ads is taken out of it;
-// if an ad starts all the same, it is skipped at once, without sound.
+// if an ad starts all the same, it runs silent and at double speed.
 // Part of doc_script (webview2.rs), so a tab can have two copies: the newest one
 // says whether the blocker is on. `offHosts`: sites where you turned it off.
 (function (on, offHosts) {
@@ -18,23 +18,34 @@
   if (window.__seekYtAds) return window.__seekYtAds(on);
   Object.defineProperty(window, "__seekYtAds", { value: (v) => { on = v; if (on) start(); } });
 
-  const LISTS = ["adPlacements", "adSlots", "playerAds"];
+  // Every few seconds YouTube feeds its own page a made-up answer with ads, through
+  // JSON.parse, new Response().json() and fetch() of a data: address that claims to be
+  // an answer, and says "Ad blockers are not allowed" if the ads are gone. So only
+  // answers that really came from YouTube's servers are touched, by where they came from.
+  const ANSWER = /^https:\/\/[^/]+\/youtubei\/v1\/(player|get_watch|reel\/reel_watch_sequence)(\?|$)/;
+  const cameFrom = Object.getOwnPropertyDescriptor(Response.prototype, "url").get;
+  const ADS = ["adPlacements", "adSlots", "playerAds"];
+  const inText = new RegExp(`"(${ADS.join("|")})":`, "g");
   const isAd = (e) => !!e?.command?.reelWatchEndpoint?.adClientParams?.isAd; // among Shorts
-  function clean(o) {
-    if (!on || !o || typeof o !== "object") return o;
-    try {
-      for (const part of Array.isArray(o) ? o : [o]) {
-        if (!part || typeof part !== "object") continue;
-        const ready = part.endpoint?.watchEndpoint?.unserializedPrefetchData?.playerResponse;
-        for (const answer of [part, part.playerResponse, ready]) {
-          if (answer && typeof answer === "object") for (const k of LISTS) if (k in answer) delete answer[k];
+
+  function cleanText(text) {
+    if (text.includes('"isAd":')) {
+      try {
+        const o = JSON.parse(text), list = o.entries || o.reelWatchSequenceResponse?.entries;
+        if (Array.isArray(list)) {
+          for (let i = list.length; i--;) if (isAd(list[i])) list.splice(i, 1);
+          text = JSON.stringify(o);
         }
-        for (const list of [part.entries, part.reelWatchSequenceResponse?.entries]) {
-          if (Array.isArray(list)) for (let i = list.length; i--;) if (isAd(list[i])) list.splice(i, 1);
-        }
-      }
-    } catch {}
-    return o;
+      } catch {}
+    }
+    return text.replace(inText, '"no_ads":');
+  }
+  async function cleanAnswer(res) {
+    const url = cameFrom.call(res);
+    if (!on || !res.ok || !ANSWER.test(url)) return res;
+    const made = new Response(cleanText(await res.text()), { status: res.status, statusText: res.statusText, headers: res.headers });
+    Object.defineProperty(made, "url", { value: url });
+    return made;
   }
 
   // Nothing on the page is touched while the blocker is off.
@@ -44,6 +55,10 @@
     started = true;
     // The first video's answer is written in the page itself.
     // (In a tab opened from a link this script can come after it: then it is taken as it is.)
+    const clean = (v) => {
+      if (on && v && typeof v === "object") for (const k of ADS) delete v[k];
+      return v;
+    };
     let first = clean(window.ytInitialPlayerResponse);
     try {
       Object.defineProperty(window, "ytInitialPlayerResponse", {
@@ -51,12 +66,13 @@
       });
     } catch {}
     // The next ones are fetched.
-    JSON.parse = new Proxy(JSON.parse, { apply: (f, self, args) => clean(Reflect.apply(f, self, args)) });
-    Response.prototype.json = new Proxy(Response.prototype.json, { apply: (f, self, args) => Reflect.apply(f, self, args).then(clean) });
+    window.fetch = new Proxy(window.fetch, { apply: (f, self, args) => Reflect.apply(f, self, args).then(cleanAnswer) });
     for (const what of ["playing", "timeupdate"]) document.addEventListener(what, look, true);
   }
 
-  // An ad that plays all the same. Only looked at while a video plays.
+  // An ad that plays all the same: silent, at double speed. YouTube notices when
+  // an ad takes less than 40% of its time, or a press on "Skip" that isn't yours.
+  // Only looked at while a video plays.
   let before = null; // the video's own sound and speed
   function look(e) {
     const v = e.target;
@@ -72,13 +88,7 @@
     }
     if (!before || before.v !== v) before = { v, muted: v.muted, rate: v.playbackRate };
     v.muted = true;
-    player.querySelector(".ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern")?.click();
-    // To its end, unless ad and video are one stream: that would skip the video too.
-    let length = 0;
-    try { length = +player.getPlayerResponse().videoDetails.lengthSeconds || 0; } catch {}
-    if (isFinite(v.duration) && length && v.duration < length - 2) {
-      if (v.currentTime < v.duration - 0.2) v.currentTime = v.duration - 0.1;
-    } else if (v.playbackRate !== 16) v.playbackRate = 16;
+    if (v.playbackRate !== 2) v.playbackRate = 2;
   }
 
   if (on) start();
