@@ -1,7 +1,7 @@
 # To do
 
 ## Every update says what's new (status.md top, on main, not released)
-- [ ] The next version (after 2.2.5) needs docs/release-notes-<version>.md with a line about this card, or release.ps1 stops. Its first run with that is new: check the release page's text.
+- [ ] Release 2.2.6 (on main, needs the owner's yes). First run of release.ps1 reading docs/release-notes-<version>.md itself: check the release page's text.
 - [ ] After that release, on the PC: the card "New in Seek X" is there after the restart, OK closes it, and it stays away.
 
 ## Videos after a sleep (status.md top, in 2.2.4)
