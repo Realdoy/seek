@@ -680,12 +680,12 @@ if WIN:
         three = call("open_url", url=f"{BASE}/watch.html?three")["tabId"]
         steps["after it closed a tab"] = front_tab() == three
         # You pick another tab: the agent leaves you there.
-        move(*find("Page next"))
-        press()
+        print("      following:", steps)
+        keys(0x11, 0x31)  # Ctrl+1: the first tab
         steps["you pick a tab"] = until(lambda: front_tab() == one, 6)
         text(three)
         steps["left alone there"] = front_tab() == one
-        print("     ", steps)
+        print("      you leave:", list(steps.items())[-2:])
         for t in (one, three):
             call("close_tab", tabId=t)
         call("select_tab", tabId=tab)
