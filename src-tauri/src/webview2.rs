@@ -19,6 +19,8 @@ const READER_JS: &str = include_str!("../scripts/reader.js");
 const PIP_JS: &str = include_str!("../scripts/pip.js");
 pub const FILL_JS: &str = include_str!("../scripts/fill.js");
 pub const MEDIA_JS: &str = include_str!("../scripts/media.js");
+/// Where you are in a video, in every frame (media.js passes it on).
+pub const VIDEO_JS: &str = include_str!("../scripts/video.js");
 /// Nothing plays yet in a tab opened in the background (let_play ends it).
 pub const HOLD_JS: &str = include_str!("../scripts/hold.js");
 /// Ctrl+F for Seek's own find box; WebKit's versions listen to the key in Rust.
@@ -98,7 +100,7 @@ pub fn doc_script() -> String {
 
 /// The same for one tab: while nobody has looked at it, its videos wait.
 pub fn tab_script(quiet: bool) -> String {
-    let doc = doc_script();
+    let doc = format!("{VIDEO_JS}\n;{}", doc_script());
     if quiet { format!("{HOLD_JS}\n;{doc}") } else { doc }
 }
 
@@ -106,7 +108,7 @@ pub fn tab_script(quiet: bool) -> String {
 /// starts now, with sound (unless the tab is muted). Also the next pages.
 /// Doing it twice does no harm.
 pub fn let_play<R: Runtime>(wv: &Webview<R>, muted: bool) {
-    set_doc_script(wv, wv.label().to_string(), doc_script());
+    set_doc_script(wv, wv.label().to_string(), tab_script(false));
     // Not there yet: then it finds this and stays out.
     let _ = wv.eval("'__seekHold' in window?__seekHold():Object.defineProperty(window,'__seekHold',{value(){}})");
     set_muted(wv, muted);
@@ -163,7 +165,7 @@ pub fn toggle_reader<R: Runtime>(app: &AppHandle<R>) {
 /// Puts new site styles (hidden elements, own CSS, dark pages) on every open
 /// tab: for the next pages through the before-draw script, and now.
 pub fn refresh_site_styles<R: Runtime>(app: &AppHandle<R>) {
-    let script = doc_script();
+    let script = tab_script(false);
     for (label, wv) in app.webviews() {
         if !label.starts_with("tab-") {
             continue;
@@ -285,6 +287,24 @@ fn page_message<R: Runtime>(app: &AppHandle<R>, id: u64, v: &serde_json::Value, 
             }
             // Held back until you look at the tab: it isn't playing anything.
             browser::update_tab(&app, id, |t| if !t.quiet { t.media = media })
+        });
+        return;
+    }
+    // Where you are in the page's video (video.js), for after a sleep. No redraw.
+    if v["seek"] == "video" {
+        // The tab may show the next page by now.
+        let url = v["url"].as_str().unwrap_or("");
+        if url != page || url.len() > 8000 {
+            return;
+        }
+        let place = crate::tab::Place::new(url, v["at"].as_f64().unwrap_or(0.0), v["length"].as_f64().unwrap_or(0.0));
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            browser::with(&app, |b| {
+                if let Some(t) = b.get_mut(id).filter(|t| !t.quiet) {
+                    t.video = place;
+                }
+            });
         });
         return;
     }
@@ -592,7 +612,7 @@ mod imp {
             let line = if tab.is_some() { include_str!("../scripts/firstpage.js") } else { "" };
             let quiet = tab.as_ref().is_some_and(|(app, id)| browser::with(app, |b| b.get(*id).is_some_and(|t| t.quiet)));
             let hold = if quiet { HOLD_JS } else { "" };
-            let all = [hold, line, FILL_JS, MEDIA_JS, FINDKEY_JS, TYPED_JS, &own_doc_script(&read(|p| unsafe { c.Source(p) }))].join("\n;\n");
+            let all = [hold, line, FILL_JS, MEDIA_JS, VIDEO_JS, FINDKEY_JS, TYPED_JS, &own_doc_script(&read(|p| unsafe { c.Source(p) }))].join("\n;\n");
             let (tab, c2) = (tab.clone(), c.clone());
             let there = ExecuteScriptCompletedHandler::create(Box::new(move |_, _| {
                 if let Some((app, id)) = tab {

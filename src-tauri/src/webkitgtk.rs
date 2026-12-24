@@ -182,7 +182,7 @@ fn media_scripts<R: Runtime>(view: &WebView, app: AppHandle<R>, id: u64) {
     let weak = view.downgrade();
     on_message(view, None, PAGE_BRIDGE, move |outer, reply| {
         // A page could send these itself: nothing but what it plays is believed.
-        if let Some(m) = Message::read(&outer).filter(|m| m.v["seek"] == "media") {
+        if let Some(m) = Message::read(&outer).filter(|m| m.v["seek"] == "media" || m.v["seek"] == "video") {
             // Here the page could also lie about its address: the view's own then.
             let page = weak.upgrade().and_then(|v| v.uri()).map(|u| u.to_string()).unwrap_or_default();
             page_message(&app, id, &m.v, &page);

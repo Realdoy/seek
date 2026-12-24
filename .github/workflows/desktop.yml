@@ -76,12 +76,12 @@ jobs:
         run: |
           cat > /tmp/try.sh <<'X'
           openbox & sleep 1
-          python3 tools/smoke/smoke.py src-tauri/target/release/seek pictures
+          python3 tools/smoke/smoke.py src-tauri/target/release/seek pictures && python3 tools/smoke/video.py src-tauri/target/release/seek
           X
           LIBGL_ALWAYS_SOFTWARE=1 dbus-run-session -- xvfb-run -a -s "-screen 0 1400x900x24" bash /tmp/try.sh
       - name: Try it (Mac)
         if: matrix.name != 'linux'
-        run: python3 tools/smoke/smoke.py src-tauri/target/universal-apple-darwin/release/bundle/macos/Seek.app/Contents/MacOS/seek pictures
+        run: python3 tools/smoke/smoke.py src-tauri/target/universal-apple-darwin/release/bundle/macos/Seek.app/Contents/MacOS/seek pictures && python3 tools/smoke/video.py src-tauri/target/universal-apple-darwin/release/bundle/macos/Seek.app/Contents/MacOS/seek
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -100,6 +100,28 @@
   document.addEventListener("seeked", () => positionNews(), true);
   document.addEventListener("durationchange", () => positionNews(), true);
 
+  // Where you are in the video (video.js, in every frame), for when the tab has
+  // slept. `place`: where you were, for the first page after that (browser.rs).
+  let place = window.__seekPlace, kept = null;
+  delete window.__seekPlace;
+  if (place && (Date.now() - place.made > 120000 || place.url !== location.href.split("#")[0])) place = null;
+  addEventListener("message", (e) => {
+    const v = e.data && e.data.__seekVideo;
+    if (!v) return;
+    e.stopImmediatePropagation();
+    if (v.ask) {
+      // An ad before the video has another length: it gets no answer to act on.
+      const same = place && Math.abs(place.length - v.length) < 1.5;
+      e.source.postMessage({ __seekVideoAt: { ask: v.ask, at: same ? place.at : 0 } }, "*");
+      return;
+    }
+    // A silent one beside it (an ad, a preview) doesn't count for the page's video.
+    if (v.muted && kept && !kept.muted && Math.abs(kept.length - v.length) > 1.5) return;
+    kept = v;
+    if (place && Math.abs(place.length - v.length) < 1.5) place = null;
+    wv.postMessage(JSON.stringify({ seek: "video", at: v.at, length: v.length, url: location.href }));
+  }, true);
+
   const media = () => [...document.querySelectorAll("video, audio")];
   wv.addEventListener("message", (e) => {
     const a = e.data && e.data.seekMedia;

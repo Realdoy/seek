@@ -42,11 +42,14 @@ pub struct SavedTab {
     /// 0: the main window; n: the nth of `Session::windows`.
     pub window: usize,
     pub group: Option<u64>,
+    /// Where you were in its video.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub video: Option<crate::tab::Place>,
 }
 
 impl Default for SavedTab {
     fn default() -> Self {
-        SavedTab { id: 0, space: 0, url: String::new(), title: String::new(), favicon: String::new(), pinned: false, home: String::new(), last_seen: 0, window: 0, group: None }
+        SavedTab { id: 0, space: 0, url: String::new(), title: String::new(), favicon: String::new(), pinned: false, home: String::new(), last_seen: 0, window: 0, group: None, video: None }
     }
 }
 
@@ -159,6 +162,7 @@ pub fn build(spaces: &[Space], active_space: u64, tabs: &[Tab], windows: &[(Stri
                 last_seen: t.last_seen,
                 window: index(t),
                 group: t.group,
+                video: t.video.clone(),
             })
             .collect(),
     }

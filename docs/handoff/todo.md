@@ -1,5 +1,8 @@
 # To do
 
+## Videos after a sleep (status.md top, not released)
+- [ ] On the PC after the next release: a YouTube video at some minute, pause, other tab, right-click > sleep, back: same minute. Also with an ad first.
+
 ## Watching an agent (status.md top, not released)
 - [ ] On the PC after the next release: give Claude a task with two or three pages, press Watch: the view goes along, the cursor is always there; pick a tab of your own: it leaves you alone.
 

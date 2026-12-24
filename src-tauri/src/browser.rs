@@ -52,7 +52,7 @@ pub struct Browser {
     pub active_space: u64,
     pub active: Option<u64>,
     next_id: u64,
-    closed: Vec<(String, String, u64)>,
+    closed: Vec<(String, String, u64, Option<tab::Place>)>,
     /// The interface is showing over the page (command bar, settings).
     pub covered: bool,
     /// The folded column is out because the pointer is on it.
@@ -357,7 +357,7 @@ impl Browser {
         }
         // A pin that was on its own page: its icon already brings that back.
         if !t.private && !t.is_start() && !(stays && self.tabs[i].url == t.url) {
-            self.closed.push((t.url, t.title, t.space));
+            self.closed.push((t.url, t.title, t.space, t.video));
             if self.closed.len() > 50 {
                 self.closed.remove(0);
             }
@@ -818,6 +818,7 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, saved: Session) {
             let mut tab = Tab::new(id, space, t.url, t.title);
             tab.window = label_for(t.window);
             tab.group = t.group;
+            tab.video = t.video;
             tab.favicon = t.favicon;
             tab.home = t.home;
             tab.pin(t.pinned);
@@ -1857,7 +1858,7 @@ fn make_webview<R: Runtime>(
     private: bool,
     asked: Option<u64>,
 ) -> Result<Webview<R>, String> {
-    let (win, profile, muted) = with(app, |b| {
+    let (win, profile, muted, place) = with(app, |b| {
         // A new page is silent, whatever the one before it was doing.
         if let Some(t) = b.get_mut(id) {
             t.audible = false;
@@ -1865,7 +1866,7 @@ fn make_webview<R: Runtime>(
         }
         let t = b.get(id);
         let profile = t.and_then(|t| b.spaces.iter().find(|s| s.id == t.space)).and_then(|s| s.profile());
-        (t.map_or(MAIN.to_string(), |t| t.win().to_string()), profile, t.is_some_and(|t| t.muted || t.quiet))
+        (t.map_or(MAIN.to_string(), |t| t.win().to_string()), profile, t.is_some_and(|t| t.muted || t.quiet), t.and_then(|t| t.video.as_ref()?.script(url)))
     });
     let window = app.get_window(&win).ok_or("no window")?;
     if let Some(old) = app.get_webview(&tab::label(id)) {
@@ -1885,12 +1886,14 @@ fn make_webview<R: Runtime>(
         // Set before the first page starts loading (prepare() below comes too
         // late for it), so passwords and cards work on a tab's first page too.
         .initialization_script(webview2::FILL_JS)
+        // Before media.js, which takes it: where you were in the page's video.
+        .initialization_script(place.unwrap_or_default())
         .initialization_script(webview2::MEDIA_JS)
         .initialization_script(webview2::FINDKEY_JS)
         .initialization_script(webview2::TYPED_JS)
         // Site CSS, hidden elements, dark pages: also on the tab's first page
         // (prepare() re-registers it with fresh styles when they change).
-        .initialization_script(&webview2::doc_script())
+        .initialization_script(&webview2::tab_script(false))
         .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars())
         .on_document_title_changed(move |_wv, title| {
             let title = page_title(&title);
@@ -2211,7 +2214,7 @@ pub fn close_window<R: Runtime>(app: &AppHandle<R>, win: &str) {
             if let Some(i) = b.tabs.iter().position(|t| t.id == *id) {
                 let t = b.tabs.remove(i);
                 if !t.private && !t.is_start() {
-                    b.closed.push((t.url, t.title, t.space));
+                    b.closed.push((t.url, t.title, t.space, t.video));
                 }
             }
         }
@@ -2671,12 +2674,15 @@ pub fn sleep_others<R: Runtime>(app: &AppHandle<R>) -> usize {
 
 pub fn reopen_closed<R: Runtime>(app: &AppHandle<R>) {
     let id = with(app, |b| {
-        let (url, title, space) = b.closed.pop()?;
+        let (url, title, space, video) = b.closed.pop()?;
         let space = if b.spaces.iter().any(|s| s.id == space) { space } else { b.active_space };
         let saved_space = b.active_space;
         b.active_space = space;
         let id = b.add(url, title, false);
         b.active_space = saved_space;
+        if let Some(t) = b.get_mut(id) {
+            t.video = video;
+        }
         Some(id)
     });
     if let Some(id) = id {

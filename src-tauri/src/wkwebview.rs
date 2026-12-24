@@ -366,11 +366,11 @@ fn media_scripts<R: Runtime>(view: &WKWebView, app: AppHandle<R>, id: u64) {
             return reply(None); // a popup's
         }
         // A page could send these itself: nothing but what it plays is believed.
-        if let Some(m) = Message::read(&outer).filter(|m| m.v["seek"] == "media") {
+        if let Some(m) = Message::read(&outer).filter(|m| m.v["seek"] == "media" || m.v["seek"] == "video") {
             // Here the page could also lie about its address: the view's own then.
             page_message(&app, id, &m.v, &address(view));
             // Whether there is sound WebKit knows, a moment later.
-            for wait in [400, 2500] {
+            for wait in [400, 2500].into_iter().filter(|_| m.v["seek"] == "media") {
                 let app = app.clone();
                 tauri::async_runtime::spawn_blocking(move || {
                     std::thread::sleep(Duration::from_millis(wait));

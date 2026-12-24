@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>A video</title>
+<body style="font:18px system-ui;margin:40px">
+<h1>A video</h1>
+<!-- Two minutes that start by themselves. ?frame: in a player from another page.
+     ?ad: another film first in the same player, which then also goes back to 0 once. -->
+<button id="minute">Go to 1:00</button> <button id="stop">Stop</button>
+<p id="now">not there yet</p>
+<script>
+  const how = location.search.slice(1);
+  if (how === "frame") {
+    const f = document.createElement("iframe");
+    f.src = "?inner";
+    document.body.append(f);
+    addEventListener("message", (e) => { if (typeof e.data === "string") now.textContent = e.data; });
+    for (const b of [minute, stop]) b.onclick = () => f.contentWindow.postMessage(b.id, "*");
+  } else {
+    const v = document.createElement("video");
+    v.muted = v.autoplay = true;
+    document.body.append(v);
+    // The whole film at once: the test's server can't send parts of a file.
+    const film = async (name) => { v.src = URL.createObjectURL(await (await fetch(name)).blob()); };
+    const act = { minute: () => { v.currentTime = 60; v.play(); }, stop: () => v.pause() };
+    minute.onclick = act.minute;
+    stop.onclick = act.stop;
+    addEventListener("message", (e) => act[e.data]?.());
+    (async () => {
+      if (how === "ad") {
+        await film("short.webm");
+        await new Promise((ok) => setTimeout(ok, 2000));
+        v.addEventListener("playing", () => setTimeout(() => { if (Math.round(v.duration) === 120) v.currentTime = 0; }, 700), { once: true });
+      }
+      film("long.webm");
+    })();
+    setInterval(() => {
+      const say = `at ${Math.floor(v.currentTime)} of ${Math.round(v.duration)}, ${v.paused ? "paused" : "playing"}`;
+      if (how === "inner") parent.postMessage(say, "*"); else now.textContent = say;
+    }, 200);
+  }
+</script>

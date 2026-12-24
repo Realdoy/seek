@@ -79,6 +79,52 @@ pub struct Tab {
     /// Opened in the background and not looked at yet: it plays nothing so far
     /// (scripts/hold.js) and is silent. Ends with browser::let_play.
     pub quiet: bool,
+    /// Where you were in its video: the page starts there again after a sleep,
+    /// a restart of Seek or Ctrl+Shift+T.
+    pub video: Option<Place>,
+}
+
+/// A place in a video (scripts/video.js).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Place {
+    /// The page it is on, without what follows "#".
+    pub url: String,
+    /// Seconds: where you were, and how long the video is.
+    pub at: f64,
+    pub length: f64,
+}
+
+impl Place {
+    /// None at the very start: there is nothing to go back to.
+    pub fn new(url: &str, at: f64, length: f64) -> Option<Self> {
+        (at.is_finite() && length.is_finite() && at >= 5.0 && at < length).then(|| Place { url: without_hash(url).into(), at, length })
+    }
+
+    /// Hands the place to the page that opens at `url` (media.js takes it).
+    pub fn script(&self, url: &str) -> Option<String> {
+        if self.url != without_hash(url) {
+            return None;
+        }
+        let made = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+        let place = serde_json::json!({ "url": self.url, "at": self.at, "length": self.length, "made": made });
+        Some(format!("if(window.top===window)Object.defineProperty(window,'__seekPlace',{{value:{place},configurable:true}});"))
+    }
+}
+
+fn without_hash(url: &str) -> &str {
+    url.split('#').next().unwrap_or(url)
+}
+
+#[cfg(test)]
+#[test]
+fn a_place_is_only_for_its_own_page() {
+    let p = Place::new("https://a.b/watch?v=1#x", 61.5, 300.0).unwrap();
+    assert!(p.script("https://a.b/watch?v=1").unwrap().contains("61.5"));
+    assert!(p.script("https://a.b/watch?v=2").is_none());
+    for (at, length) in [(2.0, 300.0), (300.0, 300.0), (f64::NAN, 300.0), (9.0, f64::INFINITY)] {
+        assert!(Place::new("https://a.b/", at, length).is_none());
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
@@ -129,6 +175,7 @@ impl Tab {
             lang: String::new(),
             opener: None,
             quiet: false,
+            video: None,
         }
     }
 }
