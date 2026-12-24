@@ -275,3 +275,4 @@
   windows and passwords. 1 to 4 MB more, measured on GitHub's Windows machines; same browser process.
 - **Seek's own full screen on old Linux systems** (2026-12-23): Ubuntu 22.04's WebKit crashes in its own; waiting for Ubuntu to rebuild it isn't in our hands.
 - **Linux updates ask for the password** (pkexec, 2026-12-23): packages belong to the system. An AppImage that replaces itself wouldn't ask, but is much bigger.
+- Closing a pinned tab keeps its icon and goes back to the page that was pinned (2026-12-24, owner expects a shortcut).

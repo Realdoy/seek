@@ -236,7 +236,7 @@ impl Browser {
         let mut t = self.tabs.remove(i);
         let old = t.group;
         t.group = group.filter(|g| self.groups.iter().any(|x| x.id == *g && x.space == t.space));
-        t.pinned = t.pinned && t.group.is_none();
+        t.pin(t.pinned && t.group.is_none());
         // Into a group: after its last tab. Out of one: just after it.
         let after = |g: u64| self.tabs.iter().rposition(|x| x.group == Some(g)).map(|p| p + 1);
         let at = t.group.or(old).and_then(after).unwrap_or(i.min(self.tabs.len()));
@@ -289,6 +289,47 @@ impl Browser {
     /// A space's tabs in the current window.
     fn space_tabs(&self, space: u64) -> Vec<u64> {
         self.tabs.iter().filter(|t| t.space == space && self.here(t)).map(|t| t.id).collect()
+    }
+
+    /// Closes a tab: it goes, but a pin keeps its icon and only its page goes
+    /// (not a private one: nothing of that stays). Returns the tab to show next.
+    fn take_away(&mut self, id: u64) -> Option<u64> {
+        let i = self.tabs.iter().position(|t| t.id == id)?;
+        let half = self.other_half(id);
+        let stays = self.tabs[i].pinned && !self.tabs[i].private;
+        let t = self.tabs[i].clone();
+        if stays {
+            self.tabs[i].rest();
+        } else {
+            self.tabs.remove(i);
+            self.prune_groups();
+        }
+        // A pin that was on its own page: its icon already brings that back.
+        if !t.private && !t.is_start() && !(stays && self.tabs[i].url == t.url) {
+            self.closed.push((t.url, t.title, t.space));
+            if self.closed.len() > 50 {
+                self.closed.remove(0);
+            }
+        }
+        for s in self.spaces.iter_mut() {
+            if s.split.map_or(false, |(x, y, _)| x == id || y == id) {
+                s.split = None;
+            }
+            if s.active == Some(id) {
+                s.active = None;
+            }
+        }
+        if self.active != Some(id) {
+            return half;
+        }
+        self.active = None;
+        if half.is_some() {
+            return half;
+        }
+        // The neighbour below in the same space takes its place, or the one
+        // above. Never a closed pin: that would open it again.
+        let same: Vec<usize> = (0..self.tabs.len()).filter(|&j| self.tabs[j].space == t.space && self.here(&self.tabs[j]) && !self.tabs[j].only_icon()).collect();
+        same.iter().find(|&&j| j >= i).or_else(|| same.last()).map(|&j| self.tabs[j].id)
     }
 
     /// The other half, when `id` is on screen in a split: closing or moving
@@ -727,7 +768,8 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, saved: Session) {
             tab.window = label_for(t.window);
             tab.group = t.group;
             tab.favicon = t.favicon;
-            tab.pinned = t.pinned;
+            tab.home = t.home;
+            tab.pin(t.pinned);
             if t.last_seen > 0 {
                 tab.last_seen = t.last_seen;
             }
@@ -793,7 +835,8 @@ pub fn switch_space<R: Runtime>(app: &AppHandle<R>, space: u64) {
         b.active_space = space;
         // The space's last tab in front if it's in this window, else its first one here.
         let last = b.spaces.iter().find(|s| s.id == space).and_then(|s| s.active).filter(|a| b.get(*a).map_or(false, |t| b.here(t)));
-        Some(last.or_else(|| b.space_tabs(space).first().copied()))
+        // A closed pin stays closed.
+        Some(last.or_else(|| b.space_tabs(space).into_iter().find(|t| b.get(*t).is_some_and(|t| !t.only_icon()))))
     });
     match target {
         None => {}
@@ -952,7 +995,7 @@ pub fn move_to_space<R: Runtime>(app: &AppHandle<R>, id: u64, space: u64) {
         let front = b.active == Some(id);
         if let Some(t) = b.get_mut(id) {
             t.space = space;
-            t.pinned = false;
+            t.pin(false);
             t.group = None;
         }
         b.prune_groups();
@@ -1780,7 +1823,8 @@ fn make_webview<R: Runtime>(
         .on_document_title_changed(move |_wv, title| {
             let title = page_title(&title);
             let url = with(&on_title, |b| {
-                b.get_mut(id).map(|t| {
+                // Not the last words of a page that was just closed.
+                b.get_mut(id).filter(|t| t.state != State::Asleep).map(|t| {
                     t.title = title.clone();
                     (t.url.clone(), t.private)
                 })
@@ -1794,7 +1838,7 @@ fn make_webview<R: Runtime>(
             let url = payload.url().to_string();
             let started = payload.event() == PageLoadEvent::Started;
             let info = with(&on_load, |b| {
-                b.get_mut(id).map(|t| {
+                b.get_mut(id).filter(|t| t.state != State::Asleep).map(|t| {
                     t.loading = started;
                     t.url = url.clone();
                     if started {
@@ -2170,7 +2214,7 @@ pub fn move_to_window<R: Runtime>(app: &AppHandle<R>, id: u64, target: &str) -> 
         let was_front = b.state_of(&src).map_or(false, |w| w.active == Some(id));
         let t = b.get_mut(id)?;
         t.window = (target != MAIN).then(|| target.to_string());
-        t.pinned = false;
+        t.pin(false);
         t.group = None;
         b.prune_groups();
         if !was_front {
@@ -2180,7 +2224,7 @@ pub fn move_to_window<R: Runtime>(app: &AppHandle<R>, id: u64, target: &str) -> 
         if half.is_some() {
             return Some(half);
         }
-        Some(b.tabs.iter().find(|t| t.space == space && t.win() == src).map(|t| t.id))
+        Some(b.tabs.iter().find(|t| t.space == space && t.win() == src && !t.only_icon()).map(|t| t.id))
     });
     if let Some(wv) = app.get_webview(&tab::label(id)) {
         let _ = wv.hide();
@@ -2264,36 +2308,7 @@ fn close_now<R: Runtime>(app: &AppHandle<R>, id: u64) {
     }
     // A tab of another window: that window shows its next tab.
     focus_tab_window(app, id);
-    let next = with(app, |b| {
-        let Some(i) = b.tabs.iter().position(|t| t.id == id) else { return None };
-        let half = b.other_half(id);
-        let t = b.tabs.remove(i);
-        b.prune_groups();
-        if !t.private && !t.is_start() {
-            b.closed.push((t.url, t.title, t.space));
-            if b.closed.len() > 50 {
-                b.closed.remove(0);
-            }
-        }
-        for s in b.spaces.iter_mut() {
-            if s.split.map_or(false, |(x, y, _)| x == id || y == id) {
-                s.split = None;
-            }
-            if s.active == Some(id) {
-                s.active = None;
-            }
-        }
-        if b.active != Some(id) {
-            return half;
-        }
-        b.active = None;
-        if half.is_some() {
-            return half;
-        }
-        // The neighbour below in the same space takes its place, or the one above.
-        let same: Vec<usize> = (0..b.tabs.len()).filter(|&j| b.tabs[j].space == t.space && b.here(&b.tabs[j])).collect();
-        same.iter().find(|&&j| j >= i).or_else(|| same.last()).map(|&j| b.tabs[j].id)
-    });
+    let next = with(app, |b| b.take_away(id));
     if let Some(wv) = app.get_webview(&tab::label(id)) {
         let _ = wv.close();
     }
@@ -2601,7 +2616,7 @@ pub fn toggle_pin<R: Runtime>(app: &AppHandle<R>, id: u64) {
     with(app, |b| {
         let Some(i) = b.tabs.iter().position(|t| t.id == id && !t.is_start()) else { return };
         let mut t = b.tabs.remove(i);
-        t.pinned = !t.pinned;
+        t.pin(!t.pinned);
         let at = b.tabs.iter().take_while(|t| t.pinned).count();
         b.tabs.insert(at, t);
     });
@@ -2616,7 +2631,7 @@ pub fn move_tab<R: Runtime>(app: &AppHandle<R>, id: u64, before: Option<u64>, pi
         let pinned = pinned && b.get(id).map_or(false, |t| !t.is_start());
         let Some(i) = b.tabs.iter().position(|t| t.id == id) else { return };
         let mut t = b.tabs.remove(i);
-        t.pinned = pinned;
+        t.pin(pinned);
         if let Some(g) = group {
             t.group = if pinned { None } else { g };
         }
@@ -3226,6 +3241,43 @@ mod tests {
         let q = b.add_link_tab(a, "https://q.com/".into(), true, true);
         assert!(b.get(q).unwrap().private && b.get(q).unwrap().group.is_some());
         assert!(!serde_json::to_string(&b.session()).unwrap().contains("a.com"));
+    }
+
+    #[test]
+    fn closing_a_pin_keeps_its_icon() {
+        let mut b = Browser::default();
+        b.active_space = 1;
+        for (id, url) in [(1, "https://mail.com/"), (2, "https://www.youtube.com/"), (3, "https://a.com/")] {
+            let mut t = Tab::new(id, 1, url.into(), "Title".into());
+            t.pin(id < 3);
+            b.tabs.push(t);
+        }
+        // A video in the pin, then closed: the icon stays, back on YouTube.
+        let t = b.get_mut(2).unwrap();
+        t.url = "https://www.youtube.com/watch?v=x".into();
+        (t.state, t.audible) = (State::Awake, true);
+        b.active = Some(2);
+        assert_eq!(b.take_away(2), Some(3));
+        let t = b.get(2).unwrap();
+        assert!(t.only_icon() && !t.audible);
+        assert_eq!(t.url, "https://www.youtube.com/");
+        // The video itself comes back with Ctrl+Shift+T.
+        assert_eq!(b.closed.last().unwrap().0, "https://www.youtube.com/watch?v=x");
+        // The last tab closed: no closed pin opens by itself.
+        b.active = Some(3);
+        assert_eq!(b.take_away(3), None);
+        assert_eq!(b.tabs.iter().map(|t| t.id).collect::<Vec<_>>(), [1, 2]);
+        // On its own page: nothing more to bring back.
+        let n = b.closed.len();
+        b.get_mut(2).unwrap().state = State::Awake;
+        b.take_away(2);
+        assert_eq!(b.closed.len(), n);
+        // Unpinned it closes like any tab, and so does a private pin.
+        b.get_mut(2).unwrap().pin(false);
+        b.get_mut(1).unwrap().private = true;
+        b.take_away(2);
+        b.take_away(1);
+        assert!(b.tabs.is_empty());
     }
 
     #[test]

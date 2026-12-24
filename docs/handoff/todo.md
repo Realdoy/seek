@@ -1,5 +1,8 @@
 # To do
 
+## Pins that stay (status.md top, on main, not released)
+- [ ] On the PC after the next release: pin YouTube, play a video, Ctrl+W: sound stops, icon stays, a press opens YouTube.
+
 ## Tab groups from links (status.md, for 2.1.4)
 - [ ] On the PC after the release: open a link in a new tab (page and link form a group), close one (the group goes), Ctrl+T from it.
 

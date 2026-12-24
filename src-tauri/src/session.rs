@@ -35,6 +35,9 @@ pub struct SavedTab {
     pub title: String,
     pub favicon: String,
     pub pinned: bool,
+    /// The page a pin goes back to when it's closed.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub home: String,
     pub last_seen: u64,
     /// 0: the main window; n: the nth of `Session::windows`.
     pub window: usize,
@@ -43,7 +46,7 @@ pub struct SavedTab {
 
 impl Default for SavedTab {
     fn default() -> Self {
-        SavedTab { id: 0, space: 0, url: String::new(), title: String::new(), favicon: String::new(), pinned: false, last_seen: 0, window: 0, group: None }
+        SavedTab { id: 0, space: 0, url: String::new(), title: String::new(), favicon: String::new(), pinned: false, home: String::new(), last_seen: 0, window: 0, group: None }
     }
 }
 
@@ -152,6 +155,7 @@ pub fn build(spaces: &[Space], active_space: u64, tabs: &[Tab], windows: &[(Stri
                 title: t.title.clone(),
                 favicon: t.favicon.clone(),
                 pinned: t.pinned,
+                home: t.home.clone(),
                 last_seen: t.last_seen,
                 window: index(t),
                 group: t.group,

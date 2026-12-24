@@ -924,7 +924,13 @@ function tabMenu(id, x, y) {
     "-",
     { label: "Close tabs below", icon: "close", run: () => invoke("close_others", { id, below: true }) },
     { label: "Close other tabs", icon: "close", run: () => invoke("close_others", { id, below: false }) },
-    { label: "Close", icon: "close", key: "Ctrl+W", danger: true, run: () => invoke("close_tab", { id }) },
+    // Closing a pin keeps its icon: a second item takes that away too.
+    ...(t.pinned && !t.private
+      ? [
+          ...(t.state === "asleep" || t.state === "unloaded" ? [] : [{ label: "Close, keep the icon", icon: "close", key: "Ctrl+W", run: () => invoke("close_tab", { id }) }]),
+          { label: "Unpin and close", icon: "trash", danger: true, run: async () => { await invoke("toggle_pin", { id }); await invoke("close_tab", { id }); } },
+        ]
+      : [{ label: "Close", icon: "close", key: "Ctrl+W", danger: true, run: () => invoke("close_tab", { id }) }]),
   ];
   openMenu(items, x, y);
 }

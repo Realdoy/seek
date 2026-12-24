@@ -34,6 +34,8 @@ pub struct Tab {
     pub title: String,
     pub favicon: String,
     pub pinned: bool,
+    /// Where a pin goes back to when it's closed: the page you pinned ("" = not a pin).
+    pub home: String,
     pub private: bool,
     pub state: State,
     pub loading: bool,
@@ -101,6 +103,7 @@ impl Tab {
             title,
             favicon: String::new(),
             pinned: false,
+            home: String::new(),
             private: false,
             state: State::Unloaded,
             loading: false,
@@ -130,6 +133,39 @@ impl Tab {
     /// Label of the Seek window this tab is in.
     pub fn win(&self) -> &str {
         self.window.as_deref().unwrap_or("main")
+    }
+}
+
+impl Tab {
+    /// Pins the tab (the page it shows now is the pin's own) or unpins it.
+    pub fn pin(&mut self, on: bool) {
+        self.pinned = on;
+        if !on {
+            self.home.clear();
+        } else if self.home.is_empty() {
+            self.home = self.url.clone();
+        }
+    }
+
+    /// A pin with no page open: only its icon, until you press it.
+    pub fn only_icon(&self) -> bool {
+        self.pinned && !self.state.has_webview()
+    }
+
+    /// Closes a pin's page and keeps its icon, back on the page you pinned.
+    pub fn rest(&mut self) {
+        if !self.home.is_empty() && self.url != self.home {
+            self.url = self.home.clone();
+            self.title.clear();
+        }
+        self.state = State::Asleep;
+        self.hidden_since = None;
+        self.last_sound = None;
+        self.media = Media::default();
+        self.lang.clear();
+        self.failed = None;
+        (self.loading, self.audible, self.reader, self.crashed) = (false, false, false, false);
+        (self.spare, self.holds, self.live) = (false, false, false);
     }
 }
 
