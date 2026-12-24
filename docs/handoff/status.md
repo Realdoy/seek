@@ -11,7 +11,7 @@ Owner: middle clicks in the pinned YouTube tab opened tabs outside any group, an
 - Why it played: such a tab loads just off screen, so for the page it is visible. On Windows Seek's scripts reach the first page of a link tab only
   when it is read in (`first_page_scripts`); until then the mute keeps it silent, and what already ran goes back to its start.
 - Not covered: a sound that is in no page element (`new Audio()`) or WebAudio isn't paused, only silent until you look.
-Tested: Rust tests; smoke.py "a tab opened behind plays nothing until you look at it" in a real Seek on Linux (Windows: run 51554994558 at GitHub, see its result there); a pin with two link tabs on Linux.
+Tested: Rust tests; smoke.py "a tab opened behind plays nothing until you look at it" in a real Seek on Linux and on GitHub's Windows machine (run 51561066008, all Windows tests pass); a pin with two link tabs on Linux.
 YouTube itself couldn't be tried: it asks build machines to sign in.
 
 ## The number on a pin (2026-12-24, after 2.2.1, not released)
