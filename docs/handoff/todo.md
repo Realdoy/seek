@@ -1,8 +1,8 @@
 # To do
 
-## Every update says what's new (status.md top, on main, not released)
-- [ ] Release 2.2.6 (on main, needs the owner's yes). First run of release.ps1 reading docs/release-notes-<version>.md itself: check the release page's text.
-- [ ] After that release, on the PC: the card "New in Seek X" is there after the restart, OK closes it, and it stays away.
+## Every update says what's new (status.md top, in 2.2.6)
+- [ ] The Apple-chip job for 2.2.6 (run 51683271174) never got a machine: look at the next one that does.
+- [ ] On the PC, 2.2.6: the card "New in Seek X" is there after the restart, OK closes it, and it stays away.
 
 ## Videos after a sleep (status.md top, in 2.2.4)
 - [ ] On the PC 2.2.4: a YouTube video at some minute, pause, other tab, right-click > sleep, back: same minute. Also with an ad first.
@@ -28,7 +28,7 @@
 - [ ] On the PC after the release: open a link in a new tab (page and link form a group), close one (the group goes), Ctrl+T from it.
 
 ## After 2.2.0 (released 2026-12-24)
-- [ ] The live home page (its own repo, realdoy.github.io) needs home/index.html from here: its backup links still say 2.1.4 (now 2.2.5).
+- [ ] The live home page (its own repo, realdoy.github.io) needs home/index.html from here: its backup links still say 2.1.4 (now 2.2.6).
 - [ ] Someone with a Mac or Linux on 2.2.0 sees the next version arrive by itself: the first real one.
 
 ## 2.2 on the PC, ask the owner first (status.md top)
