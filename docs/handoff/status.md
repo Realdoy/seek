@@ -6,7 +6,8 @@ _Last updated: 2026-12-25 (2.2.6 released for Windows, Linux and the Mac beta: e
 Owner: "edit everything! we also have a insta account now!!"
 - Added beside YouTube: website and skins page footers, the structured data Google reads (`sameAs`), the privacy page's list of links
   (English and German), README, home/index.html.
-- realdoy.github.io repo (a pull request there): "Join in" cards, one dollar page footer, the Discord bot's link lists (discord.json).
+- realdoy.github.io repo (live): "Join in" cards and one dollar page footer now have all socials (TikTok too), the Discord bot's link lists and an
+  announcement post (discord.json). Not seen: the post in Discord itself.
 - Not in the app: Seek itself links to none of its social pages.
 
 ## Every update says what's new (2026-12-24, released as 2.2.6)
