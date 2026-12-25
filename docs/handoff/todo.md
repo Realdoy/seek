@@ -1,14 +1,12 @@
 # To do
 
 ## Every update says what's new (status.md top, in 2.2.6)
-- [ ] The Apple-chip job for 2.2.6 (run 51683271174) never got a machine: look at the next one that does.
 - [ ] On the PC, 2.2.6: the card "New in Seek X" is there after the restart, OK closes it, and it stays away.
 
 ## Videos after a sleep (status.md top, in 2.2.4)
 - [ ] On the PC 2.2.4: a YouTube video at some minute, pause, other tab, right-click > sleep, back: same minute. Also with an ad first.
 
 ## YouTube's ads, closing a tab (status.md top, in 2.2.4)
-- [ ] The "linux and mac" job on the Apple chip: "a tab opened behind plays nothing" failed once for 2.2.5, never repeated (no free machine).
 - [ ] On the PC after 2.2.5: a few YouTube videos, one opened by middle click, one after another, Shorts: no ads, the video starts from 0 with sound and at normal speed.
 - [ ] Open a link from a tab (also from the pinned YouTube), close it: you are back on that tab.
 

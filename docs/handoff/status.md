@@ -12,7 +12,7 @@ Owner: "make it so it always says what the new update is!!!!!!"
   Coming from a Seek without this: only the newest version's text. A fresh install: no card.
 - Before it: the "is ready" card lists it too (latest.json "notes"; the version that is waiting only). Settings > About has it any time.
 - It can't be forgotten: `cargo test` fails and release.ps1 stops when the version has no text. release.ps1 takes the text from that file (-Notes is gone).
-Tested: Rust tests; tools/ui-tests/news.js; a real Seek on Linux (last read 2.2.2: the card with 2.2.4 and 2.2.3, OK, restart: gone). release.ps1's change was not run (no PowerShell here); GitHub's Windows, Linux and Intel Mac machines passed; the Apple-chip job never got a machine; released on the owner's yes, knowing that.
+Tested: Rust tests; tools/ui-tests/news.js; a real Seek on Linux (last read 2.2.2: the card with 2.2.4 and 2.2.3, OK, restart: gone). release.ps1's change was not run (no PowerShell here); GitHub's Windows, Linux and Intel Mac machines passed; the Apple-chip job passed too, shortly after the release (also the check about tabs opened behind that failed once for 2.2.5).
 mac-update.yml on macOS 26: the three ad blocker checks right after adding one fail, as with 2.2.0 (run 51539351252); macOS 15 passes.
 
 ## Videos go on where you were after a sleep (2026-12-24, released as 2.2.4)
