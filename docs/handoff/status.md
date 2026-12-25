@@ -2,6 +2,13 @@
 
 _Last updated: 2026-12-25 (2.2.6 released for Windows, Linux and the Mac beta: every update says what's new; 2.2.5 released for Windows, Linux and the Mac beta: YouTube's "Ad blockers are not allowed"; 2.2.4 released for Windows, Linux and the Mac beta: YouTube's ads, closing a tab goes back to where it was opened, videos go on where you were after a sleep; 2.2.3 released for Windows, Linux and the Mac beta: drop a tab on another for a group, Watch goes along with the agent; 2.2.2 released for Windows, Linux and the Mac beta: links from a pin form a group, videos behind wait, small number on pins; 2.2.1 released for Windows, Linux and the Mac beta: closed pins keep their icon; 2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Seek is on Instagram (2026-12-25): https://www.instagram.com/seek_browser/
+Owner: "edit everything! we also have a insta account now!!"
+- Added beside YouTube: website and skins page footers, the structured data Google reads (`sameAs`), the privacy page's list of links
+  (English and German), README, home/index.html.
+- realdoy.github.io repo (a pull request there): "Join in" cards, one dollar page footer, the Discord bot's link lists (discord.json).
+- Not in the app: Seek itself links to none of its social pages.
+
 ## Every update says what's new (2026-12-24, released as 2.2.6)
 Owner: "make it so it always says what the new update is!!!!!!"
 - Before: the card only said "Seek X is ready", and nothing after the restart. The texts were only on GitHub.

@@ -21,6 +21,7 @@
   <a href="https://realdoy.github.io/seek/skins.html">Skins</a> ·
   <a href="https://discord.gg/Snkk3RZRbJ">Discord</a> ·
   <a href="https://www.youtube.com/channel/UCx6TN0VrJSPaYgSA88eUklw">YouTube</a> ·
+  <a href="https://www.instagram.com/seek_browser/">Instagram</a> ·
   <a href="https://ko-fi.com/realdoy">Buy us a coffee</a>
 </p>
 
