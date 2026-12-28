@@ -137,7 +137,10 @@ None of these real sites was tried: they need accounts and the PC.
 - [ ] Someone with a Mac tries it by hand: passwords, permissions, full-screen video, several windows, default browser.
 - [ ] Someone with a real Linux desktop: Wayland, default browser, keyring, full-screen video, screen scaling.
 - [ ] Measure memory on both.
-- [ ] Mac: an Apple Developer account (paid, yearly) if people should open it without the warning.
+- [x] Mac: the warning at the first start. No paid account (owner); `site/mac.sh` installs without it (linux-mac.md, "Trust").
+- [ ] Mac: "Save password?" doesn't come when a link is the sign-in button and the next page follows (signin.py, 2 of 4 fail in "linux and mac").
+- [ ] Mac, by hand: a router's page (Local Network question), Command+1 on a French keyboard, a Zoom link, an update from one release to the next
+      without a Keychain question.
 
 ## Liquid Glass (status.md, main, released in 2.1.0)
 - [x] BitBoxBusiness added an MIT licence to his repo (2026-12-23), noted in ui/liquid-glass/README.md.

@@ -60,6 +60,21 @@ Tested: tools/ui-tests/passwords.js (all nine failed before); tools/smoke/signin
 Settings > Passwords connects to the owner's Vaultwarden: its logins fill in, new ones can be saved there. Tested against a real
 Vaultwarden and a real Seek on Linux; not yet on Windows or with the owner's server.
 
+## Mac: trust, and pages that stayed blank (2026-12-28, on main, app part NOT released)
+Owner: "mac sometimes not working well... mac doesnt trust seek". What goes wrong for them wasn't said, so this is what a look through the
+Mac code and GitHub's Macs showed; the released 2.2.6 fails every one of the page checks in tools/smoke/mac.py.
+- A page that can't load (dead link, wrong address, no internet, bad certificate) stayed blank, or the old page stayed. Now Seek's card with "Try again".
+- Links for other apps (mail, phone, Zoom) did nothing. Now they open there; Seek asks first, except for mail and phone links you click.
+- Sites that ask for a name and password (routers) couldn't be opened. Now there's a box for it.
+- After every update macOS asked for the Mac's password as soon as Seek needed saved passwords. Now the old Seek hands the key to the new one.
+- Command+1 to 9 on French keyboards. A clear text for macOS's "local network" question.
+- `site/mac.sh`: installs Seek without macOS's warning (website, README). The warning on the .dmg can't be removed for free.
+How, and what can't be had for free: linux-mac.md.
+Tested on GitHub's Macs: macOS 15 (Apple chip and Intel) passes everything: tools/smoke/mac.py, update.py (the new version reads the key without a question; the first
+item it can't, which is the question people got), mac.sh with 2.2.6; smoke.py on Intel. macOS 26: the same, except that the link for another app wasn't
+seen there (GitHub had no free machine for the last run). Not tried: a router, a French keyboard, Zoom, a person's own Mac.
+Found, not from this: tools/smoke/signin.py fails 2 of 4 on the Mac ("a link as the button, then the next page"), on main too.
+
 ## seek.lu, and This-is-NOREAL (2026-12-28, on main, not released)
 Owner: "füge die webseite von seek in die about seek", "Joschy has a new username on github", "i bought seek.lu!"
 - https://seek.lu/ is live. It is a copy of realdoy.github.io (seek.lu/seek/ = this site/, plus seek-phone, windotra, one-dollar), served by an nginx

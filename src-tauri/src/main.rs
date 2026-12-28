@@ -200,6 +200,15 @@ fn main() {
         defaultbrowser::unregister();
         std::process::exit(0);
     }
+    #[cfg(target_os = "macos")]
+    if switch(&args, vault::TAKE_KEY) {
+        std::process::exit(if vault::take_key() { 0 } else { 1 });
+    }
+    #[cfg(all(debug_assertions, target_os = "macos"))]
+    if switch(&args, "--try-keys") {
+        println!("{}", vault::try_keys());
+        std::process::exit(0);
+    }
     // The small second Seek that has Windows ask about a pin (taskbar.rs).
     #[cfg(windows)]
     if switch(&args, taskbar::PIN) {

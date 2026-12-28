@@ -25,6 +25,7 @@
   <dict>
     <key>NSAllowsArbitraryLoads</key><true/>
   </dict>
+  <key>NSLocalNetworkUsageDescription</key><string>To open pages in your own network, like your router's or a printer's.</string>
   <key>NSCameraUsageDescription</key><string>A website you allowed wants to use the camera.</string>
   <key>NSMicrophoneUsageDescription</key><string>A website you allowed wants to use the microphone.</string>
   <key>NSLocationUsageDescription</key><string>A website you allowed wants to know your location.</string>

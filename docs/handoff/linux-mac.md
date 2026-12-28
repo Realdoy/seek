@@ -43,6 +43,25 @@ The Windows check from Linux needs a file at `target/release/seek-mcp.exe` (any)
   allowed under System Settings > Privacy & Security.
 - From Linux only `cargo check --target aarch64-apple-darwin` works, with a stand-in `cc` that writes empty files.
 
+## Trust: what is free and what isn't (looked up 2026-12-28)
+- macOS shows "Apple could not verify..." for a downloaded app that isn't notarized. Notarizing needs Apple's Developer Program (99 dollars a
+  year). The fee waiver is for charities, schools and governments, not for one person. The owner won't pay, so the warning on the .dmg stays.
+- The free way round it is not to download with a browser: `site/mac.sh` (`curl -fsSL https://realdoy.github.io/seek/mac.sh | sh`). macOS marks only what
+  browsers and mail save, so Seek opens without a question. The script takes the address from latest.json and checks the app is whole.
+  It installs latest.json's Mac version, so `tools/mac-update.ps1` after a release matters for it too.
+- Not free either: passkeys in websites (Apple gives browsers that right only with a paid account).
+- The Keychain: macOS lets only the program that made an item read it, and for an app without a paid signature every version is another program.
+  `vault.rs`: a second item, "Seek passwords (this version)", always belongs to the version in use; at an update the old Seek gives
+  the key to the new one (`hand_over`, `seek --take-key`, a pipe). The first item is never changed: it's the way back. The first update from a Seek
+  without this still asks once.
+- Camera, microphone, location and local network: macOS may ask again after an update, for the same reason. A fixed rule ("anything called
+  app.seek.browser") would stop that, but then any program could use Seek's camera permission. So not done.
+
+## Pages that don't come, sign-in boxes, other apps (`wkwebview.rs`, 2026-12-28)
+WebKit does nothing by itself for these, and neither does wry: `lost_page` puts an empty page with the address in place (`loadSimulatedRequest`) and shows
+Seek's card (`page_failed`, as on Windows); `sign_in` asks for a name and password (routers, proxies); `other_app` opens mailto:, tel:, zoommtg:.
+Tried by tools/smoke/mac.py (mac-update.yml).
+
 ## Import from Safari (2.0.1, `safari.rs`)
 macOS lets no app read Safari's files or passwords, so Seek reads the zip Safari exports (File > Export Browsing Data to
 File). File names inside are localized: files are known by their content. Settings > Import takes it on every system. On
