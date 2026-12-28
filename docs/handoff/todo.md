@@ -1,5 +1,9 @@
 # To do
 
+## seek.lu (status.md top, not released)
+- [ ] Decide with the owner whether Google should treat seek.lu as the main address (canonical, hreflang, og:url, sitemaps, tools/make_de.py BASE).
+- [ ] In the next release's notes: the website is in Settings > About.
+
 ## Every update says what's new (status.md top, in 2.2.6)
 - [ ] On the PC, 2.2.6: the card "New in Seek X" is there after the restart, OK closes it, and it stays away.
 

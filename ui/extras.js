@@ -1332,6 +1332,8 @@
 
   // Address of the owner's Ko-fi page. While it is empty, the line isn't shown.
   Seek.coffee = "https://ko-fi.com/realdoy";
+  // Seek's website, linked in Settings › About.
+  Seek.website = "https://seek.lu/";
   // Shown in the welcome tour and in Settings › Privacy (Microsoft's licence asks for it).
   Seek.smartScreen = "Seek includes Microsoft Defender SmartScreen. To warn you about dangerous sites and downloads, it collects information about them and sends it to Microsoft.";
   // The licences of everything built into Seek (tools/make_licences.py), read only when opened.
@@ -1378,12 +1380,14 @@
     row.querySelector(".l").append(note);
     const tour = el("button", "btn", "Show the welcome tour");
     tour.addEventListener("click", () => { invoke("close_settings_window"); invoke("open_welcome"); });
+    const site = el("button", "btn", "Open seek.lu");
+    site.addEventListener("click", () => { invoke("close_settings_window"); invoke("open_url", { input: Seek.website }); });
     const coffee = el("button", "btn", "Buy us a coffee");
     coffee.addEventListener("click", () => { Seek.closeOverlay(false); invoke("open_url", { input: Seek.coffee }); });
     const logo = el("img", "about-logo");
     logo.src = "logo.png";
     // The friends behind parts of Seek.
-    const collab = el("button", "collab", `<span class="collab-card"><b>Seek × Joschy186</b><small>The liquid glass in Seek is Liquid Glass by Joschy186. See it on GitHub.</small></span>`);
+    const collab = el("button", "collab", `<span class="collab-card"><b>Seek × This-is-NOREAL</b><small>The liquid glass in Seek is Liquid Glass by This-is-NOREAL. See it on GitHub.</small></span>`);
     collab.addEventListener("click", () => { invoke("close_settings_window"); invoke("open_url", { input: SeekGlass.BY }); });
     SeekGlass.put(collab.firstChild);
     body.append(
@@ -1391,7 +1395,7 @@
       head(`Seek ${st.current}`, `A small, quiet browser. It uses ${SeekOS.win ? "the WebView2 engine already on your PC" : SeekOS.mac ? "Safari's engine, already on your Mac" : "the WebKitGTK engine of your system"}, so the app itself stays tiny.`),
       group("Updates", row, opt("Update Seek by itself", "New versions download in the background; you choose when to restart." + (SeekOS.win || SeekOS.mac ? " Your extensions too, at the next start." : ""), toggle("autoUpdate"))),
       news,
-      group("", opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour), ...(Seek.coffee ? [opt("Like Seek?", "It's free. A coffee helps keep it going.", coffee)] : [])),
+      group("", opt("Website", "News, downloads, skins and Seek's other apps.", site), opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour), ...(Seek.coffee ? [opt("Like Seek?", "It's free. A coffee helps keep it going.", coffee)] : [])),
       group("Made together", collab),
       el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy (with uBlock's and Brave's lists of exceptions), and Mozilla's Readability. Other names and logos belong to their owners, who aren't connected to Seek."),
       licences(),

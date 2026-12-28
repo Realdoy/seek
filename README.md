@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://realdoy.github.io/seek/"><img src="assets/banner/banner-1800x720.jpg" alt="Seek. Browse your way." width="100%"></a>
+  <a href="https://seek.lu/seek/"><img src="assets/banner/banner-1800x720.jpg" alt="Seek. Browse your way." width="100%"></a>
 </p>
 
 <h1 align="center">Seek Browser for Windows, Linux and Mac</h1>
@@ -17,8 +17,8 @@
 
 <p align="center">
   <b><a href="https://github.com/Realdoy/seek/releases/latest">Download</a></b> ·
-  <a href="https://realdoy.github.io/seek/">Website</a> ·
-  <a href="https://realdoy.github.io/seek/skins.html">Skins</a> ·
+  <a href="https://seek.lu/seek/">Website</a> ·
+  <a href="https://seek.lu/seek/skins.html">Skins</a> ·
   <a href="https://discord.gg/Snkk3RZRbJ">Discord</a> ·
   <a href="https://www.youtube.com/channel/UCx6TN0VrJSPaYgSA88eUklw">YouTube</a> ·
   <a href="https://www.instagram.com/seek_browser/">Instagram</a> ·
@@ -81,7 +81,7 @@ The welcome tour brings over your bookmarks, history and passwords from Chrome, 
 
 ### Make it yours
 
-Put on a skin with one click, or make your own and share it in the [marketplace](https://realdoy.github.io/seek/skins.html).
+Put on a skin with one click, or make your own and share it in the [marketplace](https://seek.lu/seek/skins.html).
 
 <img src="assets/readme/skins.webp" alt="Six skins: Neon Night, Sakura, Deep Forest, Dunes, Stargazer and Lagoon" width="100%">
 
@@ -246,10 +246,10 @@ Pages in tabs can't call into Seek: only the `ui` webview has permissions
 
 ## Thanks and licence
 
-- **Seek × Joschy186:** the liquid glass in Seek is [Liquid Glass](https://github.com/Joschy186/liquid-glass) by
-  [Joschy186](https://github.com/Joschy186). Its files in `ui/liquid-glass/` are theirs, under their own MIT licence.
+- **Seek × This-is-NOREAL:** the liquid glass in Seek is [Liquid Glass](https://github.com/This-is-NOREAL/liquid-glass) by
+  [This-is-NOREAL](https://github.com/This-is-NOREAL). Its files in `ui/liquid-glass/` are theirs, under their own MIT licence.
 - Inspired by [Search](https://github.com/driceroland/Search) for the Mac (MIT) and by [Arc](https://arc.net/) from The Browser Company
   (the Arc style layout, spaces and pinned tiles). No code is shared with either; they're design inspiration only.
 - Seek is under the [MIT licence](LICENSE). The licences of everything built into it: [licences.txt](ui/licences.txt).
-  What leaves your computer: [privacy](https://realdoy.github.io/seek/privacy.html).
+  What leaves your computer: [privacy](https://seek.lu/seek/privacy.html).
 - Other names and logos belong to their owners, who aren't connected to Seek.
