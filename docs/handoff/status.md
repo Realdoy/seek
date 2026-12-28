@@ -15,7 +15,7 @@ Owner: "Man soll websites auch wenn man möchte in die windows taskbar als quick
 - A press on a pin goes to a tab that shows the site already, else opens one, in the profile it was pinned from. The pin stands for the shortcut only:
   the page opens in Seek's window. Unpin as usual in the taskbar; the Start menu entry stays until deleted or Seek is uninstalled.
 - Started by a pin, Seek takes its own AppUserModelID back (`own_name`), else all of Seek would stand under the site's icon.
-Tested: tools/ui-tests/taskbar.js; Rust tests and tools/smoke/taskbar.py on GitHub's Windows machine (@@).
+Tested: tools/ui-tests/taskbar.js; Rust tests and tools/smoke/taskbar.py on GitHub's Windows machine (shortcut, pinned by hand from its icon, pressed with Seek closed and open: all right).
 Not seen: Windows' own question (Yes / No), real sites' icons in the taskbar, the uninstaller line.
 
 ## "Save password?" on more sites (2026-12-28, main, NOT released)
