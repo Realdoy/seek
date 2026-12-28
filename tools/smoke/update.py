@@ -64,7 +64,8 @@ def check(name, ok):
 
 # 1. Opened from the disk image: it says to move it, and downloads nothing.
 image, mount = f"{OUT}/../seek-test.dmg", "/tmp/seek-test-dmg"
-subprocess.run(["hdiutil", "create", "-quiet", "-ov", "-srcfolder", OLD, "-format", "UDRO", image], check=True)
+# GitHub's Macs say "Resource busy" now and then.
+check("a disk image was made", until(lambda: subprocess.run(["hdiutil", "create", "-quiet", "-ov", "-srcfolder", OLD, "-format", "UDRO", image]).returncode == 0, 90))
 subprocess.run(["hdiutil", "attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint", mount, image], check=True)
 log = f"{OUT}/image.log"
 p = subprocess.Popen([f"{mount}/Seek.app/Contents/MacOS/seek"], env=dict(os.environ, SEEK_TRY_UPDATE="1"), stdout=open(log, "w"), stderr=subprocess.STDOUT)

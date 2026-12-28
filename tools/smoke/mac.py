@@ -133,10 +133,26 @@ def enter(*keys):
         print("  ", r.stderr.strip())
 
 
+def front():
+    osa(f'tell application "System Events" to set frontmost of (first process whose unix id is {app.pid}) to true')
+    time.sleep(0.5)
+
+
 if not until(lambda: call("list_tabs")["tabs"], 60):
     print(lines()[-3000:])
     app.kill()
     sys.exit("Seek didn't start")
+# macOS asks about Python and the local network, over everything: "Don't Allow".
+size = osa('tell application "Finder" to get bounds of window of desktop').stdout
+w = int(size.split(",")[2]) if size.count(",") == 3 else 1024
+menu = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mac-menu.js")
+print("screen", size.strip())
+time.sleep(3)
+screen("start")
+subprocess.run(["osascript", "-l", "JavaScript", menu, str(w // 2 - 60), "393", "left"], timeout=60)
+time.sleep(1)
+screen("start-2")
+front()
 tab = call("list_tabs")["tabs"][0]["tabId"]
 until(lambda: "Start page" in text(tab))
 
@@ -190,6 +206,7 @@ def _():
     later("navigate", tabId=tab, url=f"{BASE}/private")
     until(lambda: "/private" in seen)
     time.sleep(2)
+    front()
     screen("sign-in")
     enter('keystroke "anna"', "keystroke tab", 'keystroke "pass word"', "keystroke return")
     return until(lambda: "You are in" in text(tab))
@@ -211,6 +228,7 @@ def _():
     until(lambda: "Links" in text(tab))
     later("click", tabId=tab, selector="#app")
     time.sleep(3)
+    front()
     screen("other-app")
     enter("keystroke return")
     return until(lambda: "seeklink:hello" in open(got).read(), 30)

@@ -1067,10 +1067,10 @@ define_class!(
         #[unsafe(method(webView:didCommitNavigation:))]
         fn came(&self, view: &WKWebView, n: Option<&WKNavigation>) {
             self.ivars().refused.set(None);
-            (self.ivars().did)(view, Did::Come);
             if let Some(t) = self.ivars().tauris.load() {
                 let _: () = unsafe { msg_send![&*t, webView: view, didCommitNavigation: n] };
             }
+            (self.ivars().did)(view, Did::Come);
         }
 
         #[unsafe(method(webView:didFailProvisionalNavigation:withError:))]
@@ -1570,7 +1570,13 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
                     frames_left(id);
                     let why = lost.take().filter(|(u, _)| *u == url).map(|(_, why)| why);
                     let b = app.clone();
-                    tauri::async_runtime::spawn(async move { browser::page_failed(&b, id, why) });
+                    tauri::async_runtime::spawn(async move {
+                        if why.is_some() {
+                            // The empty page has nothing to wait for: "Try again" can be clicked.
+                            browser::update_tab(&b, id, |t| t.loading = false);
+                        }
+                        browser::page_failed(&b, id, why)
+                    });
                     drop(tauri::async_runtime::spawn(async move { browser::page_moved(&a, id, url, false) }))
                 }
                 Did::Move if url.is_empty() || url.starts_with("about:") => {}
