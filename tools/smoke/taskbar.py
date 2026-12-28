@@ -56,6 +56,30 @@ def picture(name):
                f"$i.Save('{OUT}\\{name}.png')")
 
 
+def spot(name):
+    """The middle of something on screen, by its name (the start of it)."""
+    at = powershell("Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes; $a=[System.Windows.Automation.AutomationElement]; "
+                    "$r=$a::RootElement; $c=[System.Windows.Automation.Condition]::TrueCondition; "
+                    "foreach($w in $r.FindAll('Children',$c)) { if ($w.Current.ClassName -notmatch 'Shell_TrayWnd|Popup|Xaml|Windows.UI|JumpList') { continue }; "
+                    "foreach($e in $w.FindAll('Descendants',$c)) { $n=$e.Current; "
+                    f"if ($n.Name -like '{name}*' -and $n.BoundingRectangle.Width -gt 0) {{ $b=$n.BoundingRectangle; \"$([int]($b.X+$b.Width/2)) $([int]($b.Y+$b.Height/2))\"; exit }} }} }}")
+    p = at.split()
+    return (int(p[0]), int(p[1])) if len(p) == 2 and all(x.lstrip("-").isdigit() for x in p) else None
+
+
+def click(at, right=False):
+    user.SetCursorPos(*at)
+    time.sleep(0.3)
+    for flag in ((8, 16) if right else (2, 4)):
+        user.mouse_event(flag, 0, 0, 0, 0)
+        time.sleep(0.05)
+    time.sleep(1.5)
+
+
+def pinned():
+    return [n for n in os.listdir(PINS) if n.startswith("Test Site")] if os.path.isdir(PINS) else []
+
+
 def until(what, seconds=20):
     end = time.time() + seconds
     while time.time() < end:
@@ -91,6 +115,17 @@ try:
     check(window, "its small window is there")
     time.sleep(8)
     picture("asked")
+    # This Windows doesn't let apps ask (its log says so): by hand, as the window says.
+    if window and helper.poll() is None and not pinned():
+        button = until(lambda: spot("Test Site"))
+        if button:
+            click(button, right=True)
+            picture("right-clicked")
+            item = until(lambda: spot("Pin to taskbar"), 10)
+            if item:
+                click(item)
+        check(until(pinned, 10), f"pinned by hand, from its icon at {button}")
+        picture("pinned")
     if window and helper.poll() is None:
         user.PostMessageW(window, 0x10, 0, 0)  # WM_CLOSE
     try:
@@ -112,6 +147,11 @@ try:
     names = powershell("(New-Object -ComObject Shell.Application).NameSpace('shell:AppsFolder').Items() | % { $_.Name + ' = ' + $_.Path } | Select-String 'app.seek.site'")
     check("Test Site = app.seek.site." in names, "Windows knows it as a program of its own: " + names)
 
+    # The pin Windows made starts the same (a press on it would lack this test's folder).
+    if pinned():
+        link = os.path.join(PINS, pinned()[0])
+        args = powershell(f"(New-Object -ComObject WScript.Shell).CreateShortcut('{link}').Arguments")
+        check(args == seen["a"], "the pin in the taskbar opens the site too: " + args)
     press = lambda: subprocess.Popen(f'cmd /c start "" "{link}"', env=env)
     press()
     check(until(lambda: tabs() == [BASE + "/"], 40), "pressed while Seek is closed: Seek opens with the site")

@@ -1,5 +1,8 @@
 # To do
 
+## Websites in the Windows taskbar (status.md top, not released)
+- [ ] On the PC after the release: right-click a tab > Pin to Windows taskbar: Windows asks, Yes, the site's icon is there and sharp; press it with Seek open and closed.
+
 ## Every update says what's new (status.md top, in 2.2.6)
 - [ ] On the PC, 2.2.6: the card "New in Seek X" is there after the restart, OK closes it, and it stays away.
 

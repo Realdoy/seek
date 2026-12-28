@@ -280,3 +280,4 @@
 - **Links from a pin get a group of their own** (owner, 2026-12-24; before, pins made none): the pin stays outside, so one tab is enough to keep it.
 - **Videos in a tab opened behind wait by pausing them** (hold.js, 2026-12-24), not by replacing `play()`: bot checks look for replaced functions.
 - **What's new comes from one file per version, built in** (2026-12-24), not fetched from GitHub: no request at start, it works offline, and a missing text stops the release.
+- **A taskbar pin is a way in, not an app window** (2026-12-28): it opens the site as a tab in Seek. A window per site would cost RAM and wasn't asked for.
