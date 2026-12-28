@@ -1,8 +1,16 @@
 # To do
 
+## Websites in the Windows taskbar (status.md top, not released)
+- [ ] On the PC after the release: right-click a tab > Pin to Windows taskbar: Windows asks, Yes, the site's icon is there and sharp; press it with Seek open and closed.
+- [ ] The release notes need a line about it.
+
+## Your own Vaultwarden (vaultwarden.md, main, not released)
+- [ ] On the PC: connect the owner's server in Settings > Passwords, a site fills in, save a new login, it's in the vault. Restart Seek: still connected.
+- [ ] The release notes need a line about it.
+
 ## seek.lu (status.md top, not released)
-- [ ] Decide with the owner whether Google should treat seek.lu as the main address (canonical, hreflang, og:url, sitemaps, tools/make_de.py BASE).
-- [ ] In the next release's notes: the website is in Settings > About.
+- [ ] Google Search Console: seek.lu is verified by DNS (keep that TXT record) and its three sitemaps were read on 2026-12-28 (2, 4 and 2 pages). Look from 30 December which pages are indexed.
+- [ ] In the next release's notes: the website and support@seek.lu are in Settings > About.
 
 ## Every update says what's new (status.md top, in 2.2.6)
 - [ ] On the PC, 2.2.6: the card "New in Seek X" is there after the restart, OK closes it, and it stays away.
@@ -44,7 +52,6 @@
 ## Legal (status.md top)
 - [ ] Legal notice (Impressum) on the website: needs the owner's choice of name and address. Until then the only contact is GitHub.
 - [ ] Free check of the name "Seek" on TMview (tmdn.org/tmview): couldn't be done from the cloud.
-- [ ] Videos: YouTube Audio Library music on TikTok isn't clearly allowed; use other free music there.
 - [ ] On the PC after the next release: Settings > About > Open-source licences opens; the SmartScreen line in the welcome tour fits.
 
 ## Websites that broke in Seek (status.md top): on the PC with a test profile (SEEK_DATA_DIR), ask the owner first
@@ -162,6 +169,8 @@ None of these real sites was tried: they need accounts and the PC.
 - [x] The Mac has Seek's items in its right-click menu (for 2.2).
 
 ## Saving passwords (status.md top, released in 2.1.0)
+- [ ] After the next release: a site where the card never came (ask the owner which), sign in, the card shows.
+- [ ] Passwords on http home addresses (router, NAS): only if the owner wants it. Logins would need the port too (one address, many apps).
 - [ ] On the PC: sign in with a wrong password, then the right one, click Save: the card goes and Settings › Passwords has the
       right one. Also with "show password" on.
 
@@ -209,9 +218,8 @@ None of these real sites was tried: they need accounts and the PC.
       and Slim bar (does the bar stay until the pointer leaves it? moving fast into the page may leave it out);
       tab preview in the top bar (page swaps to its picture: flicker?); dock at the top; drag toolbar buttons;
       glass + see-through; bench/measure.ps1.
-- [ ] Promo videos (YouTube "Seek Browser" + the owner's TikTok): 22 to 29 Dec 2026 are planned on both, one a day.
-      A Saturday task checks the stats and makes the next week's videos. Tools: `tools/promo/`; clips, music and
-      the FilmCraft pipeline are on the PC in `Videos\Seek YouTube\`.
+- [x] Promo videos: STOPPED by the owner on 28 Dec 2026 ("just stop"). Don't make, plan or post any unless they ask.
+      Unposted ones are private on YouTube, the Saturday task is off. Tools stay in `tools/promo/`.
 - [ ] Profiles redesign (status.md top, main, not released): build on the PC and
       check: existing profile looks unchanged; pick a photo (file dialog, and drag one onto the editor in the panel
       and in the Settings window); two profiles open, edit one from the other then click its window (name, picture,
@@ -295,7 +303,7 @@ None of these real sites was tried: they need accounts and the PC.
 - [x] Google: Search Console verified, sitemap submitted (status "couldn't fetch" on 2026-12-22, look again in a few days).
 - [x] Home page realdoy.github.io is live (home/). Look in a few weeks if Google shows "Seek Browser" and the icon.
 - [ ] Idea: Microsoft Store (free for individuals; as MSIX Microsoft signs it, so no certificate). Needs packaging work.
-- [ ] GitHub repo About: description, website https://realdoy.github.io/seek/, topics (see status.md Website).
+- [ ] GitHub repo About: description, website https://seek.lu/seek/, topics (see status.md Website).
 - [ ] Website: welcome picture (shots/light-welcome.webp) still says "Welcome to Seek 1.0"; retake on the PC.
 - [ ] Installer isn't Authenticode-signed, so SmartScreen warns on first run (the site explains "More info › Run anyway").
 - [ ] Add repo secrets TAURI_SIGNING_PRIVATE_KEY (contents of %USERPROFILE%\.seek-keys\seek-updater.key

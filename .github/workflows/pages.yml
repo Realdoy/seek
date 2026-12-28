@@ -1,4 +1,4 @@
-# Publishes the website in site/ to GitHub Pages (realdoy.github.io/seek).
+# Publishes the website in site/ to GitHub Pages (shown at https://seek.lu/seek/, a copy of realdoy.github.io/seek).
 # The comparison reads bench/results.json, copied in here, so a new benchmark
 # run updates the site too.
 name: pages

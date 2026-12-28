@@ -11,6 +11,7 @@ test the Rust side or real web pages. Needs Node with `playwright` and its Chrom
     node tools/ui-tests/full.js       # full screen (F11): the key everywhere, what tucks away
     node tools/ui-tests/welcome.js    # the welcome tour: Next does what's ticked, Safari's file
     node tools/ui-tests/passwords.js  # the "Save password?" card, and what a sign-in page tells Seek
+    node tools/ui-tests/vault.js      # connecting your own Vaultwarden in Settings, its logins (SHOTS=<folder>)
     node tools/ui-tests/glass.js      # Liquid Glass over a page and the new tab (SHOTS=<folder> saves pictures)
     node tools/ui-tests/skins.js      # Settings > Skins, and every skin in skins/ on the new tab (SHOTS=<folder> saves pictures)
     node tools/ui-tests/holiday.js    # the Christmas and New Year looks, day by day (SHOTS=<folder> saves pictures)
@@ -20,4 +21,5 @@ test the Rust side or real web pages. Needs Node with `playwright` and its Chrom
     node tools/ui-tests/guards.js     # what a web page could try on the interface
     node tools/ui-tests/ytads.js      # YouTube ads: taken out of its answers, nothing YouTube's own checks notice
     node tools/ui-tests/news.js       # what's new: the cards around an update, Settings > About (SHOTS=<folder>)
+    node tools/ui-tests/taskbar.js    # websites in the Windows taskbar: the menu, the icons (SHOTS=<folder>)
     node tools/ui-tests/settings.js   # Settings: pages, their tabs, folded rows, search (SHOTS=<folder>)

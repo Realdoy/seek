@@ -155,6 +155,43 @@ const FILL = fs.readFileSync(path.join(__dirname, "../../src-tauri/scripts/fill.
   await give(p, [{ user: "me@x.example", pass: "s7" }]);
   check((await value(p, "pw")) === "s7", "and filled");
   await p.close();
+  console.log("== sign-ins without a real button or form");
+  // What was sent survives the page it came from: many sites go to the next one at once.
+  const visit = async (body, act, wait = 0) => {
+    const p = await browser.newPage(), sent = [];
+    p.setDefaultTimeout(3000);
+    p.on("console", (m) => m.text().startsWith("SEEK ") && sent.push(JSON.parse(m.text().slice(5))));
+    await p.addInitScript(() => { window.chrome = window.chrome || {}; chrome.webview = { postMessage: (s) => console.log("SEEK " + s), addEventListener() {} }; });
+    await p.addInitScript(FILL);
+    await p.route("**/*", (r) => r.fulfill({ contentType: "text/html", body: new URL(r.request().url()).pathname === "/" ? body : "<h1>Next</h1>" }));
+    await p.goto("https://login.example/");
+    await act(p);
+    await p.waitForTimeout(wait || 300);
+    await p.close();
+    return String(sent.filter((m) => m.seek === "pwsave").map((m) => [m.user, m.pass]).pop() || "");
+  };
+  const BOX = (go, wrap = "div") => `<${wrap} id=box><input name=email type=email><input id=p name=pw type=password></${wrap}>${go}`;
+  const enter = (go = "#go") => async (p) => { await p.fill("[name=email]", "me@x.example"); await p.fill("#p", "secret8"); await p.click(go); };
+  const GOOD = "me@x.example,secret8", next = "setTimeout(()=>location.href='/home',100)", hide = "setTimeout(()=>{box.style.display='none';document.body.append('Hello')},100)";
+  const saved = async (what, body, act = enter(), wait) => { const got = await visit(body, act, wait); check(got === GOOD, `${what}: ${got || "nothing"}`); };
+  const quiet = async (what, body, act = enter()) => { const got = await visit(body, act, 2500); check(got === "", `${what}: nothing to save, got ${got || "nothing"}`); };
+  const TWIN = `<input name=email type=email><input id=h name=pw type=password style="display:none"><input id=p oninput="h.value=this.value">`;
+  await Promise.all([
+    saved("a link as the button, then the next page", BOX(`<a id=go href="#" onclick="${next};return false">Sign in</a>`)),
+    saved("a javascript: link", BOX(`<a id=go href="javascript:void(${next})">Sign in</a>`)),
+    saved("a box as the button", BOX(`<div id=go style="cursor:pointer"><span>Sign in</span></div><script>go.addEventListener("click",()=>{${next}})</script>`)),
+    saved("a box that sends the form by script", BOX(`<span id=go onclick="box.submit()">Sign in</span>`, "form action=/home")),
+    saved("a box, and the form is only hidden", BOX(`<div id=go onclick="${hide}">Sign in</div>`), enter(), 1500),
+    saved("a button in another form", BOX(`<form onsubmit="event.preventDefault();${next}"><button id=go>Sign in</button></form>`)),
+    saved("a text box that shows dots", BOX(`<button id=go>Sign in</button>`).replace("type=password", "type=text style='-webkit-text-security:disc'")),
+    saved("two boxes for one password, the readable one in use", TWIN + "<button id=go>Sign in</button>"),
+    saved("and a box as the button", TWIN + `<div id=go onclick="${next}">Sign in</div>`),
+    saved("in a component that takes its form away", `<x-l></x-l><script>customElements.define("x-l",class extends HTMLElement{connectedCallback(){const r=this.attachShadow({mode:"open"});r.innerHTML=\`${BOX("<div id=go style='cursor:pointer'>Sign in</div>")}\`;r.querySelector("#go").onclick=()=>setTimeout(()=>r.innerHTML="Hello",100)}})</script>`, enter(), 1500),
+    quiet("Forgot your password", BOX(`<a id=go href="/forgot">Forgot?</a>`)),
+    quiet("a click on nothing, then away", BOX(`<p id=go>Welcome</p><script>go.addEventListener("mouseup",()=>{${next}})</script>`)),
+    quiet("a box that shows the password", BOX(`<div id=go onclick="p.type='text'">Show</div>`)),
+    quiet("a masked code from a text message", BOX(`<button id=go>OK</button>`).replace("type=password", "type=text autocomplete=one-time-code style='-webkit-text-security:disc'")),
+  ]);
   await browser.close();
   t.done();
 })();

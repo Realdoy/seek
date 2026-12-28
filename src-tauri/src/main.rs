@@ -15,6 +15,7 @@ mod interface;
 mod owner;
 mod assistant;
 mod bench;
+mod bitwarden;
 mod bookmarks;
 mod browser;
 mod cards;
@@ -58,6 +59,7 @@ mod store;
 mod suggest;
 mod swap;
 mod tab;
+mod taskbar;
 mod news;
 mod updater;
 mod trouble;
@@ -206,6 +208,15 @@ fn main() {
         println!("{}", vault::try_keys());
         std::process::exit(0);
     }
+    // The small second Seek that has Windows ask about a pin (taskbar.rs).
+    #[cfg(windows)]
+    if switch(&args, taskbar::PIN) {
+        std::process::exit(taskbar::helper(&args));
+    }
+    #[cfg(windows)]
+    if taskbar::asked(&args).is_some() {
+        taskbar::own_name();
+    }
     #[cfg(target_os = "linux")]
     sandbox_pages();
     // Which profile this Seek is decides every folder it uses.
@@ -229,8 +240,10 @@ fn main() {
                 let _ = w.unminimize();
                 let _ = w.set_focus();
             }
-            if let Some(url) = link_in(&args) {
-                let app = app.clone();
+            let app = app.clone();
+            if let Some(site) = taskbar::asked(&args) {
+                tauri::async_runtime::spawn(async move { taskbar::show(&app, site) });
+            } else if let Some(url) = link_in(&args) {
                 tauri::async_runtime::spawn(async move {
                     browser::open(&app, url, false, false);
                 });
@@ -308,6 +321,11 @@ fn main() {
             commands::password_save,
             commands::password_delete,
             commands::password_answer,
+            commands::vault_status,
+            commands::vault_connect,
+            commands::vault_sync,
+            commands::vault_set,
+            commands::vault_disconnect,
             commands::passwords_never,
             commands::passwords_never_remove,
             commands::fill_login,
@@ -327,6 +345,8 @@ fn main() {
             commands::site_cookies,
             commands::selected_text,
             commands::phone_preview,
+            commands::taskbar_look,
+            commands::taskbar_pin,
             commands::open_claude,
             commands::open_claude_in,
             commands::connect_claude_app,
@@ -459,8 +479,10 @@ fn main() {
             let s = settings::get();
             bench::mark("settings read");
             news::start(app.handle());
+            let handle = app.handle().clone();
+            bitwarden::start(move || browser::emit_all(&handle, "passwords", bitwarden::status()));
             // Warm the vault used by the key menu off the UI thread.
-            if s.fill_passwords { std::thread::spawn(crate::passwords::count); }
+            if s.fill_passwords { std::thread::spawn(|| crate::passwords::list().len()); }
 
             #[cfg(target_os = "macos")]
             menu(app)?;
@@ -543,7 +565,7 @@ fn main() {
             #[cfg(target_os = "macos")]
             let extensions = macext::start(app.handle());
             let handle = app.handle().clone();
-            let link = link_in(&args);
+            let (site, link) = (taskbar::asked(&args), link_in(&args));
             tauri::async_runtime::spawn(async move {
                 #[cfg(target_os = "macos")]
                 let _ = tauri::async_runtime::spawn_blocking(move || macext::wait(extensions)).await;
@@ -551,7 +573,9 @@ fn main() {
                 #[cfg(target_os = "macos")]
                 handed_over(&handle, None);
                 commands::profile_catch_up(&handle);
-                if let Some(url) = link {
+                if let Some(url) = site {
+                    taskbar::show(&handle, url);
+                } else if let Some(url) = link {
                     browser::open(&handle, url, false, false);
                 }
             });

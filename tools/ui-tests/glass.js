@@ -79,6 +79,7 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
     await start.evaluate(() => Seek.openPanel("settings", "about"));
     await start.waitForTimeout(500);
     check(await start.evaluate(() => /This-is-NOREAL/.test(document.querySelector(".collab").textContent)), "About names This-is-NOREAL");
+    check(await start.evaluate(() => /Write to support@seek\.lu/.test(document.body.textContent)), "About has the support address");
     if (theme === "light") {
       await start.evaluate(() => { __log.length = 0; [...document.querySelectorAll("button")].find((b) => b.textContent === "Open seek.lu").click(); });
       check(await start.evaluate(() => __log.some((l) => l.cmd === "open_url" && JSON.stringify(l).includes("https://seek.lu/"))), "About opens the website");

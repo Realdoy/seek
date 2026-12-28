@@ -14,7 +14,7 @@ here = Path(__file__).resolve().parent
 site = Path(sys.argv[1]) if len(sys.argv) > 1 else here.parent / "site"
 data = json.loads((here / "de.json").read_text(encoding="utf-8"))
 page = (site / "index.html").read_text(encoding="utf-8")
-BASE = "https://realdoy.github.io/seek/"
+BASE = "https://seek.lu/seek/"
 
 # Swap each match for a marker first, so German text is never translated again.
 done = []

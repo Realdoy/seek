@@ -116,9 +116,18 @@ pub fn for_host(host: &str) -> Vec<(Login, Match)> {
 
 /// The logins a page itself may be given: only those saved for its very own
 /// host. (On many sites a subdomain is someone else's page.) Others of the same
-/// site are in Seek's key menu, where you pick one.
+/// site are in Seek's key menu, where you pick one. With a connected vault
+/// (bitwarden.rs) its logins come first, also instead of Seek's own for the same name.
 pub fn for_page(host: &str) -> Vec<Login> {
-    for_host(host).into_iter().filter(|(_, m)| *m == Match::Exact).map(|(l, _)| l).collect()
+    let host = host.trim_start_matches("www.").to_ascii_lowercase();
+    let mut out: Vec<Login> = crate::bitwarden::for_page(&host).into_iter().map(|l| Login { host: l.host, user: l.user, pass: l.pass, modified: 0 }).collect();
+    let vault = out.len();
+    for (l, _) in for_host(&host).into_iter().filter(|(_, m)| *m == Match::Exact) {
+        if !out[..vault].iter().any(|v| v.user == l.user) {
+            out.push(l);
+        }
+    }
+    out
 }
 
 /// Reads an export file from Chrome, Edge, Brave, Opera, Vivaldi or Firefox and
@@ -162,10 +171,13 @@ pub struct Entry {
     pub user: String,
     /// The site it belongs to, so the key button finds it on any of the site's hosts.
     pub site: String,
+    /// Its name in the connected vault (bitwarden.rs); empty: Seek's own.
+    pub vault: String,
 }
 
 pub fn list() -> Vec<Entry> {
-    let mut v: Vec<Entry> = VAULT.open().items().iter().map(|l| Entry { host: l.host.clone(), user: l.user.clone(), site: site_of(&l.host) }).collect();
+    let mut v: Vec<Entry> = VAULT.open().items().iter().map(|l| Entry { host: l.host.clone(), user: l.user.clone(), site: site_of(&l.host), vault: String::new() }).collect();
+    v.extend(crate::bitwarden::all().into_iter().map(|l| Entry { site: site_of(&l.host), host: l.host, user: l.user, vault: l.id }));
     v.sort_by(|a, b| a.host.cmp(&b.host).then(a.user.cmp(&b.user)));
     v
 }
@@ -252,12 +264,13 @@ pub fn offer(tab: u64, host: &str, user: &str, pass: &str) -> Option<bool> {
     };
     let known = for_host(host);
     // Already saved (also under google.com for accounts.google.com): nothing to ask.
-    if known.iter().any(|(l, _)| l.user == user && l.pass == pass) {
+    let vault = crate::bitwarden::for_host(&host.trim_start_matches("www.").to_ascii_lowercase());
+    if known.iter().any(|(l, _)| l.user == user && l.pass == pass) || vault.iter().any(|(l, _)| l.user == user && l.pass == pass) {
         return None;
     }
     // A new password for a login Seek has for this very host: change that one.
     // Never another host's: a page could replace a password that isn't its own.
-    let update = known.iter().any(|(l, m)| *m == Match::Exact && l.user == user);
+    let update = known.iter().any(|(l, m)| *m == Match::Exact && l.user == user) || vault.iter().any(|(l, m)| *m == Match::Exact && l.user == user);
     pending().lock().unwrap().insert(tab, Login { host: host.to_string(), user, pass: pass.into(), modified: 0 });
     Some(update)
 }
@@ -268,19 +281,33 @@ pub fn pending_user(tab: u64) -> Option<String> {
 }
 
 /// "save", "never" or anything else (not now). If saving fails the offer keeps
-/// waiting, so Save can be clicked again.
-pub fn answer(tab: u64, action: &str) -> Result<(), String> {
+/// waiting, so Save can be clicked again. Returns true if it went into the
+/// connected vault.
+pub fn answer(tab: u64, action: &str) -> Result<bool, String> {
     let l = pending().lock().unwrap().remove(&tab);
     match (action, l) {
-        ("save", Some(l)) => upsert(&l.host, &l.user, &l.pass, None).inspect_err(|_| {
+        ("save", Some(l)) => save_where_it_belongs(&l).inspect_err(|_| {
             pending().lock().unwrap().entry(tab).or_insert(l);
         }),
         ("save", None) => Err("That password isn't waiting any more. Sign in again to save it.".into()),
         ("never", Some(l)) => {
             set_never(&l.host, true);
-            Ok(())
+            Ok(false)
         }
-        _ => Ok(()),
+        _ => Ok(false),
+    }
+}
+
+/// A new password goes where the login already is; a new login into the vault
+/// if you connected one and want that.
+fn save_where_it_belongs(l: &Login) -> Result<bool, String> {
+    let same = |host: &str, user: &str| host == l.host && user == l.user;
+    let there = crate::bitwarden::all().iter().any(|v| same(&v.host, &v.user));
+    let here = !there && VAULT.open().items().iter().any(|v| same(&v.host, &v.user));
+    if there || (!here && crate::bitwarden::saves()) {
+        crate::bitwarden::save(&l.host, &l.user, &l.pass).map(|_| true)
+    } else {
+        upsert(&l.host, &l.user, &l.pass, None).map(|_| false)
     }
 }
 

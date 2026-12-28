@@ -1,6 +1,36 @@
 # Status
 
-_Last updated: 2026-12-25 (2.2.6 released for Windows, Linux and the Mac beta: every update says what's new; 2.2.5 released for Windows, Linux and the Mac beta: YouTube's "Ad blockers are not allowed"; 2.2.4 released for Windows, Linux and the Mac beta: YouTube's ads, closing a tab goes back to where it was opened, videos go on where you were after a sleep; 2.2.3 released for Windows, Linux and the Mac beta: drop a tab on another for a group, Watch goes along with the agent; 2.2.2 released for Windows, Linux and the Mac beta: links from a pin form a group, videos behind wait, small number on pins; 2.2.1 released for Windows, Linux and the Mac beta: closed pins keep their icon; 2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-28 (websites in the Windows taskbar, on main, not released; 2.2.6 released for Windows, Linux and the Mac beta: every update says what's new; 2.2.5 released for Windows, Linux and the Mac beta: YouTube's "Ad blockers are not allowed"; 2.2.4 released for Windows, Linux and the Mac beta: YouTube's ads, closing a tab goes back to where it was opened, videos go on where you were after a sleep; 2.2.3 released for Windows, Linux and the Mac beta: drop a tab on another for a group, Watch goes along with the agent; 2.2.2 released for Windows, Linux and the Mac beta: links from a pin form a group, videos behind wait, small number on pins; 2.2.1 released for Windows, Linux and the Mac beta: closed pins keep their icon; 2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+
+## Websites in the Windows taskbar (2026-12-28, not released)
+Owner: "Man soll websites auch wenn man möchte in die windows taskbar als quick acces anpinnen können".
+- "Pin to Windows taskbar" in a tab's right-click menu, the page menu and Ctrl+K. On a front page one click; further in it asks: the website or only this page.
+  Not in private tabs, not on Linux or the Mac.
+- `src/taskbar.rs`: a shortcut in Start menu > "Seek sites" (`seek.exe --profile <id> --site <address>`) with its own AppUserModelID and the site's best
+  icon (`taskbar/<id>.ico` beside profiles.json; the interface turns any picture into PNGs, `taskbarIcons` in app.js).
+- Windows only pins after asking you, and only for the program in front: a second small seek.exe (`--pin-site`) takes the site's name, shows a small window and
+  calls TaskbarManager. Where Windows refuses ("Feature com.microsoft.windows.taskbar.pin is not available"), the window says how by hand:
+  right-click its icon in the taskbar, "Pin to taskbar". Microsoft says the refusal is gone from Windows 11 build 26100.7705 / 26200.7705 on; Server 2025
+  26100.34034 still refuses.
+- A press on a pin goes to a tab that shows the site already, else opens one, in the profile it was pinned from. The pin stands for the shortcut only:
+  the page opens in Seek's window. Unpin as usual in the taskbar; the Start menu entry stays until deleted or Seek is uninstalled.
+- Started by a pin, Seek takes its own AppUserModelID back (`own_name`), else all of Seek would stand under the site's icon.
+Tested: tools/ui-tests/taskbar.js; Rust tests and tools/smoke/taskbar.py on GitHub's Windows machine (shortcut, pinned by hand from its icon, pressed with Seek closed and open: all right).
+Not seen: Windows' own question (Yes / No), real sites' icons in the taskbar, the uninstaller line.
+
+## "Save password?" on more sites (2026-12-28, main, NOT released)
+Owner: "the passwort pop up isnt everywhere". No site was named, so sign-in pages of every common kind were tried in Chromium; nine sent nothing:
+- The "button" is a link or a plain box (then the next page, a form sent by script, or a form that is only hidden); a button in
+  another form than the password's; a text box shown as dots; a second, readable box for "show password".
+- fill.js now notes such a press and tells Seek once the page is left (`beforeunload`) or the form goes, within 30 s. Not at the press: it could be
+  "show password". A link to another page ("Forgot password?") doesn't count, nor do boxes for codes.
+- Still no card, on purpose: Google/Apple sign-in and passkeys (no password there), a login already saved, "Never here" sites.
+- Still no card, open: plain http pages (a router, a NAS, a home server), where Seek neither saves nor fills; a sign-in in a frame inside a frame.
+Tested: tools/ui-tests/passwords.js (all nine failed before); tools/smoke/signin.py in a real Seek on GitHub's Windows and Linux machines. Not tried: Mac, the owner's PC, real sites.
+
+## Your own Vaultwarden (2026-12-28, on main, not released): see vaultwarden.md
+Settings > Passwords connects to the owner's Vaultwarden: its logins fill in, new ones can be saved there. Tested against a real
+Vaultwarden and a real Seek on Linux; not yet on Windows or with the owner's server.
 
 ## Mac: trust, and pages that stayed blank (2026-12-28, on main, app part NOT released)
 Owner: "mac sometimes not working well... mac doesnt trust seek". What goes wrong for them wasn't said, so this is what a look through the
@@ -21,7 +51,11 @@ Owner: "füge die webseite von seek in die about seek", "Joschy has a new userna
 - So nothing is set in GitHub Pages. Don't enter seek.lu as its custom domain: GitHub would then send realdoy.github.io to seek.lu, where the copy
   is made from realdoy.github.io.
 - Settings > About has "Website" (Seek.website in ui/extras.js); the README's website links go to seek.lu.
-- realdoy.github.io still names itself as the main address for Google (canonical, sitemap), while the copy names seek.lu.
+- Owner, later that day: "our new homepage is seek.lu! so change it everywhere!" So seek.lu is the main address: canonical, hreflang, share pictures,
+  sitemaps, robots.txt, make_de.py's BASE, the privacy link in Settings, Seek Phone's site, the GitHub profile, discord.json's links. The github.io pages
+  still work and tell Google that seek.lu is the real one. New pages: always write https://seek.lu/.
+- Kept on github.io on purpose: WinDotra's store address (src/Studio.Store.cs), the Discord bot's CONFIG, old Discord posts, the name in the bot's skip list, and skins.page in discord.json (the bot knows its skin posts by that address: changing it posts them all again).
+- support@seek.lu (iCloud mail): footers, privacy page (both languages), README, home page, Settings > About ("Copy address").
 - Joschy186 is now https://github.com/This-is-NOREAL: README, website, About, Appearance, credits. The licence text is Joschy's and stays.
 Tested: tools/ui-tests/glass.js, settings.js, news.js. Not seen on Windows.
 

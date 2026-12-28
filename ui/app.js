@@ -950,6 +950,7 @@ function tabMenu(id, x, y) {
     })),
     { label: "Copy link", icon: "copy", run: () => { navigator.clipboard.writeText(t.url); toast("Link copied"); } },
     { label: t.bookmarked ? "Remove bookmark" : "Bookmark", icon: "star", run: () => invoke("toggle_bookmark", { url: t.url, title: t.title }) },
+    ...(Seek.canTaskbar(t) ? [{ label: "Pin to Windows taskbar", icon: "taskbar", run: () => Seek.pinTaskbar(t, x, y) }] : []),
     ...groupItems(t),
     { label: "Save for later", icon: "reader", key: Seek.keyFor("save-for-later"), run: () => invoke("readlist_add", { url: t.url, title: t.title }).then(() => toast("Saved to your reading list"), (e) => toast(String(e))) },
     "-",
@@ -1046,6 +1047,72 @@ function translateMenu(t, x, y) {
 }
 Seek.translateActive = () => { const t = activeTab(); if (t && /^https?:/.test(t.url)) invoke("navigate", { input: translateUrl(t) }); };
 
+// ------------------------------------------------------------ websites in the Windows taskbar
+Seek.canTaskbar = (t) => SeekOS.win && !t.private && !t.start && /^https?:/.test(t.url);
+
+// The site's icon in the sizes Windows uses, as PNGs. Sites have any kind of
+// picture; the interface can draw them all. No icon: the letter Seek shows too.
+async function taskbarIcons(look, host) {
+  let src = look.src;
+  if (!src && look.icon.length) {
+    const bytes = new Uint8Array(look.icon);
+    let text = "";
+    for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    // Only SVG needs its kind said; the others say it themselves.
+    src = `data:image/${/^[^\0]{0,2000}<svg/i.test(text) ? "svg+xml" : "png"};base64,${btoa(text)}`;
+  }
+  const img = new Image();
+  img.src = src;
+  const drawn = !!src && await img.decode().then(() => true, () => false);
+  const vector = /^data:image\/svg/.test(src);
+  const w = img.naturalWidth || 1, h = img.naturalHeight || 1;
+  // A small icon isn't blown up: Windows does that no worse.
+  const most = !drawn || vector ? 256 : Math.max(48, w, h);
+  return [16, 24, 32, 48, 64, 128, 256].filter((s) => s <= most).map((s) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = s;
+    const g = c.getContext("2d");
+    g.imageSmoothingQuality = "high";
+    if (drawn) {
+      const k = s / Math.max(w, h);
+      g.drawImage(img, (s - w * k) / 2, (s - h * k) / 2, w * k, h * k);
+    } else {
+      g.fillStyle = "#5b6cff";
+      g.beginPath();
+      g.roundRect(0, 0, s, s, s * 0.22);
+      g.fill();
+      g.fillStyle = "#fff";
+      g.font = `600 ${s * 0.6}px "Segoe UI", sans-serif`;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText((host[0] || "?").toUpperCase(), s / 2, s * 0.54);
+    }
+    return c.toDataURL("image/png").split(",")[1];
+  });
+}
+
+async function toTaskbar(t, whole) {
+  try {
+    const host = hostOf(t.url);
+    const look = await invoke("taskbar_look", { id: t.id });
+    const name = whole ? look.name || host : nameOf(t);
+    const said = await invoke("taskbar_pin", { id: t.id, name, whole, icons: await taskbarIcons(look, host) });
+    if (said === "pinned") toast(`${name} is in your taskbar now`);
+    if (said === "already") toast(`${name} is in your taskbar already`);
+  } catch (e) { toast(String(e)); }
+}
+
+// On a page further in, you say whether you mean the site or that page.
+Seek.pinTaskbar = (t, x, y) => {
+  const u = new URL(t.url);
+  if (u.pathname === "/" && !u.search) return toTaskbar(t, true);
+  openMenu([
+    { custom: el("div", "menu-title", "Pin to Windows taskbar") },
+    { label: `The website ${hostOf(t.url)}`, icon: "globe", run: () => toTaskbar(t, true) },
+    { label: "Only this page", icon: "tab", run: () => toTaskbar(t, false) },
+  ], x, y);
+};
+
 const phoneSizes = new Map();
 // Without a place (from the command bar) it opens over the middle of the page.
 Seek.phoneMenu = function(id, x, y) {
@@ -1079,6 +1146,7 @@ async function pageMenu(x, y) {
     { label: "Check link on VirusTotal", icon:"shield", run:()=>Seek.checkLink() },
     { label: "Manage cookies", icon:"settings", run:()=>Seek.cookies() },
     { label: "Phone preview", icon: "globe", run: () => Seek.phoneMenu(t.id, x, y) },
+    ...(Seek.canTaskbar(t) ? [{ label: "Pin to Windows taskbar", icon: "taskbar", run: () => Seek.pinTaskbar(t, x, y) }] : []),
     { label: "Reading mode", icon: "reader", key: Seek.keyFor("reader"), run: () => invoke("shortcut", { name: "reader" }) },
     { label: "Hide something on this page", icon: "eyeoff", key: Seek.keyFor("hide"), run: () => invoke("shortcut", { name: "hide" }) },
     { label: "Floating video", icon: "pip", key: Seek.keyFor("float"), run: () => invoke("shortcut", { name: "float" }) },
