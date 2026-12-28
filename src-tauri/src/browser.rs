@@ -787,6 +787,11 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, saved: Session) {
             .enumerate()
             .filter(|(i, _)| saved.tabs.iter().any(|t| t.window == i + 1))
             .filter_map(|(_, w)| new_window(app, None, Some(w.active_space)).ok().map(|l| (l, w.clone())))
+            .inspect(|(l, w)| {
+                if let (Some(win), Some(p)) = (app.get_window(l), w.place) {
+                    crate::winplace::put(&win, p);
+                }
+            })
             .collect()
     } else {
         vec![]
@@ -1853,6 +1858,10 @@ fn new_window_here<R: Runtime>(app: &AppHandle<R>, id: u64, url: tauri::Url, fea
     if !may_open(id) {
         return NewWindowResponse::Deny;
     }
+    #[cfg(target_os = "macos")]
+    if webview2::window_for_other_app(&app, url.as_str()) {
+        return NewWindowResponse::Deny;
+    }
     if size.is_some() || is_sign_in(&url) {
         match popup_window(&app, id, url.clone(), Asked::Tauri(features), size, private, profile) {
             Ok(window) => return NewWindowResponse::Create { window },
@@ -2195,7 +2204,11 @@ pub fn new_window<R: Runtime>(app: &AppHandle<R>, at: Option<(f64, f64)>, space:
     let app2 = app.clone();
     let l2 = label.clone();
     window.on_window_event(move |e| match e {
-        tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. } => layout_window(&app2, &l2),
+        tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. } => {
+            crate::winplace::moved(&app2);
+            layout_window(&app2, &l2);
+        }
+        tauri::WindowEvent::Moved(_) => crate::winplace::moved(&app2),
         tauri::WindowEvent::Focused(true) => {
             crate::profiles::used();
             focus_window(&app2, &l2);
@@ -3274,6 +3287,7 @@ pub fn ui_open<R: Runtime>(app: &AppHandle<R>, what: &str, payload: serde_json::
 
 /// Writes the session at once (when the window closes).
 pub fn save_now<R: Runtime>(app: &AppHandle<R>) {
+    crate::winplace::read(app);
     let s = with(app, |b| b.session());
     crate::store::save("session.json", &s);
 }

@@ -2,6 +2,16 @@
 
 _Last updated: 2026-12-28 (websites in the Windows taskbar, on main, not released; 2.2.6 released for Windows, Linux and the Mac beta: every update says what's new; 2.2.5 released for Windows, Linux and the Mac beta: YouTube's "Ad blockers are not allowed"; 2.2.4 released for Windows, Linux and the Mac beta: YouTube's ads, closing a tab goes back to where it was opened, videos go on where you were after a sleep; 2.2.3 released for Windows, Linux and the Mac beta: drop a tab on another for a group, Watch goes along with the agent; 2.2.2 released for Windows, Linux and the Mac beta: links from a pin form a group, videos behind wait, small number on pins; 2.2.1 released for Windows, Linux and the Mac beta: closed pins keep their icon; 2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Getting found on Google (2026-12-28)
+Owner: "make it so when i search for seek on google we are top one ... i want people to easily find us".
+- Plain "seek" (SEEK jobs, the dictionary word) isn't realistic; the goal is "seek browser". In a US web search that day the github.io home page and
+  the GitHub repo both came up for it, below an Android app and others; seek.lu didn't yet (submitted to Search Console the same day).
+- The home page's title had lost the word "browser". Since realdoy.github.io PR #5 (live on seek.lu 2026-12-28) title, description and first line say "Seek Browser".
+- The root .txt file named with 32 hex characters is the IndexNow key (Bing and others): keep it. All 8 sitemap addresses sent 2026-12-28, answer 202
+  (received, key still being checked). Google doesn't use IndexNow.
+- home/ here is older than the live realdoy.github.io page: change the live repo, don't copy home/ over it.
+- Owner only: GitHub About > Website still says realdoy.github.io/seek. Ideas: Microsoft Store listing, AlternativeTo listing.
+
 ## Websites in the Windows taskbar (2026-12-28, not released)
 Owner: "Man soll websites auch wenn man möchte in die windows taskbar als quick acces anpinnen können".
 - "Pin to Windows taskbar" in a tab's right-click menu, the page menu and Ctrl+K. On a front page one click; further in it asks: the website or only this page.
@@ -18,6 +28,24 @@ Owner: "Man soll websites auch wenn man möchte in die windows taskbar als quick
 Tested: tools/ui-tests/taskbar.js; Rust tests and tools/smoke/taskbar.py on GitHub's Windows machine (shortcut, pinned by hand from its icon, pressed with Seek closed and open: all right).
 Not seen: Windows' own question (Yes / No), real sites' icons in the taskbar, the uninstaller line.
 
+## Closing Seek and opening it again (2026-12-28, main, not released)
+Owner: "when i open and close the browser then open again, sometimes buggy". No details, so a test does just that and looks at the screen
+(`tools/smoke/reopen.py`, Windows and Linux, also in windows.yml). Found and fixed:
+- Opened again right after closing (about a quarter of a second): on Windows nothing opened at all. The closing Seek still took the new start for itself
+  (single-instance) and then went away. Now it notes that it is closing (`closing.txt` in the profile's folder, `profiles::closing`); a new Seek waits until
+  the old one is gone (its `profile.lock` free, at most 15 s), and a start that still reaches the closing one is started again.
+- The window always came back at 1280 x 820. Now where it was, as big as it was, maximized if it was, the other windows too (`winplace.rs`, kept in
+  session.json). If its screen is gone, Windows picks the place.
+- The interface asks for its first state while last session's tabs come back; an answer from before them, arriving late, left an empty tab list
+  until the next change (seen in the code, shown with tools/ui-tests/reopen.js; app.js and dock.js).
+- Windows: at about 1 of 5 starts the window stayed empty for 5 seconds, also long after closing. Since 2.2.0 the interface has a WebView2 profile of its
+  own, and WebView2 sometimes stands still when the first webview isn't on its default profile. An empty page on the pages' profile goes first now and is
+  closed right after (`interface::go_first`). GitHub's Windows machines, not counting the first start ever: 35 of 156 starts slow before, 0 of 264 after.
+  The first few starts in a brand-new folder can still have it. A bare WebView2 app: 0 of 30. An empty message every 20 ms made no difference.
+Tested: Rust tests; UI tests (reopen, news, layouts, dragtabs, full, children); all of tools/smoke on Linux and GitHub's Windows machines. tools/smoke/profiles.py failed there now and then (main too): it
+pressed keys before the engine had started for the first time; it waits for that now (16 of 16).
+Not known: whether this is what the owner saw; nothing was run on the PC.
+
 ## "Save password?" on more sites (2026-12-28, main, NOT released)
 Owner: "the passwort pop up isnt everywhere". No site was named, so sign-in pages of every common kind were tried in Chromium; nine sent nothing:
 - The "button" is a link or a plain box (then the next page, a form sent by script, or a form that is only hidden); a button in
@@ -32,6 +60,21 @@ Mac (Intel, passes): its WebKit has no `beforeunload` in Seek, so `pagehide` is 
 ## Your own Vaultwarden (2026-12-28, on main, not released): see vaultwarden.md
 Settings > Passwords connects to the owner's Vaultwarden: its logins fill in, new ones can be saved there. Tested against a real
 Vaultwarden and a real Seek on Linux; not yet on Windows or with the owner's server.
+
+## Mac: trust, and pages that stayed blank (2026-12-28, on main, app part NOT released)
+Owner: "mac sometimes not working well... mac doesnt trust seek". What goes wrong for them wasn't said, so this is what a look through the
+Mac code and GitHub's Macs showed; the released 2.2.6 fails every one of the page checks in tools/smoke/mac.py.
+- A page that can't load (dead link, wrong address, no internet, bad certificate) stayed blank, or the old page stayed. Now Seek's card with "Try again".
+- Links for other apps (mail, phone, Zoom) did nothing. Now they open there; Seek asks first, except for mail and phone links you click.
+- Sites that ask for a name and password (routers) couldn't be opened. Now there's a box for it.
+- After every update macOS asked for the Mac's password as soon as Seek needed saved passwords. Now the old Seek hands the key to the new one.
+- Command+1 to 9 on French keyboards. A clear text for macOS's "local network" question.
+- `site/mac.sh`: installs Seek without macOS's warning (website, README). The warning on the .dmg can't be removed for free.
+How, and what can't be had for free: linux-mac.md.
+Tested on GitHub's Macs: macOS 15 (Apple chip and Intel) passes everything: tools/smoke/mac.py, update.py (the new version reads the key without a question; the first
+item it can't, which is the question people got), mac.sh with 2.2.6; smoke.py on Intel. macOS 26: the same, except that the link for another app wasn't
+seen there (GitHub had no free machine for the last run). Not tried: a router, a French keyboard, Zoom, a person's own Mac.
+Found, not from this: tools/smoke/signin.py fails 2 of 4 on the Mac ("a link as the button, then the next page"), on main too.
 
 ## seek.lu, and This-is-NOREAL (2026-12-28, on main, not released)
 Owner: "füge die webseite von seek in die about seek", "Joschy has a new username on github", "i bought seek.lu!"

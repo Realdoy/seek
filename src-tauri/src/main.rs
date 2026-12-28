@@ -67,6 +67,7 @@ mod upload;
 mod vault;
 mod virustotal;
 mod webview2;
+mod winplace;
 
 use tauri::{
     window::{Effect, EffectsBuilder, WindowBuilder},
@@ -199,6 +200,15 @@ fn main() {
         defaultbrowser::unregister();
         std::process::exit(0);
     }
+    #[cfg(target_os = "macos")]
+    if switch(&args, vault::TAKE_KEY) {
+        std::process::exit(if vault::take_key() { 0 } else { 1 });
+    }
+    #[cfg(all(debug_assertions, target_os = "macos"))]
+    if switch(&args, "--try-keys") {
+        println!("{}", vault::try_keys());
+        std::process::exit(0);
+    }
     // The small second Seek that has Windows ask about a pin (taskbar.rs).
     #[cfg(windows)]
     if switch(&args, taskbar::PIN) {
@@ -212,6 +222,7 @@ fn main() {
     sandbox_pages();
     // Which profile this Seek is decides every folder it uses.
     profiles::init(&args);
+    profiles::wait_for_last();
     let mut context = tauri::generate_context!();
     if let Some(name) = profiles::instance_name() {
         context.config_mut().identifier = name; // single-instance: one Seek per profile
@@ -224,7 +235,16 @@ fn main() {
     if !benching || bench::test_profiles() {
         // A link clicked elsewhere while Seek is open becomes a tab here,
         // not a second Seek.
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            // Closing already: no window will come from this one. A new Seek
+            // takes over, and waits until this one is gone.
+            if profiles::is_closing() {
+                let seek = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).args(args.iter().skip(1)).current_dir(cwd).spawn());
+                if let Err(e) = seek {
+                    eprintln!("couldn't start again: {e}");
+                }
+                return;
+            }
             // Out of sight because another profile had its place: back again.
             if swap::back(app, swap::Place::asked(&args)) {
             } else if let Some(w) = app.get_window("main") {
@@ -478,14 +498,17 @@ fn main() {
             #[cfg(target_os = "macos")]
             menu(app)?;
             let place = swap::Place::asked(&args);
+            let restored = session::load();
             let window = browser::frame(WindowBuilder::new(app, "main"))
                 .title("Seek")
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(640.0, 420.0)
-                .visible(place.is_none())
+                .visible(place.is_none() && restored.place.is_none())
                 .build()?;
-            if let Some(place) = place {
-                swap::coming(app.handle(), &window, place);
+            match (place, restored.place) {
+                (Some(place), _) => swap::coming(app.handle(), &window, place),
+                (None, Some(was)) => winplace::put(&window, was),
+                _ => {}
             }
             bench::mark("window built");
             // Always: also sets the window's light/dark theme to Seek's.
@@ -512,17 +535,27 @@ fn main() {
             if let Some(p) = interface::profile() {
                 ui = ui.profile_identifier(p);
             }
+            #[cfg(windows)]
+            let first = interface::go_first(&window);
             let ui = window.add_child(
                 ui,
                 LogicalPosition::new(0.0, 0.0),
                 LogicalSize::new(size.width, size.height),
             )?;
             browser::interface_made(&ui);
+            #[cfg(windows)]
+            if let Some(first) = first {
+                let _ = first.close();
+            }
             bench::mark("interface webview added");
 
             let handle = app.handle().clone();
             window.on_window_event(move |event| match event {
-                WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => browser::layout_window(&handle, "main"),
+                WindowEvent::Moved(_) => winplace::moved(&handle),
+                WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                    winplace::moved(&handle);
+                    browser::layout_window(&handle, "main");
+                }
                 WindowEvent::Focused(true) => {
                     profiles::used();
                     browser::focus_window(&handle, "main");
@@ -530,6 +563,7 @@ fn main() {
                     tauri::async_runtime::spawn(async move { commands::profile_catch_up(&app) });
                 }
                 WindowEvent::CloseRequested { .. } => {
+                    profiles::closing();
                     browser::save_now(&handle);
                     control::shutdown();
                     assistant::shutdown(&handle);
@@ -552,7 +586,6 @@ fn main() {
 
             // Last session's tabs come back as names only. Only the one you
             // were on gets a webview.
-            let restored = session::load();
             #[cfg(target_os = "macos")]
             let extensions = macext::start(app.handle());
             let handle = app.handle().clone();

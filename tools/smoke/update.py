@@ -64,7 +64,8 @@ def check(name, ok):
 
 # 1. Opened from the disk image: it says to move it, and downloads nothing.
 image, mount = f"{OUT}/../seek-test.dmg", "/tmp/seek-test-dmg"
-subprocess.run(["hdiutil", "create", "-quiet", "-ov", "-srcfolder", OLD, "-format", "UDRO", image], check=True)
+# GitHub's Macs say "Resource busy" now and then.
+check("a disk image was made", until(lambda: subprocess.run(["hdiutil", "create", "-quiet", "-ov", "-srcfolder", OLD, "-format", "UDRO", image]).returncode == 0, 90))
 subprocess.run(["hdiutil", "attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint", mount, image], check=True)
 log = f"{OUT}/image.log"
 p = subprocess.Popen([f"{mount}/Seek.app/Contents/MacOS/seek"], env=dict(os.environ, SEEK_TRY_UPDATE="1"), stdout=open(log, "w"), stderr=subprocess.STDOUT)
@@ -83,6 +84,11 @@ check("the new Seek is in its place", until(lambda: version() == "0.0.2", 90))
 check("the old one closed and the new one started", until(lambda: pids(EXE) and not pids(EXE) & old, 40))
 new = pids(EXE)
 check("the tab came back", until(lambda: asked.count("/tab") > tabs, 40))
+# macOS only lets the program that made a Keychain item read it: the new Seek
+# got the key from the old one, and needs no password from you.
+keys = subprocess.run([EXE, "--try-keys"], capture_output=True, text=True, timeout=30).stdout.strip()
+print("keys:", keys, open(f"{OUT}/old.log").read()[-600:])
+check("the new one reads the key for passwords without a question", "own: true" in keys)
 time.sleep(12)
 check("it keeps running, once", pids(EXE) == new and len(new) == 1)
 check("its signature is whole", subprocess.run(["codesign", "--verify", "--deep", "--strict", APP]).returncode == 0)

@@ -15,6 +15,7 @@
 use serde::{Deserialize, Serialize};
 use std::fs::File;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 pub const MAIN: &str = "main";
@@ -27,6 +28,8 @@ const LOCK: &str = "profile.lock";
 const HERE_NOW: &str = "window-here.txt";
 const AWAY: &str = "window-away.txt";
 const LEAVE: &str = "window-leave.txt";
+/// There from the moment a profile's Seek starts to close.
+const CLOSING: &str = "closing.txt";
 const MAX: usize = 20;
 /// The new-tab picture inside a profile's data folder (commands::newtab_image_set).
 const WALLPAPER: &str = "newtab-image.txt";
@@ -387,6 +390,39 @@ pub fn started() {
         s.gone.retain(|id| !cleared.contains(id));
         let _ = write(&h.roaming, &s);
     });
+}
+
+static GOING: AtomicBool = AtomicBool::new(false);
+
+/// This Seek has started to close. It still answers for its profile until it is
+/// gone, so one started now has to wait (`wait_for_last`) instead of handing over to it.
+pub fn closing() {
+    GOING.store(true, Ordering::SeqCst);
+    if let Some(h) = HERE.get().filter(|_| !off()) {
+        let _ = std::fs::write(dirs(h, &h.id).0.join(CLOSING), "");
+    }
+}
+
+pub fn is_closing() -> bool {
+    GOING.load(Ordering::SeqCst)
+}
+
+/// Opened again right after it was closed: waits until the Seek before is really
+/// gone (its tabs written, its lock free). Right after `init`.
+pub fn wait_for_last() {
+    if let Some(h) = HERE.get().filter(|_| !off()) {
+        wait_until_gone(&dirs(h, &h.id).0, std::time::Duration::from_secs(15));
+    }
+}
+
+fn wait_until_gone(dir: &Path, patience: std::time::Duration) {
+    let note = dir.join(CLOSING);
+    let since = std::time::Instant::now();
+    // Whoever waits beside this one may take the note away: then it's over too.
+    while note.exists() && lock(dir).is_none() && since.elapsed() < patience {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let _ = std::fs::remove_file(note);
 }
 
 /// Deletes a profile's two folders. True once both are gone.
@@ -811,6 +847,37 @@ mod tests {
         for bad in ["", "p", "main", "..", "p/..", "p..", "p\\x", "P1", "p1 ", "x1"] {
             assert!(!valid(bad), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn waits_for_a_seek_that_is_closing() {
+        let ms = std::time::Duration::from_millis;
+        let dir = std::env::temp_dir().join(format!("seek-closing-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let wait = |patience| {
+            let t = std::time::Instant::now();
+            wait_until_gone(&dir, patience);
+            t.elapsed()
+        };
+        let held = lock(&dir).unwrap();
+        // It runs and isn't closing: nothing to wait for (single-instance takes it from there).
+        assert!(wait(ms(3000)) < ms(1000));
+        // It is closing: until its lock is free.
+        std::fs::write(dir.join(CLOSING), "").unwrap();
+        let end = std::thread::spawn(move || {
+            std::thread::sleep(ms(300));
+            drop(held);
+        });
+        let took = wait(ms(10_000));
+        assert!(took >= ms(250) && took < ms(5000), "{took:?}");
+        assert!(!dir.join(CLOSING).exists());
+        end.join().unwrap();
+        // It hangs: not for ever.
+        let _held = lock(&dir).unwrap();
+        std::fs::write(dir.join(CLOSING), "").unwrap();
+        assert!(wait(ms(200)) < ms(3000));
+        drop(_held);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

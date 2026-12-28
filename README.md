@@ -39,7 +39,7 @@ Get it from the **[latest release](https://github.com/Realdoy/seek/releases/late
 |---|---|---|
 | **Windows** 10 and 11 | `…x64-setup.exe` (about 4 MB) | Seek is new, so Windows may say "Windows protected your PC". Choose **More info**, then **Run anyway**. Updates itself. |
 | **Linux** | `…amd64.deb` or `….rpm` | The .deb is for Ubuntu 22.04 or newer. The .rpm is for Fedora. |
-| **Mac** (beta) | `…mac_beta.dmg` | macOS 14 or newer. Your Mac blocks it the first time: choose **Open Anyway** in System Settings › Privacy & Security. |
+| **Mac** (beta) | `…mac_beta.dmg` | macOS 14 or newer. Your Mac blocks it the first time: choose **Open Anyway** in System Settings › Privacy & Security. Or install it without that warning: paste `curl -fsSL https://realdoy.github.io/seek/mac.sh \| sh` into Terminal ([what it does](site/mac.sh)). |
 
 The welcome tour brings over your bookmarks, history and passwords from Chrome, Edge, Brave, Vivaldi, Opera or Firefox.
 
@@ -227,6 +227,7 @@ src-tauri/src/
   settings.rs    settings.json
   profiles.rs    profiles: one seek.exe and one set of folders each
   swap.rs        profiles taking turns in one window
+  winplace.rs    where the windows were, for next time
   history.rs, bookmarks.rs, sites.rs   your data, as JSON in the app folder
   permissions.rs                        what websites and AI apps may do
   shield.rs      ad and tracker blocking

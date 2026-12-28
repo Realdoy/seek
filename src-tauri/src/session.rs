@@ -3,6 +3,7 @@
 // change, so a burst of changes is one write.
 
 use crate::tab::{Group, Space, Tab};
+use crate::winplace::{self, WinPlace};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -16,6 +17,9 @@ pub struct Session {
     pub tabs: Vec<SavedTab>,
     /// Seek windows besides the main one (a tab's `window` is 1 for the first).
     pub windows: Vec<SavedWindow>,
+    /// Where the main window was.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<WinPlace>,
     pub groups: Vec<Group>,
 }
 
@@ -24,6 +28,8 @@ pub struct Session {
 pub struct SavedWindow {
     pub active_space: u64,
     pub active: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<WinPlace>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -113,7 +119,7 @@ fn restores_one_space_per_agent_without_mixing_profiles() {
         session.tabs.push(SavedTab { id, space: id, ..Default::default() });
     }
     session.active_space = 2;
-    session.windows.push(SavedWindow { active_space: 2, active: Some(2) });
+    session.windows.push(SavedWindow { active_space: 2, active: Some(2), place: None });
     session.groups.push(Group { id: 8, space: 2, name: String::new(), color: String::new(), collapsed: false, auto: false, from_pin: false });
     consolidate_agents(&mut session);
     consolidate_agents(&mut session);
@@ -145,7 +151,8 @@ pub fn build(spaces: &[Space], active_space: u64, tabs: &[Tab], windows: &[(Stri
     Session {
         spaces: spaces.to_vec(),
         active_space,
-        windows: windows.iter().map(|(_, s, a)| SavedWindow { active_space: *s, active: *a }).collect(),
+        place: winplace::of(crate::browser::MAIN),
+        windows: windows.iter().map(|(l, s, a)| SavedWindow { active_space: *s, active: *a, place: winplace::of(l) }).collect(),
         // A group of private tabs only isn't written down: its name can be a site's.
         groups: groups.iter().filter(|g| tabs.iter().any(|t| t.group == Some(g.id) && !t.private)).cloned().collect(),
         tabs: tabs

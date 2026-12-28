@@ -20,7 +20,7 @@ json.dump({"list": [{"id": "main", "name": "Personal", "color": "#5b6cff"}, {"id
 for d, color in ((data, "#5b6cff"), (work, "#e5484d")):
     json.dump({"onboardingDone": "99", "askedDefault": True, "askedClaudePlugin": True, "theme": "light", "accent": color}, open(f"{d}/settings.json", "w"))
 log = open(f"{OUT}/profiles.log", "w")
-env = dict(os.environ, SEEK_DATA_DIR=data, SEEK_TEST_PROFILES="1", SEEK_SUSPEND_SECS="300", SEEK_SLEEP_SECS=str(WAIT))
+env = dict(os.environ, SEEK_DATA_DIR=data, SEEK_TEST_PROFILES="1", SEEK_TIMING="1", SEEK_SUSPEND_SECS="300", SEEK_SLEEP_SECS=str(WAIT))
 failed = []
 
 if WIN:
@@ -213,6 +213,8 @@ page = os.path.join(os.path.dirname(os.path.abspath(__file__)), "www", "index.ht
 app = subprocess.Popen([PROGRAM, page], env=env, stdout=log, stderr=log)
 try:
     MAIN = next(iter(until(windows, 40) or {0: 0}))
+    # The window is there long before the engine on a machine that starts it for the first time (20 s seen).
+    until(lambda: "interface webview added" in open(f"{OUT}/profiles.log", errors="replace").read(), 60, .1)
     time.sleep(4)
     place(MAIN, 90, 70, 1000, 640)
     time.sleep(1)

@@ -14,8 +14,8 @@ use block2::{DynBlock, RcBlock};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, Bool, NSObject, ProtocolObject, Sel};
 use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly, Message as _};
-use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSBitmapImageFileType, NSBitmapImageRep, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSImage, NSMenu, NSMenuItem, NSModalResponseOK, NSPrintInfo, NSSavePanel, NSTextField, NSUserInterfaceItemIdentification, NSWindowOrderingMode};
-use objc2_foundation::{NSBundle, NSData, NSDataBase64EncodingOptions, NSDictionary, NSError, NSHTTPURLResponse, NSNumber, NSObjectProtocol, NSPoint, NSProgressReporting, NSRect, NSSize, NSString, NSURL, NSURLResponse};
+use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSSecureTextField, NSView, NSWorkspace, NSBitmapImageFileType, NSBitmapImageRep, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSImage, NSMenu, NSMenuItem, NSModalResponseOK, NSPrintInfo, NSSavePanel, NSTextField, NSUserInterfaceItemIdentification, NSWindowOrderingMode};
+use objc2_foundation::{NSURLAuthenticationChallenge, NSURLCredential, NSURLCredentialPersistence, NSURLRequest, NSURLSessionAuthChallengeDisposition, NSBundle, NSData, NSDataBase64EncodingOptions, NSDictionary, NSError, NSHTTPURLResponse, NSNumber, NSObjectProtocol, NSPoint, NSProgressReporting, NSRect, NSSize, NSString, NSURL, NSURLResponse};
 use objc2_web_kit::*;
 
 /// Seek's own script world in each page.
@@ -491,11 +491,18 @@ fn mac_engine_key(vk: u32, mods: u32) -> Option<EngineKey> {
     }
 }
 
+/// The row of numbers, by place: on a French keyboard Command+1 says "&".
+fn number_key(code: u16) -> Option<u32> {
+    const ROW: [u16; 10] = [29, 18, 19, 20, 21, 23, 22, 26, 28, 25];
+    ROW.iter().position(|k| *k == code).map(|n| 0x30 + n as u32)
+}
+
 /// Seek's shortcuts while a page has the keyboard. true: the page doesn't get the key.
 fn key_pressed<R: Runtime>(app: &AppHandle<R>, e: &NSEvent) -> bool {
     let flags = e.modifierFlags();
     let Some(c) = e.charactersByApplyingModifiers(NSEventModifierFlags::empty()).and_then(|s| s.to_string().chars().next()) else { return false };
-    let Some(vk) = vk_of(c, flags.contains(NSEventModifierFlags::NumericPad)) else { return false };
+    let number = number_key(e.keyCode()).filter(|_| flags.contains(NSEventModifierFlags::Command));
+    let Some(vk) = number.or_else(|| vk_of(c, flags.contains(NSEventModifierFlags::NumericPad))) else { return false };
     let mods = chord(vk, flags);
     let own = crate::keys::could_be(vk, mods).then(|| crate::keys::lookup(vk, mods)).flatten();
     if matches!(own, Some(browser::Shortcut::FullScreen)) {
@@ -891,11 +898,134 @@ enum Did<'a> {
     Move,
     Crash,
     Download(&'a WKDownload),
+    /// It didn't come, or stopped halfway.
+    Fail(&'a NSError),
+}
+
+/// Why a page didn't come, for the card in its place (ui/app.js). None: nothing
+/// is wrong, like a link that became a download, or one you left again.
+fn reason(domain: &str, code: isize, near: bool) -> Option<&'static str> {
+    if domain != "NSURLErrorDomain" {
+        return None;
+    }
+    Some(match code {
+        -999 | -1000 | -1002 => return None, // stopped; not an address; not for a web page
+        -1003 | -1006 => "name",
+        // What macOS also says when it keeps an app away from your own network.
+        -1009 if near => "network",
+        -1009 => "offline",
+        -1001 => "slow",
+        -1206..=-1200 => "unsafe",
+        _ => "refused",
+    })
+}
+
+fn failed_address(e: &NSError) -> Option<String> {
+    let info = e.userInfo();
+    let url = info.objectForKey(&ns("NSErrorFailingURLStringKey")).and_then(|u| u.downcast::<NSString>().ok()).map(|u| u.to_string());
+    url.or_else(|| info.objectForKey(&ns("NSErrorFailingURLKey"))?.downcast::<NSURL>().ok()?.absoluteString().map(|u| u.to_string()))
+}
+
+/// A page that didn't come. An empty one with its address takes its place, so
+/// the tab, going back and "Try again" all mean the page you wanted. (WebKit
+/// leaves the page from before there, or nothing at all.) Says why, if so.
+fn lost_page(view: &WKWebView, e: &NSError) -> Option<(String, &'static str)> {
+    let url = failed_address(e).filter(|u| u.starts_with("http"))?;
+    let why = reason(&e.domain().to_string(), e.code(), crate::omnibox::is_near(&url))?;
+    let request = |u: &str| NSURL::URLWithString(&ns(u)).map(|u| NSURLRequest::requestWithURL(&u));
+    // Typed without https:// and nobody answers there: once with http.
+    if matches!(why, "refused" | "slow") {
+        if let Some(r) = crate::omnibox::plain_http(&url).and_then(|u| request(&u)) {
+            unsafe { view.loadRequest(&r) };
+            return None;
+        }
+    }
+    unsafe { view.loadSimulatedRequest_responseHTMLString(&*request(&url)?, &ns("<!doctype html><meta name=color-scheme content='light dark'>")) };
+    Some((url, why))
+}
+
+/// Addresses WebKit opens itself. Everything else (mail, a phone number, Zoom)
+/// is for another app, and WebKit does nothing at all with it.
+fn for_the_web(url: &str) -> bool {
+    let scheme = url.split(':').next().unwrap_or("").to_ascii_lowercase();
+    ["http", "https", "file", "about", "data", "blob", "javascript", "tauri", "applewebdata"].contains(&scheme.as_str()) || scheme.ends_with("-extension")
+}
+
+/// Opens a link that is for another app. Mail and phone links you clicked just
+/// open; anything else asks first, as a page can do this by itself. False: you
+/// said no.
+fn other_app(url: &str, clicked: bool) -> bool {
+    let Some(link) = NSURL::URLWithString(&ns(url)) else { return true };
+    let space = NSWorkspace::sharedWorkspace();
+    let Some(app) = space.URLForApplicationToOpenURL(&link) else {
+        eprintln!("no app for a {}: link", url.split(':').next().unwrap_or(""));
+        return true;
+    };
+    let mail = crate::omnibox::MAIL_OR_PHONE.iter().any(|m| url.to_ascii_lowercase().starts_with(m));
+    if !(mail && clicked) {
+        let name = app.lastPathComponent().map(|n| n.to_string()).unwrap_or_default();
+        let name = name.strip_suffix(".app").unwrap_or(&name).to_string();
+        let a = NSAlert::new(main_thread());
+        a.setMessageText(&ns(&format!("Open this in {name}?")));
+        a.setInformativeText(&ns("The website wants to open another app."));
+        a.addButtonWithTitle(&ns("Open"));
+        a.addButtonWithTitle(&ns("Cancel"));
+        if a.runModal() != NSAlertFirstButtonReturn {
+            return false;
+        }
+    }
+    space.openURL(&link);
+    true
+}
+
+/// A new window a page asks for with such a link. True: it was one.
+pub fn window_for_other_app<R: Runtime>(app: &AppHandle<R>, url: &str) -> bool {
+    if for_the_web(url) {
+        return false;
+    }
+    let (app, url) = (app.clone(), url.to_string());
+    // Not while the page waits for its answer about the window.
+    tauri::async_runtime::spawn(async move {
+        let _ = app.run_on_main_thread(move || {
+            other_app(&url, false);
+        });
+    });
+    true
+}
+
+/// A site (or a router, or a proxy) that asks for a name and password before it
+/// shows anything. None: you'd rather not.
+fn sign_in(host: &str, again: bool, open: bool) -> Option<(String, String)> {
+    let m = main_thread();
+    let a = NSAlert::new(m);
+    a.setMessageText(&ns(&format!("Sign in to {host}")));
+    let mut text = if again { "That name or password wasn't right." } else { "It asks for a name and a password." }.to_string();
+    if open {
+        text += " The connection isn't encrypted: others on the network could read them.";
+    }
+    a.setInformativeText(&ns(&text));
+    a.addButtonWithTitle(&ns("Sign in"));
+    a.addButtonWithTitle(&ns("Cancel"));
+    let at = |y: f64| NSRect::new(NSPoint::new(0.0, y), NSSize::new(280.0, 24.0));
+    let name = NSTextField::initWithFrame(m.alloc(), at(32.0));
+    name.setPlaceholderString(Some(&ns("Name")));
+    let pass = NSSecureTextField::initWithFrame(m.alloc(), at(0.0));
+    pass.setPlaceholderString(Some(&ns("Password")));
+    let both = NSView::initWithFrame(m.alloc(), NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(280.0, 56.0)));
+    both.addSubview(&name);
+    both.addSubview(&pass);
+    unsafe { name.setNextKeyView(Some(&pass)) };
+    a.setAccessoryView(Some(&both));
+    a.window().setInitialFirstResponder(Some(&name));
+    (a.runModal() == NSAlertFirstButtonReturn).then(|| (name.stringValue().to_string(), pass.stringValue().to_string()))
 }
 
 struct Navigates {
     tauris: Weak<AnyObject>,
     did: Box<dyn Fn(&WKWebView, Did)>,
+    /// When you said no to another app: this page can't keep asking, only a
+    /// later click can.
+    refused: Cell<Option<Instant>>,
 }
 
 define_class!(
@@ -939,9 +1069,59 @@ define_class!(
 
         #[unsafe(method(webView:didCommitNavigation:))]
         fn came(&self, view: &WKWebView, n: Option<&WKNavigation>) {
-            (self.ivars().did)(view, Did::Come);
+            self.ivars().refused.set(None);
             if let Some(t) = self.ivars().tauris.load() {
                 let _: () = unsafe { msg_send![&*t, webView: view, didCommitNavigation: n] };
+            }
+            (self.ivars().did)(view, Did::Come);
+        }
+
+        #[unsafe(method(webView:didFailProvisionalNavigation:withError:))]
+        fn never_came(&self, view: &WKWebView, _n: Option<&WKNavigation>, e: &NSError) {
+            (self.ivars().did)(view, Did::Fail(e));
+        }
+
+        #[unsafe(method(webView:didFailNavigation:withError:))]
+        fn broke_off(&self, view: &WKWebView, _n: Option<&WKNavigation>, _e: &NSError) {
+            // Part of it is there, and stays.
+            let stopped = NSError::new(-999, &ns("NSURLErrorDomain"));
+            (self.ivars().did)(view, Did::Fail(&stopped));
+        }
+
+        #[unsafe(method(webView:decidePolicyForNavigationAction:decisionHandler:))]
+        fn may_go(&self, view: &WKWebView, action: &WKNavigationAction, decide: &DynBlock<dyn Fn(WKNavigationActionPolicy)>) {
+            let url = unsafe { action.request() }.URL().and_then(|u| u.absoluteString()).map(|u| u.to_string()).unwrap_or_default();
+            if !url.is_empty() && !for_the_web(&url) {
+                decide.call((WKNavigationActionPolicy::Cancel,));
+                let clicked = unsafe { action.navigationType() } == WKNavigationType::LinkActivated;
+                let ask = self.ivars().refused.get().is_none_or(|at| clicked && at.elapsed() > Duration::from_secs(3));
+                if ask && !other_app(&url, clicked) {
+                    self.ivars().refused.set(Some(Instant::now()));
+                }
+                return;
+            }
+            match self.ivars().tauris.load() {
+                Some(t) => unsafe { msg_send![&*t, webView: view, decidePolicyForNavigationAction: action, decisionHandler: decide] },
+                None => decide.call((WKNavigationActionPolicy::Allow,)),
+            }
+        }
+
+        #[unsafe(method(webView:didReceiveAuthenticationChallenge:completionHandler:))]
+        fn asks_who(&self, _view: &WKWebView, c: &NSURLAuthenticationChallenge, answer: &DynBlock<dyn Fn(NSURLSessionAuthChallengeDisposition, *mut NSURLCredential)>) {
+            let space = c.protectionSpace();
+            let how = space.authenticationMethod().to_string();
+            let password = ["NSURLAuthenticationMethodDefault", "NSURLAuthenticationMethodHTTPBasic", "NSURLAuthenticationMethodHTTPDigest", "NSURLAuthenticationMethodNTLM"].contains(&how.as_str());
+            let tries = c.previousFailureCount();
+            // Certificates are macOS's own business. Known already: no question.
+            if !password || tries > 4 || (tries == 0 && c.proposedCredential().is_some_and(|k| k.hasPassword())) {
+                return answer.call((NSURLSessionAuthChallengeDisposition::PerformDefaultHandling, null_mut()));
+            }
+            match sign_in(&space.host().to_string(), tries > 0, !space.receivesCredentialSecurely()) {
+                Some((name, pass)) => {
+                    let k = NSURLCredential::credentialWithUser_password_persistence(&ns(&name), &ns(&pass), NSURLCredentialPersistence::ForSession);
+                    answer.call((NSURLSessionAuthChallengeDisposition::UseCredential, Retained::as_ptr(&k) as *mut NSURLCredential));
+                }
+                None => answer.call((NSURLSessionAuthChallengeDisposition::PerformDefaultHandling, null_mut())),
             }
         }
 
@@ -1382,6 +1562,8 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
             }
         }));
 
+        // The address whose place an empty page is about to take, and why.
+        let lost: Cell<Option<(String, &'static str)>> = Cell::new(None);
         let did = move |view: &WKWebView, what: Did| {
             let (a, url) = (app.clone(), address(view));
             match what {
@@ -1389,17 +1571,34 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
                 Did::Start => guard(view, &url),
                 Did::Come => {
                     frames_left(id);
+                    let why = lost.take().filter(|(u, _)| *u == url).map(|(_, why)| why);
+                    let b = app.clone();
+                    tauri::async_runtime::spawn(async move {
+                        if why.is_some() {
+                            // The empty page has nothing to wait for: "Try again" can be clicked.
+                            browser::update_tab(&b, id, |t| t.loading = false);
+                        }
+                        browser::page_failed(&b, id, why)
+                    });
                     drop(tauri::async_runtime::spawn(async move { browser::page_moved(&a, id, url, false) }))
                 }
                 Did::Move if url.is_empty() || url.starts_with("about:") => {}
                 Did::Move => drop(tauri::async_runtime::spawn(async move { browser::page_moved(&a, id, url, true) })),
                 Did::Crash => drop(tauri::async_runtime::spawn(async move { browser::page_crashed(&a, id) })),
                 Did::Download(d) => follow(view, d, &a),
+                Did::Fail(e) => {
+                    if let Some(l) = lost_page(view, e) {
+                        eprintln!("tab {id}: no page ({}, {})", l.1, e.code());
+                        lost.set(Some(l));
+                    } else if !unsafe { view.isLoading() } {
+                        tauri::async_runtime::spawn(async move { browser::update_tab(&a, id, |t| t.loading = false) });
+                    }
+                }
             }
         };
         unsafe {
             let tauris: Option<Retained<AnyObject>> = msg_send![&*view, navigationDelegate];
-            let n = main_thread().alloc::<Navigation>().set_ivars(Navigates { tauris: tauris.as_ref().map(Weak::from_retained).unwrap_or_default(), did: Box::new(did) });
+            let n = main_thread().alloc::<Navigation>().set_ivars(Navigates { tauris: tauris.as_ref().map(Weak::from_retained).unwrap_or_default(), did: Box::new(did), refused: Cell::new(None) });
             let n: Retained<Navigation> = msg_send![super(n), init];
             view.setNavigationDelegate(Some(ProtocolObject::from_ref(&*n)));
             tie(&view, &NAV_KEY, &n);
@@ -1461,5 +1660,25 @@ mod tests {
         assert_eq!(chord(0x09, NSEventModifierFlags::Control), CTRL);
         assert_eq!(mac_engine_key(0x25, ALT), None);
         assert_eq!(mac_engine_key(0xDB, CTRL), Some(EngineKey::Back));
+        assert_eq!([18, 25, 29, 24].map(number_key), [Some(0x31), Some(0x39), Some(0x30), None]);
+    }
+
+    #[test]
+    fn why_a_page_is_lost() {
+        let web = |code| reason("NSURLErrorDomain", code, false);
+        assert_eq!([-1003, -1009, -1001, -1004, -1202].map(web), [Some("name"), Some("offline"), Some("slow"), Some("refused"), Some("unsafe")]);
+        assert_eq!(web(-999), None);
+        assert_eq!(reason("NSURLErrorDomain", -1009, true), Some("network"));
+        assert_eq!(reason("WebKitErrorDomain", 102, false), None, "a download");
+    }
+
+    #[test]
+    fn links_for_other_apps() {
+        for u in ["https://a.lu/", "HTTP://a.lu", "about:blank", "blob:https://a.lu/1", "data:text/html,x", "chrome-extension://abc/x.html"] {
+            assert!(for_the_web(u), "{u}");
+        }
+        for u in ["mailto:a@b.lu", "tel:123", "zoommtg://zoom.us/join", "spotify:track:1"] {
+            assert!(!for_the_web(u), "{u}");
+        }
     }
 }

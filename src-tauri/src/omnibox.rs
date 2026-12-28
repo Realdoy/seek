@@ -102,6 +102,13 @@ pub fn plain_http(url: &str) -> Option<String> {
     Some(url.replacen("https://", "http://", 1))
 }
 
+/// A page on your own network: a router, a printer, a computer at home.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn is_near(url: &str) -> bool {
+    let host = crate::sites::host_of(url);
+    !host.is_empty() && (!host.contains('.') && !host.starts_with('[') || address(&host) == Some(Way::Near))
+}
+
 // ---- is it an address?
 
 #[derive(Debug, PartialEq)]
@@ -232,6 +239,14 @@ mod tests {
         for a in ["node.js", "notes.txt", "index.html", "and/or", "24/7", "3:30", "c:/users", "std::vec", "v1.2", "1.2.3", "10.5", "e.g.", "...", "a..com", "foo:bar", "router", "[hello]", "[::1", "what?", "note:5", "http:", ".com", "mailto:", "mailto:a b"] {
             assert!(resolve(a, DDG, true).starts_with("https://duckduckgo.com/"), "{a}: {}", resolve(a, DDG, true));
         }
+    }
+
+    #[test]
+    fn pages_of_your_own_network() {
+        for u in ["http://192.168.1.1/", "http://nas:5000/x", "http://fritz.box/", "http://printer.local/"] {
+            assert!(super::is_near(u), "{u}");
+        }
+        assert!(!super::is_near("https://orf.at/") && !super::is_near("https://8.8.8.8/"));
     }
 
     #[test]

@@ -1,5 +1,7 @@
 # To do
 
+## Closing and opening again (status.md top, main, not released)
+- [ ] On the PC after the release: close Seek and open it at once, a few times; move it, make it small, maximize it: it comes back like that. With two screens too.
 ## Websites in the Windows taskbar (status.md top, not released)
 - [ ] On the PC after the release: right-click a tab > Pin to Windows taskbar: Windows asks, Yes, the site's icon is there and sharp; press it with Seek open and closed.
 - [ ] The release notes need a line about it.
@@ -52,7 +54,6 @@
 ## Legal (status.md top)
 - [ ] Legal notice (Impressum) on the website: needs the owner's choice of name and address. Until then the only contact is GitHub.
 - [ ] Free check of the name "Seek" on TMview (tmdn.org/tmview): couldn't be done from the cloud.
-- [ ] Videos: YouTube Audio Library music on TikTok isn't clearly allowed; use other free music there.
 - [ ] On the PC after the next release: Settings > About > Open-source licences opens; the SmartScreen line in the welcome tour fits.
 
 ## Websites that broke in Seek (status.md top): on the PC with a test profile (SEEK_DATA_DIR), ask the owner first
@@ -136,7 +137,10 @@ None of these real sites was tried: they need accounts and the PC.
 - [ ] Someone with a Mac tries it by hand: passwords, permissions, full-screen video, several windows, default browser.
 - [ ] Someone with a real Linux desktop: Wayland, default browser, keyring, full-screen video, screen scaling.
 - [ ] Measure memory on both.
-- [ ] Mac: an Apple Developer account (paid, yearly) if people should open it without the warning.
+- [x] Mac: the warning at the first start. No paid account (owner); `site/mac.sh` installs without it (linux-mac.md, "Trust").
+- [ ] Mac: "Save password?" doesn't come when a link is the sign-in button and the next page follows (signin.py, 2 of 4 fail in "linux and mac").
+- [ ] Mac, by hand: a router's page (Local Network question), Command+1 on a French keyboard, a Zoom link, an update from one release to the next
+      without a Keychain question.
 
 ## Liquid Glass (status.md, main, released in 2.1.0)
 - [x] BitBoxBusiness added an MIT licence to his repo (2026-12-23), noted in ui/liquid-glass/README.md.
@@ -217,9 +221,8 @@ None of these real sites was tried: they need accounts and the PC.
       and Slim bar (does the bar stay until the pointer leaves it? moving fast into the page may leave it out);
       tab preview in the top bar (page swaps to its picture: flicker?); dock at the top; drag toolbar buttons;
       glass + see-through; bench/measure.ps1.
-- [ ] Promo videos (YouTube "Seek Browser" + the owner's TikTok): 22 to 29 Dec 2026 are planned on both, one a day.
-      A Saturday task checks the stats and makes the next week's videos. Tools: `tools/promo/`; clips, music and
-      the FilmCraft pipeline are on the PC in `Videos\Seek YouTube\`.
+- [x] Promo videos: STOPPED by the owner on 28 Dec 2026 ("just stop"). Don't make, plan or post any unless they ask.
+      Unposted ones are private on YouTube, the Saturday task is off. Tools stay in `tools/promo/`.
 - [ ] Profiles redesign (status.md top, main, not released): build on the PC and
       check: existing profile looks unchanged; pick a photo (file dialog, and drag one onto the editor in the panel
       and in the Settings window); two profiles open, edit one from the other then click its window (name, picture,

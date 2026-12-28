@@ -369,6 +369,8 @@ function draw() {
     const [title, sub] = {
       name: ["Can't find this site", `There's no site at ${site}. Check the address for a typo.`],
       offline: ["You're offline", "The page opens by itself when you're back online."],
+      network: ["Can't reach this site", `${site} is in your own network. Is it on? If it is, allow Seek in System Settings \u203a Privacy & Security \u203a Local Network.`],
+      unsafe: ["This site isn't safe to open", `${site} can't prove that it's really itself, so Seek didn't connect. Is your Mac's date right? Then try again later.`],
       slow: ["This site isn't answering", `${site} took too long. It may be busy or down.`],
       refused: ["Can't reach this site", `${site} didn't let Seek connect. It may be down for a moment.`],
     }[lost];
@@ -1324,7 +1326,8 @@ listen("cover-picture", async (e) => {
 // Battery saver: no animations while the PC runs on battery.
 listen("power", (e) => root.classList.toggle("battery", !!e.payload));
 invoke("power_saving").then((on) => root.classList.toggle("battery", !!on)).catch(() => {});
-listen("layout", (e) => placeStage(e.payload));
+let areaSent = false;
+listen("layout", (e) => { areaSent = true; placeStage(e.payload); });
 function leftPanel() {
   if (Seek.windowed || Seek.overlayOpen !== "panel") return;
   if (!SeekLayers.unsaved($("#overlay")).length) return Seek.closeOverlay(false);
@@ -1348,8 +1351,12 @@ listen("sites", (e) => {
   paintIcons();
   Seek.settings = await invoke("get_settings");
   invoke("keys_get").then((k) => { Seek.keys = k; }).catch(() => {});
-  Seek.state = await invoke("snapshot");
-  placeStage(await invoke("page_area"));
+  // Last session's tabs may come back while these are on their way: what was
+  // sent since is newer than the answer, and isn't sent again.
+  const state = await invoke("snapshot");
+  if (!lastState) Seek.state = state;
+  const area = await invoke("page_area");
+  if (!areaSent) placeStage(area);
   tick();
   draw();
   if (Seek.windowed) {
