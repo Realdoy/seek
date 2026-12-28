@@ -15,6 +15,7 @@ mod interface;
 mod owner;
 mod assistant;
 mod bench;
+mod bitwarden;
 mod bookmarks;
 mod browser;
 mod cards;
@@ -299,6 +300,11 @@ fn main() {
             commands::password_save,
             commands::password_delete,
             commands::password_answer,
+            commands::vault_status,
+            commands::vault_connect,
+            commands::vault_sync,
+            commands::vault_set,
+            commands::vault_disconnect,
             commands::passwords_never,
             commands::passwords_never_remove,
             commands::fill_login,
@@ -450,8 +456,10 @@ fn main() {
             let s = settings::get();
             bench::mark("settings read");
             news::start(app.handle());
+            let handle = app.handle().clone();
+            bitwarden::start(move || browser::emit_all(&handle, "passwords", bitwarden::status()));
             // Warm the vault used by the key menu off the UI thread.
-            if s.fill_passwords { std::thread::spawn(crate::passwords::count); }
+            if s.fill_passwords { std::thread::spawn(|| crate::passwords::list().len()); }
 
             #[cfg(target_os = "macos")]
             menu(app)?;

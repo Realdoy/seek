@@ -25,6 +25,13 @@ serde_json = { version = "1", features = ["raw_value"] }
 aes-gcm = "0.10"
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 sha2 = "0.10"
+# Bitwarden's own way of locking a vault (bitwarden.rs), and Chrome's on Linux and the Mac.
+hmac = "0.12"
+argon2 = { version = "0.5", default-features = false, features = ["alloc"] }
+rsa = { version = "0.9", default-features = false }
+sha1 = "0.10"
+aes = "0.9"
+cbc = { version = "0.2", features = ["alloc"] }
 # The Chrome Web Store's signature on extensions (crx.rs).
 p256 = { version = "0.13", default-features = false, features = ["ecdsa", "pkcs8", "std"] }
 # Brave's ad-block engine: EasyList and EasyPrivacy, checked in-process.
@@ -52,9 +59,6 @@ windows-future = "0.3"
 # Linux and the Mac: WebKit is the engine, and it takes the ad-block lists in its own form.
 [target.'cfg(not(windows))'.dependencies]
 adblock = { version = "0.13", default-features = false, features = ["content-blocking"] }
-aes = "0.9"
-cbc = { version = "0.2", features = ["alloc"] }
-sha1 = "0.10"
 libc = "0.2"
 
 # The same versions Tauri's wry uses.

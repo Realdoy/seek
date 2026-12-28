@@ -777,7 +777,7 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
     tabs: "sleep memory ram freeze suspend battery close old tabs new tab position double click switch links background",
     browsing: "browsing default browser search engine region country language luxembourg google duckduckgo bing zoom dark pages reopen restore session downloads download files save folder ask where",
     newtab: "new tab screen wallpaper picture background shortcuts tiles speed dial snow christmas fun easter eggs",
-    passwords: "password passwords login logins sign in save fill autofill import csv",
+    passwords: "password passwords login logins sign in save fill autofill import csv vaultwarden bitwarden vault server master",
     cards: "card cards credit payment pay autofill",
     claude: "claude ai assistant control plugin mcp window compact small docked side panel always on top",
     music: "music spotify apple youtube pause now playing",

@@ -1,5 +1,9 @@
 # To do
 
+## Your own Vaultwarden (vaultwarden.md, main, not released)
+- [ ] On the PC: connect the owner's server in Settings > Passwords, a site fills in, save a new login, it's in the vault. Restart Seek: still connected.
+- [ ] The release notes need a line about it.
+
 ## seek.lu (status.md top, not released)
 - [ ] Decide with the owner whether Google should treat seek.lu as the main address (canonical, hreflang, og:url, sitemaps, tools/make_de.py BASE).
 - [ ] In the next release's notes: the website is in Settings > About.
