@@ -4,15 +4,15 @@
 - [ ] On the PC after the release: close Seek and open it at once, a few times; move it, make it small, maximize it: it comes back like that. With two screens too.
 ## Websites in the Windows taskbar (status.md top, not released)
 - [ ] On the PC after the release: right-click a tab > Pin to Windows taskbar: Windows asks, Yes, the site's icon is there and sharp; press it with Seek open and closed.
-- [ ] The release notes need a line about it.
+- [x] The release notes have a line about it (2.3.0).
 
 ## Your own Vaultwarden (vaultwarden.md, main, not released)
 - [ ] On the PC: connect the owner's server in Settings > Passwords, a site fills in, save a new login, it's in the vault. Restart Seek: still connected.
-- [ ] The release notes need a line about it.
+- [x] The release notes have a line about it (2.3.0).
 
 ## seek.lu (status.md top, not released)
 - [ ] Google Search Console: seek.lu is verified by DNS (keep that TXT record) and its three sitemaps were read on 2026-12-28 (2, 4 and 2 pages). Look from 30 December which pages are indexed.
-- [ ] In the next release's notes: the website and support@seek.lu are in Settings > About.
+- [x] In 2.3.0's notes: the website and support@seek.lu are in Settings > About.
 
 ## Every update says what's new (status.md top, in 2.2.6)
 - [ ] On the PC, 2.2.6: the card "New in Seek X" is there after the restart, OK closes it, and it stays away.
