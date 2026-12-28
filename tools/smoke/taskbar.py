@@ -121,9 +121,10 @@ try:
         if button:
             click(button, right=True)
             picture("right-clicked")
-            item = until(lambda: spot("Pin to taskbar"), 10)
-            if item:
-                click(item)
+            for key in (0x28, 0x0D):  # Down (from the site's name to "Pin to taskbar"), Enter
+                user.keybd_event(key, 0, 0, 0)
+                user.keybd_event(key, 0, 2, 0)
+                time.sleep(0.5)
         check(until(pinned, 10), f"pinned by hand, from its icon at {button}")
         picture("pinned")
     if window and helper.poll() is None:
