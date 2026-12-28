@@ -154,6 +154,8 @@ None of these real sites was tried: they need accounts and the PC.
 - [x] The Mac has Seek's items in its right-click menu (for 2.2).
 
 ## Saving passwords (status.md top, released in 2.1.0)
+- [ ] After the next release: a site where the card never came (ask the owner which), sign in, the card shows.
+- [ ] Passwords on http home addresses (router, NAS): only if the owner wants it. Logins would need the port too (one address, many apps).
 - [ ] On the PC: sign in with a wrong password, then the right one, click Save: the card goes and Settings › Passwords has the
       right one. Also with "show password" on.
 
