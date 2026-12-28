@@ -1,16 +1,16 @@
 # To do
 
-## Closing and opening again (status.md top, main, not released)
-- [ ] On the PC after the release: close Seek and open it at once, a few times; move it, make it small, maximize it: it comes back like that. With two screens too.
-## Websites in the Windows taskbar (status.md top, not released)
-- [ ] On the PC after the release: right-click a tab > Pin to Windows taskbar: Windows asks, Yes, the site's icon is there and sharp; press it with Seek open and closed.
+## Closing and opening again (status.md top, in 2.3.0)
+- [ ] On the PC after 2.3.0: close Seek and open it at once, a few times; move it, make it small, maximize it: it comes back like that. With two screens too.
+## Websites in the Windows taskbar (status.md top, in 2.3.0)
+- [ ] On the PC after 2.3.0: right-click a tab > Pin to Windows taskbar: Windows asks, Yes, the site's icon is there and sharp; press it with Seek open and closed.
 - [x] The release notes have a line about it (2.3.0).
 
-## Your own Vaultwarden (vaultwarden.md, main, not released)
+## Your own Vaultwarden (vaultwarden.md, in 2.3.0)
 - [ ] On the PC: connect the owner's server in Settings > Passwords, a site fills in, save a new login, it's in the vault. Restart Seek: still connected.
 - [x] The release notes have a line about it (2.3.0).
 
-## seek.lu (status.md top, not released)
+## seek.lu (status.md top, in 2.3.0)
 - [ ] Google Search Console: seek.lu is verified by DNS (keep that TXT record) and its three sitemaps were read on 2026-12-28 (2, 4 and 2 pages). Look from 30 December which pages are indexed.
 - [x] In 2.3.0's notes: the website and support@seek.lu are in Settings > About.
 
@@ -40,7 +40,7 @@
 - [ ] On the PC after the release: open a link in a new tab (page and link form a group), close one (the group goes), Ctrl+T from it.
 
 ## After 2.2.0 (released 2026-12-24)
-- [ ] The live home page (its own repo, realdoy.github.io) needs home/index.html from here: its backup links still say 2.1.4 (now 2.2.6).
+- [ ] The live home page (its own repo, realdoy.github.io) needs home/index.html from here: its backup links still say 2.1.4 (now 2.3.0).
 - [ ] Someone with a Mac or Linux on 2.2.0 sees the next version arrive by itself: the first real one.
 
 ## 2.2 on the PC, ask the owner first (status.md top)

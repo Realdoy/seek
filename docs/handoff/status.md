@@ -1,10 +1,12 @@
 # Status
 
-_Last updated: 2026-12-28 (2.3.0 ready on main, not released yet: everything below marked 2026-12-28; websites in the Windows taskbar, on main, not released; 2.2.6 released for Windows, Linux and the Mac beta: every update says what's new; 2.2.5 released for Windows, Linux and the Mac beta: YouTube's "Ad blockers are not allowed"; 2.2.4 released for Windows, Linux and the Mac beta: YouTube's ads, closing a tab goes back to where it was opened, videos go on where you were after a sleep; 2.2.3 released for Windows, Linux and the Mac beta: drop a tab on another for a group, Watch goes along with the agent; 2.2.2 released for Windows, Linux and the Mac beta: links from a pin form a group, videos behind wait, small number on pins; 2.2.1 released for Windows, Linux and the Mac beta: closed pins keep their icon; 2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
+_Last updated: 2026-12-28 (2.3.0 released for Windows, Linux and the Mac beta: everything below marked 2026-12-28; websites in the Windows taskbar, on main, not released; 2.2.6 released for Windows, Linux and the Mac beta: every update says what's new; 2.2.5 released for Windows, Linux and the Mac beta: YouTube's "Ad blockers are not allowed"; 2.2.4 released for Windows, Linux and the Mac beta: YouTube's ads, closing a tab goes back to where it was opened, videos go on where you were after a sleep; 2.2.3 released for Windows, Linux and the Mac beta: drop a tab on another for a group, Watch goes along with the agent; 2.2.2 released for Windows, Linux and the Mac beta: links from a pin form a group, videos behind wait, small number on pins; 2.2.1 released for Windows, Linux and the Mac beta: closed pins keep their icon; 2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## 2.3.0 (2026-12-28, version number and notes on main; not released until this line says so)
+## 2.3.0 (released 2026-12-28 for Windows, Linux and the Mac beta, from 71ba566)
 Owner: "once everything finish push seek browser new version". Holds everything since 2.2.6: Vaultwarden, taskbar pins, closing and opening again,
 "Save password?" on more sites, the Mac fixes, seek.lu and support@seek.lu in About, Joschy's newest Liquid Glass. Text: docs/release-notes-2.3.0.md.
+Tested: runs 52385400269 (Linux, Intel Mac, Apple chip: signin.py 4 of 4 on both Macs now) and 52385400251 (Windows), all passed. mac-update.yml 52384989249: only the three
+known ad blocker checks on macOS 26 fail; its macOS 15 Apple-chip job got cancelled. Not installed or opened by hand on the owner's PC.
 
 ## Getting found on Google (2026-12-28)
 Owner: "make it so when i search for seek on google we are top one ... i want people to easily find us".
@@ -16,7 +18,7 @@ Owner: "make it so when i search for seek on google we are top one ... i want pe
 - home/ here is older than the live realdoy.github.io page: change the live repo, don't copy home/ over it.
 - Owner only: GitHub About > Website still says realdoy.github.io/seek. Ideas: Microsoft Store listing, AlternativeTo listing.
 
-## Websites in the Windows taskbar (2026-12-28, not released)
+## Websites in the Windows taskbar (2026-12-28, released in 2.3.0)
 Owner: "Man soll websites auch wenn man möchte in die windows taskbar als quick acces anpinnen können".
 - "Pin to Windows taskbar" in a tab's right-click menu, the page menu and Ctrl+K. On a front page one click; further in it asks: the website or only this page.
   Not in private tabs, not on Linux or the Mac.
@@ -32,7 +34,7 @@ Owner: "Man soll websites auch wenn man möchte in die windows taskbar als quick
 Tested: tools/ui-tests/taskbar.js; Rust tests and tools/smoke/taskbar.py on GitHub's Windows machine (shortcut, pinned by hand from its icon, pressed with Seek closed and open: all right).
 Not seen: Windows' own question (Yes / No), real sites' icons in the taskbar, the uninstaller line.
 
-## Closing Seek and opening it again (2026-12-28, main, not released)
+## Closing Seek and opening it again (2026-12-28, released in 2.3.0)
 Owner: "when i open and close the browser then open again, sometimes buggy". No details, so a test does just that and looks at the screen
 (`tools/smoke/reopen.py`, Windows and Linux, also in windows.yml). Found and fixed:
 - Opened again right after closing (about a quarter of a second): on Windows nothing opened at all. The closing Seek still took the new start for itself
@@ -50,7 +52,7 @@ Tested: Rust tests; UI tests (reopen, news, layouts, dragtabs, full, children); 
 pressed keys before the engine had started for the first time; it waits for that now (16 of 16).
 Not known: whether this is what the owner saw; nothing was run on the PC.
 
-## "Save password?" on more sites (2026-12-28, main, NOT released)
+## "Save password?" on more sites (2026-12-28, released in 2.3.0)
 Owner: "the passwort pop up isnt everywhere". No site was named, so sign-in pages of every common kind were tried in Chromium; nine sent nothing:
 - The "button" is a link or a plain box (then the next page, a form sent by script, or a form that is only hidden); a button in
   another form than the password's; a text box shown as dots; a second, readable box for "show password".
@@ -61,11 +63,11 @@ Owner: "the passwort pop up isnt everywhere". No site was named, so sign-in page
 Tested: tools/ui-tests/passwords.js (all nine failed before); tools/smoke/signin.py in a real Seek on GitHub's Windows and Linux machines. Not tried: the owner's PC, real sites.
 Mac (Intel, passes): its WebKit has no `beforeunload` in Seek, so `pagehide` is listened to as well. Not run on an Apple chip.
 
-## Your own Vaultwarden (2026-12-28, on main, not released): see vaultwarden.md
+## Your own Vaultwarden (2026-12-28, released in 2.3.0): see vaultwarden.md
 Settings > Passwords connects to the owner's Vaultwarden: its logins fill in, new ones can be saved there. Tested against a real
 Vaultwarden and a real Seek on Linux; not yet on Windows or with the owner's server.
 
-## Mac: trust, and pages that stayed blank (2026-12-28, on main, app part NOT released)
+## Mac: trust, and pages that stayed blank (2026-12-28, released in 2.3.0)
 Owner: "mac sometimes not working well... mac doesnt trust seek". What goes wrong for them wasn't said, so this is what a look through the
 Mac code and GitHub's Macs showed; the released 2.2.6 fails every one of the page checks in tools/smoke/mac.py.
 - A page that can't load (dead link, wrong address, no internet, bad certificate) stayed blank, or the old page stayed. Now Seek's card with "Try again".
@@ -80,7 +82,7 @@ item it can't, which is the question people got), mac.sh with 2.2.6; smoke.py on
 seen there (GitHub had no free machine for the last run). Not tried: a router, a French keyboard, Zoom, a person's own Mac.
 Found, not from this: tools/smoke/signin.py fails 2 of 4 on the Mac ("a link as the button, then the next page"), on main too.
 
-## seek.lu, and This-is-NOREAL (2026-12-28, on main, not released)
+## seek.lu, and This-is-NOREAL (2026-12-28, released in 2.3.0)
 Owner: "füge die webseite von seek in die about seek", "Joschy has a new username on github", "i bought seek.lu!"
 - https://seek.lu/ is live. It is a copy of realdoy.github.io (seek.lu/seek/ = this site/, plus seek-phone, windotra, one-dollar), served by an nginx
   behind Cloudflare that is not in this repo: it refreshes itself and rewrites realdoy.github.io to seek.lu. Seen from outside only.
@@ -95,7 +97,7 @@ Owner: "füge die webseite von seek in die about seek", "Joschy has a new userna
 - Joschy186 is now https://github.com/This-is-NOREAL: README, website, About, Appearance, credits. The licence text is Joschy's and stays.
 Tested: tools/ui-tests/glass.js, settings.js, news.js. Not seen on Windows.
 
-## Joschy's newest Liquid Glass (2026-12-28, main, NOT released)
+## Joschy's newest Liquid Glass (2026-12-28, released in 2.3.0)
 Owner: "use the new version of liquid glasss from joschy!"
 - ui/liquid-glass/ is Joschy's main of 2026-12-27 (36a3d4d). That version only translates the comments to English: minified, old and new code are
   byte for byte the same, so nothing looks or runs differently in Seek.

@@ -1,6 +1,6 @@
 # Your own Vaultwarden in Seek
 
-Owner, 2026-12-27: "let me connect my bitwarden vaultwarden with seek". On main, not released.
+Owner, 2026-12-27: "let me connect my bitwarden vaultwarden with seek". Released in 2.3.0.
 
 ## What it does
 - Settings > Passwords > "Your own password server": address, email, master password, then a code if the account has a second
