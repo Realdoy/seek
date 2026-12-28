@@ -52,7 +52,6 @@
 ## Legal (status.md top)
 - [ ] Legal notice (Impressum) on the website: needs the owner's choice of name and address. Until then the only contact is GitHub.
 - [ ] Free check of the name "Seek" on TMview (tmdn.org/tmview): couldn't be done from the cloud.
-- [ ] Videos: YouTube Audio Library music on TikTok isn't clearly allowed; use other free music there.
 - [ ] On the PC after the next release: Settings > About > Open-source licences opens; the SmartScreen line in the welcome tour fits.
 
 ## Websites that broke in Seek (status.md top): on the PC with a test profile (SEEK_DATA_DIR), ask the owner first
@@ -217,9 +216,8 @@ None of these real sites was tried: they need accounts and the PC.
       and Slim bar (does the bar stay until the pointer leaves it? moving fast into the page may leave it out);
       tab preview in the top bar (page swaps to its picture: flicker?); dock at the top; drag toolbar buttons;
       glass + see-through; bench/measure.ps1.
-- [ ] Promo videos (YouTube "Seek Browser" + the owner's TikTok): 22 to 29 Dec 2026 are planned on both, one a day.
-      A Saturday task checks the stats and makes the next week's videos. Tools: `tools/promo/`; clips, music and
-      the FilmCraft pipeline are on the PC in `Videos\Seek YouTube\`.
+- [x] Promo videos: STOPPED by the owner on 28 Dec 2026 ("just stop"). Don't make, plan or post any unless they ask.
+      Unposted ones are private on YouTube, the Saturday task is off. Tools stay in `tools/promo/`.
 - [ ] Profiles redesign (status.md top, main, not released): build on the PC and
       check: existing profile looks unchanged; pick a photo (file dialog, and drag one onto the editor in the panel
       and in the Settings window); two profiles open, edit one from the other then click its window (name, picture,
