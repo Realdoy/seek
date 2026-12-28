@@ -13,6 +13,14 @@ Owner: "füge die webseite von seek in die about seek", "Joschy has a new userna
 - Joschy186 is now https://github.com/This-is-NOREAL: README, website, About, Appearance, credits. The licence text is Joschy's and stays.
 Tested: tools/ui-tests/glass.js, settings.js, news.js. Not seen on Windows.
 
+## Joschy's newest Liquid Glass (2026-12-28, main, NOT released)
+Owner: "use the new version of liquid glasss from joschy!"
+- ui/liquid-glass/ is Joschy's main of 2026-12-27 (36a3d4d). That version only translates the comments to English: minified, old and new code are
+  byte for byte the same, so nothing looks or runs differently in Seek.
+- Joschy's really new work is not in that main yet: branch claude/project-thread-ihn0wx (PR 1), glass that bends in Safari 26.4+ and Firefox too, also
+  fixed bars while scrolling (`data-lg-mirror="page"`). Chrome's engine keeps its old path, so on Windows it changes nothing. Not taken: unfinished.
+Tested: tools/ui-tests glass.js, settings.js, holiday.js. Not run on Windows (same code).
+
 ## Seek is on Instagram (2026-12-25): https://www.instagram.com/seek_browser/
 Owner: "edit everything! we also have a insta account now!!"
 - Added beside YouTube: website and skins page footers, the structured data Google reads (`sameAs`), the privacy page's list of links
