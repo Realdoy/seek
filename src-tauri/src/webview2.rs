@@ -249,6 +249,10 @@ fn password_message<R: Runtime>(app: &AppHandle<R>, id: u64, v: &serde_json::Val
             Some(None)
         }
         _ => {
+            // For tools/smoke/signin.py: only that it came, and from where.
+            if std::env::var_os("SEEK_DEBUG_BLOCK").is_some() {
+                eprintln!("sign-in sent on {host}");
+            }
             if settings.save_passwords {
                 let (user, pass) = (v["user"].as_str().unwrap_or(""), v["pass"].as_str().unwrap_or(""));
                 if let Some(update) = crate::passwords::offer(id, &host, user, pass) {

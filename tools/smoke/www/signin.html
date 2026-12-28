@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sign in</title>
+<!-- Sign-in pages whose "button" isn't one (tools/smoke/signin.py). ?next=<address>: the page after; ?hide: the
+     form is only hidden; ?frame: all of it in a frame. -->
+<div id="box"><input name="email" type="email"> <input id="p" name="pw" type="password"></div>
+<a id="go" href="#">Sign in</a>
+<script>
+  const how = new URLSearchParams(location.search);
+  if (how.has("frame")) {
+    const f = document.createElement("iframe");
+    f.src = "signin.html?hide&press";
+    document.body.replaceChildren(f);
+  } else {
+    const typed = (e, v) => { e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); };
+    go.onclick = () => {
+      setTimeout(() => { if (how.has("next")) location.href = how.get("next"); else box.style.display = "none"; }, 100);
+      return false;
+    };
+    setTimeout(() => {
+      typed(document.querySelector("[name=email]"), "me@x.example");
+      typed(p, "not-a-real-one");
+      document.title = "Ready";
+      if (how.has("press")) setTimeout(() => go.click(), 500);
+    }, 1000);
+  }
+</script>
