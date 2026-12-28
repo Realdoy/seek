@@ -127,6 +127,8 @@
   };
   // Passwords changed in the Settings window: the key button here follows.
   window.addEventListener("focus", () => { if (!Seek.windowed) Seek.refreshPw(); });
+  // The connected vault was read again, or connected or disconnected (bitwarden.rs).
+  listen("passwords", () => { Seek.refreshPw(); const v = document.querySelector(".vault-box"); if (v) v._changed(); });
   // The same host, its parent or child, or another host of the same site
   // (login.example.com on app.example.com). `site` comes from Seek, which
   // knows "co.uk" and "github.io" are not sites of their own.
@@ -143,8 +145,8 @@
     const mine = loginsFor(t.url);
     Seek.openMenu([
       { custom: el("div", "menu-title", "Fill in a saved password") },
-      ...mine.map((l) => ({ label: l.user || "(no username)", icon: "user", run: async () => {
-        try { await invoke("fill_login", { host: l.host, user: l.user }); invoke("focus_page"); } catch (e) { Seek.toast(String(e)); }
+      ...mine.map((l) => ({ label: (l.user || "(no username)") + (l.vault ? " · Vaultwarden" : ""), icon: "user", run: async () => {
+        try { await invoke("fill_login", { host: l.host, user: l.user, vault: l.vault }); invoke("focus_page"); } catch (e) { Seek.toast(String(e)); }
       } })),
       "-",
       { label: "Manage passwords", icon: "key", run: () => Seek.openPanel("settings", "passwords", hostOf(t.url)) },
@@ -233,8 +235,9 @@
       if (p.user) c.append(el("div", "ps", esc(p.user)));
       btn(p.update ? "Update" : "Save", "primary", async () => {
         // It stays if saving failed, so you can click again.
-        try { await invoke("password_answer", { tabId: p.tabId, action: "save" }); } catch (e) { return Seek.toast(String(e)); }
-        dropPrompt(p); Seek.refreshPw(); Seek.toast("Password saved in Seek");
+        let vault;
+        try { vault = await invoke("password_answer", { tabId: p.tabId, action: "save" }); } catch (e) { return Seek.toast(String(e)); }
+        dropPrompt(p); Seek.refreshPw(); Seek.toast(vault ? "Password saved in your Vaultwarden" : "Password saved in Seek");
       });
       btn("Never here", "", async () => {
         try { await invoke("password_answer", { tabId: p.tabId, action: "never" }); } catch (e) { return Seek.toast(String(e)); }
@@ -1332,6 +1335,8 @@
 
   // Address of the owner's Ko-fi page. While it is empty, the line isn't shown.
   Seek.coffee = "https://ko-fi.com/realdoy";
+  // Seek's website, linked in Settings › About.
+  Seek.website = "https://seek.lu/";
   // Shown in the welcome tour and in Settings › Privacy (Microsoft's licence asks for it).
   Seek.smartScreen = "Seek includes Microsoft Defender SmartScreen. To warn you about dangerous sites and downloads, it collects information about them and sends it to Microsoft.";
   // The licences of everything built into Seek (tools/make_licences.py), read only when opened.
@@ -1378,12 +1383,14 @@
     row.querySelector(".l").append(note);
     const tour = el("button", "btn", "Show the welcome tour");
     tour.addEventListener("click", () => { invoke("close_settings_window"); invoke("open_welcome"); });
+    const site = el("button", "btn", "Open seek.lu");
+    site.addEventListener("click", () => { invoke("close_settings_window"); invoke("open_url", { input: Seek.website }); });
     const coffee = el("button", "btn", "Buy us a coffee");
     coffee.addEventListener("click", () => { Seek.closeOverlay(false); invoke("open_url", { input: Seek.coffee }); });
     const logo = el("img", "about-logo");
     logo.src = "logo.png";
     // The friends behind parts of Seek.
-    const collab = el("button", "collab", `<span class="collab-card"><b>Seek × Joschy186</b><small>The liquid glass in Seek is Liquid Glass by Joschy186. See it on GitHub.</small></span>`);
+    const collab = el("button", "collab", `<span class="collab-card"><b>Seek × This-is-NOREAL</b><small>The liquid glass in Seek is Liquid Glass by This-is-NOREAL. See it on GitHub.</small></span>`);
     collab.addEventListener("click", () => { invoke("close_settings_window"); invoke("open_url", { input: SeekGlass.BY }); });
     SeekGlass.put(collab.firstChild);
     body.append(
@@ -1391,7 +1398,7 @@
       head(`Seek ${st.current}`, `A small, quiet browser. It uses ${SeekOS.win ? "the WebView2 engine already on your PC" : SeekOS.mac ? "Safari's engine, already on your Mac" : "the WebKitGTK engine of your system"}, so the app itself stays tiny.`),
       group("Updates", row, opt("Update Seek by itself", "New versions download in the background; you choose when to restart." + (SeekOS.win || SeekOS.mac ? " Your extensions too, at the next start." : ""), toggle("autoUpdate"))),
       news,
-      group("", opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour), ...(Seek.coffee ? [opt("Like Seek?", "It's free. A coffee helps keep it going.", coffee)] : [])),
+      group("", opt("Website", "News, downloads, skins and Seek's other apps.", site), opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour), ...(Seek.coffee ? [opt("Like Seek?", "It's free. A coffee helps keep it going.", coffee)] : [])),
       group("Made together", collab),
       el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy (with uBlock's and Brave's lists of exceptions), and Mozilla's Readability. Other names and logos belong to their owners, who aren't connected to Seek."),
       licences(),
@@ -1750,7 +1757,100 @@
     return [row];
   }
   // A saved password; null when it wasn't confirmed that it's you.
-  const reveal = (entry) => invoke("password_reveal", { host: entry.host, user: entry.user }).then((p) => p || "", (e) => { Seek.toast(String(e)); return null; });
+  const reveal = (entry) => invoke("password_reveal", { host: entry.host, user: entry.user, vault: entry.vault }).then((p) => p || "", (e) => { Seek.toast(String(e)); return null; });
+
+  // Your own Vaultwarden server: connect, unlock, what it does.
+  function vaultGroup(changed) {
+    const { group, opt } = U();
+    const box = el("div", "vault-box");
+    const g = group("Your own password server", box);
+    const button = (text, cls, run) => { const b = el("button", "btn" + cls, text); b.addEventListener("click", run); return b; };
+    const buttons = (...b) => { const d = el("div", "acts"); d.append(...b); return d; };
+    const sw = (on, run) => {
+      const b = el("button", "switch" + (on ? " on" : ""));
+      b.setAttribute("role", "switch");
+      b.addEventListener("click", async () => { try { draw(await run(!b.classList.contains("on"))); } catch (e) { Seek.toast(String(e)); } });
+      return b;
+    };
+
+    // Signing in, or only the master password when Seek knows the rest.
+    function form(st) {
+      const known = !!st.connected;
+      const f = el("div", "pw-edit");
+      const input = (hint, type, value) => { const i = el("input", "text-in"); i.type = type; i.placeholder = hint; i.setAttribute("aria-label", hint); i.value = value || ""; i.spellcheck = false; i.autocomplete = "off"; return i; };
+      const server = input("Server address, like vault.example.com", "text", st.server);
+      server.style.flexBasis = "100%";
+      const email = input("Email", "text", st.email);
+      const pass = input("Master password", "password");
+      const code = input("Code", "text");
+      const kind = el("select", "text-in");
+      kind.setAttribute("aria-label", "Where the code comes from");
+      const keep = el("button", "switch" + (st.keep === false ? "" : " on"));
+      keep.setAttribute("role", "switch");
+      keep.addEventListener("click", () => keep.classList.toggle("on"));
+      const msg = el("small");
+      const go = button(known ? "Unlock" : "Connect", " primary", send);
+      let kinds = null;
+      kind.addEventListener("change", () => { if (kind.value === "1") { code.value = ""; send(); } else hint(); });
+      const NAMES = { 0: "Authenticator app", 1: "Email", 3: "YubiKey" };
+      // Red is for what went wrong.
+      const say = (text, wrong) => { msg.textContent = text; msg.classList.toggle("ok", !wrong); };
+      const hint = () => { say(kind.value === "1" ? "Your server sent you an email with a code. Enter it here." : kind.value === "3" ? "Click in the field and touch your YubiKey." : "Enter the code from your authenticator app."); code.focus(); };
+      async function send() {
+        if (go.disabled) return;
+        // The email choice without a code asks the server for one.
+        const step = kinds && (code.value.trim() || kind.value === "1") ? { kind: +kind.value, code: code.value.trim() } : null;
+        if (kinds && !step) return hint();
+        go.disabled = kind.disabled = true;
+        say(known ? "Unlocking…" : "Connecting…");
+        try {
+          const st = await invoke("vault_connect", { server: server.value, email: email.value, password: pass.value, code: step, keep: keep.classList.contains("on") });
+          if (!st.code) { pass.value = ""; Seek.toast("Connected to your Vaultwarden"); draw(st); return changed(); }
+          if (!kinds) {
+            kinds = st.code;
+            kind.replaceChildren(...kinds.map((k) => { const o = el("option", "", NAMES[k]); o.value = k; return o; }));
+            pass.after(...(kinds.length > 1 ? [kind] : []), code);
+          }
+          go.disabled = kind.disabled = false;
+          hint();
+        } catch (e) { say(String(e), true); }
+        go.disabled = kind.disabled = false;
+      }
+      f.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); send(); } });
+      guard(f);
+      f.append(...(known ? [] : [server, email]), pass, go, known ? button("Disconnect", "", off) : button("Cancel", "", refresh), msg);
+      const stay = opt("Stay unlocked", `Kept on this PC, encrypted with ${Seek.vaultName}. Off: Seek asks for the master password every time it starts.`, keep);
+      return [f, stay];
+    }
+    async function off() {
+      if (!confirm("Disconnect from your Vaultwarden? Its logins leave Seek. Nothing is deleted on your server.")) return;
+      try { await invoke("vault_disconnect"); } catch (e) { return Seek.toast(String(e)); }
+      refresh();
+      changed();
+    }
+    function draw(st) {
+      if (!st || !st.connected) {
+        const start = button("Connect…", " primary", () => { box.replaceChildren(...form({})); box.querySelector("input").focus(); });
+        return box.replaceChildren(opt("Vaultwarden", "Connect your own Vaultwarden (Bitwarden) server. Its logins fill in here too, and new ones can be saved there.", start));
+      }
+      const name = `${st.email} on ${st.server.replace("https://", "")}`;
+      if (st.locked) return box.replaceChildren(opt("Vaultwarden is locked", (st.problem ? st.problem + " " : "") + name, el("span")), ...form(st));
+      const now = button("Update now", "", async () => { now.disabled = true; try { draw(await invoke("vault_sync")); changed(); } catch (e) { Seek.toast(String(e)); refresh(); } });
+      const ago = Math.max(0, Math.round((Date.now() / 1000 - st.synced) / 60));
+      const when = ago < 1 ? "just now" : ago < 60 ? `${ago} min ago` : ago < 48 * 60 ? `${Math.round(ago / 60)} h ago` : `${Math.round(ago / 1440)} days ago`;
+      box.replaceChildren(
+        opt("Connected to your Vaultwarden", `${st.count} website login${st.count === 1 ? "" : "s"} · ${name} · updated ${when}${st.problem ? ". The last update didn't work: " + st.problem : ""}`,
+          buttons(now, button("Open vault", "", () => { Seek.closeOverlay(false); invoke("open_url", { input: st.server }); }), button("Disconnect", "", off))),
+        opt("Save new passwords there", "Off: new ones are saved in Seek. A changed password always goes where the login is.", sw(st.save, (on) => invoke("vault_set", { save: on }))),
+        opt("Stay unlocked", `Kept on this PC, encrypted with ${Seek.vaultName}. Off: Seek asks for the master password every time it starts.`, sw(st.keep, (on) => invoke("vault_set", { keep: on }))),
+      );
+    }
+    const refresh = () => invoke("vault_status").then(draw, () => {});
+    // Changed elsewhere: not while you're typing here.
+    box._changed = () => { if (!box.querySelector(".pw-edit")) refresh(); changed(); };
+    refresh();
+    return g;
+  }
 
   Seek.pages.passwords = async function (body, focusHost) {
     const { head, group, opt, toggle, passwordsImport } = U();
@@ -1761,6 +1861,8 @@
         opt("Offer to save passwords", "After you sign in somewhere new, a card in the column asks.", toggle("savePasswords")),
         ...ownerRow(),
       ),
+      // Not over a login you're typing in below.
+      vaultGroup(() => { if (!list.querySelector(".pw-edit")) load(); }),
     );
     const search = el("input", "text-in");
     search.placeholder = "Search passwords";
@@ -1805,7 +1907,7 @@
     addBtn.addEventListener("click", () => { list.prepend(editor(null)); list.querySelector("input").focus(); });
 
     function row(entry) {
-      const r = el("div", "lrow", `<span class="fav"><span class="letter">${esc(entry.host[0].toUpperCase())}</span></span><span class="t">${esc(entry.host)}</span><span class="u">${esc(entry.user || "(no username)")}</span>`);
+      const r = el("div", "lrow", `<span class="fav"><span class="letter">${esc(entry.host[0].toUpperCase())}</span></span><span class="t">${esc(entry.host)}</span><span class="u">${esc(entry.user || "(no username)")}</span>${entry.vault ? '<span class="from">Vaultwarden</span>' : ""}`);
       const dots = el("span", "pw-dots", "••••••••");
       const eye = el("button", "ib", icon("eye", 14)); eye.title = "Show password";
       eye.addEventListener("click", async () => {
@@ -1832,7 +1934,8 @@
       });
       const open = el("button", "ib", icon("arrowright", 14)); open.title = "Open the site";
       open.addEventListener("click", () => { Seek.closeOverlay(false); invoke("open_url", { input: "https://" + entry.host }); });
-      r.append(dots, eye, copy, ed, rm, open);
+      // The vault's own logins are changed on its own page.
+      r.append(dots, eye, copy, ...(entry.vault ? [] : [ed, rm]), open);
       r.querySelectorAll(".ib").forEach((b) => (b.style.visibility = "visible"));
       return r;
     }

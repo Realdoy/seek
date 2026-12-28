@@ -1180,8 +1180,16 @@ pub async fn passwords_list() -> Vec<crate::passwords::Entry> {
 }
 
 #[tauri::command]
-pub async fn password_reveal(webview: tauri::Webview, host: String, user: String) -> Res<Option<String>> {
-    ask_owner(webview, false, "show a saved password").await?;
+pub async fn password_reveal(webview: tauri::Webview, host: String, user: String, vault: Option<String>) -> Res<Option<String>> {
+    let vault = vault.filter(|v| !v.is_empty());
+    let always = vault.as_ref().is_some_and(|id| crate::bitwarden::asks(id, &host));
+    if always {
+        can_reprompt().await?;
+    }
+    ask_owner(webview, always, "show a saved password").await?;
+    if let Some(id) = vault {
+        return crate::bitwarden::reveal(&id, &host);
+    }
     Ok(crate::passwords::reveal(&host, &user))
 }
 
@@ -1198,10 +1206,47 @@ pub async fn password_delete(host: String, user: String) -> Res<()> {
     crate::passwords::delete(&host, &user)
 }
 
-/// The column's "Save password?" card: "save", "never" or "dismiss".
+/// The column's "Save password?" card: "save", "never" or "dismiss". True: it
+/// went into the connected vault.
 #[tauri::command]
-pub async fn password_answer(tab_id: u64, action: String) -> Res<()> {
-    crate::passwords::answer(tab_id, &action)
+pub async fn password_answer(tab_id: u64, action: String) -> Res<bool> {
+    aside(move || crate::passwords::answer(tab_id, &action)).await
+}
+
+// Your own Vaultwarden server (bitwarden.rs).
+
+/// "Master password re-prompt" in the vault: the computer's own question takes
+/// its place. Without one, the login isn't given out.
+async fn can_reprompt() -> Res<()> {
+    if owner_can_ask().await {
+        return Ok(());
+    }
+    Err("Your vault wants the master password again before this login is used, and this computer has nothing to ask with. Use it from your server's own page.".into())
+}
+
+#[tauri::command]
+pub async fn vault_status() -> Value {
+    crate::bitwarden::status()
+}
+
+#[tauri::command]
+pub async fn vault_connect(server: String, email: String, password: String, code: Option<crate::bitwarden::Code>, keep: bool) -> Res<Value> {
+    aside(move || crate::bitwarden::connect(&server, &email, &password, code, keep)).await
+}
+
+#[tauri::command]
+pub async fn vault_sync() -> Res<Value> {
+    aside(|| crate::bitwarden::sync().map(|_| crate::bitwarden::status())).await
+}
+
+#[tauri::command]
+pub async fn vault_set(keep: Option<bool>, save: Option<bool>) -> Res<Value> {
+    crate::bitwarden::set(keep, save)
+}
+
+#[tauri::command]
+pub async fn vault_disconnect() -> Res<()> {
+    crate::bitwarden::disconnect()
 }
 
 #[tauri::command]
@@ -1225,11 +1270,23 @@ fn front_page(app: &AppHandle) -> Option<(tauri::Webview, String)> {
 /// Fills one saved login into the page in front (the key button). Only a
 /// login saved for that site (any of its hosts) goes in.
 #[tauri::command]
-pub async fn fill_login(app: AppHandle, host: String, user: String) -> Res<()> {
-    let (wv, page_host) = front_page(&app).ok_or("Open the sign-in page first.")?;
-    let login = crate::passwords::selected(&page_host, &host, &user)
-        .ok_or("That login isn't for this site.")?;
-    webview2::post_secret(&wv, serde_json::json!({ "seekFill": { "user": login.user, "pass": login.pass } }).to_string(), page_host);
+pub async fn fill_login(app: AppHandle, webview: tauri::Webview, host: String, user: String, vault: Option<String>) -> Res<()> {
+    let no = "That login isn't for this site.";
+    let (_, page_host) = front_page(&app).ok_or("Open the sign-in page first.")?;
+    let (user, pass) = match vault.filter(|v| !v.is_empty()) {
+        Some(id) => {
+            let l = crate::bitwarden::selected(&page_host, &id, &host).ok_or(no)?;
+            if l.ask {
+                can_reprompt().await?;
+                ask_owner(webview, true, "fill in a protected login").await?;
+            }
+            (l.user, l.pass)
+        }
+        None => crate::passwords::selected(&page_host, &host, &user).map(|l| (l.user, l.pass)).ok_or(no)?,
+    };
+    // The page may have changed while you were asked; post_secret checks it too.
+    let (wv, _) = front_page(&app).filter(|(_, now)| *now == page_host).ok_or(no)?;
+    webview2::post_secret(&wv, serde_json::json!({ "seekFill": { "user": user, "pass": pass } }).to_string(), page_host);
     Ok(())
 }
 

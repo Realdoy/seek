@@ -10,7 +10,30 @@ Owner: "the passwort pop up isnt everywhere". No site was named, so sign-in page
   "show password". A link to another page ("Forgot password?") doesn't count, nor do boxes for codes.
 - Still no card, on purpose: Google/Apple sign-in and passkeys (no password there), a login already saved, "Never here" sites.
 - Still no card, open: plain http pages (a router, a NAS, a home server), where Seek neither saves nor fills; a sign-in in a frame inside a frame.
-Tested: @@
+Tested: tools/ui-tests/passwords.js (all nine failed before); tools/smoke/signin.py in a real Seek on GitHub's Windows and Linux machines. Not tried: Mac, the owner's PC, real sites.
+
+## Your own Vaultwarden (2026-12-28, on main, not released): see vaultwarden.md
+Settings > Passwords connects to the owner's Vaultwarden: its logins fill in, new ones can be saved there. Tested against a real
+Vaultwarden and a real Seek on Linux; not yet on Windows or with the owner's server.
+
+## seek.lu, and This-is-NOREAL (2026-12-28, on main, not released)
+Owner: "füge die webseite von seek in die about seek", "Joschy has a new username on github", "i bought seek.lu!"
+- https://seek.lu/ is live. It is a copy of realdoy.github.io (seek.lu/seek/ = this site/, plus seek-phone, windotra, one-dollar), served by an nginx
+  behind Cloudflare that is not in this repo: it refreshes itself and rewrites realdoy.github.io to seek.lu. Seen from outside only.
+- So nothing is set in GitHub Pages. Don't enter seek.lu as its custom domain: GitHub would then send realdoy.github.io to seek.lu, where the copy
+  is made from realdoy.github.io.
+- Settings > About has "Website" (Seek.website in ui/extras.js); the README's website links go to seek.lu.
+- realdoy.github.io still names itself as the main address for Google (canonical, sitemap), while the copy names seek.lu.
+- Joschy186 is now https://github.com/This-is-NOREAL: README, website, About, Appearance, credits. The licence text is Joschy's and stays.
+Tested: tools/ui-tests/glass.js, settings.js, news.js. Not seen on Windows.
+
+## Joschy's newest Liquid Glass (2026-12-28, main, NOT released)
+Owner: "use the new version of liquid glasss from joschy!"
+- ui/liquid-glass/ is Joschy's main of 2026-12-27 (36a3d4d). That version only translates the comments to English: minified, old and new code are
+  byte for byte the same, so nothing looks or runs differently in Seek.
+- Joschy's really new work is not in that main yet: branch claude/project-thread-ihn0wx (PR 1), glass that bends in Safari 26.4+ and Firefox too, also
+  fixed bars while scrolling (`data-lg-mirror="page"`). Chrome's engine keeps its old path, so on Windows it changes nothing. Not taken: unfinished.
+Tested: tools/ui-tests glass.js, settings.js, holiday.js. Not run on Windows (same code).
 
 ## Seek is on Instagram (2026-12-25): https://www.instagram.com/seek_browser/
 Owner: "edit everything! we also have a insta account now!!"
