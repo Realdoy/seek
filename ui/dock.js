@@ -105,8 +105,10 @@
   }
 
   const draw = () => (part === "controls" ? drawControls() : drawDock());
-  listen("tabs", (e) => { state = e.payload; draw(); });
-  listen("settings", (e) => { settings = e.payload; applyLook(); draw(); });
+  // What was sent while the first answers were on their way is newer than them.
+  const sent = {};
+  listen("tabs", (e) => { sent.tabs = true; state = e.payload; draw(); });
+  listen("settings", (e) => { sent.settings = true; settings = e.payload; applyLook(); draw(); });
   listen("profiles", (e) => { setProfile(e.payload); draw(); });
   if (part === "dock") invoke("profiles").then((v) => { setProfile(v); draw(); }).catch(() => {});
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyLook(); });
@@ -122,7 +124,7 @@
     e.preventDefault();
     if (!e.repeat) invoke("full_screen");
   });
-  Promise.all([invoke("snapshot"), invoke("get_settings")]).then(([s, st]) => { state = s; settings = st; applyLook(); draw(); });
+  Promise.all([invoke("snapshot"), invoke("get_settings")]).then(([s, st]) => { if (!sent.tabs) state = s; if (!sent.settings) settings = st; applyLook(); draw(); });
   // Middle button on a tab or a space closes it. Press and release by id: a redraw in
   // between (Seek getting the keyboard) loses a click.
   let pressed = null;

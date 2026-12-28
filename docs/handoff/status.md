@@ -27,6 +27,24 @@ Owner: "Man soll websites auch wenn man möchte in die windows taskbar als quick
 Tested: tools/ui-tests/taskbar.js; Rust tests and tools/smoke/taskbar.py on GitHub's Windows machine (shortcut, pinned by hand from its icon, pressed with Seek closed and open: all right).
 Not seen: Windows' own question (Yes / No), real sites' icons in the taskbar, the uninstaller line.
 
+## Closing Seek and opening it again (2026-12-28, main, not released)
+Owner: "when i open and close the browser then open again, sometimes buggy". No details, so a test does just that and looks at the screen
+(`tools/smoke/reopen.py`, Windows and Linux, also in windows.yml). Found and fixed:
+- Opened again right after closing (about a quarter of a second): on Windows nothing opened at all. The closing Seek still took the new start for itself
+  (single-instance) and then went away. Now it notes that it is closing (`closing.txt` in the profile's folder, `profiles::closing`); a new Seek waits until
+  the old one is gone (its `profile.lock` free, at most 15 s), and a start that still reaches the closing one is started again.
+- The window always came back at 1280 x 820. Now where it was, as big as it was, maximized if it was, the other windows too (`winplace.rs`, kept in
+  session.json). If its screen is gone, Windows picks the place.
+- The interface asks for its first state while last session's tabs come back; an answer from before them, arriving late, left an empty tab list
+  until the next change (seen in the code, shown with tools/ui-tests/reopen.js; app.js and dock.js).
+- Windows: at about 1 of 5 starts the window stayed empty for 5 seconds, also long after closing. Since 2.2.0 the interface has a WebView2 profile of its
+  own, and WebView2 sometimes stands still when the first webview isn't on its default profile. An empty page on the pages' profile goes first now and is
+  closed right after (`interface::go_first`). GitHub's Windows machines, not counting the first start ever: 35 of 156 starts slow before, 0 of 264 after.
+  The first few starts in a brand-new folder can still have it. A bare WebView2 app: 0 of 30. An empty message every 20 ms made no difference.
+Tested: Rust tests; UI tests; all of tools/smoke on Linux and GitHub's Windows machines. tools/smoke/profiles.py failed there now and then (main too): it
+pressed keys before the engine had started for the first time; it waits for that now (16 of 16).
+Not known: whether this is what the owner saw; nothing was run on the PC.
+
 ## "Save password?" on more sites (2026-12-28, main, NOT released)
 Owner: "the passwort pop up isnt everywhere". No site was named, so sign-in pages of every common kind were tried in Chromium; nine sent nothing:
 - The "button" is a link or a plain box (then the next page, a form sent by script, or a form that is only hidden); a button in

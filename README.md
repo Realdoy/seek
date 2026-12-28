@@ -227,6 +227,7 @@ src-tauri/src/
   settings.rs    settings.json
   profiles.rs    profiles: one seek.exe and one set of folders each
   swap.rs        profiles taking turns in one window
+  winplace.rs    where the windows were, for next time
   history.rs, bookmarks.rs, sites.rs   your data, as JSON in the app folder
   permissions.rs                        what websites and AI apps may do
   shield.rs      ad and tracker blocking

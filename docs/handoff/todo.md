@@ -1,5 +1,7 @@
 # To do
 
+## Closing and opening again (status.md top, main, not released)
+- [ ] On the PC after the release: close Seek and open it at once, a few times; move it, make it small, maximize it: it comes back like that. With two screens too.
 ## Websites in the Windows taskbar (status.md top, not released)
 - [ ] On the PC after the release: right-click a tab > Pin to Windows taskbar: Windows asks, Yes, the site's icon is there and sharp; press it with Seek open and closed.
 - [ ] The release notes need a line about it.
