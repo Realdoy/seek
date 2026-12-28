@@ -78,11 +78,17 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
     await snap(start, `new-tab-${theme}`);
     await start.evaluate(() => Seek.openPanel("settings", "about"));
     await start.waitForTimeout(500);
-    check(await start.evaluate(() => /Joschy186/.test(document.querySelector(".collab").textContent)), "About names Joschy186");
+    check(await start.evaluate(() => /This-is-NOREAL/.test(document.querySelector(".collab").textContent)), "About names This-is-NOREAL");
+    if (theme === "light") {
+      await start.evaluate(() => { __log.length = 0; [...document.querySelectorAll("button")].find((b) => b.textContent === "Open seek.lu").click(); });
+      check(await start.evaluate(() => __log.some((l) => l.cmd === "open_url" && JSON.stringify(l).includes("https://seek.lu/"))), "About opens the website");
+      await start.evaluate(() => Seek.openPanel("settings", "about"));
+      await start.waitForTimeout(300);
+    }
     await snap(start, `about-${theme}`);
     await start.evaluate(() => Seek.openPanel("settings", "look"));
     await start.waitForTimeout(300);
-    check(await start.evaluate(() => !!document.querySelector(".cz-by")), "Appearance names Joschy186");
+    check(await start.evaluate(() => !!document.querySelector(".cz-by")), "Appearance names This-is-NOREAL");
     await start.evaluate(() => document.querySelector(".cz-by").scrollIntoView({ block: "center" }));
     await snap(start, `settings-${theme}`);
     await start.close();

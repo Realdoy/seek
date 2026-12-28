@@ -1,4 +1,4 @@
-// Liquid Glass by Joschy186 (ui/liquid-glass/) on Seek's floating
+// Liquid Glass by This-is-NOREAL (ui/liquid-glass/) on Seek's floating
 // surfaces: the command bar, menus, the downloads card, the tab preview and
 // the new tab's search field and shortcuts. While one of them is over a page,
 // the page is a still picture in this same document (#cover-pic), so the glass
@@ -341,5 +341,5 @@
     newTab();
   }
 
-  window.SeekGlass = { apply, put, newTab, covered, glide, BY: "https://github.com/Joschy186/liquid-glass" };
+  window.SeekGlass = { apply, put, newTab, covered, glide, BY: "https://github.com/This-is-NOREAL/liquid-glass" };
 })();
