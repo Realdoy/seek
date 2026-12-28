@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [sites, smoke, profiles, sleep, video, extensions-windows, taskbar]
+        what: [sites, smoke, profiles, sleep, video, signin, extensions-windows, taskbar]
     name: ${{ matrix.what }}
     steps:
       - uses: actions/checkout@v4

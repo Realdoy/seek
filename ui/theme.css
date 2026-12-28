@@ -410,6 +410,10 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 /* ------------------------------------------------ password and card editors */
 .pw-dots { font-family: Consolas, monospace; font-size: calc(12px * var(--fs, 1)); color: var(--quiet); max-width: 22%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pw-edit, .card-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; border-radius: calc(8px * var(--rs, 1)); background: var(--hover); margin: 4px 0; }
+.vault-box .acts { display: flex; gap: 6px; flex: none; }
+.vault-box .pw-edit small { flex: 1 1 100%; }
+.vault-box .pw-edit small.ok { color: var(--quiet); }
+.lrow .from { flex: none; padding: 1px 7px; border-radius: 99px; background: var(--hover); color: var(--quiet); font-size: calc(11px * var(--fs, 1)); }
 .pw-edit .text-in, .card-edit .text-in { flex: 1 1 160px; min-width: 0; }
 .pw-edit small, .card-edit small { flex-basis: 100%; color: #e5484d; }
 .pw-edit small:empty, .card-edit small:empty { display: none; }

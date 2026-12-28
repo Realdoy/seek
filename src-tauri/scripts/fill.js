@@ -8,6 +8,8 @@
 //   filled on the first step and remembered by Seek for the second.
 // - After a sign-in is sent (form, button, Enter, or the form just going away
 //   after a script signed you in), Seek is told, so it can offer to save it.
+//   Where the "button" is a link or a plain box, it could be anything ("show
+//   password"), so Seek is told once the page or the form then goes.
 // - Sign-in forms inside a frame work too, when the frame belongs to the same
 //   site as the tab. Another site's frame gets nothing.
 // - Only logins of this very host arrive here; ones saved for another host of
@@ -98,7 +100,18 @@
     if (i.type === "password") { wasPass.set(i, names(i)); return true; }
     return i.type === "text" && (wasPass.get(i) === names(i) || /(current|new)-password/.test(i.autocomplete));
   }
-  const passFields = () => all("input").filter((i) => isPass(i) && visible(i));
+  function passFields() {
+    const inputs = all("input"), out = inputs.filter((i) => isPass(i) && visible(i));
+    if (out.length) return out;
+    // "Show password" can also swap in a second, readable box with the same text.
+    const hidden = new Set(inputs.filter((i) => i.type === "password" && i.value).map((i) => i.value));
+    return hidden.size ? inputs.filter((i) => i.type === "text" && hidden.has(i.value) && visible(i)) : out;
+  }
+  // A text box the page shows as dots is a password too, unless it's for a code.
+  function noteMasked(i) {
+    if (i.type === "text" && !wasPass.has(i) && !/one-time|\bcc-|otp|code|cvc|cvv|\bpin\b/i.test(names(i))
+      && !/^(none)?$/.test(getComputedStyle(i).webkitTextSecurity || "")) wasPass.set(i, names(i));
+  }
   const isUserish = (i) => /^(text|email|tel)?$/.test(i.type) && visible(i);
   const USERISH = /user|mail|login|name|phone|id|account|konto|benutzer|identifiant/i;
   const attrs = (i) => (i.name || "") + " " + (i.id || "") + " " + (i.autocomplete || "") + " " + i.type;
@@ -245,11 +258,13 @@
   // ---- after signing in: offer to save
   function send(user, pass) {
     if (!pass) return;
+    pressed = 0;
     const key = user + "\n" + pass;
     if (key === lastSent) return;
     lastSent = key;
     post({ seek: "pwsave", user, pass });
   }
+  /** Tells Seek what the sign-in form holds. False: no password in it. */
   function captureLogin(scope) {
     const fields = passFields().filter((p) => p.value && (!scope || holds(scope, p)));
     if (!fields.length) {
@@ -259,19 +274,49 @@
         lastUser = u.value.trim();
         post({ seek: "pwuser", user: lastUser });
       }
-      return;
+      return false;
     }
     // A sign-up or change form has two password fields; the last is the new one.
     send(userValueFor(fields[0]), fields[fields.length - 1].value);
+    return true;
+  }
+  // Something was pressed that may have sent the sign-in: if the page is left
+  // or the form goes soon after, it did.
+  let pressed = 0; // when
+  const justPressed = () => pressed && Date.now() - pressed < 30000;
+  const leaving = () => { if (typed && justPressed()) send(typed.user, typed.pass); };
+  function maybeSent() {
+    const now = values();
+    if (now) typed = now;
+    if (!typed) return;
+    pressed = Date.now();
+    // (Not pagehide: by then the next page may be there, and Seek only hears
+    // the one showing.)
+    addEventListener("beforeunload", leaving);
+    // Changes in frames, in components and of styles aren't watched.
+    [700, 2000, 6000].forEach((ms) => setTimeout(formGone, ms));
+  }
+  function values() {
+    const fields = passFields().filter((p) => p.value);
+    return fields.length ? { user: userValueFor(fields[0]), pass: fields[fields.length - 1].value } : null;
+  }
+  /** Looks like a button, but isn't one. A link to another page is just that. */
+  function pressable(path) {
+    const e = path[0];
+    if (!e || !e.matches || e.matches("input, select, textarea, label, label *")) return false;
+    const a = path.find((n) => n.matches && n.matches("a[href]"));
+    if (a) return /^(#|javascript:|$)/i.test(a.getAttribute("href").trim());
+    return path.some((n) => n.matches && n.matches("[onclick]")) || getComputedStyle(e).cursor === "pointer";
   }
   // Keep the form's values as you type, so a sign-in that a script sends
   // (and then takes the form away) can still be saved.
   addEventListener("input", (e) => {
     const t = within(e);
     if (!t || t.tagName !== "INPUT") return;
-    const fields = passFields().filter((p) => p.value);
-    typed = fields.length ? { user: userValueFor(fields[0]), pass: fields[fields.length - 1].value } : null;
+    noteMasked(t);
+    typed = values();
     if (late && isTop) {
+      const fields = passFields().filter((p) => p.value);
       const p = fields[fields.length - 1], u = p && userFieldFor(p);
       draft = JSON.stringify({ seek: "pwdraft", pname: p && p.value ? p.name : "", uname: (u && u.name) || "", user: typed ? typed.user : "" });
     }
@@ -280,17 +325,21 @@
   addEventListener("click", (e) => {
     within(e);
     const b = e.composedPath().find((n) => n.matches && n.matches("button, input[type=submit], input[type=button], [role=button], [type=submit]"));
-    if (b) captureLogin(b.form || null);
+    // A button can also belong to another form than the password's.
+    if (b ? !captureLogin(b.form || null) : pressable(e.composedPath())) maybeSent();
   }, true);
   addEventListener("keydown", (e) => {
     const t = e.key === "Enter" && within(e);
-    if (t && t.tagName === "INPUT") captureLogin(t.form || null);
+    if (t && t.tagName === "INPUT" && !captureLogin(t.form || null)) maybeSent();
   }, true);
   // The password field went away with a password in it: the script signed you in.
-  // (Not when "show password" just turned it into a text field.)
+  // (Not when "show password" just turned it into a text field. One that is only
+  // hidden counts if you pressed something: it could be a closed dialog.)
   function formGone() {
     if (!typed || passFields().some((p) => p.value)) return;
-    if (!all("input").some((i) => i.value === typed.pass)) send(typed.user, typed.pass);
+    const left = all("input").filter((i) => i.value === typed.pass);
+    if (left.some(visible) || (left.length && !justPressed())) return;
+    send(typed.user, typed.pass);
     typed = null;
   }
 

@@ -21,7 +21,7 @@
     profiles: () => ({ current: "main", list: [{ id: "main", name: "Personal", color: "#5b6cff", icon: "" }, { id: "w", name: "Work", color: "#30a46c", icon: "" }] }),
     profile_look: () => ({ theme: "system", newTabLook: "gradient", wallpaper: null }),
     select_tab: ({ id }) => { state.active = id; setTimeout(() => __emit("tabs", answers.snapshot()), 10); },
-    passwords_list: () => [], passwords_never: () => [], cards_list: () => [], extensions_list: () => [{ id: "x", name: "uBlock", enabled: true, hasPopup: true, access: ["Read pages"] }],
+    passwords_list: () => [], passwords_never: () => [], vault_status: () => ({ connected: false }), cards_list: () => [], extensions_list: () => [{ id: "x", name: "uBlock", enabled: true, hasPopup: true, access: ["Read pages"] }],
     downloads_list: () => [], history: () => [{ url: "https://a.example/", title: "A", last: 1 }], bookmarks: () => [], readlist: () => [],
     shortcuts_get: () => ({ list: [] }), sites: () => ({}), suggest: () => [{ kind: "tab", tabId: 2, title: "Second page", url: "https://site2.example/" }], power_saving: () => false,
     selected_text: () => "some selected words", update_status: () => ({}), spotify_status: () => ({}), sync_status: () => ({}),

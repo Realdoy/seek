@@ -2,6 +2,15 @@
 
 ## Websites in the Windows taskbar (status.md top, not released)
 - [ ] On the PC after the release: right-click a tab > Pin to Windows taskbar: Windows asks, Yes, the site's icon is there and sharp; press it with Seek open and closed.
+- [ ] The release notes need a line about it.
+
+## Your own Vaultwarden (vaultwarden.md, main, not released)
+- [ ] On the PC: connect the owner's server in Settings > Passwords, a site fills in, save a new login, it's in the vault. Restart Seek: still connected.
+- [ ] The release notes need a line about it.
+
+## seek.lu (status.md top, not released)
+- [ ] Google Search Console: seek.lu is verified by DNS (keep that TXT record) and its three sitemaps were read on 2026-12-28 (2, 4 and 2 pages). Look from 30 December which pages are indexed.
+- [ ] In the next release's notes: the website and support@seek.lu are in Settings > About.
 
 ## Every update says what's new (status.md top, in 2.2.6)
 - [ ] On the PC, 2.2.6: the card "New in Seek X" is there after the restart, OK closes it, and it stays away.
@@ -135,6 +144,8 @@ None of these real sites was tried: they need accounts and the PC.
 - [x] The website and the app name and link Joschy186 (2026-12-23). His licence text keeps the old name: it is his to change.
 - [x] His MIT notice is in ui/liquid-glass/LICENSE, so it travels with the code.
 - [x] 2.1.2 glass tried twice on the PC (status.md).
+- [x] Updated to Joschy's main of 2026-12-27 (36a3d4d): same code, English comments (2026-12-28).
+- [ ] When PR 1 of Joschy's repo is in its main: copy it, and try `data-lg-mirror` on Linux and the Mac, where the glass can't bend today.
 - [ ] After the next build: no brightness flicker when Ctrl+T opens over a dark page in the light theme; scaling above 100 %; a
       downloads card with files in it; on battery.
 
@@ -157,6 +168,8 @@ None of these real sites was tried: they need accounts and the PC.
 - [x] The Mac has Seek's items in its right-click menu (for 2.2).
 
 ## Saving passwords (status.md top, released in 2.1.0)
+- [ ] After the next release: a site where the card never came (ask the owner which), sign in, the card shows.
+- [ ] Passwords on http home addresses (router, NAS): only if the owner wants it. Logins would need the port too (one address, many apps).
 - [ ] On the PC: sign in with a wrong password, then the right one, click Save: the card goes and Settings › Passwords has the
       right one. Also with "show password" on.
 
@@ -290,7 +303,7 @@ None of these real sites was tried: they need accounts and the PC.
 - [x] Google: Search Console verified, sitemap submitted (status "couldn't fetch" on 2026-12-22, look again in a few days).
 - [x] Home page realdoy.github.io is live (home/). Look in a few weeks if Google shows "Seek Browser" and the icon.
 - [ ] Idea: Microsoft Store (free for individuals; as MSIX Microsoft signs it, so no certificate). Needs packaging work.
-- [ ] GitHub repo About: description, website https://realdoy.github.io/seek/, topics (see status.md Website).
+- [ ] GitHub repo About: description, website https://seek.lu/seek/, topics (see status.md Website).
 - [ ] Website: welcome picture (shots/light-welcome.webp) still says "Welcome to Seek 1.0"; retake on the PC.
 - [ ] Installer isn't Authenticode-signed, so SmartScreen warns on first run (the site explains "More info › Run anyway").
 - [ ] Add repo secrets TAURI_SIGNING_PRIVATE_KEY (contents of %USERPROFILE%\.seek-keys\seek-updater.key

@@ -360,7 +360,7 @@
           ...(SeekOS.win ? [opt("Microsoft Defender SmartScreen", Seek.smartScreen, link("Microsoft's privacy statement", "https://aka.ms/privacy")),
             opt("The engine", "Pages run in Microsoft's WebView2. It sends Microsoft the data it needs to work, and reports when it crashes. More only if Windows is set to share it: Windows Settings › Privacy & security › Diagnostics & feedback.", el("span"))] : []),
           opt("Seek itself", "It looks for new versions, skins and ad blocker lists at GitHub and easylist.to. They see your internet address, like any website.", el("span")),
-          opt("What you use", "Searches go to your search engine, questions to the AI you picked, a link you check to VirusTotal, music controls to Spotify if you connect it.", link("All of it", "https://realdoy.github.io/seek/privacy.html")),
+          opt("What you use", "Searches go to your search engine, questions to the AI you picked, a link you check to VirusTotal, music controls to Spotify if you connect it.", link("All of it", "https://seek.lu/seek/privacy.html")),
         ),
       );
     },
@@ -777,7 +777,7 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
     tabs: "sleep memory ram freeze suspend battery close old tabs new tab position double click switch links background",
     browsing: "browsing default browser search engine region country language luxembourg google duckduckgo bing zoom dark pages reopen restore session downloads download files save folder ask where",
     newtab: "new tab screen wallpaper picture background shortcuts tiles speed dial snow christmas fun easter eggs",
-    passwords: "password passwords login logins sign in save fill autofill import csv",
+    passwords: "password passwords login logins sign in save fill autofill import csv vaultwarden bitwarden vault server master",
     cards: "card cards credit payment pay autofill",
     claude: "claude ai assistant control plugin mcp window compact small docked side panel always on top",
     music: "music spotify apple youtube pause now playing",
@@ -788,11 +788,11 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
     import: "import chrome edge brave firefox bookmarks history",
     sync: "sync onedrive dropbox other pc passphrase backup",
     keys: "shortcuts keyboard keys hotkeys keybinds key binds rebind change keys",
-    about: "licence license open source legal about version update updates check welcome tour coffee donate support credits liquid glass bitboxbusiness",
+    about: "licence license open source legal about version update updates check welcome tour coffee donate support credits liquid glass bitboxbusiness joschy this-is-noreal website seek.lu email mail contact support help",
   };
   // Extra words for single rows (the section words above only find the section).
   const ROW_KEYS = {
-    "Theme": "dark light mode night appearance schedule time", "Liquid Glass": "apple refraction bend bitboxbusiness frosted transparent blur", "Colour": "color accent", "Glass": "transparent blur mica acrylic",
+    "Theme": "dark light mode night appearance schedule time", "Liquid Glass": "apple refraction bend bitboxbusiness joschy this-is-noreal frosted transparent blur", "Colour": "color accent", "Glass": "transparent blur mica acrylic",
     "Density": "compact small screen", "Dark pages": "night mode invert", "Search engine": "google duckduckgo bing custom address",
     "Page zoom": "size bigger smaller", "Sleep": "memory ram freeze", "Battery saver": "laptop power",
     "Block ads and trackers": "adblock ublock", "Always dark": "night",
