@@ -13,6 +13,7 @@
     { t: "Check link on VirusTotal", i:"shield", run:()=>Seek.checkLink() },
     { t: "Manage site cookies", i:"settings", tab:true, run:()=>Seek.cookies() },
     { t: "Phone preview · test mobile layout", i: "globe", tab: true, run: () => Seek.phoneMenu(Seek.activeTab().id) },
+    ...(SeekOS.win ? [{ t: "Pin this website to the Windows taskbar", i: "taskbar", tab: true, run: () => { const t = Seek.activeTab(); if (Seek.canTaskbar(t)) Seek.pinTaskbar(t); else Seek.toast("Only websites can go in the taskbar, and not from a private tab"); } }] : []),
     { t: "Open AI chat", i: "claude", k: "Ctrl+J", key: "claude", run: () => invoke("open_claude") },
     { t: "AI chat in its own window", i: "pip", run: () => Seek.aiIn("window") },
     { t: "AI chat in a small window", i: "tab", run: () => Seek.aiIn("compact") },

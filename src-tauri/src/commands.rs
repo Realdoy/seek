@@ -1449,6 +1449,19 @@ pub async fn agent_manual() -> Res<serde_json::Value> {
     tauri::async_runtime::spawn_blocking(crate::agents::manual).await.map_err(|e| e.to_string())?
 }
 
+/// A site's name and icon, for its place in the Windows taskbar.
+#[tauri::command]
+pub async fn taskbar_look(app: AppHandle, id: u64) -> Res<crate::taskbar::Look> {
+    tauri::async_runtime::spawn_blocking(move || crate::taskbar::look(&app, id)).await.map_err(|e| e.to_string())?
+}
+
+/// Pins a tab's site to the Windows taskbar, once you say yes to Windows:
+/// "pinned", "already", "declined" or "closed".
+#[tauri::command]
+pub async fn taskbar_pin(app: AppHandle, id: u64, name: String, whole: bool, icons: Vec<String>) -> Res<&'static str> {
+    tauri::async_runtime::spawn_blocking(move || crate::taskbar::pin(&app, id, &name, whole, &icons)).await.map_err(|e| e.to_string())?
+}
+
 /// Phone preview for one tab: the page gets a phone's (or tablet's) real size,
 /// centred in the page area (browser::phone_slot), a phone's user agent and
 /// touch, then reloads so sites that look at the user agent send their phone

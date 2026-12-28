@@ -40,6 +40,7 @@ const ICON_PATHS = {
   arrowright: "M5 12h14M13 6l6 6-6 6",
   palette: "M12 21a9 9 0 1 1 9-9c0 2-1.5 3-3 3h-2a2 2 0 0 0-1 3.7c.6.4.6 2.3-3 2.3zM7.5 11h.01M10 7h.01M15 7h.01M17 11h.01",
   layout: "M4 4h16v16H4zM4 9h16",
+  taskbar: "M3 5h18v14H3zM3 15h18M7 17h.01M10 17h.01",
   import: "M12 3v12M7 10l5 5 5-5M4 15v5h16v-5",
   keyboard: "M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10",
   info: "M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 11v5M12 8h.01",
