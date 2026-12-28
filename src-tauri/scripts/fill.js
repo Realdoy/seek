@@ -290,9 +290,10 @@
     if (now) typed = now;
     if (!typed) return;
     pressed = Date.now();
-    // (Not pagehide: by then the next page may be there, and Seek only hears
-    // the one showing.)
+    // Windows needs the first: at pagehide the next page may be there, and Seek
+    // only hears the one showing. The Mac's WebKit only has the second.
     addEventListener("beforeunload", leaving);
+    addEventListener("pagehide", leaving);
     // Changes in frames, in components and of styles aren't watched.
     [700, 2000, 6000].forEach((ms) => setTimeout(formGone, ms));
   }

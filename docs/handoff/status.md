@@ -26,7 +26,8 @@ Owner: "the passwort pop up isnt everywhere". No site was named, so sign-in page
   "show password". A link to another page ("Forgot password?") doesn't count, nor do boxes for codes.
 - Still no card, on purpose: Google/Apple sign-in and passkeys (no password there), a login already saved, "Never here" sites.
 - Still no card, open: plain http pages (a router, a NAS, a home server), where Seek neither saves nor fills; a sign-in in a frame inside a frame.
-Tested: tools/ui-tests/passwords.js (all nine failed before); tools/smoke/signin.py in a real Seek on GitHub's Windows and Linux machines. Not tried: Mac, the owner's PC, real sites.
+Tested: tools/ui-tests/passwords.js (all nine failed before); tools/smoke/signin.py in a real Seek on GitHub's Windows and Linux machines. Not tried: the owner's PC, real sites.
+Mac: two of signin.py's four failed at first (its WebKit has no `beforeunload` in Seek), so `pagehide` is listened to as well.
 
 ## Your own Vaultwarden (2026-12-28, on main, not released): see vaultwarden.md
 Settings > Passwords connects to the owner's Vaultwarden: its logins fill in, new ones can be saved there. Tested against a real
