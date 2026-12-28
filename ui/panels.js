@@ -360,7 +360,7 @@
           ...(SeekOS.win ? [opt("Microsoft Defender SmartScreen", Seek.smartScreen, link("Microsoft's privacy statement", "https://aka.ms/privacy")),
             opt("The engine", "Pages run in Microsoft's WebView2. It sends Microsoft the data it needs to work, and reports when it crashes. More only if Windows is set to share it: Windows Settings › Privacy & security › Diagnostics & feedback.", el("span"))] : []),
           opt("Seek itself", "It looks for new versions, skins and ad blocker lists at GitHub and easylist.to. They see your internet address, like any website.", el("span")),
-          opt("What you use", "Searches go to your search engine, questions to the AI you picked, a link you check to VirusTotal, music controls to Spotify if you connect it.", link("All of it", "https://realdoy.github.io/seek/privacy.html")),
+          opt("What you use", "Searches go to your search engine, questions to the AI you picked, a link you check to VirusTotal, music controls to Spotify if you connect it.", link("All of it", "https://seek.lu/seek/privacy.html")),
         ),
       );
     },
@@ -788,7 +788,7 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
     import: "import chrome edge brave firefox bookmarks history",
     sync: "sync onedrive dropbox other pc passphrase backup",
     keys: "shortcuts keyboard keys hotkeys keybinds key binds rebind change keys",
-    about: "licence license open source legal about version update updates check welcome tour coffee donate support credits liquid glass bitboxbusiness joschy this-is-noreal website seek.lu",
+    about: "licence license open source legal about version update updates check welcome tour coffee donate support credits liquid glass bitboxbusiness joschy this-is-noreal website seek.lu email mail contact support help",
   };
   // Extra words for single rows (the section words above only find the section).
   const ROW_KEYS = {

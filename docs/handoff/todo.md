@@ -5,8 +5,8 @@
 - [ ] The release notes need a line about it.
 
 ## seek.lu (status.md top, not released)
-- [ ] Decide with the owner whether Google should treat seek.lu as the main address (canonical, hreflang, og:url, sitemaps, tools/make_de.py BASE).
-- [ ] In the next release's notes: the website is in Settings > About.
+- [ ] Google Search Console: seek.lu property, its sitemaps (seek.lu/sitemap.xml, /seek/sitemap.xml, /seek-phone/sitemap.xml), first pages indexed.
+- [ ] In the next release's notes: the website and support@seek.lu are in Settings > About.
 
 ## Every update says what's new (status.md top, in 2.2.6)
 - [ ] On the PC, 2.2.6: the card "New in Seek X" is there after the restart, OK closes it, and it stays away.
@@ -299,7 +299,7 @@ None of these real sites was tried: they need accounts and the PC.
 - [x] Google: Search Console verified, sitemap submitted (status "couldn't fetch" on 2026-12-22, look again in a few days).
 - [x] Home page realdoy.github.io is live (home/). Look in a few weeks if Google shows "Seek Browser" and the icon.
 - [ ] Idea: Microsoft Store (free for individuals; as MSIX Microsoft signs it, so no certificate). Needs packaging work.
-- [ ] GitHub repo About: description, website https://realdoy.github.io/seek/, topics (see status.md Website).
+- [ ] GitHub repo About: description, website https://seek.lu/seek/, topics (see status.md Website).
 - [ ] Website: welcome picture (shots/light-welcome.webp) still says "Welcome to Seek 1.0"; retake on the PC.
 - [ ] Installer isn't Authenticode-signed, so SmartScreen warns on first run (the site explains "More info › Run anyway").
 - [ ] Add repo secrets TAURI_SIGNING_PRIVATE_KEY (contents of %USERPROFILE%\.seek-keys\seek-updater.key

@@ -23,7 +23,11 @@ Owner: "füge die webseite von seek in die about seek", "Joschy has a new userna
 - So nothing is set in GitHub Pages. Don't enter seek.lu as its custom domain: GitHub would then send realdoy.github.io to seek.lu, where the copy
   is made from realdoy.github.io.
 - Settings > About has "Website" (Seek.website in ui/extras.js); the README's website links go to seek.lu.
-- realdoy.github.io still names itself as the main address for Google (canonical, sitemap), while the copy names seek.lu.
+- Owner, later that day: "our new homepage is seek.lu! so change it everywhere!" So seek.lu is the main address: canonical, hreflang, share pictures,
+  sitemaps, robots.txt, make_de.py's BASE, the privacy link in Settings, Seek Phone's site, the GitHub profile, discord.json's links. The github.io pages
+  still work and tell Google that seek.lu is the real one. New pages: always write https://seek.lu/.
+- Kept on github.io on purpose: WinDotra's store address (src/Studio.Store.cs), the Discord bot's CONFIG, old Discord posts, the name in the bot's skip list, and skins.page in discord.json (the bot knows its skin posts by that address: changing it posts them all again).
+- support@seek.lu (iCloud mail): footers, privacy page (both languages), README, home page, Settings > About ("Copy address").
 - Joschy186 is now https://github.com/This-is-NOREAL: README, website, About, Appearance, credits. The licence text is Joschy's and stays.
 Tested: tools/ui-tests/glass.js, settings.js, news.js. Not seen on Windows.
 
