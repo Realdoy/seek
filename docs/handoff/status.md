@@ -2,6 +2,18 @@
 
 _Last updated: 2026-12-25 (2.2.6 released for Windows, Linux and the Mac beta: every update says what's new; 2.2.5 released for Windows, Linux and the Mac beta: YouTube's "Ad blockers are not allowed"; 2.2.4 released for Windows, Linux and the Mac beta: YouTube's ads, closing a tab goes back to where it was opened, videos go on where you were after a sleep; 2.2.3 released for Windows, Linux and the Mac beta: drop a tab on another for a group, Watch goes along with the agent; 2.2.2 released for Windows, Linux and the Mac beta: links from a pin form a group, videos behind wait, small number on pins; 2.2.1 released for Windows, Linux and the Mac beta: closed pins keep their icon; 2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
+## Mac: trust, and pages that stayed blank (2026-12-28, on main, app part NOT released)
+Owner: "mac sometimes not working well... mac doesnt trust seek". What goes wrong for them wasn't said, so this is what a look through the
+Mac code and GitHub's Macs showed; the released 2.2.6 fails every one of the page checks in tools/smoke/mac.py.
+- A page that can't load (dead link, wrong address, no internet, bad certificate) stayed blank, or the old page stayed. Now Seek's card with "Try again".
+- Links for other apps (mail, phone, Zoom) did nothing. Now they open there; Seek asks first, except for mail and phone links you click.
+- Sites that ask for a name and password (routers) couldn't be opened. Now there's a box for it.
+- After every update macOS asked for the Mac's password as soon as Seek needed saved passwords. Now the old Seek hands the key to the new one.
+- Command+1 to 9 on French keyboards. A clear text for macOS's "local network" question.
+- `site/mac.sh`: installs Seek without macOS's warning (website, README). The warning on the .dmg can't be removed for free.
+How, and what can't be had for free: linux-mac.md.
+TESTED
+
 ## seek.lu, and This-is-NOREAL (2026-12-28, on main, not released)
 Owner: "füge die webseite von seek in die about seek", "Joschy has a new username on github", "i bought seek.lu!"
 - https://seek.lu/ is live. It is a copy of realdoy.github.io (seek.lu/seek/ = this site/, plus seek-phone, windotra, one-dollar), served by an nginx
