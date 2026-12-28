@@ -6,8 +6,9 @@ _Last updated: 2026-12-28 (websites in the Windows taskbar, on main, not release
 Owner: "make it so when i search for seek on google we are top one ... i want people to easily find us".
 - Plain "seek" (SEEK jobs, the dictionary word) isn't realistic; the goal is "seek browser". In a US web search that day the github.io home page and
   the GitHub repo both came up for it, below an Android app and others; seek.lu didn't yet (submitted to Search Console the same day).
-- The home page's title had lost the word "browser". realdoy.github.io PR #5 (waiting for the owner's OK) puts "Seek Browser" in title, description and first line,
-  and adds an IndexNow key file (32 hex characters .txt). After merge and the seek.lu refresh (about 15 min): send the sitemap addresses to IndexNow once (Bing).
+- The home page's title had lost the word "browser". Since realdoy.github.io PR #5 (live on seek.lu 2026-12-28) title, description and first line say "Seek Browser".
+- The root .txt file named with 32 hex characters is the IndexNow key (Bing and others): keep it. All 8 sitemap addresses sent 2026-12-28, answer 202
+  (received, key still being checked). Google doesn't use IndexNow.
 - home/ here is older than the live realdoy.github.io page: change the live repo, don't copy home/ over it.
 - Owner only: GitHub About > Website still says realdoy.github.io/seek. Ideas: Microsoft Store listing, AlternativeTo listing.
 
