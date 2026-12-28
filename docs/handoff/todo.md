@@ -5,7 +5,7 @@
 - [ ] The release notes need a line about it.
 
 ## seek.lu (status.md top, not released)
-- [ ] Google Search Console: seek.lu property, its sitemaps (seek.lu/sitemap.xml, /seek/sitemap.xml, /seek-phone/sitemap.xml), first pages indexed.
+- [ ] Google Search Console: seek.lu is verified by DNS (keep that TXT record) and its three sitemaps were read on 2026-12-28 (2, 4 and 2 pages). Look from 30 December which pages are indexed.
 - [ ] In the next release's notes: the website and support@seek.lu are in Settings > About.
 
 ## Every update says what's new (status.md top, in 2.2.6)
