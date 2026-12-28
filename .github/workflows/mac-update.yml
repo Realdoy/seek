@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["main", "claude/project-thread-08g298"]
-    paths: ["src-tauri/src/updater.rs", "tools/mac-update.ps1", "src-tauri/src/macext.rs", "src-tauri/src/extensions.rs", "tools/smoke/update.py", "tools/smoke/update-linux.py", "tools/smoke/extensions.py", "tools/smoke/extension/**", ".github/workflows/mac-update.yml"]
+    paths: ["src-tauri/src/updater.rs", "tools/mac-update.ps1", "src-tauri/src/macext.rs", "src-tauri/src/extensions.rs", "tools/smoke/update.py", "tools/smoke/update-linux.py", "tools/smoke/extensions.py", "tools/smoke/extension/**", "tools/smoke/mac.py", "src-tauri/src/vault.rs", "src-tauri/src/wkwebview.rs", "site/mac.sh", ".github/workflows/mac-update.yml"]
 
 permissions:
   contents: read
@@ -55,6 +55,27 @@ jobs:
       - name: Let the old one update itself
         if: always()
         run: python3 tools/smoke/update.py "$RUNNER_TEMP/old/Seek.app" "$RUNNER_TEMP/new" pictures
+      - name: BASELINE released 2.2.6
+        if: always()
+        continue-on-error: true
+        run: |
+          curl -fsSL -o /tmp/r.tgz https://github.com/Realdoy/seek/releases/download/v2.2.6/Seek_2.2.6_mac.app.tar.gz
+          mkdir -p /tmp/r pictures/before; tar -xzf /tmp/r.tgz -C /tmp/r
+          python3 tools/smoke/mac.py /tmp/r/Seek.app/Contents/MacOS/seek pictures/before
+      - name: Lost pages, passwords of routers, links for other apps
+        if: always()
+        run: python3 tools/smoke/mac.py "$RUNNER_TEMP/new/Seek.app/Contents/MacOS/seek" pictures
+      # The way without macOS's warning (site/mac.sh), and that the .dmg really gets one.
+      - name: Install the released Seek with one line
+        if: always()
+        run: |
+          pkill -x seek || true; sleep 2; rm -rf /Applications/Seek.app
+          sh site/mac.sh
+          sleep 15; screencapture -x pictures/installed.png
+          pgrep -f "^/Applications/Seek.app/Contents/MacOS/seek"
+          if xattr -p com.apple.quarantine /Applications/Seek.app; then echo "marked as downloaded"; exit 1; fi
+          if sh site/mac.sh; then echo "it replaced a Seek that is open"; exit 1; fi
+          pkill -x seek; sleep 2; sh site/mac.sh; sleep 5; pkill -x seek
       - uses: actions/upload-artifact@v4
         if: always()
         with:

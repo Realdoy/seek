@@ -1853,6 +1853,10 @@ fn new_window_here<R: Runtime>(app: &AppHandle<R>, id: u64, url: tauri::Url, fea
     if !may_open(id) {
         return NewWindowResponse::Deny;
     }
+    #[cfg(target_os = "macos")]
+    if webview2::window_for_other_app(&app, url.as_str()) {
+        return NewWindowResponse::Deny;
+    }
     if size.is_some() || is_sign_in(&url) {
         match popup_window(&app, id, url.clone(), Asked::Tauri(features), size, private, profile) {
             Ok(window) => return NewWindowResponse::Create { window },

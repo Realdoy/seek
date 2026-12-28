@@ -369,6 +369,8 @@ function draw() {
     const [title, sub] = {
       name: ["Can't find this site", `There's no site at ${site}. Check the address for a typo.`],
       offline: ["You're offline", "The page opens by itself when you're back online."],
+      network: ["Can't reach this site", `${site} is in your own network. Is it on? If it is, allow Seek in System Settings \u203a Privacy & Security \u203a Local Network.`],
+      unsafe: ["This site isn't safe to open", `${site} can't prove that it's really itself, so Seek didn't connect. Is your Mac's date right? Then try again later.`],
       slow: ["This site isn't answering", `${site} took too long. It may be busy or down.`],
       refused: ["Can't reach this site", `${site} didn't let Seek connect. It may be down for a moment.`],
     }[lost];

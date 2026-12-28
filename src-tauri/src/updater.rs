@@ -38,6 +38,9 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
                 // Only in debug builds, for .github/workflows/mac-update.yml: nobody is there to click.
                 #[cfg(debug_assertions)]
                 if std::env::var_os("SEEK_TRY_UPDATE").is_some() {
+                    // As if you had saved a password.
+                    #[cfg(target_os = "macos")]
+                    eprintln!("vault ready: {}", crate::vault::ready());
                     eprintln!("update: {_found:?}");
                     if ready_version().is_some() {
                         eprintln!("installed: {:?}", install(&app));
@@ -129,6 +132,12 @@ pub fn install<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
         return Err(e);
     }
     // Tabs are saved on the way out (RunEvent::Exit in main.rs).
+    #[cfg(target_os = "macos")]
+    if crate::bench::data_dir().is_none() {
+        if let Ok(new) = std::env::current_exe() {
+            crate::vault::hand_over(&new);
+        }
+    }
     #[cfg(target_os = "macos")]
     if start_when_gone() {
         app.exit(0);

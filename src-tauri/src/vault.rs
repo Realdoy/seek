@@ -112,20 +112,101 @@ mod imp {
         system_key()
     }
 
+    /// The Mac lets only the very program that made an item in the Keychain
+    /// read it. Without a paid Apple signature a new version counts as another
+    /// program, and you'd have to type your Mac's password after every update,
+    /// at every start until you pick "Always allow". So there is a second item
+    /// with the same key that always belongs to the version in use: the old
+    /// version hands the key to the new one (hand_over), or you say yes once
+    /// and it is made then.
     #[cfg(target_os = "macos")]
     fn system_key() -> Result<Vec<u8>, String> {
-        use security_framework::passwords::{get_generic_password, set_generic_password};
+        use security_framework::passwords::get_generic_password;
         const NOT_THERE: i32 = -25300; // errSecItemNotFound
-        match get_generic_password("Seek", "Seek passwords") {
-            Ok(k) if k.len() == 32 => Ok(k),
+        if let Some(k) = quietly(MINE) {
+            return Ok(k);
+        }
+        // The first one ever made. It is never changed or removed: if all else
+        // fails, your passwords can still be opened with it.
+        match get_generic_password(SERVICE, FIRST) {
+            Ok(k) if k.len() == 32 => {
+                if let Err(e) = keep(&k) {
+                    eprintln!("vault: {e}");
+                }
+                Ok(k)
+            }
             Ok(_) => Err("the key in the Keychain isn't Seek's".into()),
             Err(e) if e.code() == NOT_THERE => {
                 let k = new_key();
-                set_generic_password("Seek", "Seek passwords", &k).map_err(|e| e.to_string())?;
+                security_framework::passwords::set_generic_password(SERVICE, FIRST, &k).map_err(|e| e.to_string())?;
                 Ok(k)
             }
             Err(e) => Err(e.to_string()),
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    const SERVICE: &str = "Seek";
+    #[cfg(target_os = "macos")]
+    const FIRST: &str = "Seek passwords";
+    #[cfg(target_os = "macos")]
+    const MINE: &str = "Seek passwords (this version)";
+
+    /// The key in an item, if macOS gives it without asking you anything.
+    #[cfg(target_os = "macos")]
+    fn quietly(account: &str) -> Option<Vec<u8>> {
+        let _quiet = security_framework::os::macos::keychain::SecKeychain::disable_user_interaction().ok()?;
+        security_framework::passwords::get_generic_password(SERVICE, account).ok().filter(|k| k.len() == 32)
+    }
+
+    /// Makes this version's own item. The old one goes first: changed, it would
+    /// still belong to the version that made it.
+    #[cfg(target_os = "macos")]
+    fn keep(key: &[u8]) -> Result<(), String> {
+        use security_framework::passwords::{delete_generic_password, set_generic_password};
+        let _ = delete_generic_password(SERVICE, MINE);
+        set_generic_password(SERVICE, MINE, key).map_err(|e| e.to_string())
+    }
+
+    /// After an update: gives the key to the new Seek, already in its place, so
+    /// macOS doesn't ask for your password. It goes through a pipe between the
+    /// two and nowhere else. Failing is fine: then macOS asks, once.
+    #[cfg(target_os = "macos")]
+    pub fn hand_over(new: &std::path::Path) {
+        use std::io::Write;
+        use std::process::{Command, Stdio};
+        let Some(key) = quietly(MINE).or_else(|| quietly(FIRST)) else { return };
+        let Ok(mut child) = Command::new(new).arg(super::TAKE_KEY).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() else { return };
+        if let Some(mut to) = child.stdin.take() {
+            let _ = to.write_all(&key);
+        }
+        // A version that doesn't know this would just start.
+        for _ in 0..50 {
+            match child.try_wait() {
+                Ok(None) => std::thread::sleep(std::time::Duration::from_millis(100)),
+                Ok(Some(done)) => return eprintln!("vault: handed over, {done}"),
+                Err(_) => break,
+            }
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+
+    /// The new version's side of it (`seek --take-key`, main.rs).
+    #[cfg(target_os = "macos")]
+    pub fn take_key() -> bool {
+        use security_framework::os::macos::keychain::SecKeychain;
+        use std::io::Read;
+        let Ok(_quiet) = SecKeychain::disable_user_interaction() else { return false };
+        let mut key = Vec::new();
+        std::io::stdin().take(64).read_to_end(&mut key).is_ok() && key.len() == 32 && keep(&key).is_ok()
+    }
+
+    /// For .github/workflows/mac-update.yml: which items this Seek can read
+    /// without a question.
+    #[cfg(all(debug_assertions, target_os = "macos"))]
+    pub fn try_keys() -> String {
+        format!("own: {}, first: {}", quietly(MINE).is_some(), quietly(FIRST).is_some())
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -186,4 +267,12 @@ mod imp {
 /// Said when something can't be saved because there is no key.
 pub const NOT_READY: &str = "Seek can't reach your system's password store (a keyring), so it won't save this unprotected. Unlock or install one (like GNOME Keyring or KWallet), then restart Seek.";
 
+/// How a Seek is started that only has to take the key from the one before it.
+#[cfg(target_os = "macos")]
+pub const TAKE_KEY: &str = "--take-key";
+
+#[cfg(all(debug_assertions, target_os = "macos"))]
+pub use imp::try_keys;
+#[cfg(target_os = "macos")]
+pub use imp::{hand_over, take_key};
 pub use imp::{protect, ready, unprotect};

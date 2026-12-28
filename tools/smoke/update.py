@@ -83,6 +83,11 @@ check("the new Seek is in its place", until(lambda: version() == "0.0.2", 90))
 check("the old one closed and the new one started", until(lambda: pids(EXE) and not pids(EXE) & old, 40))
 new = pids(EXE)
 check("the tab came back", until(lambda: asked.count("/tab") > tabs, 40))
+# macOS only lets the program that made a Keychain item read it: the new Seek
+# got the key from the old one, and needs no password from you.
+keys = subprocess.run([EXE, "--try-keys"], capture_output=True, text=True, timeout=30).stdout.strip()
+print("keys:", keys, open(f"{OUT}/old.log").read()[-600:])
+check("the new one reads the key for passwords without a question", "own: true" in keys)
 time.sleep(12)
 check("it keeps running, once", pids(EXE) == new and len(new) == 1)
 check("its signature is whole", subprocess.run(["codesign", "--verify", "--deep", "--strict", APP]).returncode == 0)
