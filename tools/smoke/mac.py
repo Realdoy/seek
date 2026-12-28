@@ -4,8 +4,7 @@ links for other apps (all of it done by wkwebview.rs).
 
     python3 tools/smoke/mac.py <the seek program> <folder for pictures>
 
-Only for test machines: it looks for windows with System Events, types in them,
-and makes a small app (/tmp/SeekLink.app) that takes "seeklink:" links.
+Only for test machines: it types with System Events, into whatever is in front.
 """
 import base64, http.server, json, os, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 
@@ -28,7 +27,7 @@ class Site(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             return self.wfile.write(b"go off")
         page = {
-            "/links": "<title>links</title>Links<br><a id=app href='seeklink:hello'>app</a><br><a id=dead href='http://localhost:%d/late'>dead</a>" % LATE,
+            "/links": "<title>links</title>Links<br><a id=app href='dict://hello'>app</a><br><a id=dead href='http://localhost:%d/late'>dead</a>" % LATE,
             "/private": "<title>private</title>You are in",
             "/late": "<title>late</title>Here after all",
         }.get(self.path, "<title>start</title>Start page").encode()
@@ -214,24 +213,19 @@ def _():
 
 @check("a link for another app: Seek asks, and opens it there")
 def _():
-    got = "/tmp/seeklink.txt"
-    if os.path.exists(got):
-        os.remove(got)
-    source = f'on open location u\ndo shell script "echo " & quoted form of u & " > {got}"\nend open location'
-    subprocess.run(["osacompile", "-o", "/tmp/SeekLink.app", "-e", source], check=True)
-    plist = "/tmp/SeekLink.app/Contents/Info.plist"
-    subprocess.run(["plutil", "-replace", "CFBundleIdentifier", "-string", "app.seek.test.link", plist], check=True)
-    subprocess.run(["plutil", "-replace", "CFBundleURLTypes", "-json", '[{"CFBundleURLName":"x","CFBundleURLSchemes":["seeklink"]}]', plist], check=True)
-    subprocess.run(["codesign", "--force", "--deep", "-s", "-", "/tmp/SeekLink.app"], check=True)
-    subprocess.run(["/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", "-f", "/tmp/SeekLink.app"], check=True)
+    there = lambda: subprocess.run(["pgrep", "-x", "Dictionary"], stdout=subprocess.DEVNULL).returncode == 0
+    subprocess.run(["pkill", "-x", "Dictionary"])
     call("navigate", tabId=tab, url=f"{BASE}/links")
     until(lambda: "Links" in text(tab))
     later("click", tabId=tab, selector="#app")
     time.sleep(3)
     front()
     screen("other-app")
+    if there():
+        print("   opened without asking")
+        return False
     enter("keystroke return")
-    return until(lambda: "seeklink:hello" in open(got).read(), 30)
+    return until(there, 30)
 
 
 @check("still running, and the page is still there")

@@ -957,7 +957,10 @@ fn for_the_web(url: &str) -> bool {
 fn other_app(url: &str, clicked: bool) -> bool {
     let Some(link) = NSURL::URLWithString(&ns(url)) else { return true };
     let space = NSWorkspace::sharedWorkspace();
-    let Some(app) = space.URLForApplicationToOpenURL(&link) else { return true }; // no app for it
+    let Some(app) = space.URLForApplicationToOpenURL(&link) else {
+        eprintln!("no app for a {}: link", url.split(':').next().unwrap_or(""));
+        return true;
+    };
     let mail = crate::omnibox::MAIL_OR_PHONE.iter().any(|m| url.to_ascii_lowercase().starts_with(m));
     if !(mail && clicked) {
         let name = app.lastPathComponent().map(|n| n.to_string()).unwrap_or_default();
