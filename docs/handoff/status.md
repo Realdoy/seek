@@ -6,7 +6,8 @@ _Last updated: 2026-12-28 (2.3.0 released for Windows, Linux and the Mac beta: e
 Owner: "once everything finish push seek browser new version". Holds everything since 2.2.6: Vaultwarden, taskbar pins, closing and opening again,
 "Save password?" on more sites, the Mac fixes, seek.lu and support@seek.lu in About, Joschy's newest Liquid Glass. Text: docs/release-notes-2.3.0.md.
 Tested: runs 52385400269 (Linux, Intel Mac, Apple chip: signin.py 4 of 4 on both Macs now) and 52385400251 (Windows), all passed. mac-update.yml 52384989249: only the three
-known ad blocker checks on macOS 26 fail; its macOS 15 Apple-chip job got cancelled. Not installed or opened by hand on the owner's PC.
+known ad blocker checks on macOS 26 fail; its macOS 15 Apple-chip job got cancelled. latest.json has all five entries, all files download. Not installed or opened by hand on the owner's PC.
+After a release the website's download links follow by themselves once a day; to have them at once, start the "pages" workflow by hand.
 
 ## Getting found on Google (2026-12-28)
 Owner: "make it so when i search for seek on google we are top one ... i want people to easily find us".
@@ -80,7 +81,6 @@ How, and what can't be had for free: linux-mac.md.
 Tested on GitHub's Macs: macOS 15 (Apple chip and Intel) passes everything: tools/smoke/mac.py, update.py (the new version reads the key without a question; the first
 item it can't, which is the question people got), mac.sh with 2.2.6; smoke.py on Intel. macOS 26: the same, except that the link for another app wasn't
 seen there (GitHub had no free machine for the last run). Not tried: a router, a French keyboard, Zoom, a person's own Mac.
-Found, not from this: tools/smoke/signin.py fails 2 of 4 on the Mac ("a link as the button, then the next page"), on main too.
 
 ## seek.lu, and This-is-NOREAL (2026-12-28, released in 2.3.0)
 Owner: "füge die webseite von seek in die about seek", "Joschy has a new username on github", "i bought seek.lu!"

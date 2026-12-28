@@ -138,7 +138,7 @@ None of these real sites was tried: they need accounts and the PC.
 - [ ] Someone with a real Linux desktop: Wayland, default browser, keyring, full-screen video, screen scaling.
 - [ ] Measure memory on both.
 - [x] Mac: the warning at the first start. No paid account (owner); `site/mac.sh` installs without it (linux-mac.md, "Trust").
-- [ ] Mac: "Save password?" doesn't come when a link is the sign-in button and the next page follows (signin.py, 2 of 4 fail in "linux and mac").
+- [x] Mac: "Save password?" with a link as the sign-in button: fixed in 2.3.0 (signin.py 4 of 4 on both Macs).
 - [ ] Mac, by hand: a router's page (Local Network question), Command+1 on a French keyboard, a Zoom link, an update from one release to the next
       without a Keychain question.
 
