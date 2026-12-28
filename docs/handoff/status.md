@@ -41,7 +41,7 @@ Owner: "when i open and close the browser then open again, sometimes buggy". No 
   own, and WebView2 sometimes stands still when the first webview isn't on its default profile. An empty page on the pages' profile goes first now and is
   closed right after (`interface::go_first`). GitHub's Windows machines, not counting the first start ever: 35 of 156 starts slow before, 0 of 264 after.
   The first few starts in a brand-new folder can still have it. A bare WebView2 app: 0 of 30. An empty message every 20 ms made no difference.
-Tested: Rust tests; UI tests; all of tools/smoke on Linux and GitHub's Windows machines. tools/smoke/profiles.py failed there now and then (main too): it
+Tested: Rust tests; UI tests (reopen, news, layouts, dragtabs, full, children); all of tools/smoke on Linux and GitHub's Windows machines. tools/smoke/profiles.py failed there now and then (main too): it
 pressed keys before the engine had started for the first time; it waits for that now (16 of 16).
 Not known: whether this is what the owner saw; nothing was run on the PC.
 
