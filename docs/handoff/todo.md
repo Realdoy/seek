@@ -162,6 +162,7 @@ None of these real sites was tried: they need accounts and the PC.
 - [x] His MIT notice is in ui/liquid-glass/LICENSE, so it travels with the code.
 - [x] 2.1.2 glass tried twice on the PC (status.md).
 - [x] Updated to Joschy's main of 2026-12-27 (36a3d4d): same code, English comments (2026-12-28).
+- [ ] On the PC (ask first): Glass shade Bright and Deep over a dark and a white page.
 - [ ] When PR 1 of Joschy's repo is in its main: copy it, and try `data-lg-mirror` on Linux and the Mac, where the glass can't bend today.
 - [ ] After the next build: no brightness flicker when Ctrl+T opens over a dark page in the light theme; scaling above 100 %; a
       downloads card with files in it; on battery.
@@ -191,6 +192,7 @@ None of these real sites was tried: they need accounts and the PC.
       right one. Also with "show password" on.
 
 ## After 2.0.0
+- [ ] After the next release: look at the new About page on the PC; its tiles and the four buttons at the bottom open their pages.
 - [ ] Settings > About Seek > Buy us a coffee opens ko-fi.com/realdoy in a tab, also from the separate Settings window.
 - [ ] Phone preview from Ctrl+K (status.md top, not released): with a side column the list of sizes stays; pick one, then Desktop view.
 - [ ] Music stays awake (status.md top): Spotify in the back for 20+ minutes over several songs: never stops. Paused: it sleeps after 15 min.

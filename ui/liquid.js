@@ -5,7 +5,7 @@
 // really bends it. Nothing is loaded until the setting is on and a surface shows.
 (function () {
   const root = document.documentElement;
-  let on = false, loading = null, made = "", style = "balanced", bend = 80;
+  let on = false, loading = null, made = "", style = "balanced", bend = 80, airy = true;
 
   let styled = false;
   function styles() {
@@ -169,7 +169,15 @@
   const STYLES = { clear: { fill: -0.14, soft: 0.5 }, balanced: { fill: 0, soft: 1 }, frosted: { fill: 0.2, soft: 3 } };
   function look(node) {
     const l = glassFor(node), s = STYLES[style] || STYLES.balanced;
-    return { ...l, fill: l.need ? Math.max(l.need, l.fill + s.fill) : clamp(l.fill + s.fill, 0.08, 0.8), blur: (l.small ? 0.6 : l.bar ? 5 : 2) * s.soft, bend: (bend / 50) * (l.small ? 0.8 : 1) };
+    const fill = l.need ? Math.max(l.need, l.fill + s.fill) : clamp(l.fill + s.fill, 0.08, 0.8);
+    const seen = l.hi !== undefined, shape = { fill, blur: (l.small ? 0.6 : l.bar ? 5 : 2) * s.soft, bend: (bend / 50) * (l.small ? 0.8 : 1), ground: "18 18 24" };
+    if (!airy) return { ...l, ...shape, bright: seen ? Math.min(l.small ? 0.88 : 0.72, (l.small ? 0.46 : 0.4) / Math.max(l.hi, 0.01)) : l.bright };
+    // Bright: over a dark page dark glass is lighter than the page, so it stands out instead of turning
+    // black. It dims only as far as white text needs: the brightest part behind ends at `level`.
+    const lift = seen ? clamp((0.45 - l.hi) / 0.3, 0, 1) : 0, ground = [18 + 74 * lift, 18 + 76 * lift, 24 + 84 * lift].map(Math.round);
+    const level = l.small ? 0.42 : 0.34;
+    const bright = seen ? clamp((level - fill * ground[1] / 255) / (1 - fill) / Math.max(l.hi, 0.01), 0.3, 0.86) : l.bright;
+    return { ...l, ...shape, bright, ground: ground.join(" "), blur: l.bar ? 4 * s.soft : shape.blur, bend: Math.min(2, shape.bend * (l.small ? 1 : 1.15)) };
   }
   function glassFor(node) {
     const theme = tone(), tile = node.matches(".ti"), small = tile || node.matches("#big-field");
@@ -177,12 +185,15 @@
     // Windows' own glass is behind (a menu over the tabs): unknown, so more colour.
     const bar = node.matches(".palette"); // much to read, over a page full of words
     if (!spots && !small && root.classList.contains("glass")) return { tone: theme, fill: 0.62, need: 0.55, small, bright: theme === "dark" ? 0.8 : 1.02 };
+    // Its own colourful picture is behind these two, the same in both themes.
+    if (node.matches(".collab-card")) return airy ? { tone: "light", fill: 0.3, small, bright: 1.02 } : { tone: theme, fill: theme === "dark" ? 0.5 : 0.4, small, bright: theme === "dark" ? 0.8 : 1.02 };
+    if (node.matches(".glass-try")) return theme === "dark" ? { tone: "dark", fill: airy ? 0.18 : 0.27, small, hi: 0.3 } : { tone: "light", fill: airy ? 0.3 : 0.42, small, bright: 1.02 };
     if (!spots) return { tone: theme, fill: theme === "dark" ? 0.3 : small ? 0.3 : 0.42, small, bar, bright: theme === "dark" ? 0.8 : 1.02 };
     const [lo, mid, hi] = [9, 48, 86].map((i) => spots[i] * dim); // the worst tenths decide, not single spots
     const over = (ground) => (ground - lo) / (1 - Math.min(lo, 0.99)); // white needed to lift the darkest part there
     if (tile) return { tone: "light", fill: 0.22, need: clamp(over(0.52), 0.12, 0.52), small, bright: 1.02 }; // sites' own icons are often black
-    if (mid < (small ? 0.55 : 0.42) || !small && theme === "dark") return { tone: "dark", seen: true, fill: small ? 0.16 : bar ? 0.36 : 0.27, small, bar, bright: Math.min(small ? 0.88 : 0.72, (small ? 0.46 : 0.4) / Math.max(hi, 0.01)) };
-    return { tone: "light", seen: true, fill: small ? 0.22 : bar ? 0.5 : 0.4, need: clamp(over(0.7), 0.12, 0.72), small, bar, bright: 1.02 };
+    if (mid < (small ? 0.55 : 0.42) || !small && theme === "dark") return { tone: "dark", seen: true, fill: airy ? (small ? 0.12 : bar ? 0.26 : 0.18) : small ? 0.16 : bar ? 0.36 : 0.27, small, bar, hi };
+    return { tone: "light", seen: true, fill: small ? 0.22 : bar ? (airy ? 0.44 : 0.5) : airy ? 0.34 : 0.4, need: clamp(over(0.7), 0.12, 0.72), small, bar, bright: 1.02 };
   }
   // The tone each tab's page asked for: its surfaces open in it at once, not
   // white and then dark. Not known yet: the tab's hover picture tells.
@@ -239,6 +250,8 @@
       const l = look(node);
       pane.style.setProperty("--fill", (l.fill * 100).toFixed(0) + "%");
       pane.style.setProperty("--bright", l.bright.toFixed(2));
+      pane.style.setProperty("--ground", l.ground);
+      pane.dataset.shade = airy ? "bright" : "deep";
       pane.style.setProperty("--soft", l.blur + "px");
       glass.style.setProperty("--lg-strength", l.bend.toFixed(2)); // the library reads a plain number
       glass.dataset.lgTone = glass.dataset.tone = l.tone;
@@ -317,9 +330,10 @@
 
   function apply(s) {
     on = !!s.liquidGlass;
-    const tuned = (s.liquidStyle || "balanced") + (s.liquidBend ?? 80);
+    const tuned = (s.liquidStyle || "balanced") + (s.liquidBend ?? 80) + (s.liquidShade || "bright");
     style = s.liquidStyle || "balanced";
     bend = s.liquidBend ?? 80;
+    airy = s.liquidShade !== "deep";
     if (on) styles();
     root.classList.toggle("liquid", on);
     if (!on) {

@@ -78,7 +78,7 @@
   const APPEARANCE = {
     theme: "light", holiday: "auto", holidayColors: true, darkFrom: "19:00", lightFrom: "07:00", accentMode: "space", accent: "#5b6cff",
     bgLight: "", bgDark: "", fgLight: "", fgDark: "", iconColor: "", gradient: false, gradientFrom: "", gradientTo: "",
-    gradientAngle: 160, tint: 100, liquidGlass: SeekOS.win, liquidStyle: "balanced", liquidBend: 80, glass: false, glassStyle: "acrylic", seeThrough: 55, blur: 0, corners: "rounded",
+    gradientAngle: 160, tint: 100, liquidGlass: SeekOS.win, liquidStyle: "balanced", liquidShade: "bright", liquidBend: 80, glass: false, glassStyle: "acrylic", seeThrough: 55, blur: 0, corners: "rounded",
     cornerRadius: 10, density: "comfortable", font: "system", fontName: "", fontSize: 13,
     glow: 0, framePattern: "none", ntFrom: "", ntTo: "", skin: "",
   };
@@ -172,7 +172,8 @@
       const sample = el("div", "glass-sample", `<div class="glass-try"><b>Liquid Glass</b><small>This is how menus and search will look.</small></div>`);
       SeekGlass.put(sample.firstChild);
       liquid.push(sample,
-        opt("Glass look", "How much of the page shows through.", seg(S().liquidStyle || "balanced", [["clear", "Clear"], ["balanced", "Balanced"], ["frosted", "Frosted"]], (v) => choose({ liquidStyle: v }))));
+        opt("Glass look", "How much of the page shows through.", seg(S().liquidStyle || "balanced", [["clear", "Clear"], ["balanced", "Balanced"], ["frosted", "Frosted"]], (v) => choose({ liquidStyle: v }))),
+        opt("Glass shade", "Bright stands out on dark pages. Deep is darker and calmer.", seg(S().liquidShade || "bright", [["bright", "Bright"], ["deep", "Deep"]], (v) => choose({ liquidShade: v }))));
       if (SeekOS.win) liquid.push(opt("Bend", "How strongly the edge bends what's behind it.", slider("liquidBend", 0, 100, 5, (v) => (v ? v + " %" : "Flat"))));
     }
     glassRows.unshift(...liquid);

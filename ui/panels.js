@@ -788,7 +788,7 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
     import: "import chrome edge brave firefox bookmarks history",
     sync: "sync onedrive dropbox other pc passphrase backup",
     keys: "shortcuts keyboard keys hotkeys keybinds key binds rebind change keys",
-    about: "licence license open source legal about version update updates check welcome tour coffee donate support credits liquid glass bitboxbusiness joschy this-is-noreal website seek.lu email mail contact support help",
+    about: "licence license open source legal about version update updates check welcome tour coffee donate support credits liquid glass bitboxbusiness joschy this-is-noreal website seek.lu email mail contact support help news what's new community github discord youtube instagram",
   };
   // Extra words for single rows (the section words above only find the section).
   const ROW_KEYS = {

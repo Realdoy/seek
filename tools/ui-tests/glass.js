@@ -81,8 +81,9 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
     check(await start.evaluate(() => /This-is-NOREAL/.test(document.querySelector(".collab").textContent)), "About names This-is-NOREAL");
     check(await start.evaluate(() => /Write to support@seek\.lu/.test(document.body.textContent)), "About has the support address");
     if (theme === "light") {
-      await start.evaluate(() => { __log.length = 0; [...document.querySelectorAll("button")].find((b) => b.textContent === "Open seek.lu").click(); });
+      await start.evaluate(() => { __log.length = 0; [...document.querySelectorAll("button")].find((b) => /on seek\.lu/.test(b.textContent)).click(); });
       check(await start.evaluate(() => __log.some((l) => l.cmd === "open_url" && JSON.stringify(l).includes("https://seek.lu/"))), "About opens the website");
+      check(await start.evaluate(() => !document.querySelector("#overlay .panel")), "and Settings makes way for it");
       await start.evaluate(() => Seek.openPanel("settings", "about"));
       await start.waitForTimeout(300);
     }
@@ -107,12 +108,12 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
     await page.close();
   }
   // Text stays readable over the pages that go against the theme most.
-  for (const [theme, back] of [["light", "#000"], ["light", "#fff"], ["dark", "#fff"], ["dark", "#000"], ["light", "#c22"], ["dark", "#7bf"]]) {
+  for (const [theme, back, shade = "bright"] of [["light", "#000"], ["light", "#fff"], ["dark", "#fff"], ["dark", "#000"], ["light", "#c22"], ["dark", "#7bf"], ["dark", "#fff", "deep"], ["dark", "#000", "deep"]]) {
     const flat = await b.newPage({ viewport: { width: 1012, height: 784 } });
     await flat.setContent(`<body style="margin:0;background:${back}">`);
     const src = "data:image/png;base64," + (await flat.screenshot()).toString("base64");
     await flat.close();
-    const page = await open({ theme, liquidGlass: true });
+    const page = await open({ theme, liquidGlass: true, liquidShade: shade });
     await page.evaluate((src) => { __answers.cover = ({ on }) => __emit("cover-picture", on ? { src, tab: 1, gen: 1 } : null); Seek.openPalette("new");
       window.__fills = [];
       (function look() { const g = document.querySelector(".palette .lg"); if (g) __fills.push(getComputedStyle(g, "::before").backgroundColor); requestAnimationFrame(look); })();
@@ -139,7 +140,9 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
       }
       return out;
     }, [ground, box.x + box.width / 2, box.y + 8]);
-    check(Object.values(bad).every((v) => v >= 4.5), `${theme} over ${back}: contrast ${JSON.stringify(bad)}`);
+    check(Object.values(bad).every((v) => v >= 4.5), `${shade}, ${theme} over ${back}: contrast ${JSON.stringify(bad)}`);
+    const own = await page.evaluate(() => parseInt(document.querySelector(".palette > .glass-pane").style.getPropertyValue("--ground")));
+    if (theme === "dark" && back === "#000") check(shade === "deep" ? own === 18 : own > 60, `${shade} glass over a dark page has its own ground (${own})`);
     if (shots) console.log(theme, back, JSON.stringify(bad));
     await page.close();
   }
@@ -165,6 +168,14 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
     await page.evaluate(() => SeekGlass.apply({ ...Seek.settings, liquidStyle: "frosted", liquidBend: 20 }));
     const [more, less] = await amount();
     check(more > fill && less < strength, `Frosted and less bend change the sample (${fill} to ${more}, ${strength} to ${less})`);
+    await page.evaluate(() => SeekGlass.apply({ ...Seek.settings, liquidShade: "bright" }));
+    const [airy] = await amount();
+    await page.evaluate(() => { __log.length = 0; [...document.querySelectorAll(".panel button")].find((b) => b.textContent === "Deep").click(); });
+    await page.waitForFunction(() => __log.some((l) => JSON.stringify(l).includes('"deep"')), null, { timeout: 4000 }).catch(() => {});
+    check(await page.evaluate(() => __log.some((l) => JSON.stringify(l).includes('"deep"'))), "choosing Deep saves it");
+    await page.evaluate(() => SeekGlass.apply({ ...Seek.settings, liquidShade: "deep" }));
+    const [deep] = await amount();
+    check(deep > airy, `Deep changes the sample at once (${airy} to ${deep})`);
     await page.close();
   }
 

@@ -14,9 +14,28 @@ Owner: "improve the extensions!" (after adding Bitwarden: hidden puzzle button, 
 - One the engine doesn't list (any more) used to vanish from Seek without a word. It stays now, as "It isn't running", with "Start it again" (`lost`, `repair`).
 Tests: tools/ui-tests/extensions.js; `popups()` in tools/smoke/extensions-windows.py (GitHub's Windows machine, with Bitwarden, Dark Reader and uBlock Origin Lite). RESULT
 
+## Glass shade: Bright or Deep (2026-12-29, main, NOT released)
+Owner asked twice for the newest glass, which looks the same; shown a clearer, less dark one: "let user choose!"
+- Settings > Appearance > Glass > "Glass shade" (`liquidShade`, synced, not part of skins). **Bright** is the default, so everyone gets it with the
+  update; **Deep** is the look up to 2.3.1.
+- Bright (`airy` in ui/liquid.js): dark glass has less colour of its own (18 % menus, 26 % search; Deep 27 and 36) and dims only as far as white
+  text needs. Over a dark page its colour is lighter (`--ground`), so it stands out instead of turning black. Brighter rim, 15 % more bend on
+  menus and search, light glass a little clearer. About's Joschy card is light glass in both themes.
+- The sample above the choices is a dark page in the dark theme, where the two differ most.
+Tested: tools/ui-tests glass.js (contrast 4.7 or more in both shades), settings.js, holiday.js, skins.js; cargo check for Windows. Not seen on Windows.
+
+## A nicer About page (2026-12-29, on main, not released)
+Owner: "improve the about page". Settings > About Seek (`Seek.pages.about` in ui/extras.js, "Settings > About" in ui/custom.css):
+- On top one card with the logo, the version, Check for updates and the automatic update switch (the version stood there twice before).
+- What's new: a list over 300 px starts cut off, with "Show all".
+- Website, support address (a click copies it), welcome tour and coffee are four tiles; then Joschy's glass card (its title used to touch the picture),
+  "Built with" together with the licences, and new buttons for GitHub, Discord, YouTube and Instagram (`Seek.community`).
+- Website and Joschy's card now close Settings over the page, as the coffee link did, so the opened tab isn't behind it.
+Tested: tools/ui-tests news, glass, settings, layouts, strict, leaks; pictures in light, dark, without glass and 700 px wide. Not tried in real Seek on Windows.
+
 ## 2.3.1 (released 2026-12-29 for Windows, Linux and the Mac beta, from 57ac904; owner: "is it done? if yes release")
-The three things below. Text: docs/release-notes-2.3.1.md. Tested: run 52422932675 (Windows, all jobs passed) and 52422935435 (Linux and Intel Mac passed;
-the Apple-chip job never got a machine from GitHub, the app is the same file). Not opened by hand on the owner's PC.
+The three things below. Text: docs/release-notes-2.3.1.md. Tested: run 52422932675 (Windows, all jobs passed) and 52422935435 (Linux, Intel Mac and
+Apple chip, all passed). Not opened by hand on the owner's PC.
 
 ## Bitwarden took over the PayPal sign-in (2026-12-29, released in 2.3.1)
 Owner: "when i try to pay with paypal and click on einloggen inside of paypal i go to bitwarden, and i cannot do anything". PayPal asks for a passkey, Bitwarden
