@@ -1,8 +1,12 @@
 # To do
 
-## Downloads button always there (status.md top, on main, not released)
+## Extension windows, Save card (status.md top, in 2.3.1)
+- [ ] On the PC, 2.3.1: Bitwarden on, pay with PayPal, "Einloggen": a small Bitwarden window in front; unlock and go on, or close it and Windows asks.
+- [ ] Saving a password at the owner's Vaultwarden: what does the card say if it fails? (Is the server connected in Settings > Passwords?)
+
+## Downloads button always there (status.md top, in 2.3.1)
 - [ ] On the PC after the next release: the arrow is at the bottom of the side bar right after starting; press it: the card opens.
-- [ ] A line about it in the next release notes.
+- [x] A line about it in the release notes (2.3.1).
 
 ## Closing and opening again (status.md top, in 2.3.0)
 - [ ] On the PC after 2.3.0: close Seek and open it at once, a few times; move it, make it small, maximize it: it comes back like that. With two screens too.

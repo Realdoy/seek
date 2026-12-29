@@ -3831,7 +3831,7 @@ dependencies = [
 
 [[package]]
 name = "seek"
-version = "2.3.0"
+version = "2.3.1"
 dependencies = [
  "adblock",
  "aes 0.9.4",
