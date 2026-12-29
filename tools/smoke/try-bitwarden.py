@@ -42,21 +42,31 @@ def click(s, url, sel):
     for i, k in enumerate(("mousePressed", "mouseReleased")):
         ws.send(json.dumps({"id": i + 1, "method": "Input.dispatchMouseEvent", "params": {"type": k, "x": at[0], "y": at[1], "button": "left", "clickCount": 1}}))
     time.sleep(1); ws.close()
+HELP = sys.argv[3] == "help"
 data = data_folder(); s = Seek(data)
 s.open(SITE + "shop"); time.sleep(2)
-print(s.ask("extension_check", input=f"https://chromewebstore.google.com/detail/x/{BW}"))
-print(s.ask("extension_add", id=BW))
-time.sleep(8); show(s, "Bitwarden added")
+print(str(s.ask("extension_check", input=f"https://chromewebstore.google.com/detail/x/{BW}"))[:100])
+if HELP:
+    f = f"{data}/extensions/new-{BW}/background.js"
+    old = open(f, encoding="utf-8").read()
+    open(f, "w", encoding="utf-8").write(open("src-tauri/scripts/extwindows.js", encoding="utf-8").read() + old)
+print(str(s.ask("extension_add", id=BW))[:100])
+time.sleep(8)
+SW_ = lambda url: "/background.js" in url and url.startswith("chrome-extension://")
+ID = "11111111-1111-4111-8111-111111111111"
+b64 = lambda d: __import__("base64").urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+token = b64({"alg": "RS256"}) + "." + b64({"sub": ID, "email": "me@test.example", "exp": 4102444800, "name": "Me", "premium": False, "iss": "x"}) + ".AAAA"
+put = {"global_account_accounts": {ID: {"email": "me@test.example", "name": "Me", "emailVerified": True}}, "global_account_activeAccountId": ID, f"user_{ID}_token_accessToken": token, f"user_{ID}_token_refreshToken": "x"}
+print("put", s.run(SW_, f"chrome.storage.local.set({json.dumps(put)}).then(()=>'ok')", 10))
+xid = next(x for x in s.ask("extensions_list") if x["storeId"] == BW)["id"]
+s.ask("extension_enable", id=xid, on=False); time.sleep(2); s.ask("extension_enable", id=xid, on=True); time.sleep(8)
+print("kept", s.run(SW_, "chrome.storage.local.get(null).then(v=>Object.keys(v).filter(k=>/account|token/.test(k)).join(' '))", 10))
 s.open(SITE + "shop2"); time.sleep(3)
 click(s, SITE + "shop2", "#b"); time.sleep(4); show(s, "popup open")
 LOG = SITE + "login"
-click(s, LOG, "#email"); time.sleep(3); show(s, "email clicked")
-click(s, LOG, "#go"); time.sleep(5); show(s, "Einloggen clicked"); print("  page says", s.run(LOG, "o.textContent", 5))
-SW_ = lambda url: "/background.js" in url and url.startswith("chrome-extension://")
-for name, js in {
-    "windows.create": "new Promise(r=>chrome.windows.create({url:chrome.runtime.getURL('popup/index.html?uilocation=popout&singleActionPopout=x'),type:'popup',width:380,height:630},w=>r(JSON.stringify([w,chrome.runtime.lastError]))))",
-    "tabs.create": "new Promise(r=>chrome.tabs.create({url:chrome.runtime.getURL('popup/index.html?uilocation=tab')},w=>r(JSON.stringify([w,chrome.runtime.lastError]))))",
-    "tabs.query": "new Promise(r=>chrome.tabs.query({},w=>r(JSON.stringify(w.map(t=>[t.id,t.windowId,t.active,t.url])))))",
-}.items():
-    print("\n", name, "->", s.run(SW_, js, 10)); time.sleep(4); show(s, name)
+click(s, LOG, "#go"); time.sleep(8); show(s, "Einloggen clicked"); print("  page says", s.run(LOG, "o.textContent", 5))
+POP = lambda url: "uilocation=popout" in url
+print("  popout says", s.run(POP, "document.body.innerText.slice(0,400)", 5))
+print("windows", s.run(SW_, "chrome.windows.getAll({populate:true}).then(w=>JSON.stringify(w.map(x=>[x.id,x.type,x.tabs.map(t=>t.url.slice(0,80))])))", 10))
+print("  page.close ->", s.run(POP, "setTimeout(()=>window.close(),100);1", 5)); time.sleep(4); show(s, "popout closed"); print("  page says", s.run(LOG, "o.textContent", 5))
 s.close()
