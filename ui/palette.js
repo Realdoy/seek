@@ -258,6 +258,9 @@
     Seek.closeOverlay(false);
     if (it.kind === "tab") return invoke("select_tab", { id: it.tabId });
     const input = it.kind === "search" ? it.title : it.url;
+    // Another browser's address for something Seek has itself.
+    const own = /^(?:chrome|edge|about|seek):(?:\/\/)?(settings|preferences|history|downloads|extensions|password-manager|bookmarks)\b/i.exec(it.url || "");
+    if (own) return Seek.ownPage(own[1].toLowerCase());
     if (mode === "edit" && !background) invoke("navigate", { input });
     else invoke("open_url", { input, private: mode === "private", background: !!background });
   }

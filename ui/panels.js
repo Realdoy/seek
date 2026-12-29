@@ -169,7 +169,7 @@
       if (after) after();
     });
     clear.addEventListener("click", async () => {
-      if (!confirm("Remove every password saved in Seek? This can't be undone.")) return;
+      if (!(await Seek.sure("Remove every password?", "All passwords saved in Seek go. This can't be undone.", "Remove all"))) return;
       try { await invoke("passwords_clear"); result.textContent = "Removed."; } catch (e) { result.textContent = String(e); }
       show();
       if (Seek.refreshPw) Seek.refreshPw();
@@ -515,7 +515,7 @@
       const wrap = el("div");
       const reset = el("button", "btn", "Reset all");
       reset.addEventListener("click", async () => {
-        if (!confirm("Put every shortcut back the way Seek came?")) return;
+        if (!(await Seek.sure("Reset all shortcuts?", "Every key goes back to the way Seek came.", "Reset all"))) return;
         data = await invoke("keys_reset", { id: null }); Seek.keys = data; draw(); Seek.toast("Shortcuts are back to normal");
       });
       const names = { Control: "Ctrl", Shift: "Shift", Alt: "Alt" };

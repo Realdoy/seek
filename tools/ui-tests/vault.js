@@ -21,7 +21,6 @@ const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${pro
       passwords_list: () => (__vault.connected && !__vault.locked ? [theirs, mine] : [mine]),
       password_reveal: ({ vault }) => (vault === "id-1" ? "from the vault" : "own"),
     });
-    window.confirm = () => true;
     Seek.openPanel("settings", "passwords");
   });
   await settle(page);
@@ -71,6 +70,7 @@ const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${pro
   await page.evaluate(() => __emit("passwords", {})); await settle(page);
   check((await box.locator("input").inputValue()) === "half typ", "news doesn't take what you're typing");
   await press("Disconnect");
+  await page.locator("dialog[open]").getByRole("button", { name: "Disconnect" }).click(); await page.waitForTimeout(250);
   check((await calls(page, "vault_disconnect")).length === 1 && /Connect your own/.test(await box.textContent()), "disconnect");
   await page.close();
 

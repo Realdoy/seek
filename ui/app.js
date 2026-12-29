@@ -76,6 +76,13 @@ Seek.nameOf = nameOf;
 function activeTab() { return Seek.state.tabs.find((t) => t.id === Seek.state.active && !t.start) || null; }
 function currentSpace() { return Seek.state.spaces.find((s) => s.id === Seek.state.activeSpace) || Seek.state.spaces[0]; }
 function spaceTabs() { return Seek.state.tabs.filter((t) => t.space === Seek.state.activeSpace); }
+// "chrome://settings" and the like, typed: Seek's own.
+Seek.ownPage = (name) => {
+  const part = { extensions: "extensions", "password-manager": "passwords" }[name];
+  if (["history", "downloads", "bookmarks"].includes(name)) Seek.openPanel(name);
+  else Seek.openPanel("settings", part);
+};
+Seek.splitPair = splitPair;
 function splitPair() {
   const s = currentSpace();
   return s && s.split ? [s.split[0], s.split[1]] : null;
@@ -383,6 +390,13 @@ function draw() {
   if (lost) {
     const site = hostOf(tab.url) || "This site";
     const [title, sub] = {
+      // How the engine's own page for these looks is one press away: only there can you go on.
+      cert: ["This site isn't safe to open", `${site} can't prove that it's really itself. Someone could be reading along, so passwords and cards don't belong there.`],
+      loop: ["This page sends you in circles", `${site} keeps sending Seek from one address to the next. Removing its cookies often helps.`],
+      odd: ["This site gave a strange answer", `${site} sent something Seek can't show. Try again in a moment.`],
+      missing: ["This page isn't here", `${site} has nothing at this address. It may have moved.`],
+      denied: ["This page is locked", `${site} doesn't let you see this page.`],
+      broken: ["This site has a problem", `${site} couldn't make the page. That's on their side: try again in a moment.`],
       name: ["Can't find this site", `There's no site at ${site}. Check the address for a typo.`],
       offline: ["You're offline", "The page opens by itself when you're back online."],
       network: ["Can't reach this site", `${site} is in your own network. Is it on? If it is, allow Seek in System Settings \u203a Privacy & Security \u203a Local Network.`],
@@ -393,6 +407,9 @@ function draw() {
     $("#unreached .crash-title").textContent = title;
     $("#unreached .crash-sub").textContent = sub;
     const again = $("#unreached-retry");
+    $("#unreached-back").hidden = lost !== "cert";
+    $("#unreached-more").hidden = lost !== "cert";
+    again.hidden = lost === "cert";
     again.disabled = tab.loading;
     again.textContent = tab.loading ? "Trying\u2026" : "Try again";
   }
@@ -560,6 +577,8 @@ $("#strip-tabs").addEventListener("wheel", (e) => {
 Seek.newTab = () => { document.activeElement?.blur(); return invoke("shortcut", { name: "new-tab" }); };
 $("#new-tab").addEventListener("click", () => Seek.newTab());
 $("#unreached-retry").addEventListener("click", () => invoke("go", { to: "reload" }));
+$("#unreached-back").addEventListener("click", () => { const t = activeTab(); if (t) invoke("leave_unsafe", { id: t.id }); });
+$("#unreached-more").addEventListener("click", () => { const t = activeTab(); if (t) invoke("show_engine_page", { id: t.id }); });
 addEventListener("online", () => { const t = activeTab(); if (t && t.failed === "offline" && !t.loading) invoke("go", { to: "reload" }); });
 $("#crash-reload").addEventListener("click", () => { const t = activeTab(); if (t) invoke("select_tab", { id: t.id }); });
 // No middle-click autoscroll anywhere in the column.
@@ -1270,6 +1289,8 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && !e.altKey) {
     const k = e.key.toLowerCase();
     if (k === "r") { e.preventDefault(); invoke("go", { to: "reload" }); }
+    // Not Seek's own window on paper, but the page you're on.
+    if (k === "p" && SeekOS.win) { e.preventDefault(); Seek.print(); }
   } else if (e.altKey && e.key === "ArrowLeft") invoke("go", { to: "back" });
   else if (e.altKey && e.key === "ArrowRight") invoke("go", { to: "forward" });
   else if (e.key === "F5") { e.preventDefault(); invoke("go", { to: "reload" }); }
@@ -1353,7 +1374,7 @@ function leftPanel() {
 }
 listen("palette", (e) => SeekLayers.leave().then((ok) => ok && Seek.openPalette(e.payload.mode)));
 listen("start", () => SeekLayers.leave().then((ok) => { if (ok) { closeMenu(); Seek.closeOverlay(false); } }));
-listen("panel", (e) => Seek.togglePanel(e.payload.panel));
+listen("panel", (e) => e.payload.section ? Seek.openPanel(e.payload.panel, e.payload.section) : Seek.togglePanel(e.payload.panel));
 listen("close-space", (e) => closeSpace(e.payload.id)); // middle click in the dock
 listen("toast", (e) => toast(String(e.payload)));
 listen("newtab-image", () => { Seek.ntImage = null; applyLook(); });

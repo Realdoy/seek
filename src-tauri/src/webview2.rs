@@ -327,6 +327,14 @@ fn page_message<R: Runtime>(app: &AppHandle<R>, id: u64, v: &serde_json::Value, 
         }
         return;
     }
+    // Ctrl+P (findkey.js): Seek's print window, over the tab you're looking at.
+    #[cfg(windows)]
+    if v["seek"] == "print" {
+        if id != crate::assistant::ID && browser::with(app, |b| b.active == Some(id)) {
+            browser::emit_tab(app, id, "print", ());
+        }
+        return;
+    }
     // Ctrl+0 (findkey.js): WebView2 would only go back to the site's remembered zoom.
     #[cfg(windows)]
     if v["seek"] == "zoom0" {
@@ -452,7 +460,7 @@ mod imp {
     use webview2_com::Microsoft::Web::WebView2::Win32::*;
     use webview2_com::*;
     use windows::core::{Interface, BOOL, HSTRING, PWSTR};
-    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_MENU, VK_SHIFT};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_ESCAPE, VK_MENU, VK_SHIFT};
 
     fn core(pw: &tauri::webview::PlatformWebview) -> Option<ICoreWebView2> {
         unsafe { pw.controller().CoreWebView2().ok() }
@@ -1058,7 +1066,7 @@ mod imp {
     }
 
     /// Windows' own "Save as" box. None if you cancel.
-    fn save_dialog(suggested: &str) -> Option<String> {
+    pub fn save_dialog(suggested: &str) -> Option<String> {
         use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_INPROC_SERVER};
         use windows::Win32::UI::Shell::{FileSaveDialog, IFileSaveDialog, IShellItem, SHCreateItemFromParsingName, SIGDN_FILESYSPATH};
         unsafe {
@@ -1088,6 +1096,19 @@ mod imp {
                 let _ = unsafe { op.Cancel() };
             }
         });
+    }
+
+    /// Is there a page before this one? Never call on the main thread.
+    pub fn can_go_back<R: Runtime>(wv: &Webview<R>) -> bool {
+        let (tx, rx) = mpsc::channel();
+        let _ = wv.with_webview(move |pw| {
+            let mut back = BOOL(0);
+            if let Some(c) = core(&pw) {
+                let _ = unsafe { c.CanGoBack(&mut back) };
+            }
+            let _ = tx.send(back.as_bool());
+        });
+        rx.recv_timeout(Duration::from_secs(2)).unwrap_or(false)
     }
 
     /// Nothing has come up in this tab yet.
@@ -2070,6 +2091,15 @@ mod imp {
         });
     }
 
+    fn task_manager_key(args: &ICoreWebView2AcceleratorKeyPressedEventArgs) -> windows::core::Result<bool> {
+        let (mut kind, mut vk) = (COREWEBVIEW2_KEY_EVENT_KIND::default(), 0u32);
+        unsafe {
+            args.KeyEventKind(&mut kind)?;
+            args.VirtualKey(&mut vk)?;
+        }
+        Ok(kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && vk == VK_ESCAPE.0 as u32 && down(VK_SHIFT) && !down(VK_CONTROL))
+    }
+
     /// The shortcut (keys.rs) a key press is, and whether the key is only being held down.
     fn pressed(args: &ICoreWebView2AcceleratorKeyPressedEventArgs) -> windows::core::Result<Option<(crate::browser::Shortcut, bool)>> {
         let (mut kind, mut vk, mut state) = (COREWEBVIEW2_KEY_EVENT_KIND::default(), 0u32, COREWEBVIEW2_PHYSICAL_KEY_STATUS::default());
@@ -2276,6 +2306,10 @@ mod imp {
         });
         set_doc_script(wv, wv.label().to_string(), tab_script(browser::with(&app, |b| b.get(id).is_some_and(|t| t.quiet))));
         crate::pagelook::prepare(wv, app.clone(), id);
+        // The AI chat's own window has no interface to ask in.
+        if id != crate::assistant::ID {
+            crate::boxes::prepare(wv, app.clone(), id);
+        }
         let _ = wv.with_webview(move |pw| {
             let controller = pw.controller();
             let env = pw.environment();
@@ -2720,7 +2754,14 @@ mod imp {
                 let app_keys = app.clone();
                 let keys = AcceleratorKeyPressedEventHandler::create(Box::new(move |_sender, args| {
                     let Some(args) = args else { return Ok(()) };
-                    let Some((key, again)) = pressed(&args)? else { return Ok(()) };
+                    let Some((key, again)) = pressed(&args)? else {
+                        // Shift+Esc opens Edge's own task manager: Seek's page about memory instead.
+                        if id != crate::assistant::ID && task_manager_key(&args)? {
+                            args.SetHandled(true)?;
+                            browser::emit_tab(&app_keys, id, "panel", serde_json::json!({ "panel": "settings", "section": "tabs" }));
+                        }
+                        return Ok(());
+                    };
                     if again && matches!(key, browser::Shortcut::FullScreen) {
                         return args.SetHandled(true); // held down: once is enough
                     }

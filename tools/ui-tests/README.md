@@ -14,6 +14,7 @@ test the Rust side or real web pages. Needs Node with `playwright` and its Chrom
     node tools/ui-tests/passwords.js  # the "Save password?" card, and what a sign-in page tells Seek
     node tools/ui-tests/vault.js      # connecting your own Vaultwarden in Settings, its logins (SHOTS=<folder>)
     node tools/ui-tests/glass.js      # Liquid Glass over a page and the new tab (SHOTS=<folder> saves pictures)
+    node tools/ui-tests/boxes.js      # what websites ask, the print window, pages that don't open (SHOTS=<folder>)
     node tools/ui-tests/skins.js      # Settings > Skins, and every skin in skins/ on the new tab (SHOTS=<folder> saves pictures)
     node tools/ui-tests/holiday.js    # the Christmas and New Year looks, day by day (SHOTS=<folder> saves pictures)
     node tools/ui-tests/edit.js       # edit mode: drag, resize, undo, made-up arrangements (SHOTS=<folder>)

@@ -689,6 +689,8 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, which: &str) -> Result<(),
     }
     let w = b.build().map_err(|e| e.to_string())?;
     crate::webview2::full_screen_key(&w);
+    #[cfg(windows)]
+    crate::pagelook::window(&w);
     Ok(())
 }
 

@@ -458,6 +458,8 @@ pub fn changed<R: Runtime>(app: &AppHandle<R>) {
         open
     });
     webview2::drop_permissions(app, gone);
+    #[cfg(windows)]
+    crate::boxes::keep(app);
     // One at a time, so an older state never lands after a newer one. If another
     // thread is at it, it goes round once more and sends this change too (never
     // wait here: that could be this same thread, further up).
@@ -1088,13 +1090,21 @@ fn to_other_app(url: &str) -> bool {
         return false;
     }
     #[cfg(windows)]
-    unsafe {
-        use windows::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
-        ShellExecuteW(None, windows::core::w!("open"), &windows::core::HSTRING::from(url), None, None, SW_SHOWNORMAL);
-    }
+    shell_open(url);
     #[cfg(not(windows))]
     crate::os::open(url.as_ref());
     true
+}
+
+/// Hands an address to the app Windows opens it with.
+#[cfg(windows)]
+pub fn shell_open(url: &str) {
+    use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+    use windows::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        ShellExecuteW(None, windows::core::w!("open"), &windows::core::HSTRING::from(url), None, None, SW_SHOWNORMAL);
+    }
 }
 
 /// Opens a new tab. In front unless `background`.
@@ -1848,6 +1858,7 @@ pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url
     webview2::full_screen_key(&w);
     #[cfg(windows)]
     {
+        crate::pagelook::window(&w);
         webview2::new_windows(w.as_ref(), app.clone(), opener);
         if is_extension_window(&url) {
             webview2::stay_in_place(&w);
@@ -1982,6 +1993,8 @@ fn make_webview<R: Runtime>(
             if started {
                 webview2::end_picker(id);
                 webview2::drop_permissions(&on_load, crate::permissions::left(id));
+                #[cfg(windows)]
+                crate::boxes::left(&on_load, id);
                 webview2::apply_zoom(&wv, &url);
             }
             changed(&on_load);
@@ -2063,7 +2076,10 @@ pub fn interface_made<R: Runtime>(_wv: &Webview<R>) {
     #[cfg(target_os = "macos")]
     webview2::prepare_interface(_wv);
     #[cfg(windows)]
-    webview2::apply_theme(_wv);
+    {
+        webview2::apply_theme(_wv);
+        crate::pagelook::interface(_wv);
+    }
 }
 
 #[cfg(windows)]
@@ -2654,6 +2670,16 @@ pub fn page_failed<R: Runtime>(app: &AppHandle<R>, id: u64, why: Option<&'static
     changed(app);
 }
 
+/// Away from a page that isn't safe: back, or if there is nothing before it, the tab goes.
+pub fn leave_unsafe<R: Runtime>(app: &AppHandle<R>, id: u64) {
+    let Some(wv) = app.get_webview(&tab::label(id)) else { return };
+    #[cfg(windows)]
+    if !webview2::can_go_back(&wv) {
+        return close(app, id);
+    }
+    webview2::go(&wv, webview2::Nav::Back);
+}
+
 /// A tab's page crashed: its webview goes, the tab
 /// keeps its place and shows "This page crashed" until reloaded.
 pub fn page_crashed<R: Runtime>(app: &AppHandle<R>, id: u64) {
@@ -2988,6 +3014,22 @@ pub fn cover<R: Runtime>(app: &AppHandle<R>) {
     if let [id] = ids[..] {
         if let Some(wv) = app.get_webview(&tab::label(id)) {
             let app2 = app.clone();
+            // A page waiting for its message can't be photographed: Windows can.
+            #[cfg(windows)]
+            if crate::boxes::stands_still(id) {
+                let _ = app.run_on_main_thread(move || match crate::boxes::picture(&wv) {
+                    Some(src) => {
+                        let _ = app2.emit_to(ui_of(&win).as_str(), "cover-picture", serde_json::json!({ "gen": gen, "tab": id, "src": src }));
+                        let app3 = app2.clone();
+                        std::thread::spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_millis(700));
+                            cover_ready(&app3, gen);
+                        });
+                    }
+                    None => cover_ready(&app2, gen),
+                });
+                return;
+            }
             webview2::capture(&wv, move |data| {
                 if COVER_GEN.load(std::sync::atomic::Ordering::SeqCst) != gen || !with(&app2, |b| b.covered) {
                     return;

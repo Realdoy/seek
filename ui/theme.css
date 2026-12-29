@@ -1329,3 +1329,39 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 :root.macos.right #column .top { justify-content: space-between; }
 :root.macos #topbar { padding-left: 80px; }
 :root.macos.arc-layout #topbar { padding-left: 8px; }
+
+/* What a website says or asks (boxes.js), and the questions with fields. */
+.pf-dialog .text-in { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; }
+.pf-dialog .check.small { justify-content: center; gap: 8px; padding: 4px 0 0; font-size: calc(12.5px * var(--fs, 1)); color: var(--quiet); }
+.pf-dialog .check.small input { width: 15px; height: 15px; margin: 0; }
+.pf-dialog :is(.text-in, .check) + .pf-dialog-acts { margin-top: 16px; }
+.pf-dialog.box { width: min(400px, 90vw); }
+.pf-dialog.box h4 { margin-top: 0; }
+.pf-dialog.words p { white-space: pre-line; overflow-wrap: anywhere; max-height: 42vh; overflow: auto; user-select: text; color: var(--ink); }
+.crash-card .link { border: 0; background: none; color: var(--quiet); font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.crash-card .link:hover, .print-set .link:hover { color: var(--ink); }
+
+/* Printing (print.js) */
+.seek-utility.print { width: min(860px, 94vw); max-height: 90vh; }
+.print-body { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 22px; min-height: 0; }
+.print-look { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.print-sheet { flex: 1; min-height: 300px; height: min(560px, 62vh); display: grid; place-items: center; padding: 14px; box-sizing: border-box; border-radius: calc(12px * var(--rs, 1)); background: color-mix(in srgb, var(--ink) 7%, transparent); overflow: hidden; }
+.print-sheet > * { grid-area: 1 / 1; }
+.print-sheet img { max-width: 100%; max-height: 100%; min-height: 0; background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.22); transition: opacity .15s; }
+.print-sheet img:not([src]) { display: none; }
+.print-sheet.busy img { opacity: .45; }
+.print-note { color: var(--quiet); text-align: center; }
+.print-nav { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 28px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.print-nav .ib:disabled { opacity: .3; }
+.print-set { display: flex; flex-direction: column; gap: 10px; overflow: auto; padding: 2px; }
+.print-row { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; gap: 10px; }
+.print-row > span { color: var(--quiet); }
+.print-row[hidden], .print-set [hidden] { display: none; }
+.seek-utility.print .text-in { min-height: 32px; min-width: 0; max-width: 100%; margin: 0; }
+.print-tick { display: flex; align-items: center; gap: 8px; }
+.print-tick input { accent-color: var(--space); width: 16px; height: 16px; margin: 0; }
+.print-more summary { cursor: default; color: var(--quiet); }
+.print-more > * + * { margin-top: 10px; }
+.print-set .link { align-self: flex-start; border: 0; padding: 0; background: none; color: var(--quiet); font: inherit; font-size: calc(12px * var(--fs, 1)); text-decoration: underline; text-underline-offset: 3px; }
+.print-set .util-row { margin-top: auto; padding-top: 8px; }
+@media (max-width: 720px) { .print-body { grid-template-columns: 1fr; } .print-sheet { height: 34vh; min-height: 160px; } }

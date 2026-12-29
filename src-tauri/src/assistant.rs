@@ -534,6 +534,8 @@ fn make_page<R: Runtime>(app: &AppHandle<R>, window: &Window<R>, area: (f64, f64
         .disable_drag_drop_handler() // a file dropped on the chat is the chat's
         .zoom_hotkeys_enabled(browser::PAGE_ZOOM)
         .initialization_script(webview2::FILL_JS)
+        // No room for Seek's print window there: the engine's.
+        .initialization_script("window.__seekNoPrint = true;")
         .initialization_script(webview2::FINDKEY_JS)
         .browser_extensions_enabled(crate::extensions::enabled())
         .additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars())

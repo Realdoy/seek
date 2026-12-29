@@ -498,6 +498,103 @@ pub async fn link_virustotal(app: AppHandle, url: String) -> Res<()> {
     crate::virustotal::check_link(&app, None, &url, true)
 }
 
+// ---- what a website asks (boxes.rs) and printing (print.rs): only on Windows,
+// where the engine's own would look like another browser
+
+#[tauri::command]
+pub async fn box_open(app: AppHandle, tab: u64) {
+    #[cfg(windows)]
+    crate::boxes::opened(&app, tab);
+    #[cfg(not(windows))]
+    let _ = (app, tab);
+}
+
+#[tauri::command]
+pub async fn box_answer(app: AppHandle, id: u64, yes: bool, values: Vec<String>, tick: bool) {
+    #[cfg(windows)]
+    crate::boxes::answer(&app, id, yes, values, tick);
+    #[cfg(not(windows))]
+    let _ = (app, id, yes, values, tick);
+}
+
+/// "This site isn't safe": back to the page before it, or the tab goes.
+#[tauri::command]
+pub async fn leave_unsafe(app: AppHandle, id: u64) {
+    browser::leave_unsafe(&app, id);
+}
+
+/// The engine's own page instead of Seek's card: only there can you go on to a
+/// site that isn't safe, and see why it isn't.
+#[tauri::command]
+pub async fn show_engine_page(app: AppHandle, id: u64) {
+    browser::page_failed(&app, id, None);
+}
+
+#[cfg(windows)]
+use crate::print::Options as PrintOptions;
+#[cfg(not(windows))]
+type PrintOptions = serde_json::Value;
+
+/// Off the main thread: the engine and Windows take their time. Elsewhere the
+/// interface never asks for it.
+async fn printing<T: Send + 'static>(f: impl FnOnce() -> Res<T> + Send + 'static) -> Res<T> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn print_start(app: AppHandle, id: u64) -> Res<Option<serde_json::Value>> {
+    #[cfg(windows)]
+    return printing(move || crate::print::start(&app, id)).await;
+    #[cfg(not(windows))]
+    printing(move || Ok(drop((app, id))).map(|_| None)).await
+}
+
+#[tauri::command]
+pub async fn print_preview(app: AppHandle, id: u64, o: PrintOptions) -> Res<u32> {
+    #[cfg(windows)]
+    return printing(move || crate::print::preview(&app, id, o)).await;
+    #[cfg(not(windows))]
+    printing(move || Ok(drop((app, id, o))).map(|_| 0)).await
+}
+
+#[tauri::command]
+pub async fn print_page(n: u32) -> Res<String> {
+    #[cfg(windows)]
+    return printing(move || crate::print::picture(n)).await;
+    #[cfg(not(windows))]
+    printing(move || Ok(n.to_string())).await
+}
+
+#[tauri::command]
+pub async fn print_go(app: AppHandle, id: u64, o: PrintOptions) -> Res<()> {
+    #[cfg(windows)]
+    return printing(move || crate::print::go(&app, id, o)).await;
+    #[cfg(not(windows))]
+    printing(move || Ok(drop((app, id, o)))).await
+}
+
+#[tauri::command]
+pub async fn print_save(app: AppHandle, title: String) -> Res<Option<String>> {
+    #[cfg(windows)]
+    return printing(move || crate::print::save(&app, &title)).await;
+    #[cfg(not(windows))]
+    printing(move || Ok(drop((app, title))).map(|_| None)).await
+}
+
+#[tauri::command]
+pub async fn print_engine(app: AppHandle, id: u64) {
+    #[cfg(windows)]
+    crate::print::windows_box(&app, id);
+    #[cfg(not(windows))]
+    let _ = (app, id);
+}
+
+#[tauri::command]
+pub async fn print_end() {
+    #[cfg(windows)]
+    crate::print::end();
+}
+
 // ---- permissions (permissions.rs)
 
 /// The column's "github.com wants to use your camera" card. `choice`: once,

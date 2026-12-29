@@ -17,6 +17,8 @@ mod assistant;
 mod bench;
 mod bitwarden;
 mod bookmarks;
+#[cfg(windows)]
+mod boxes;
 mod browser;
 mod cards;
 mod commands;
@@ -30,6 +32,8 @@ mod mpris;
 mod spotify;
 mod permissions;
 mod preview;
+#[cfg(windows)]
+mod print;
 mod profiles;
 mod readlist;
 mod routines;
@@ -395,6 +399,17 @@ fn main() {
             commands::download_virustotal,
             commands::link_virustotal,
             commands::permission_answer,
+            commands::box_open,
+            commands::box_answer,
+            commands::leave_unsafe,
+            commands::show_engine_page,
+            commands::print_start,
+            commands::print_preview,
+            commands::print_page,
+            commands::print_go,
+            commands::print_save,
+            commands::print_engine,
+            commands::print_end,
             commands::permission_set,
             commands::permissions_list,
             commands::permissions_reset,

@@ -100,38 +100,62 @@
   }
 
   // ------------------------------------------------------------ a question
-  // Resolves true for `yes`; Esc, Cancel and a click outside are `no`.
-  function ask({ title, text, yes, no = "Cancel", danger, head }) {
+  // Resolves true for `yes`; Esc, Cancel and a click outside are `no`. undefined:
+  // taken away unanswered (drop). `no` null: only one button.
+  // `fields`: [{ label, value, type }], `tick`: a box to tick; what is in them is
+  // put in `got` ({ values, tick }). `cover`: over a page. `first`: "yes" has the
+  // keyboard at once. `slow`: no answer in its first moment, so that a page can't
+  // make it pop up under a click or key meant for something else.
+  let dropAsk = null;
+  function ask({ title, text, yes, no = "Cancel", danger, head, fields = [], tick, got = {}, cover, first, slow, cls = "" }) {
     if (asking) return asking;
     asking = new Promise((resolve) => {
       const d = document.createElement("dialog");
-      d.className = "pf-dialog";
+      d.className = "pf-dialog " + cls;
+      const born = performance.now(), early = () => slow && performance.now() - born < 500;
       const h = Object.assign(document.createElement("h4"), { textContent: title });
       const p = Object.assign(document.createElement("p"), { textContent: text });
       const acts = Object.assign(document.createElement("div"), { className: "pf-dialog-acts" });
       let layer;
       const done = (value, why = "outside") => {
         if (!asking) return;
-        asking = null;
-        end(layer, { node: d, why, now: false, hide: () => d.remove() });
+        asking = dropAsk = null;
+        got.values = inputs.map((i) => i.value);
+        got.tick = !!(box && box.checked);
+        end(layer, { node: d, why, now: false, uncover: why !== "left", hide: () => d.remove() });
         resolve(value);
       };
+      dropAsk = (why) => done(undefined, why);
       const button = (label, cls, value) => {
         const b = Object.assign(document.createElement("button"), { type: "button", className: cls, textContent: label });
-        b.addEventListener("click", () => done(value));
+        b.addEventListener("click", () => early() || done(value));
         acts.append(b);
         return b;
       };
-      button(no, "btn", false).autofocus = true;
-      button(yes, "btn" + (danger ? " pf-danger" : " primary"), true);
+      const cancel = no === null ? null : button(no, "btn", false);
+      const go = button(yes, "btn" + (danger ? " pf-danger" : " primary"), true);
+      const inputs = fields.map((f) => Object.assign(document.createElement("input"), { className: "text-in", type: f.type || "text", value: f.value || "", spellcheck: false, autocomplete: "off" }));
+      inputs.forEach((i, n) => {
+        if (fields[n].label) i.placeholder = i.ariaLabel = fields[n].label;
+        i.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); inputs[n + 1] ? inputs[n + 1].focus() : go.click(); } });
+      });
+      (inputs[0] || (first || !cancel ? go : cancel)).autofocus = true;
+      let box = null, line = null;
+      if (tick) {
+        line = Object.assign(document.createElement("label"), { className: "check small" });
+        box = Object.assign(document.createElement("input"), { type: "checkbox" });
+        line.append(box, Object.assign(document.createElement("span"), { textContent: tick }));
+      }
       if (head) d.append(head);
-      d.append(h, p, acts);
+      d.append(h, ...(text ? [p] : []), ...inputs, ...(line ? [line] : []), acts);
       d.addEventListener("cancel", (e) => e.preventDefault()); // Esc comes through here instead
       // Keys stay with the question: no shortcuts behind it.
       d.addEventListener("keydown", (e) => { if (e.key !== "Escape" && e.key !== "Tab") e.stopPropagation(); });
       document.body.append(d);
-      layer = open({ id: "ask", node: () => d, modal: true, block: true, dismiss: (why) => done(false, why) });
+      layer = open({ id: "ask", node: () => d, modal: true, block: true, dismiss: (why) => early() || done(false, why) });
+      if (cover) layer.cover();
       d.showModal();
+      if (inputs[0]) inputs[0].select();
     });
     return asking;
   }
@@ -140,6 +164,8 @@
   function inside(layer, e) {
     const n = layer.node(), t = e.target;
     if (!n || !(t instanceof Element)) return false;
+    // The right-click menu of a text box (scripts/pagemenu.js) lies beside <body>.
+    if (t.parentNode === root && t !== document.body) return true;
     if (layer.toggles && t.closest(layer.toggles)) return true;
     // A dialog's backdrop is the dialog itself as far as the event goes.
     if (n.tagName === "DIALOG" && t === n) {
@@ -240,6 +266,8 @@
 
   window.SeekLayers = {
     open, end, flush, get, top, covering, ask, leave, unsaved,
+    asking: () => asking,
+    dropAsk: (why = "code") => dropAsk && dropAsk(why),
     onOpen: (f) => watchers.push(f),
   };
 })();

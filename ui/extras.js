@@ -6,6 +6,9 @@
   const { el, esc, hostOf } = Seek;
   const $ = (s, e = document) => e.querySelector(s);
 
+  // "Are you sure?" in Seek's own look, never the engine's confirm(). True or false.
+  const sure = (Seek.sure = (title, text, yes) => Seek.layers.ask({ title, text, yes, danger: true }));
+
   // ------------------------------------------------------------ shortcut tiles
   Seek.pages = {}; // Settings pages defined in this file (filled in below)
   Seek.tiles = { custom: false, list: [] };
@@ -183,7 +186,7 @@
   // ------------------------------------------------------------ cards in the column
   const prompts = []; // { kind, tabId?, ... }
   function addPrompt(p) {
-    const i = prompts.findIndex((x) => x.kind === p.kind && x.tabId === p.tabId && (!["ask", "perm", "agentperm"].includes(p.kind) || x.id === p.id));
+    const i = prompts.findIndex((x) => x.kind === p.kind && x.tabId === p.tabId && (!["ask", "perm", "agentperm", "box"].includes(p.kind) || x.id === p.id));
     if (i >= 0) {
       const old = prompts.splice(i, 1)[0];
       // Asked again (a second try at signing in): the same card goes on, so a
@@ -217,6 +220,7 @@
     }
     return box;
   }
+  Seek.prompts = { add: addPrompt, drop: dropPrompt };
   function promptCard(p, top) {
     const c = el("div", "prompt");
     // A card that gives something away takes no click in its first moment: a
@@ -291,6 +295,11 @@
         btn("OK", "primary", () => answer(pick.value));
       } else for (const k of choices) { btn(names[k], "", () => answer(k)); actions.lastChild.title = tips[k] || ""; actions.lastChild.classList.toggle("wide", wide(k)); }
       x.addEventListener("click", () => answer("dismiss"));
+    } else if (p.kind === "box") {
+      // A message or question of a page you aren't looking at (boxes.js).
+      c.append(el("div", "pt", `${icon("tab", 15)}<span><b>${esc(p.host || "A page")}</b> is asking something</span>`));
+      btn("Show", "primary", () => invoke("select_tab", { id: p.tab }));
+      x.addEventListener("click", () => dropPrompt(p));
     } else if (p.kind === "hung") {
       c.append(el("div", "pt", `${icon("reload", 15)}<span>This page isn't answering</span>`));
       c.append(el("div", "ps note", "It may only need a moment. Reloading loses what you typed there."));
@@ -523,7 +532,7 @@
     // hides itself comes out instead.
     const s = Seek.settings;
     const out = !Seek.windowed && (s.layout === "island" || Seek.full || (s.layout === "top" ? s.barAutohide : s.folded));
-    const line = !out ? [] : waiting.length ? waiting.slice(0, 1) : here.filter((p) => ["pw", "hung", "popup", "broken"].includes(p.kind) || (p.kind === "agent" && p.state !== "done")).slice(-1);
+    const line = !out ? [] : waiting.length ? waiting.slice(0, 1) : here.filter((p) => ["pw", "hung", "popup", "broken", "box"].includes(p.kind) || (p.kind === "agent" && p.state !== "done")).slice(-1);
     // Then updates, but never over something in full screen.
     if (out && !line.length && !Seek.full) line.push(...here.filter((p) => ["news", "update"].includes(p.kind)).slice(-1));
     putCards("#prompts", shown);
@@ -617,6 +626,7 @@
     card.append(bar,el("p","",esc(subtitle)));ov.append(card);
     return card;
   }
+  Seek.utility = utility;
   function button(label,fn,primary=false){
     const b=el("button",primary?"btn primary":"btn",esc(label));b.onclick=fn;return b;
   }
@@ -1067,6 +1077,7 @@
 
   // Settings › Permissions: every answer you gave, to change or take back.
   const PERMS = { camera: "Camera", microphone: "Microphone", location: "Location", notifications: "Notifications", clipboard: "Read clipboard", sensors: "Motion sensors", downloads: "Several downloads", files: "Read and change files", midi: "MIDI devices", fonts: "Your fonts", windows: "Manage windows", popups: "Pop-ups" };
+  const permName = (k) => PERMS[k] || (k.startsWith("open:") ? `Open \u201c${k.slice(5)}\u201d links in their app` : k);
   const CAPS = [["read", "Read pages", "What's on a page, and screenshots of it."], ["act", "Open pages, click and type", "Never in password fields."], ["upload", "Upload files", "Only from the folders you listed in AI agents."]];
   Seek.pages.permissions = async function (body, focus) {
     const { head, group, opt } = U();
@@ -1089,7 +1100,7 @@
       const exts = await invoke("extensions_list").catch(() => []);
       const reset = el("button", "btn", "Reset all");
       reset.addEventListener("click", async () => {
-        if (!confirm("Reset all permissions? Every website and AI app will ask again. This can't be undone.")) return;
+        if (!(await sure("Reset all permissions?", "Every website and AI app will ask again. This can't be undone.", "Reset all"))) return;
         await invoke("permissions_reset");
         Seek.toast("All permissions reset");
         draw();
@@ -1117,7 +1128,7 @@
       const siteGroups = [...sites.values()].sort((a, b) => hit(b) - hit(a) || a[0].origin.localeCompare(b[0].origin)).map((rs) => {
         const { origin, space } = rs[0];
         const name = bare(origin) + (space ? ` (${all.spaces[space] || "a space with its own logins"})` : "");
-        return group(name, ...rs.map((r) => opt(PERMS[r.kind] || r.kind, "", pick(r.value, r.saved, `${name}: ${PERMS[r.kind] || r.kind}`, (value) => invoke("permission_set", { space, origin, kind: r.kind, value })))));
+        return group(name, ...rs.map((r) => opt(permName(r.kind), "", pick(r.value, r.saved, `${name}: ${permName(r.kind)}`, (value) => invoke("permission_set", { space, origin, kind: r.kind, value })))));
       });
       const extRows = exts.map((x) => {
         const b = el("button", "btn", "Manage");
@@ -1232,7 +1243,7 @@
         const btns = [];
         if (x.hasPopup) btns.push(["arrowright", "Open", () => invoke("extension_open", { id: x.id, page: "popup" })]);
         if (x.hasOptions) btns.push(["settings", "Options", () => invoke("extension_open", { id: x.id, page: "options" })]);
-        btns.push(["trash", "Remove", async () => { if (confirm(`Remove ${x.name}?`)) { await invoke("extension_remove", { id: x.id }); draw(); } }]);
+        btns.push(["trash", "Remove", async () => { if (await sure(`Remove ${x.name}?`, "You can add it again any time.", "Remove")) { await invoke("extension_remove", { id: x.id }); draw(); } }]);
         for (const [ic, t, run] of btns) {
           const b = el("button", "ib", icon(ic, 14));
           b.title = t;
@@ -1764,7 +1775,7 @@
       catch (e) { Seek.toast(String(e)); }
     });
     const reset = el("button", "btn", "Use most visited");
-    reset.addEventListener("click", () => { if (confirm("Forget your own shortcuts and show the sites you visit most?")) saveTiles(null); });
+    reset.addEventListener("click", async () => { if (await sure("Show your most visited sites?", "Your own shortcuts on the new tab are forgotten.", "Show them")) saveTiles(null); });
     const actions = el("div", "opt");
     actions.append(mode, el("div"));
     actions.lastChild.append(reset, chrome, add);
@@ -1867,7 +1878,7 @@
       return [f, stay];
     }
     async function off() {
-      if (!confirm("Disconnect from your Vaultwarden? Its logins leave Seek. Nothing is deleted on your server.")) return;
+      if (!(await sure("Disconnect from your Vaultwarden?", "Its logins leave Seek. Nothing is deleted on your server.", "Disconnect"))) return;
       try { await invoke("vault_disconnect"); } catch (e) { return Seek.toast(String(e)); }
       refresh();
       changed();
@@ -1972,7 +1983,7 @@
       ed.addEventListener("click", async () => { const p = await reveal(entry); if (p !== null) r.replaceWith(editor(entry, p)); });
       const rm = el("button", "ib", icon("trash", 14)); rm.title = "Delete";
       rm.addEventListener("click", async () => {
-        if (!confirm(`Delete the password for ${entry.user || "(no username)"} on ${entry.host}?`)) return;
+        if (!(await sure("Delete this password?", `${entry.user || "(no username)"} on ${entry.host}`, "Delete"))) return;
         try { await invoke("password_delete", { host: entry.host, user: entry.user }); } catch (e) { Seek.toast(String(e)); }
         load();
       });
@@ -2056,7 +2067,7 @@
           if (card) r.replaceWith(editor(card));
         });
         const rm = el("button", "ib", icon("trash", 14)); rm.title = "Delete";
-        rm.addEventListener("click", async () => { if (confirm(`Delete ${c.label}?`)) { try { await invoke("card_delete", { id: c.id }); } catch (e) { Seek.toast(String(e)); } load(); } });
+        rm.addEventListener("click", async () => { if (await sure("Delete this card?", c.label, "Delete")) { try { await invoke("card_delete", { id: c.id }); } catch (e) { Seek.toast(String(e)); } load(); } });
         r.append(ed, rm);
         r.querySelectorAll(".ib").forEach((b) => (b.style.visibility = "visible"));
         return r;
@@ -2211,9 +2222,9 @@
         const run = el("button", "btn primary", "Run");
         run.addEventListener("click", () => { invoke("routine_run", { id: r.id }); Seek.toast(`Running \u201c${r.name}\u201d`); });
         const ren = el("button", "ib", icon("edit", 14)); ren.title = "Rename";
-        ren.addEventListener("click", async () => { const n = prompt("New name", r.name); if (n && n.trim()) { try { await invoke("routine_rename", { id: r.id, name: n }); } catch (e) { Seek.toast(String(e)); } loadRoutines(); } });
+        ren.addEventListener("click", async () => { const got = {}, ok = await Seek.layers.ask({ title: "Rename this routine", yes: "Rename", fields: [{ label: "Name", value: r.name }], got }); const n = ok && got.values[0]; if (n && n.trim()) { try { await invoke("routine_rename", { id: r.id, name: n }); } catch (e) { Seek.toast(String(e)); } loadRoutines(); } });
         const rm = el("button", "ib", icon("trash", 14)); rm.title = "Delete";
-        rm.addEventListener("click", async () => { if (confirm(`Delete the routine \u201c${r.name}\u201d?`)) { await invoke("routine_delete", { id: r.id }); loadRoutines(); } });
+        rm.addEventListener("click", async () => { if (await sure("Delete this routine?", r.name, "Delete")) { await invoke("routine_delete", { id: r.id }); loadRoutines(); } });
         row.append(run, ren, rm);
         row.querySelectorAll(".ib").forEach((b) => (b.style.visibility = "visible"));
         return row;

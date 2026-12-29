@@ -9,7 +9,8 @@
 
 use std::{cell::Cell, rc::Rc};
 use tauri::{AppHandle, Manager, Runtime, Webview};
-use webview2_com::{take_pwstr, CallDevToolsProtocolMethodCompletedHandler, ContentLoadingEventHandler, Microsoft::Web::WebView2::Win32::*, NavigationCompletedEventHandler, StatusBarTextChangedEventHandler};
+use crate::browser;
+use webview2_com::{take_pwstr, CallDevToolsProtocolMethodCompletedHandler, ContentLoadingEventHandler, ContextMenuRequestedEventHandler, ExecuteScriptCompletedHandler, Microsoft::Web::WebView2::Win32::*, NavigationCompletedEventHandler, StatusBarTextChangedEventHandler};
 use windows::core::{Interface, BOOL, HSTRING, PWSTR};
 
 const MENU_JS: &str = include_str!("../scripts/pagemenu.js");
@@ -128,6 +129,13 @@ impl Drop for Open {
 /// their CustomItemSelected handlers run as usual.
 pub fn menu<R: Runtime>(app: &AppHandle<R>, id: u64, c: &ICoreWebView2, zoom: f64, args: &ICoreWebView2ContextMenuRequestedEventArgs) -> windows::core::Result<()> {
     let list = items(&unsafe { args.MenuItems()? })?;
+    show_menu(app, id, c, zoom, args, list)
+}
+
+fn show_menu<R: Runtime>(app: &AppHandle<R>, id: u64, c: &ICoreWebView2, zoom: f64, args: &ICoreWebView2ContextMenuRequestedEventArgs, list: Vec<serde_json::Value>) -> windows::core::Result<()> {
+    // "Print" opens Seek's own print window, in a tab.
+    let print = list.iter().find(|i| i["name"] == "print").and_then(|i| i["id"].as_i64()).filter(|_| browser::with(app, |b| b.active == Some(id)));
+    let app2 = app.clone();
     let mut at = windows::Win32::Foundation::POINT::default();
     unsafe { args.Location(&mut at)? };
     let s = crate::settings::get();
@@ -152,6 +160,10 @@ pub fn menu<R: Runtime>(app: &AppHandle<R>, id: u64, c: &ICoreWebView2, zoom: f6
                 let wait = serde_json::json!({ "contextId": world, "returnByValue": true, "awaitPromise": true, "expression": "globalThis.__seekMenu" });
                 call(&c, "Runtime.evaluate", wait, Box::new(move |v| {
                     if let Some(cmd) = v.and_then(|v| v["result"]["value"].as_i64()).filter(|n| *n >= 0) {
+                        if Some(cmd) == print {
+                            browser::emit_tab(&app2, id, "print", ());
+                            return;
+                        }
                         let _ = unsafe { open.args.SetSelectedCommandId(cmd as i32) };
                     }
                 }));
@@ -164,7 +176,9 @@ pub fn menu<R: Runtime>(app: &AppHandle<R>, id: u64, c: &ICoreWebView2, zoom: f6
 // ---------------------------------------------------------------- links and pages that don't open
 
 /// Why a page didn't open, for the card; None: the engine's own page stays
-/// (certificate warnings above all: those are never hidden).
+/// ("cert" has the warning on the card too, and the engine's page with the way on
+/// is one press away: commands::show_engine_page).
+/// UNKNOWN and UNEXPECTED_ERROR stay the engine's: SmartScreen's red page may be one.
 fn reason(e: COREWEBVIEW2_WEB_ERROR_STATUS) -> Option<&'static str> {
     Some(match e {
         COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED => "name",
@@ -174,6 +188,23 @@ fn reason(e: COREWEBVIEW2_WEB_ERROR_STATUS) -> Option<&'static str> {
         | COREWEBVIEW2_WEB_ERROR_STATUS_SERVER_UNREACHABLE
         | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED
         | COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_RESET => "refused",
+        COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_COMMON_NAME_IS_INCORRECT
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_EXPIRED
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_REVOKED
+        | COREWEBVIEW2_WEB_ERROR_STATUS_CERTIFICATE_IS_INVALID => "cert",
+        COREWEBVIEW2_WEB_ERROR_STATUS_REDIRECT_FAILED => "loop",
+        COREWEBVIEW2_WEB_ERROR_STATUS_ERROR_HTTP_INVALID_SERVER_RESPONSE => "odd",
+        _ => return None,
+    })
+}
+
+/// A server that answers "404" with an empty page: the engine draws one.
+fn empty_answer(status: i32) -> Option<&'static str> {
+    Some(match status {
+        404 | 410 => "missing",
+        401 | 403 => "denied",
+        400..=499 => "odd",
+        500..=599 => "broken",
         _ => return None,
     })
 }
@@ -206,27 +237,75 @@ impl Lost {
     }
 }
 
+/// Where a link goes, in Seek's look.
+unsafe fn link_address(c: &ICoreWebView2) {
+    let Ok(c12) = c.cast::<ICoreWebView2_12>() else { return };
+    let mut token = 0i64;
+    let handler = StatusBarTextChangedEventHandler::create(Box::new(move |sender, _| {
+        let Some(c) = sender else { return Ok(()) };
+        let text: String = read(|p| c.cast::<ICoreWebView2_12>()?.StatusBarText(p)).chars().take(400).collect();
+        let none = ExecuteScriptCompletedHandler::create(Box::new(|_, _| Ok(())));
+        c.ExecuteScript(&HSTRING::from(format!("({})({});", PILL_JS.trim_end(), serde_json::Value::from(text))), &none)
+    }));
+    if c12.add_StatusBarTextChanged(&handler, &mut token).is_ok() {
+        let _ = c.Settings().and_then(|s| s.SetIsStatusBarEnabled(false));
+    }
+}
+
+/// Windows without tabs (a site's popup, an extension's): the menu and the link address.
+pub fn window<R: Runtime>(w: &tauri::WebviewWindow<R>) {
+    let app = w.app_handle().clone();
+    let _ = w.with_webview(move |pw| {
+        let ctl = pw.controller();
+        let Ok(c) = (unsafe { ctl.CoreWebView2() }) else { return };
+        unsafe { link_address(&c) };
+        on_menu(&c, move |c, args| {
+            let mut zoom = 1.0f64;
+            let _ = unsafe { ctl.ZoomFactor(&mut zoom) };
+            menu(&app, 0, c, zoom, args)
+        });
+    });
+}
+
+/// Seek's own interface: only what a text box needs, elsewhere no menu.
+pub fn interface<R: Runtime>(wv: &Webview<R>) {
+    let app = wv.app_handle().clone();
+    let _ = wv.with_webview(move |pw| {
+        let Ok(c) = (unsafe { pw.controller().CoreWebView2() }) else { return };
+        let _ = unsafe { c.Settings().and_then(|s| s.SetIsStatusBarEnabled(false)) };
+        on_menu(&c, move |c, args| {
+            let list = own_items(items(&unsafe { args.MenuItems()? })?);
+            if list.iter().all(|i| i["on"] != true) {
+                return unsafe { args.SetHandled(true) };
+            }
+            show_menu(&app, 0, c, 1.0, args, list)
+        });
+    });
+}
+
+fn on_menu(c: &ICoreWebView2, f: impl Fn(&ICoreWebView2, &ICoreWebView2ContextMenuRequestedEventArgs) -> windows::core::Result<()> + 'static) {
+    let Ok(c11) = c.cast::<ICoreWebView2_11>() else { return };
+    let handler = ContextMenuRequestedEventHandler::create(Box::new(move |c, args| match (c, args) {
+        (Some(c), Some(args)) => f(&c, &args),
+        _ => Ok(()),
+    }));
+    let mut token = 0i64;
+    let _ = unsafe { c11.add_ContextMenuRequested(&handler, &mut token) };
+}
+
+/// The entries for typing, out of the engine's list.
+fn own_items(all: Vec<serde_json::Value>) -> Vec<serde_json::Value> {
+    const KEEP: &[&str] = &["undo", "redo", "cut", "copy", "paste", "pasteAndMatchStyle", "selectAll"];
+    all.into_iter().filter(|i| i["line"] == true || KEEP.contains(&i["name"].as_str().unwrap_or(""))).collect()
+}
+
 /// Everything but the menu, once per page webview (webview2::prepare).
 pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
     let _ = wv.with_webview(move |pw| {
         let Ok(c) = (unsafe { pw.controller().CoreWebView2() }) else { return };
         let mut token = 0i64;
         unsafe {
-            if let Ok(c12) = c.cast::<ICoreWebView2_12>() {
-                let app = app.clone();
-                let handler = StatusBarTextChangedEventHandler::create(Box::new(move |sender, _| {
-                    let Some(c12) = sender.and_then(|s| s.cast::<ICoreWebView2_12>().ok()) else { return Ok(()) };
-                    let text = read(|p| c12.StatusBarText(p));
-                    if let Some(wv) = app.get_webview(&crate::tab::label(id)) {
-                        let text: String = text.chars().take(400).collect();
-                        let _ = wv.eval(format!("({})({});", PILL_JS.trim_end(), serde_json::Value::from(text)));
-                    }
-                    Ok(())
-                }));
-                if c12.add_StatusBarTextChanged(&handler, &mut token).is_ok() {
-                    let _ = c.Settings().and_then(|s| s.SetIsStatusBarEnabled(false));
-                }
-            }
+            link_address(&c);
             // The next page is there (not an error page): the card goes at once.
             let lost = Rc::new(Lost::default());
             let (app2, lost2) = (app.clone(), lost.clone());
@@ -246,7 +325,14 @@ pub fn prepare<R: Runtime>(wv: &Webview<R>, app: AppHandle<R>, id: u64) {
                 let (mut ok, mut why) = (BOOL(0), COREWEBVIEW2_WEB_ERROR_STATUS::default());
                 args.IsSuccess(&mut ok)?;
                 args.WebErrorStatus(&mut why)?;
-                let why = if ok.as_bool() { None } else { reason(why) };
+                let mut why = if ok.as_bool() { None } else { reason(why) };
+                // Only over the engine's page: most sites send one of their own.
+                if !ok.as_bool() && why.is_none() && lost.error_page.get() {
+                    let mut status = 0i32;
+                    if args.cast::<ICoreWebView2NavigationCompletedEventArgs2>().and_then(|a| a.HttpStatusCode(&mut status)).is_ok() {
+                        why = empty_answer(status);
+                    }
+                }
                 // Typed without https:// and nobody answers there: once with http.
                 if let (Some("refused" | "slow"), Some(c)) = (why, sender) {
                     if let Some(http) = crate::omnibox::plain_http(&read(|p| c.Source(p))) {
@@ -286,6 +372,14 @@ mod tests {
         assert_eq!(l.page(false), Some(None));
         assert_eq!(l.page(true), None);
         assert_eq!(l.ended(Some("name")), Some(Some("name")));
+    }
+
+    #[test]
+    fn a_text_box_of_seeks_own() {
+        let i = |n: &str| serde_json::json!({ "name": n, "on": true });
+        let line = serde_json::json!({ "line": true });
+        let got = super::own_items(vec![i("emoji"), line.clone(), i("cut"), i("copy"), line.clone(), i("inspectElement")]);
+        assert_eq!(got, [line.clone(), i("cut"), i("copy"), line]);
     }
 
     #[test]

@@ -38,7 +38,7 @@ pub fn resolve(input: &str, search: &str, https_first: bool) -> String {
         return String::new();
     }
     let lower = text.to_ascii_lowercase();
-    if ["https://", "http://", "file://", "about:", "edge://", "view-source:"].iter().any(|s| lower.starts_with(s)) {
+    if ["https://", "http://", "file://", "about:", "view-source:"].iter().any(|s| lower.starts_with(s)) {
         if is_internal_str(text) {
             return search.replace("%s", &encode(text));
         }

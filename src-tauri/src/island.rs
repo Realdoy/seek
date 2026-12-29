@@ -81,7 +81,10 @@ fn build<R: Runtime>(app: &AppHandle<R>, win: &str, label: &str, page: &str, pos
     if let Some(p) = crate::interface::profile() {
         b = b.profile_identifier(p);
     }
-    window.add_child(b, LogicalPosition::new(pos.0, pos.1), LogicalSize::new(size.0, size.1)).ok()
+    let wv = window.add_child(b, LogicalPosition::new(pos.0, pos.1), LogicalSize::new(size.0, size.1)).ok()?;
+    #[cfg(windows)]
+    crate::pagelook::interface(&wv);
+    Some(wv)
 }
 
 /// Puts a window's floating controls where they belong, or removes them when
