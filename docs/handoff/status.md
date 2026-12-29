@@ -48,7 +48,7 @@ Owner: "improve the extensions!" (after adding Bitwarden: hidden puzzle button, 
 - **Settings › Extensions**: pictures, what each one says about itself, details folded away, "Check now" for updates (put in place at once on Windows), three suggestions.
 - One the engine doesn't list (any more) used to vanish from Seek without a word. It stays now, as "It isn't running", with "Start it again" (`lost`, `repair`).
 Tests: tools/ui-tests/extensions.js; `popups()` in tools/smoke/extensions-windows.py (GitHub's Windows machine, with Bitwarden, Dark Reader and uBlock Origin Lite). All pass. A window an extension
-opens itself was 400 x 630, not the size asked, on two runs before that; extwindows.js now asks again a few times. Found and fixed there:
+opens itself was 400 x 630, not the size asked, on two runs before that; extwindows.js now asks again a few times (until the extension gives it another size itself; that was undone at first). Found and fixed there:
 Bitwarden's popup says no width of its own (380 then), and the extension's background part took the popup for the current tab, so Dark Reader couldn't be
 turned off for a site (extwindows.js asks the popup over a BroadcastChannel; extensions helped by an older Seek get today's part at the next start).
 Not tried: the owner's PC, a real Bitwarden account.

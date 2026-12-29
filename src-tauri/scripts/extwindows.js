@@ -34,7 +34,9 @@
       answer.then(done, () => done([]));
     };
   } catch (e) { console.error(e); }
-  const get = windows.get.bind(windows);
+  const get = windows.get.bind(windows), update = windows.update.bind(windows);
+  const sized = new Set(); // windows the extension gave another size itself
+  windows.update = (id, how, ...done) => { if (how && (how.width || how.height)) sized.add(id); return update(id, how, ...done); };
   const listening = new Set();
   const { onRemoved } = windows, listen = onRemoved.addListener.bind(onRemoved), stop = onRemoved.removeListener.bind(onRemoved);
   const told = new Set(); // windows already said to be closed, by WebView2 or here
@@ -75,14 +77,14 @@
     // The size it asked for got lost too: said again, Seek hears it (`stay_in_place`).
     if (width && height) {
       const size = { width: Math.round(width), height: Math.round(height) };
-      const say = () => windows.update(tab.windowId, size).catch(() => {});
+      const say = () => update(tab.windowId, size).catch(() => {});
       await say();
       // Said while the window was still being made, it is lost: looked at again, a few times.
       (async () => {
         for (let i = 0; i < 4; i++) {
           await wait(400);
           const now = await get(tab.windowId);
-          if (now.width === size.width && now.height === size.height) return;
+          if (sized.has(tab.windowId) || (now.width === size.width && now.height === size.height)) return;
           await say();
         }
       })().catch(() => {});

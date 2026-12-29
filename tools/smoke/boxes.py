@@ -377,6 +377,7 @@ def _():
 
 @check("right-click in Seek's own field")
 def _():
+    time.sleep(1.5)  # the print window hands the keyboard back to the page first
     keys(CTRL, 0x4B)
     time.sleep(1.5)
     write("abc")
