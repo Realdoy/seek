@@ -233,10 +233,21 @@
     if (p.kind === "pw") {
       c.append(el("div", "pt", `${icon("key", 15)}<span>${p.update ? "Update" : "Save"} password for <b>${esc(p.host)}</b>?</span>`));
       if (p.user) c.append(el("div", "ps", esc(p.user)));
-      btn(p.update ? "Update" : "Save", "primary", async () => {
-        // It stays if saving failed, so you can click again.
+      const word = p.update ? "Update" : "Save", wrong = el("div", "ps wrong");
+      let saving = false;
+      btn(word, "primary", async () => {
+        if (saving) return;
+        // A password server can take its time, and a click must be seen to do something.
+        const b = actions.firstChild;
+        saving = true; b.textContent = "Saving\u2026"; wrong.remove();
         let vault;
-        try { vault = await invoke("password_answer", { tabId: p.tabId, action: "save" }); } catch (e) { return Seek.toast(String(e)); }
+        try { vault = await invoke("password_answer", { tabId: p.tabId, action: "save" }); } catch (e) {
+          // It stays if saving failed, says why, and you can click again.
+          wrong.textContent = String(e);
+          if (top) Seek.toast(String(e)); else actions.before(wrong);
+          saving = false; b.textContent = word;
+          return;
+        }
         dropPrompt(p); Seek.refreshPw(); Seek.toast(vault ? "Password saved in your Vaultwarden" : "Password saved in Seek");
       });
       btn("Never here", "", async () => {

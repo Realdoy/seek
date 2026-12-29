@@ -46,7 +46,27 @@ const FILL = fs.readFileSync(path.join(__dirname, "../../src-tauri/scripts/fill.
   await page.evaluate(() => { __answers.password_answer = () => { throw "Couldn't save it."; }; });
   await offer(); await settle(page); await press("Save");
   check((await cards()) === 1, "the card stays, to try again");
-  check(/Couldn't save it/.test(await toast()), `it says why (${await toast()})`);
+  check(/Couldn't save it/.test(await page.locator("#prompts .prompt").textContent()), "it says why, on the card");
+  await page.evaluate(() => { __answers.password_answer = () => new Promise((ok) => (window.__ok = ok)); });
+  await clear(page); await press("Save");
+  check(/Saving/.test(await page.locator("#prompts .prompt").textContent()), "a slow server: it says it's saving");
+  await page.locator("#prompts .btn.primary").click(); await settle(page);
+  check((await calls(page, "password_answer")).length === 1, "a second click meanwhile sends nothing");
+  await page.evaluate(() => __ok(true)); await settle(page);
+  check((await cards()) === 0 && /Vaultwarden/.test(await toast()), "then it's saved");
+
+  console.log("== messages are beside the page, not behind it");
+  for (const layout of ["side", "top"]) {
+    const { page: q } = await t.start(browser, { layout, area: layout === "top" ? [8, 48, 1264, 744] : null });
+    const over = await q.evaluate(() => {
+      Seek.toast("Your server isn't answering. Is it on, and are you at home?");
+      const a = document.querySelector("#toast").getBoundingClientRect(), b = document.querySelector("#stage").getBoundingClientRect();
+      return { seen: !!Seek.activeTab(), over: a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1, a: [a.left, a.top, a.right, a.bottom], b: [b.left, b.top] };
+    });
+    check(over.seen && !over.over && over.a[0] >= 0 && over.a[1] >= 0, `${layout}: ${JSON.stringify(over)}`);
+    if (process.env.SHOTS) await q.screenshot({ path: `${process.env.SHOTS}/toast-${layout}.png` });
+    await q.close();
+  }
   check(!errors.length, "no errors: " + errors[0]);
   await page.close();
 

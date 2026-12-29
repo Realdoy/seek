@@ -82,14 +82,30 @@ function splitPair() {
 }
 
 let toastTimer;
-function toast(text, ms = 1800) {
+function toast(text, ms = Math.min(6000, Math.max(1800, String(text).length * 55))) {
   const t = $("#toast");
   t.textContent = text;
   t.hidden = false;
+  placeToast(t);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (t.hidden = true), ms);
 }
 Seek.toast = toast;
+// A web page lies over the interface, so in the middle of the window nobody
+// would see it: beside the page then, in the column or the bar.
+function placeToast(t) {
+  t.classList.remove("beside");
+  t.removeAttribute("style");
+  if (Seek.windowed || !activeTab() || Seek.overlayOpen || !Seek.area) return;
+  const [x, y, w] = Seek.area, right = innerWidth - x - w;
+  const at = x >= 160 ? [0, x] : right >= 160 ? [x + w, right] : null;
+  if (at) {
+    const shown = (sel) => { const r = $(sel)?.getBoundingClientRect(); return r && r.height ? r.top : innerHeight; };
+    Object.assign(t.style, { left: at[0] + at[1] / 2 + "px", maxWidth: at[1] - 16 + "px", bottom: innerHeight - Math.min(shown("#prompts"), shown("#column .foot")) + 8 + "px" });
+  } else if (y >= 34) Object.assign(t.style, { top: "3px", bottom: "auto" });
+  else return;
+  t.classList.add("beside");
+}
 
 // ------------------------------------------------------------ settings -> look
 function applyLook() {

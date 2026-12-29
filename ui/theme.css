@@ -908,6 +908,8 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 .menu button { height: 32px; border-radius: var(--r-s); }
 .menu button:hover { background: var(--tint); }
 .toast { animation: toast-in .2s var(--ease); padding: 9px 18px; font-weight: 600; letter-spacing: -.005em; }
+.toast.beside { width: max-content; box-sizing: border-box; padding: 6px 14px; border-radius: var(--r-m); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
+.prompt .ps.wrong { white-space: normal; color: #e5484d; }
 .peek-card { border: 0; border-radius: var(--r-l); box-shadow: var(--pop); animation: pop-in .14s var(--ease); }
 
 /* panels and the Settings window */

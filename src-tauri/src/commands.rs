@@ -587,19 +587,24 @@ pub async fn extension_check(input: String) -> Res<crate::extensions::Offer> {
 }
 
 /// Adds the extension `extension_check` downloaded, after your yes.
+/// The puzzle button in every window: Settings, where this happens, is a window of its own.
+fn extensions_changed(app: &AppHandle) {
+    browser::emit_all(app, "extensions", ());
+}
+
 #[tauri::command]
 pub async fn extension_add(app: AppHandle, id: String) -> Res<crate::extensions::Extension> {
-    tauri::async_runtime::spawn_blocking(move || crate::extensions::add(&app, &id)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || crate::extensions::add(&app, &id).inspect(|_| extensions_changed(&app))).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub async fn extension_remove(app: AppHandle, id: String) -> Res<()> {
-    tauri::async_runtime::spawn_blocking(move || crate::extensions::remove(&app, &id)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || crate::extensions::remove(&app, &id).inspect(|_| extensions_changed(&app))).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub async fn extension_enable(app: AppHandle, id: String, on: bool) -> Res<()> {
-    tauri::async_runtime::spawn_blocking(move || crate::extensions::enable(&app, &id, on)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || crate::extensions::enable(&app, &id, on).inspect(|_| extensions_changed(&app))).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
