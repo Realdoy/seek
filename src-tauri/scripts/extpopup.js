@@ -1,10 +1,50 @@
-// In an extension's popup window: "the current tab" is the page you were on
-// in Seek, not the popup window itself. WebView2 has no toolbar, so without
-// this, extensions that act on the current page (dark mode, translate, save
-// to ...) would see the popup or nothing.
+// In an extension's popup and options windows.
+// "The current tab" is the page you were on in Seek, not this window itself.
+// WebView2 has no toolbar, so without this, extensions that act on the current
+// page (dark mode, translate, save to ...) would see the popup or nothing.
 (function (front) {
-  if (!window.chrome || !chrome.tabs || !chrome.tabs.query || window.__seekExtPopup) return;
-  window.__seekExtPopup = true;
+  if (window.__seekExtPopup) return;
+  Object.defineProperty(window, "__seekExtPopup", { value: true });
+
+  // How big the page wants to be: Seek makes the window fit (extensions.rs `at_button`).
+  const view = window.chrome && chrome.webview;
+  const tell = (m) => { try { view.postMessage(JSON.stringify(m)); } catch { /* not in Seek */ } };
+  let said = "";
+  function measure(again) {
+    const root = document.documentElement, body = document.body;
+    if (!body) return;
+    // As wide as its content, and not stretched to the window it happens to have.
+    const was = root.getAttribute("style");
+    root.style.setProperty("width", "max-content", "important");
+    root.style.setProperty("height", "auto", "important");
+    const w = Math.ceil(Math.max(root.getBoundingClientRect().width, document.compatMode === "CSS1Compat" ? body.scrollWidth : 0));
+    was === null ? root.removeAttribute("style") : root.setAttribute("style", was);
+    // The height as it is laid out at the width it has now.
+    root.style.setProperty("height", "auto", "important");
+    const h = Math.ceil(Math.max(root.getBoundingClientRect().height, document.compatMode === "CSS1Compat" ? body.scrollHeight : 0));
+    was === null ? root.removeAttribute("style") : root.setAttribute("style", was);
+    changes.takeRecords();
+    const now = w + "x" + h;
+    if (!again && now === said) return;
+    said = now;
+    // An empty page is still being made: wait for it.
+    if (w > 16 && h > 16) tell({ seek: "popup-size", w, h });
+  }
+  let timer = 0;
+  const soon = () => { if (!timer) timer = setTimeout(() => { timer = 0; measure(); }, 30); };
+  const changes = new MutationObserver(soon);
+  function begin() {
+    measure(true);
+    changes.observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "style", "hidden", "open"] });
+    addEventListener("resize", soon);
+    // Pictures, letters and style sheets that come later, and Seek may only listen now.
+    for (const ms of [100, 300, 700, 1500]) setTimeout(() => measure(true), ms);
+  }
+  if (window !== window.top) { /* a frame inside it */ } else if (document.readyState === "complete") begin(); else addEventListener("load", begin);
+  // Esc closes it, unless the page has a use for it.
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !e.isComposing) setTimeout(() => { if (!e.defaultPrevented) tell({ seek: "popup-close" }); }, 0); }, true);
+
+  if (!window.chrome || !chrome.tabs || !chrome.tabs.query) return;
   const own = "chrome-extension://" + (chrome.runtime && chrome.runtime.id) + "/";
   const orig = chrome.tabs.query.bind(chrome.tabs);
   const fake = () => ({

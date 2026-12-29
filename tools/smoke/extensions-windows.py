@@ -4,10 +4,10 @@ they run on pages but never on Seek's interface, update themselves, and what the
 interface kept in the old shared profile comes along.
 
     pip install websocket-client
-    python tools/smoke/extensions-windows.py <seek.exe> [memory | windows]
+    python tools/smoke/extensions-windows.py <seek.exe> [memory | windows | popups | <folder for pictures>]
 
 "memory": only compares the memory of one shared profile with two.
-"windows": only the windows an extension opens.
+"windows": only the windows an extension opens. "popups": only the popups of their buttons.
 """
 import ctypes, http.server, json, os, shutil, subprocess, sys, tempfile, threading, time, urllib.request
 import websocket
@@ -227,8 +227,135 @@ def windows():
     shutil.rmtree(data, ignore_errors=True)
 
 
+def picture(name):
+    """The whole screen, for whoever looks at the run."""
+    if len(sys.argv) < 3 or sys.argv[2] in ("memory", "windows", "popups"):
+        return
+    os.makedirs(sys.argv[2], exist_ok=True)
+    subprocess.run(["powershell", "-NoProfile", "-Command", "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.SystemInformation]::VirtualScreen; "
+                    f"$i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size); $i.Save('{os.path.abspath(sys.argv[2])}\\{name}.png')"], capture_output=True)
+
+
+def where(title):
+    """An open window's left, top, width and height on the screen."""
+    w = window_of(title)
+    if not w:
+        return None
+    r = wt.RECT()
+    ctypes.windll.user32.GetWindowRect(wt.HWND(w[0]), ctypes.byref(r))
+    return r.left, r.top, r.right - r.left, r.bottom - r.top
+
+
+def popups():
+    """The popup of an extension's button."""
+    print("== an extension's popup")
+    data = data_folder()
+    s = Seek(data)
+    s.open(SITE + "p")
+    extension(data, f"new-{MINE}", "1.0", ["storage", "tabs"])
+    d = f"{data}/extensions/new-{MINE}"
+    open(f"{d}/p.html", "w").write("""<!doctype html><title>Pop</title><style>body{margin:0;width:320px;font:14px sans-serif}div{height:240px}</style>
+<div id=a>popup</div><button id=more>more</button><button id=bye>bye</button><script src=p.js></script>""")
+    open(f"{d}/p.js", "w").write("more.onclick = () => (a.style.height = '400px'); bye.onclick = () => window.close(); chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => (document.body.dataset.url = t.url));")
+    added = s.ask("extension_add", id=MINE)
+    if not isinstance(added, dict):
+        return check(False, "it is added", added)
+    popup = lambda url: url.endswith("/p.html")
+    press = lambda b: s.ask("extension_open", id=added["id"], page="popup", button=b)
+    LOW = [150, 640, 180, 670]
+    press(LOW)
+    check(until(lambda: where("Marker")), "it opens")
+    time.sleep(2)
+    room = s.run(popup, "[innerWidth, innerHeight, document.documentElement.scrollHeight]")
+    check(room and room[0] == 320 and room[1] == room[2] and 240 < room[1] < 300, "as big as its page", room)
+    check(until(lambda: s.run(popup, "document.body.dataset.url") == SITE + "p"), "its current tab is the page you were on")
+    main = s.ui("[screenX, screenY, innerHeight]")
+    at, low = where("Marker"), window_of("Seek")
+    print("popup at", at, "Seek at", main, "scale", s.ui("devicePixelRatio"))
+    picture("popup")
+    s.run(popup, "more.click()")
+    check(until(lambda: s.run(popup, "innerHeight") == room[1] + 160), "it grows with its page", s.run(popup, "innerHeight"))
+    grown = where("Marker")
+    check(abs((grown[1] + grown[3]) - (at[1] + at[3])) <= 2 and grown[0] == at[0], "and stays by its button", (at, grown))
+    press(LOW)
+    check(until(lambda: not where("Marker"), 5), "its button again closes it")
+    time.sleep(0.6)
+    press(LOW)
+    check(until(lambda: where("Marker")), "and opens it once more")
+    time.sleep(1.5)
+    s.run(popup, "setTimeout(() => bye.click(), 200)")
+    check(until(lambda: not where("Marker"), 5), "it can close itself")
+    time.sleep(0.6)
+    press([150, 8, 180, 38])
+    check(until(lambda: where("Marker")), "a button at the top")
+    time.sleep(1.5)
+    high = where("Marker")
+    check(high and high[1] < at[1] + 100, "it hangs below", high)
+    u = ctypes.windll.user32
+    if u.GetForegroundWindow() == window_of("Marker")[0]:
+        # Another window comes in front, as when you click there.
+        other = subprocess.Popen(["notepad"])
+        until(lambda: u.GetForegroundWindow() != (window_of("Marker") or [0])[0], 10)
+        check(until(lambda: not where("Marker"), 5), "it goes when you click elsewhere")
+        other.kill()
+    else:
+        print("(this machine doesn't let it come to the front: closing by a click elsewhere not tried)")
+        press([150, 8, 180, 38])
+    listed = mine(s)
+    check(listed and not listed["lost"] and not listed["pinned"], "listed", listed)
+    s.ask("extension_pin", id=added["id"], on=True)
+    check(until(lambda: s.ui("document.querySelectorAll('.ext-pins button').length") == 1, 5), "pinned: a button of its own")
+    time.sleep(0.6)
+    s.ui("document.querySelector('.ext-pins button').click()")
+    check(until(lambda: where("Marker")), "which opens it")
+    s.ask("extension_enable", id=added["id"], on=False)
+    check(until(lambda: not where("Marker"), 5), "turning it off closes it")
+    # The engine loses it, its files are still there.
+    metas = json.load(open(f"{data}/extensions.json"))
+    s.ask("extension_remove", id=added["id"])
+    check(s.ask("extensions_list") == [], "removed")
+    s.close()
+    extension(data, MINE, "1.0", ["storage", "tabs"])
+    json.dump(metas, open(f"{data}/extensions.json", "w"))
+    s = Seek(data)
+    s.open(SITE + "q")
+    s.run(SITE + "q", "1")
+    check(until(lambda: (mine(s) or {}).get("lost") is True), "one the engine lost stays listed", mine(s))
+    said = s.ask("extension_repair", id=mine(s)["id"])
+    check(until(lambda: (mine(s) or {}).get("lost") is False), "and can be started again", (said, mine(s)))
+
+    print("== real ones")
+    for id, name in (("nngceckbapebfimnlniiiahkandclblb", "Bitwarden"), ("eimadpbcbfnmbkopoojfekhnkhdbieeh", "Dark Reader"), (STORE, "uBlock Origin Lite")):
+        s.ask("extension_check", input=id)
+        x = s.ask("extension_add", id=id)
+        if not isinstance(x, dict):
+            check(False, f"{name}: added", x)
+            continue
+        check(x["icon"].startswith("data:image/") and x["about"], f"{name}: its picture and its line", (x["icon"][:40], x["about"]))
+        time.sleep(4)
+        s.ask("extension_open", id=x["id"], page="popup", button=LOW)
+        until(lambda: where(x["name"]))
+        time.sleep(4)
+        now = where(x["name"])
+        size = s.run(lambda url: url.startswith(f"chrome-extension://{x['id']}/") and "background" not in url and not url.endswith(".js"), "[innerWidth, innerHeight, document.documentElement.scrollWidth, document.documentElement.scrollHeight, location.href]", 5)
+        print(name, now, size)
+        picture(name.split()[0])
+        check(now and now[2] >= 200 and now[3] >= 150, f"{name}: its popup shows", now)
+        s.ask("extension_open", id=x["id"], page="popup", button=LOW)
+        time.sleep(1)
+    print("update:", s.ask("extensions_update"))
+    s.open(f"https://chromewebstore.google.com/detail/x/{'mnjggcdmjocbbbhaepdhchncahnbgone'}")
+    check(until(lambda: "to Seek?" in str(s.ui("document.querySelector('#prompts').innerText")), 30), "on a store page a card offers to add it")
+    time.sleep(6)
+    print(s.ui("document.querySelector('#prompts').innerText"))
+    picture("store")
+    s.close()
+    shutil.rmtree(data, ignore_errors=True)
+
+
 def main():
     windows()
+    popups()
     print("== the old way, for comparison: one profile")
     data = data_folder()
     s = Seek(data, SEEK_ONE_PROFILE="1")
@@ -335,6 +462,6 @@ def main():
     shutil.rmtree(data, ignore_errors=True)
 
 
-memory() if "memory" in sys.argv else windows() if "windows" in sys.argv else main()
+memory() if "memory" in sys.argv else windows() if "windows" in sys.argv else popups() if "popups" in sys.argv else main()
 print("all good" if not failed else f"{len(failed)} failed: {failed}")
 sys.exit(bool(failed))

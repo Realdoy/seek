@@ -255,6 +255,10 @@
         dropPrompt(p);
       });
       x.addEventListener("click", () => { invoke("password_answer", { tabId: p.tabId, action: "dismiss" }); dropPrompt(p); });
+    } else if (p.kind === "ext") {
+      c.append(el("div", "pt", `${icon("puzzle", 15)}<span>Add ${p.name ? `<b>${esc(p.name)}</b>` : "this extension"} to Seek?</span>`));
+      btn("Add to Seek", "primary", () => Seek.openPanel("settings", "extensions", p.id));
+      x.addEventListener("click", () => { notNow.add(p.id); dropPrompt(p); });
     } else if (p.kind === "perm" || p.kind === "agentperm") {
       // A website (camera, location...) or an AI app wants to do something: permissions.rs.
       const ai = p.kind === "agentperm";
@@ -523,7 +527,7 @@
     // hides itself comes out instead.
     const s = Seek.settings;
     const out = !Seek.windowed && (s.layout === "island" || Seek.full || (s.layout === "top" ? s.barAutohide : s.folded));
-    const line = !out ? [] : waiting.length ? waiting.slice(0, 1) : here.filter((p) => ["pw", "hung", "popup", "broken"].includes(p.kind) || (p.kind === "agent" && p.state !== "done")).slice(-1);
+    const line = !out ? [] : waiting.length ? waiting.slice(0, 1) : here.filter((p) => ["pw", "hung", "popup", "broken", "ext"].includes(p.kind) || (p.kind === "agent" && p.state !== "done")).slice(-1);
     // Then updates, but never over something in full screen.
     if (out && !line.length && !Seek.full) line.push(...here.filter((p) => ["news", "update"].includes(p.kind)).slice(-1));
     putCards("#prompts", shown);
@@ -1138,14 +1142,58 @@
 
   // ------------------------------------------------------------ extensions
   let extList = [];
+  const hasExts = SeekOS.win || SeekOS.mac;
+  const extPage = (x) => x.hasPopup ? "popup" : x.hasOptions ? "options" : "";
+  const extIcon = (x, size) => /^data:image\//.test(x.icon || "") ? `<img src="${esc(x.icon)}" width="${size}" height="${size}" alt="">` : icon("puzzle", size);
+  const extPins = el("div", "ext-pins");
+  extPins.hidden = true;
   async function refreshExts() {
-    try { extList = await invoke("extensions_list"); } catch { extList = []; }
-    const b = $("#exts");
-    if (b) b.hidden = Seek.windowed || !extList.some((x) => x.enabled && (x.hasPopup || x.hasOptions));
+    try { extList = (await invoke("extensions_list")) || []; } catch { /* as it was */ }
+    drawExts();
   }
+  // The puzzle is always there (the bar on top has no room to spare: there only
+  // once you have one), and pinned ones have a button of their own by it.
+  function drawExts() {
+    const b = $("#exts"), top = Seek.settings.layout === "top";
+    if (b) b.hidden = !hasExts || Seek.windowed || (top && !extList.length);
+    const pinned = Seek.windowed ? [] : extList.filter((x) => x.pinned && x.enabled && extPage(x));
+    const key = JSON.stringify(pinned.map((x) => [x.id, x.name, x.icon]));
+    extPins.hidden = !pinned.length;
+    if (pinned.length) {
+      const moved = SeekArrange.is(), box = $(top ? "#topbar" : "#column");
+      const before = top ? $(moved ? "#topbar > .win" : "#topbar > #t-tools") : moved ? null : $("#column > .foot");
+      // Moved only when it has to be: a click being made on it would be lost.
+      if (extPins.parentNode !== box || extPins.nextElementSibling !== before) box.insertBefore(extPins, before);
+    }
+    if (extPins.dataset.key === key) return;
+    extPins.dataset.key = key;
+    extPins.replaceChildren(...pinned.map((x) => {
+      const p = el("button", "ib", extIcon(x, 18));
+      p.title = x.name;
+      p.addEventListener("click", () => openExt(x, extPage(x), p));
+      p.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        Seek.openMenu([
+          ...(x.hasOptions ? [{ label: "Options", icon: "settings", run: () => openExt(x, "options") }] : []),
+          { label: "Unpin", icon: "pin", run: () => pinExt(x, false) },
+          { label: "Manage extensions", icon: "puzzle", run: () => Seek.openPanel("settings", "extensions") },
+        ], e.clientX, e.clientY);
+      });
+      return p;
+    }));
+  }
+  // Its popup comes up at the button you pressed, or at the puzzle.
+  function openExt(x, page, from) {
+    const r = [from, $("#exts")].map((n) => n && n.isConnected && n.getBoundingClientRect()).find((r) => r && r.width);
+    return invoke("extension_open", { id: x.id, page, button: r ? [r.left, r.top, r.right, r.bottom] : null }).catch((e) => Seek.toast(String(e)));
+  }
+  const pinExt = (x, on) => invoke("extension_pin", { id: x.id, on }).catch((e) => Seek.toast(String(e)));
+  Seek.extActions = () => extList.filter((x) => x.enabled && extPage(x)).map((x) => ({ t: `Extension: ${x.name}`, i: "puzzle", run: () => openExt(x, extPage(x)) }));
+
   // An update of one wants more than you agreed to.
   listen("extensions", async () => {
     await refreshExts();
+    drawPrompts();
     const x = extList.find((x) => x.newer);
     if (x && !Seek.windowed) Seek.toast(`An update of ${x.name} wants more access. See Settings › Extensions.`);
   });
@@ -1153,39 +1201,97 @@
   $("#exts") && $("#exts").addEventListener("click", (e) => {
     if (Seek.menuOpen && $("#menu").dataset.of === "exts") return Seek.closeMenu({ why: "toggle" });
     const r = e.currentTarget.getBoundingClientRect();
+    const rows = extList.filter((x) => x.enabled).map((x) => {
+      const row = el("div", "ext-row"), page = extPage(x);
+      const main = el("button", "", `<span class="ext-ic">${extIcon(x, 18)}</span><span>${esc(x.name)}${page ? "" : "<small>Works by itself</small>"}</span>`);
+      main.disabled = !page;
+      main.title = x.name;
+      main.addEventListener("click", () => { Seek.closeMenu(); openExt(x, page); });
+      row.append(main);
+      if (page) {
+        const pin = el("button", "ext-pin" + (x.pinned ? " on" : ""), icon("pin", 14));
+        pin.title = x.pinned ? "Unpin" : "Keep its button in view";
+        pin.setAttribute("aria-pressed", String(!!x.pinned));
+        pin.addEventListener("click", async () => {
+          x.pinned = !x.pinned;
+          pin.classList.toggle("on", x.pinned);
+          pin.setAttribute("aria-pressed", String(x.pinned));
+          pin.title = x.pinned ? "Unpin" : "Keep its button in view";
+          await pinExt(x, x.pinned);
+        });
+        row.append(pin);
+      }
+      return { custom: row };
+    });
     Seek.openMenu([
       { custom: el("div", "menu-title", "Extensions") },
-      ...extList.filter((x) => x.enabled && (x.hasPopup || x.hasOptions)).map((x) => ({
-        label: x.name, icon: "puzzle", run: () => invoke("extension_open", { id: x.id, page: x.hasPopup ? "popup" : "options" }).catch((err) => Seek.toast(String(err))),
-      })),
+      ...(rows.length ? rows : [{ custom: el("div", "menu-title ext-none", extList.length ? "All of them are turned off." : "None yet.") }]),
       "-",
-      { label: "Manage extensions", icon: "settings", run: () => Seek.openPanel("settings", "extensions") },
+      { label: extList.length ? "Manage extensions" : "Add extensions", icon: extList.length ? "settings" : "plus", run: () => Seek.openPanel("settings", "extensions") },
+      { label: "Chrome Web Store", icon: "globe", run: () => invoke("open_url", { input: STORE }) },
     ], r.left, r.top - 8, r); // beside its button, not over it: a second click closes it
     $("#menu").dataset.of = "exts";
   });
 
-  Seek.pages.extensions = async function (body) {
-    const { head, group } = U();
+  // On an extension's page in the Chrome Web Store: a card offers to add it.
+  // (The store's own button only works in Chrome.) Settings then asks, as always.
+  const STORE = "https://chromewebstore.google.com/";
+  const storeId = (url) => (/^https:\/\/(?:chromewebstore\.google\.com|chrome\.google\.com\/webstore)\/detail\/(?:[^/?#]+\/)?([a-p]{32})(?![a-z])/.exec(url || "") || [])[1] || "";
+  const notNow = new Set();
+  function offerFromStore(tab) {
+    if (!hasExts || Seek.windowed) return;
+    const id = tab && storeId(tab.url);
+    const want = id && !notNow.has(id) && !extList.some((x) => x.storeId === id);
+    for (const p of prompts.filter((p) => p.kind === "ext" && (!want || p.tabId !== tab.id || p.id !== id))) prompts.splice(prompts.indexOf(p), 1);
+    if (!want) return;
+    const name = / [-–] Chrome Web Store$/.test(tab.title || "") ? tab.title.replace(/ [-–] Chrome Web Store$/, "") : "";
+    const p = prompts.find((p) => p.kind === "ext");
+    if (p) p.name = name; else prompts.push({ kind: "ext", tabId: tab.id, id, name });
+  }
+
+  // Ones that were tried in Seek.
+  const GOOD = [
+    ["ddkjiahejlhfcafbddmgiahcphecmpfh", "uBlock Origin Lite", "Blocks ads. Seek has its own ad blocker too."],
+    ["nngceckbapebfimnlniiiahkandclblb", "Bitwarden", "Your passwords from Bitwarden or Vaultwarden."],
+    ["eimadpbcbfnmbkopoojfekhnkhdbieeh", "Dark Reader", "Makes every website dark."],
+  ];
+  // `arg`: the ID of one to look up at once (the card on its store page).
+  Seek.pages.extensions = async function (body, arg) {
+    const { head, group, opt } = U();
     const input = el("input", "text-in");
     input.placeholder = "Paste a Chrome Web Store link or extension ID";
     input.style.flex = "1";
     const add = el("button", "btn primary", "Add");
-    const msg = el("small");
+    const msg = el("small", "ext-msg"), offer = el("div");
+    msg.setAttribute("role", "status");
     const addRow = el("div", "opt");
     addRow.style.gap = "8px";
     addRow.append(input, add);
-    const list = el("div", "list-rows");
+    const store = el("button", "btn", "Open the store");
+    const visit = (url) => { invoke("close_settings_window"); Seek.closeOverlay(false); invoke("open_url", { input: url }); };
+    store.addEventListener("click", () => visit(STORE));
+    const list = el("div", "ext-list"), more = el("div");
+    const look = el("button", "btn", "Check now"), looked = opt("Updates", "", look), said = $(".l", looked);
+    said.append(el("small", "", "Seek looks for newer versions once a day."));
+    look.addEventListener("click", async () => {
+      look.disabled = true;
+      look.textContent = "Checking\u2026";
+      try { said.lastChild.textContent = await invoke("extensions_update"); } catch (e) { said.lastChild.textContent = String(e); }
+      look.disabled = false;
+      look.textContent = "Check now";
+      draw();
+    });
+    const mine = group("Installed", list, looked);
     body.append(
       head("Extensions", SeekOS.mac
-        ? "Chrome extensions, run by Safari's engine. Many work; some only partly, because it doesn't have every Chrome extension feature. Needs macOS 15.4 or newer. Each one uses a little extra memory."
-        : "Chrome extensions, run by WebView2. Many work; some only partly, because WebView2 doesn't have every Chrome extension feature. Each one uses a little extra memory."),
-      group("Add an extension", addRow, msg),
-      group("Installed", list),
+        ? "Chrome extensions, run by Safari's engine. Many work; some only partly. Needs macOS 15.4 or newer. Each one uses a little extra memory."
+        : "Chrome extensions. Many work; some only partly, because Windows' web engine doesn't have every Chrome extension feature. Each one uses a little extra memory."),
+      group("Add an extension", opt("Chrome Web Store", "Find one there: Seek then offers to add it.", store), addRow, msg, offer),
+      mine, more,
     );
-    const offer = el("div");
-    msg.after(offer);
-    async function go() {
-      if (!input.value.trim()) return;
+    async function go(id) {
+      if (typeof id === "string") input.value = id;
+      if (!input.value.trim() || add.disabled) return;
       add.disabled = true;
       add.textContent = "Looking\u2026";
       msg.textContent = "";
@@ -1199,17 +1305,18 @@
       const wants = o.added ? o.newAccess : o.access;
       const box = el("div", "ext-offer");
       const lead = o.added
-        ? wants.length ? `This version of <b>${esc(o.name)}</b> wants more than you agreed to:` : `<b>${esc(o.name)}</b> is already added. This version wants nothing new.`
-        : wants.length ? `<b>${esc(o.name)}</b> will be able to:` : `<b>${esc(o.name)}</b> doesn't ask for anything special.`;
-      box.append(el("p", "", lead));
+        ? wants.length ? "This version wants more than you agreed to:" : "Already added. This version wants nothing new."
+        : wants.length ? "It will be able to:" : "It doesn't ask for anything special.";
+      box.append(el("div", "ext-who", `<span class="ext-ic">${extIcon(o, 32)}</span><div><b>${esc(o.name)}</b><small>${esc(o.about || "")}</small></div>`), el("p", "", lead));
       if (wants.length) box.append(el("ul", "", wants.map((w) => `<li>${esc(w)}</li>`).join("")));
       const yes = el("button", "btn primary", o.added ? "Update" : "Add extension"), no = el("button", "btn", "Cancel");
-      no.addEventListener("click", () => offer.replaceChildren());
+      no.addEventListener("click", () => { offer.replaceChildren(); input.value = ""; });
       yes.addEventListener("click", async () => {
         yes.disabled = no.disabled = true;
+        yes.textContent = "Adding\u2026";
         try {
           const x = await invoke("extension_add", { id: o.id });
-          msg.textContent = `Added ${x.name}.` + (x.hasPopup ? " Click the puzzle button at the bottom of the column to open it." : "") + (SeekOS.mac ? " Restart Seek to use it in tabs that are already open." : "");
+          msg.textContent = `Added ${x.name}.` + (x.hasPopup ? " Open it with the puzzle button, or pin it below to give it a button of its own." : "") + (SeekOS.mac ? " Restart Seek to use it in tabs that are already open." : " Reload pages that are already open to use it there.");
           input.value = "";
         } catch (e) { msg.textContent = String(e); }
         offer.replaceChildren();
@@ -1219,47 +1326,95 @@
       acts.append(yes, no);
       box.append(acts);
       offer.replaceChildren(box);
+      box.scrollIntoView({ block: "nearest" });
     }
     add.addEventListener("click", go);
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
-    async function draw() {
-      await refreshExts();
-      list.replaceChildren(...extList.map((x) => {
-        const r = el("div", "lrow", `<span class="fav">${icon("puzzle", 16)}</span><span class="t">${esc(x.name)}</span><span class="u">${esc(x.version ? "v" + x.version : "")}</span>`);
-        const sw = el("button", "switch" + (x.enabled ? " on" : ""));
-        sw.title = x.enabled ? "Turn off" : "Turn on";
-        sw.addEventListener("click", async () => { await invoke("extension_enable", { id: x.id, on: !x.enabled }); draw(); });
-        const btns = [];
-        if (x.hasPopup) btns.push(["arrowright", "Open", () => invoke("extension_open", { id: x.id, page: "popup" })]);
-        if (x.hasOptions) btns.push(["settings", "Options", () => invoke("extension_open", { id: x.id, page: "options" })]);
-        btns.push(["trash", "Remove", async () => { if (confirm(`Remove ${x.name}?`)) { await invoke("extension_remove", { id: x.id }); draw(); } }]);
-        for (const [ic, t, run] of btns) {
-          const b = el("button", "ib", icon(ic, 14));
-          b.title = t;
-          b.style.visibility = "visible";
-          b.addEventListener("click", () => Promise.resolve(run()).catch((e) => Seek.toast(String(e))));
-          r.append(b);
-        }
-        r.append(sw);
-        if (!x.newer) return r;
-        // A newer version that wants more than you agreed to: your yes first.
-        const both = el("div"), ask = el("div", "ext-offer"), acts = el("div", "acts"), yes = el("button", "btn primary", "Allow and update");
-        ask.append(el("p", "", x.newer.access.length ? `Version ${esc(x.newer.version)} of <b>${esc(x.name)}</b> wants more than you agreed to:` : `Version ${esc(x.newer.version)} of <b>${esc(x.name)}</b> is ready.`));
-        if (x.newer.access.length) ask.append(el("ul", "", x.newer.access.map((w) => `<li>${esc(w)}</li>`).join("")));
-        else yes.textContent = "Update";
-        yes.addEventListener("click", async () => {
-          yes.disabled = true;
-          try { await invoke("extension_add", { id: x.storeId }); } catch (e) { Seek.toast(String(e)); }
+    const open = new Set(); // whose details are unfolded
+    function item(x) {
+      const r = el("div", "ext-item" + (x.enabled ? "" : " off"));
+      const small = (ic, t, run, on) => {
+        const b = el("button", "ib" + (on ? " on" : ""), icon(ic, 15));
+        b.title = t;
+        b.addEventListener("click", () => Promise.resolve(run(b)).catch((e) => Seek.toast(String(e))));
+        return b;
+      };
+      const sw = el("button", "switch" + (x.enabled ? " on" : ""));
+      sw.title = x.enabled ? "Turn off" : "Turn on";
+      sw.setAttribute("role", "switch");
+      sw.setAttribute("aria-checked", String(x.enabled));
+      sw.setAttribute("aria-label", x.name);
+      sw.addEventListener("click", async () => {
+        sw.disabled = true;
+        try { await invoke("extension_enable", { id: x.id, on: !x.enabled }); } catch (e) { Seek.toast(String(e)); }
+        draw();
+      });
+      const top = el("div", "ext-top", `<span class="ext-ic">${extIcon(x, 32)}</span><div class="ext-t"><b>${esc(x.name)}</b><span>${esc(x.version || "")}</span><small>${esc(x.about || "")}</small></div>`);
+      if (x.enabled && !x.lost) {
+        if (x.hasPopup) top.append(small("arrowright", "Open", (b) => openExt(x, "popup", b)));
+        if (x.hasOptions) top.append(small("settings", "Options", () => openExt(x, "options")));
+        if (extPage(x)) top.append(small("pin", x.pinned ? "Unpin" : "Give it a button of its own", () => pinExt(x, !x.pinned).then(draw), x.pinned));
+      }
+      if (!x.lost) top.append(sw);
+      r.append(top);
+      if (x.lost) {
+        const back = el("button", "btn", "Start it again");
+        back.addEventListener("click", async () => {
+          back.disabled = true;
+          try { await invoke("extension_repair", { id: x.id }); } catch (e) { Seek.toast(String(e)); }
           draw();
         });
-        acts.append(yes);
-        ask.append(acts);
-        both.append(r, ask);
-        return both;
-      }));
-      if (!extList.length) list.append(el("p", "lead", "None yet. Try uBlock Origin Lite: chromewebstore.google.com/detail/ddkjiahejlhfcafbddmgiahcphecmpfh"));
+        const row = el("div", "ext-lost", "<span>It isn't running.</span>");
+        row.append(back);
+        r.append(row);
+      }
+      const d = el("details", "ext-more", "<summary>Details</summary>");
+      d.open = open.has(x.id);
+      d.addEventListener("toggle", () => { if (d.open) open.add(x.id); else open.delete(x.id); });
+      d.append(x.access.length ? el("ul", "", x.access.map((w) => `<li>${esc(w)}</li>`).join("")) : el("p", "", "It doesn't ask for anything special."));
+      const acts = el("div", "acts"), rm = el("button", "btn danger", "Remove");
+      if (x.storeId) {
+        const page = el("button", "btn", "Page in the store");
+        page.addEventListener("click", () => visit(`${STORE}detail/${x.storeId}`));
+        acts.append(page);
+      }
+      rm.addEventListener("click", async () => {
+        if (!confirm(`Remove ${x.name}? What it saved goes too.`)) return;
+        try { await invoke("extension_remove", { id: x.id }); } catch (e) { Seek.toast(String(e)); }
+        draw();
+      });
+      acts.append(rm);
+      d.append(acts);
+      r.append(d);
+      if (!x.newer) return r;
+      // A newer version that wants more than you agreed to: your yes first.
+      const box = el("div", "ext-offer"), go = el("div", "acts"), yes = el("button", "btn primary", "Allow and update");
+      box.append(el("p", "", x.newer.access.length ? `Version ${esc(x.newer.version)} of <b>${esc(x.name)}</b> wants more than you agreed to:` : `Version ${esc(x.newer.version)} of <b>${esc(x.name)}</b> is ready.`));
+      if (x.newer.access.length) box.append(el("ul", "", x.newer.access.map((w) => `<li>${esc(w)}</li>`).join("")));
+      else yes.textContent = "Update";
+      yes.addEventListener("click", async () => {
+        yes.disabled = true;
+        try { await invoke("extension_add", { id: x.storeId }); } catch (e) { Seek.toast(String(e)); }
+        draw();
+      });
+      go.append(yes);
+      box.append(go);
+      r.append(box);
+      return r;
     }
-    draw();
+    async function draw() {
+      await refreshExts();
+      list.replaceChildren(...extList.map(item));
+      mine.hidden = !extList.length;
+      const good = GOOD.filter(([id]) => !extList.some((x) => x.storeId === id));
+      more.replaceChildren(...(good.length ? [group("Worth a try", ...good.map(([id, name, what]) => {
+        const b = el("button", "btn", "Add");
+        b.addEventListener("click", () => go(id));
+        return opt(name, what, b);
+      }))] : []));
+    }
+    await draw();
+    if (arg && /^[a-p]{32}$/.test(arg)) go(arg);
   };
 
 
@@ -1691,6 +1846,8 @@
     const claude = Seek.settings.showClaudeButton !== false;
     $("#claude").style.display = claude ? "" : "none";
     if (!tab) drawEmptyTiles();
+    drawExts();
+    offerFromStore(tab);
     drawPrompts();
   };
 

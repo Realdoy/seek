@@ -1994,6 +1994,46 @@ mod imp {
         });
     }
 
+    /// What a page of a window that isn't a tab tells Seek (extpopup.js).
+    pub fn on_message<R: Runtime>(w: &tauri::WebviewWindow<R>, f: impl Fn(serde_json::Value) + Send + 'static) {
+        let _ = w.with_webview(move |pw| {
+            let Some(c) = core(&pw) else { return };
+            let handler = WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
+                if let Some(v) = args.as_ref().and_then(message_value) {
+                    f(v);
+                }
+                Ok(())
+            }));
+            let mut token = 0i64;
+            let _ = unsafe { c.add_WebMessageReceived(&handler, &mut token) };
+        });
+    }
+
+    /// Round corners for a window without a frame (Windows 11; 10 has none).
+    pub fn rounded<R: Runtime>(w: &tauri::WebviewWindow<R>) {
+        use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
+        let Ok(h) = w.hwnd() else { return };
+        let round = DWMWCP_ROUND;
+        let _ = unsafe { DwmSetWindowAttribute(windows::Win32::Foundation::HWND(h.0 as _), DWMWA_WINDOW_CORNER_PREFERENCE, &round as *const _ as _, 4) };
+    }
+
+    /// Is this window in front, or a dialog of its own (choosing a file)?
+    pub fn has_front<R: Runtime>(w: &tauri::WebviewWindow<R>) -> bool {
+        use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindow, GW_OWNER};
+        let Ok(mine) = w.hwnd() else { return false };
+        let mut at = unsafe { GetForegroundWindow() };
+        for _ in 0..8 {
+            if at.0 as usize == mine.0 as usize {
+                return true;
+            }
+            match unsafe { GetWindow(at, GW_OWNER) } {
+                Ok(owner) if !owner.is_invalid() => at = owner,
+                _ => return false,
+            }
+        }
+        false
+    }
+
     /// An extension says where its window goes and how big it is (chrome.windows):
     /// WebView2 then moves the page about inside Seek's window instead, half or all
     /// of it out of sight. So the page goes back to its corner, and the window

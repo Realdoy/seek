@@ -329,7 +329,7 @@
     claude: (body) => Seek.pages.claude(body),
     agents: (body) => Seek.pages.agents(body),
     music: (body) => Seek.pages.music(body),
-    extensions: (body) => Seek.pages.extensions(body),
+    extensions: (body, arg) => Seek.pages.extensions(body, arg),
     permissions: (body, arg) => Seek.pages.permissions(body, arg),
     privacy(body) {
       const link = (text, url) => {

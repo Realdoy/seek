@@ -25,3 +25,4 @@ test the Rust side or real web pages. Needs Node with `playwright` and its Chrom
     node tools/ui-tests/reopen.js     # starting up: the tabs come back while the interface asks for them
     node tools/ui-tests/taskbar.js    # websites in the Windows taskbar: the menu, the icons (SHOTS=<folder>)
     node tools/ui-tests/settings.js   # Settings: pages, their tabs, folded rows, search (SHOTS=<folder>)
+    node tools/ui-tests/extensions.js # the puzzle, pinned extensions, the card on the Chrome Web Store, Settings (SHOTS=<folder>)
