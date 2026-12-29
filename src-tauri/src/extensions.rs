@@ -347,6 +347,35 @@ fn meta_of(id: &str, dir: &std::path::Path, manifest: &serde_json::Value) -> Met
     }
 }
 
+/// What Seek puts before an extension's background script (why: in that file).
+const HELP: &str = include_str!("../scripts/extwindows.js");
+const HELPED: &str = "\n/* end of Seek's part */\n";
+
+/// The background script that doesn't have it yet, and its text. Only WebView2
+/// needs it, and only a service worker's script can be found for sure.
+fn needs_help(dir: &std::path::Path, manifest: &serde_json::Value) -> Option<(std::path::PathBuf, String)> {
+    if !cfg!(windows) && !cfg!(test) {
+        return None;
+    }
+    let name = manifest["background"]["service_worker"].as_str()?.trim_start_matches('/');
+    // A file of its own folder, nothing else.
+    if !std::path::Path::new(name).components().all(|c| matches!(c, std::path::Component::Normal(_))) {
+        return None;
+    }
+    let file = dir.join(name);
+    let text = std::fs::read_to_string(&file).ok()?;
+    (!text.contains(HELPED)).then_some((file, text))
+}
+
+/// True if it was put in now.
+fn help_windows(dir: &std::path::Path, manifest: &serde_json::Value) -> bool {
+    let Some((file, text)) = needs_help(dir, manifest) else { return false };
+    let text = text.trim_start_matches('\u{feff}');
+    // "use strict" only counts at the very start.
+    let strict = if text.trim_start().get(1..11) == Some("use strict") { "\"use strict\";\n" } else { "" };
+    std::fs::write(file, format!("{strict}{HELP}{HELPED}{text}")).is_ok()
+}
+
 /// Looks for newer versions of your extensions once a day.
 pub fn start<R: Runtime>(app: AppHandle<R>) {
     #[cfg(windows)]
@@ -404,7 +433,12 @@ pub fn put_in_place() {
 /// extension again from its folder is what makes the engine take all of it.
 #[cfg(windows)]
 fn renew<R: Runtime>(app: &AppHandle<R>) {
-    if !metas().values().any(|m| !m.off && !m.store_id.is_empty() && ready_dir(&m.store_id).exists()) {
+    // Added by a Seek that didn't help them yet (2.3.0 and before).
+    let unhelped = || -> Vec<(std::path::PathBuf, serde_json::Value)> {
+        let dirs = metas().into_values().filter(|m| !m.off && !m.store_id.is_empty()).map(|m| std::path::PathBuf::from(m.dir));
+        dirs.filter_map(|d| read_manifest(&d).ok().map(|v| (d, v))).filter(|(d, v)| needs_help(d, v).is_some()).collect()
+    };
+    if unhelped().is_empty() && !metas().values().any(|m| !m.off && !m.store_id.is_empty() && ready_dir(&m.store_id).exists()) {
         return;
     }
     let app = app.clone();
@@ -412,7 +446,9 @@ fn renew<R: Runtime>(app: &AppHandle<R>) {
         std::thread::sleep(std::time::Duration::from_secs(2));
         // First a page to add them through: without one they stay as they are.
         let Ok(host) = host(&app) else { return };
-        for dir in swap(|m| m.off) {
+        let mut again = swap(|m| m.off);
+        again.extend(unhelped().into_iter().filter(|(d, v)| help_windows(d, v)).map(|(d, _)| d.to_string_lossy().to_string()));
+        for dir in again {
             if let Err(e) = crate::webview2::add_extension(&host.0, dir) {
                 eprintln!("extension: {e}");
             }
@@ -458,6 +494,7 @@ fn replace(id: &str, dir: &std::path::Path, ready: &std::path::Path, old: &Meta)
         return None;
     }
     let _ = std::fs::remove_dir_all(&aside);
+    help_windows(dir, &manifest);
     let mut new = meta_of(id, dir, &manifest);
     new.off = old.off;
     Some(new)
@@ -509,6 +546,7 @@ pub fn add<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<Extension, String
     let dir = crate::store::path("extensions").join(&id);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::rename(&new, &dir).map_err(|e| format!("Couldn't put it in place: {e}"))?;
+    help_windows(&dir, &manifest);
     let installed = crate::webview2::add_extension(&host(app)?.0, dir.to_string_lossy().to_string())?;
     let _ = std::fs::remove_dir_all(ready_dir(&id));
     let mut meta = meta_of(&id, &dir, &manifest);
@@ -681,6 +719,24 @@ mod tests {
         for h in ["<all_urls>", "*://*/*", "https://*/*"] {
             assert_eq!(super::access(&serde_json::json!({ "permissions": [h] })), ["Read and change everything on every site"]);
         }
+    }
+
+    #[test]
+    fn a_background_script_gets_seeks_part_once() {
+        let dir = std::env::temp_dir().join(format!("seek-help-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let read = || std::fs::read_to_string(dir.join("bg.js")).unwrap();
+        std::fs::write(dir.join("bg.js"), "\"use strict\";run()").unwrap();
+        let m = serde_json::json!({ "background": { "service_worker": "/bg.js" } });
+        assert!(super::help_windows(&dir, &m));
+        let once = read();
+        assert!(once.starts_with("\"use strict\";") && once.contains("__seekWindows") && once.ends_with("\"use strict\";run()"));
+        assert!(!super::help_windows(&dir, &m));
+        assert_eq!(read(), once);
+        for other in ["../bg.js", "C:/bg.js", "none.js"] {
+            assert!(!super::help_windows(&dir, &serde_json::json!({ "background": { "service_worker": other } })));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

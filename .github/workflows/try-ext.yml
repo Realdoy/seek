@@ -5,14 +5,27 @@ on:
     paths: [".github/workflows/try-ext.yml", "tools/smoke/try-bitwarden.py"]
 permissions: { contents: read, actions: read }
 jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri, shared-key: x, cache-on-failure: true }
+      - working-directory: src-tauri
+        shell: bash
+        run: mkdir -p target/release && touch target/release/seek-mcp.exe && cargo build --release && cargo test --bin seek extension
+      - uses: actions/upload-artifact@v4
+        with: { name: seek-windows, path: src-tauri/target/release/seek.exe }
   try:
+    needs: build
     runs-on: windows-latest
     timeout-minutes: 15
-    strategy: { fail-fast: false, matrix: { how: [plain, help] } }
+    strategy: { fail-fast: false, matrix: { how: [new, help] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: seek-windows, run-id: 52415153703, github-token: "${{ github.token }}" }
+        with: { name: seek-windows }
       - run: pip install websocket-client
       - run: python tools/smoke/try-bitwarden.py seek.exe pictures ${{ matrix.how }}
       - uses: actions/upload-artifact@v4

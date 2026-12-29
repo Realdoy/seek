@@ -565,7 +565,7 @@ mod imp {
                 let mut yours = BOOL(0);
                 unsafe { args.IsUserInitiated(&mut yours) }?;
                 let app = app.clone();
-                if !yours.as_bool() && !browser::may_pop_up(&app, opener) {
+                if !yours.as_bool() && !browser::is_extension_window(&url) && !browser::may_pop_up(&app, opener) {
                     tauri::async_runtime::spawn(async move { browser::popup_blocked(&app, opener, url.to_string()) });
                     return Ok(());
                 }

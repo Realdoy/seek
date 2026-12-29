@@ -1183,6 +1183,8 @@ fn open_link_tab<R: Runtime>(app: &AppHandle<R>, opener: u64, url: String, priva
 #[cfg(windows)]
 pub fn window_asked<R: Runtime>(app: &AppHandle<R>, opener: u64, key: u64, url: tauri::Url, size: Option<(f64, f64)>, at: Option<(f64, f64)>) {
     let (profile, private) = profile_of(app, opener);
+    // An extension's own small window: over what you're doing, not a tab in its place.
+    let size = size.or_else(|| is_extension_window(&url).then_some((400.0, 630.0)));
     if size.is_some() || is_sign_in(&url) {
         match popup_window(app, opener, url.clone(), Asked::Kept { key, at }, size, private, profile) {
             Ok(_) => return,
@@ -1654,6 +1656,13 @@ pub fn picture_soon<R: Runtime>(app: &AppHandle<R>, id: u64, ms: u64) {
     });
 }
 
+/// The small window an extension opens (Bitwarden's "unlock", a wallet's "allow
+/// this?"). WebView2 doesn't say whether it asked for a window or a tab: its address does.
+pub fn is_extension_window(url: &tauri::Url) -> bool {
+    let rest = url.as_str().to_ascii_lowercase();
+    url.scheme() == "chrome-extension" && ["popout", "popup=", "popup.html", "notification", "prompt"].iter().any(|w| rest.contains(w))
+}
+
 /// Sign-in pages that are opened as popups and talk back to their opener.
 pub fn is_sign_in(url: &tauri::Url) -> bool {
     let host = url.host_str().unwrap_or("").to_ascii_lowercase();
@@ -1713,6 +1722,10 @@ fn page_title(title: &str) -> String {
 /// pass for another site or for a window of Windows.
 fn popup_title(url: &str, title: &str) -> String {
     let url = tauri::Url::parse(url).ok();
+    // An extension you added: its address would only be 32 odd letters.
+    if url.as_ref().is_some_and(|u| u.scheme() == "chrome-extension") {
+        return if title.trim().is_empty() { "Extension".into() } else { page_title(title) };
+    }
     let host = url.as_ref().and_then(|u| u.host_str()).unwrap_or("about:blank");
     if title.trim().is_empty() { host.to_string() } else { format!("{host} - {}", page_title(title)) }
 }
