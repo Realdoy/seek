@@ -33,7 +33,7 @@
       if (said) return said;
       for (let i = 0; i < 50; i++) {
         const tab = (await query({})).filter((t) => !before.has(t.id)).pop();
-        if (tab) return of(tab);
+        if (tab) return of(tab, options);
         await wait(100);
       }
       return said;
@@ -45,8 +45,10 @@
     };
   }
   answering(tabs, "create", (tab) => tab);
-  answering(windows, "create", async (tab) => {
+  answering(windows, "create", async (tab, { width, height } = {}) => {
     watch(tab).catch(() => {});
+    // The size it asked for got lost too: said again, Seek hears it (`stay_in_place`).
+    if (width && height) await windows.update(tab.windowId, { width: Math.round(width), height: Math.round(height) }).catch(() => {});
     return (await get(tab.windowId, { populate: true })) || { id: tab.windowId, tabs: [tab] };
   });
 })();

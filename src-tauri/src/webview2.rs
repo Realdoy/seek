@@ -2003,32 +2003,49 @@ mod imp {
         use windows::Win32::Graphics::Gdi::ClientToScreen;
         use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetWindow, GetWindowRect, SetWindowPos, GW_CHILD, SWP_NOACTIVATE, SWP_NOZORDER};
         let (app, label) = (w.app_handle().clone(), w.label().to_string());
+        // Only the size is off: maybe the window is just being resized. Twice running: no.
+        let odd = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         std::thread::spawn(move || {
             for n in 0u32.. {
                 std::thread::sleep(Duration::from_millis(if n < 50 { 100 } else { 1000 }));
                 let Some(w) = app.get_webview_window(&label) else { return };
-                let win = w.clone();
+                let (win, odd) = (w.clone(), odd.clone());
                 let _ = w.with_webview(move |pw| unsafe {
                     let c = pw.controller();
-                    let (mut frame, mut room, mut page, mut corner) = (Default::default(), RECT::default(), RECT::default(), POINT::default());
-                    if c.ParentWindow(&mut frame).is_err() {
+                    let (mut frame, mut room, mut corner) = (Default::default(), RECT::default(), POINT::default());
+                    if c.ParentWindow(&mut frame).is_err() || GetClientRect(frame, &mut room).is_err() || !ClientToScreen(frame, &mut corner).as_bool() || room.right == 0 || room.bottom == 0 {
                         return;
                     }
-                    let Ok(inner) = GetWindow(frame, GW_CHILD) else { return };
-                    if GetClientRect(frame, &mut room).is_err() || GetWindowRect(inner, &mut page).is_err() || !ClientToScreen(frame, &mut corner).as_bool() || room.right == 0 || room.bottom == 0 {
+                    // WebView2's windows lie in one another; an inner one is the one that moves.
+                    let (mut inner, mut at) = (vec![], frame);
+                    while let Ok(next) = GetWindow(at, GW_CHILD) {
+                        inner.push(next);
+                        at = next;
+                    }
+                    let off = inner.iter().find_map(|h| {
+                        let mut r = RECT::default();
+                        GetWindowRect(*h, &mut r).ok()?;
+                        let (moved, size) = ((r.left, r.top) != (corner.x, corner.y), (r.right - r.left, r.bottom - r.top));
+                        (moved || size != (room.right, room.bottom)).then_some((moved, size))
+                    });
+                    let Some((moved, (mut width, mut height))) = off else {
+                        odd.store(false, std::sync::atomic::Ordering::Relaxed);
+                        return;
+                    };
+                    if !odd.swap(true, std::sync::atomic::Ordering::Relaxed) && !moved {
                         return;
                     }
-                    if (page.left, page.top) == (corner.x, corner.y) {
-                        return;
-                    }
-                    let (mut width, mut height) = ((page.right - page.left).max(260), (page.bottom - page.top).max(180));
+                    (width, height) = (width.max(260), height.max(180));
                     if let Ok(Some(m)) = win.current_monitor() {
                         width = width.min(m.size().width as i32 - 20);
                         height = height.min(m.size().height as i32 - 90);
                     }
-                    let _ = SetWindowPos(inner, None, 0, 0, room.right, room.bottom, SWP_NOACTIVATE | SWP_NOZORDER);
-                    let _ = c.SetBounds(room);
                     let _ = win.set_size(tauri::PhysicalSize::new(width as u32, height as u32));
+                    let _ = GetClientRect(frame, &mut room);
+                    let _ = c.SetBounds(room);
+                    for h in inner {
+                        let _ = SetWindowPos(h, None, 0, 0, room.right, room.bottom, SWP_NOACTIVATE | SWP_NOZORDER);
+                    }
                 });
             }
         });
