@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "from": "chrome",
+  "ext": "mnjggcdmjocbbbhaepdhchncahnbgone",
+  "name": "SponsorBlock",
+  "by": "Ajay Ramachandran",
+  "about": "Skips sponsor messages in YouTube videos.",
+  "kind": "video"
+}

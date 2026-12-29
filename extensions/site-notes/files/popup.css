@@ -1,0 +1,17 @@
+:root { color-scheme: light dark; --ink: #1d1d1f; --quiet: #6e6e73; --base: #fff; --soft: #00000010; --blue: #3b5bdb; }
+@media (prefers-color-scheme: dark) { :root { --ink: #f2f2f4; --quiet: #a1a1a6; --base: #232326; --soft: #ffffff18; --blue: #8ea2ff; } }
+* { box-sizing: border-box; }
+body { width: 270px; margin: 0; padding: 14px 16px 16px; font: 13px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--base); }
+h1 { margin: 0 0 8px; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+p { margin: 0 0 12px; color: var(--quiet); overflow-wrap: anywhere; }
+button { padding: 6px 10px; border: 0; border-radius: 8px; font: inherit; color: inherit; background: var(--soft); }
+button:hover { filter: brightness(1.15); }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+button[aria-pressed="true"] { color: var(--base); background: var(--blue); }
+.wide { width: 100%; padding: 9px; }
+output { display: block; font-size: 30px; font-weight: 600; text-align: center; }
+input[type="range"] { width: 100%; margin: 8px 0 12px; accent-color: var(--blue); }
+#steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+textarea { display: block; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; font: inherit; color: inherit; background: var(--soft); resize: vertical; }
+summary { margin-top: 10px; color: var(--quiet); }
+#list button { display: block; width: 100%; margin-top: 4px; text-align: left; overflow-wrap: anywhere; }

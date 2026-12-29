@@ -1198,6 +1198,8 @@
     const r = [from, $("#exts")].map((n) => n && n.isConnected && n.getBoundingClientRect()).find((r) => r && r.width);
     return invoke("extension_open", { id: x.id, page, button: r ? [r.left, r.top, r.right, r.bottom] : null }).catch((e) => Seek.toast(String(e)));
   }
+  Seek.extIcon = extIcon;
+  Seek.openExt = openExt;
   const pinExt = (x, on) => invoke("extension_pin", { id: x.id, on }).catch((e) => Seek.toast(String(e)));
   Seek.extActions = () => extList.filter((x) => x.enabled && extPage(x)).map((x) => ({ t: `Extension: ${x.name}`, i: "puzzle", run: () => openExt(x, extPage(x)) }));
 
@@ -1238,8 +1240,8 @@
       { custom: el("div", "menu-title", "Extensions") },
       ...(rows.length ? rows : [{ custom: el("div", "menu-title ext-none", extList.length ? "All of them are turned off." : "None yet.") }]),
       "-",
-      { label: extList.length ? "Manage extensions" : "Add extensions", icon: extList.length ? "settings" : "plus", run: () => Seek.openPanel("settings", "extensions") },
-      { label: "Chrome Web Store", icon: "globe", run: () => invoke("open_url", { input: STORE }) },
+      { label: "Extension store", icon: "plus", run: () => Seek.openPanel("settings", "extstore") },
+      ...(extList.length ? [{ label: "Manage extensions", icon: "settings", run: () => Seek.openPanel("settings", "extensions") }] : []),
     ], r.left, r.top - 8, r); // beside its button, not over it: a second click closes it
     $("#menu").dataset.of = "exts";
   });
@@ -1260,12 +1262,6 @@
     if (p) p.name = name; else prompts.push({ kind: "ext", tabId: tab.id, id, name });
   }
 
-  // Ones that were tried in Seek.
-  const GOOD = [
-    ["ddkjiahejlhfcafbddmgiahcphecmpfh", "uBlock Origin Lite", "Blocks ads. Seek has its own ad blocker too."],
-    ["nngceckbapebfimnlniiiahkandclblb", "Bitwarden", "Your passwords from Bitwarden or Vaultwarden."],
-    ["eimadpbcbfnmbkopoojfekhnkhdbieeh", "Dark Reader", "Makes every website dark."],
-  ];
   // `arg`: the ID of one to look up at once (the card on its store page).
   Seek.pages.extensions = async function (body, arg) {
     const { head, group, opt } = U();
@@ -1278,10 +1274,12 @@
     const addRow = el("div", "opt");
     addRow.style.gap = "8px";
     addRow.append(input, add);
-    const store = el("button", "btn", "Open the store");
+    const ours = el("button", "btn primary", "Open the store");
+    ours.addEventListener("click", () => Seek.openPanel("settings", "extstore"));
+    const store = el("button", "btn", "Open Chrome's store");
     const visit = (url) => { invoke("close_settings_window"); Seek.closeOverlay(false); invoke("open_url", { input: url }); };
     store.addEventListener("click", () => visit(STORE));
-    const list = el("div", "ext-list"), more = el("div");
+    const list = el("div", "ext-list");
     const look = el("button", "btn", "Check now"), looked = opt("Updates", "", look), said = $(".l", looked);
     said.append(el("small", "", "Seek looks for newer versions once a day."));
     look.addEventListener("click", async () => {
@@ -1294,11 +1292,11 @@
     });
     const mine = group("Installed", list, looked);
     body.append(
-      head("Extensions", SeekOS.mac
+      head("Installed", SeekOS.mac
         ? "Chrome extensions, run by Safari's engine. Many work; some only partly. Needs macOS 15.4 or newer. Each one uses a little extra memory."
         : "Chrome extensions. Many work; some only partly, because Windows' web engine doesn't have every Chrome extension feature. Each one uses a little extra memory."),
-      group("Add an extension", opt("Chrome Web Store", "Find one there: Seek then offers to add it.", store), addRow, msg, offer),
-      mine, more,
+      mine,
+      group("Add an extension", opt("Seek's store", "Picked for Seek, and some made for it.", ours), opt("Any other one", "Find it in the Chrome Web Store: Seek then offers to add it. Or paste its link here.", store), addRow, msg, offer),
     );
     async function go(id) {
       if (typeof id === "string") input.value = id;
@@ -1384,7 +1382,7 @@
       d.addEventListener("toggle", () => { if (d.open) open.add(x.id); else open.delete(x.id); });
       d.append(x.access.length ? el("ul", "", x.access.map((w) => `<li>${esc(w)}</li>`).join("")) : el("p", "", "It doesn't ask for anything special."));
       const acts = el("div", "acts"), rm = el("button", "btn danger", "Remove");
-      if (x.storeId) {
+      if (x.storeId && !x.ours) {
         const page = el("button", "btn", "Page in the store");
         page.addEventListener("click", () => visit(`${STORE}detail/${x.storeId}`));
         acts.append(page);
@@ -1417,12 +1415,6 @@
       await refreshExts();
       list.replaceChildren(...extList.map(item));
       mine.hidden = !extList.length;
-      const good = GOOD.filter(([id]) => !extList.some((x) => x.storeId === id));
-      more.replaceChildren(...(good.length ? [group("Worth a try", ...good.map(([id, name, what]) => {
-        const b = el("button", "btn", "Add");
-        b.addEventListener("click", () => go(id));
-        return opt(name, what, b);
-      }))] : []));
     }
     await draw();
     if (arg && /^[a-p]{32}$/.test(arg)) go(arg);

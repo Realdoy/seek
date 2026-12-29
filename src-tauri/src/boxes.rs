@@ -143,7 +143,6 @@ fn wants_app<R: Runtime>(app: &AppHandle<R>, tab: u64, c: &ICoreWebView2, args: 
         args.IsUserInitiated(&mut yours)?;
         args.SetCancel(true)?;
     }
-    eprintln!("BOXES app {url} yours {}", yours.as_bool());
     let Some(scheme) = scheme_of(&url).filter(|_| url.len() <= 8000) else { return Ok(()) };
     // From the address bar there is no page that asks.
     let mut origin = read(|p| unsafe { args.InitiatingOrigin(p) });

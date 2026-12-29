@@ -4,10 +4,10 @@ they run on pages but never on Seek's interface, update themselves, and what the
 interface kept in the old shared profile comes along.
 
     pip install websocket-client
-    python tools/smoke/extensions-windows.py <seek.exe> [memory | windows | popups | <folder for pictures>]
+    python tools/smoke/extensions-windows.py <seek.exe> [memory | windows | popups | store | <folder for pictures>]
 
 "memory": only compares the memory of one shared profile with two.
-"windows": only the windows an extension opens. "popups": only the popups of their buttons.
+"windows": only the windows an extension opens. "popups": only the popups of their buttons. "store": only Seek's own store.
 """
 import ctypes, http.server, json, os, shutil, subprocess, sys, tempfile, threading, time, urllib.request
 import websocket
@@ -358,9 +358,71 @@ def popups():
     shutil.rmtree(data, ignore_errors=True)
 
 
+def store():
+    """Seek's own store: from the page in Settings to an extension that runs, and its update."""
+    print("== Seek's own store")
+    here, copy = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.."), tempfile.mkdtemp(prefix="seek-shop-")
+    for folder in ("extensions", "tools/extensions"):
+        shutil.copytree(f"{here}/{folder}", f"{copy}/{folder}")
+
+    class Files(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *a):
+            super().__init__(*a, directory=f"{copy}/extensions")
+
+        def log_message(self, *_):
+            pass
+
+    shop = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Files)
+    threading.Thread(target=shop.serve_forever, daemon=True).start()
+    data = data_folder()
+    s = Seek(data, SEEK_STORE=f"http://127.0.0.1:{shop.server_port}/")
+    s.open(SITE + "s")
+    s.ui("Seek.openPanel('settings', 'extstore')")
+    check(until(lambda: s.ui("document.querySelectorAll('.es-card').length") > 20), "the store shows", s.ui("document.querySelector('.panel')?.innerText"))
+    time.sleep(1)
+    check(s.ui("[...document.querySelectorAll('.es-card img')].slice(0, 4).every((i) => i.naturalWidth > 0)"), "with its pictures")
+    picture("own-store")
+    card = "[...document.querySelectorAll('.es-card')].find((c) => c.innerText.startsWith('Video Speed'))"
+    s.ui(f"{card}.querySelector('.btn').click()")
+    check(until(lambda: "Read and change everything on every site" in str(s.ui("document.querySelector('dialog[open]')?.innerText"))), "it says what an extension may do")
+    check(s.ask("extensions_list") == [], "nothing is added before a yes")
+    s.ui("document.querySelector('dialog[open] .primary').click()")
+    speed = lambda: next((x for x in s.ask("extensions_list") if x["name"] == "Video Speed"), None)
+    check(until(speed), "a yes adds it", s.ask("extensions_list"))
+    x = speed() or {}
+    check(x.get("ours") and x.get("enabled") and x.get("version") == "1.0", "listed as Seek's own", x)
+    s.ui("Seek.closeOverlay(true)")
+    s.open(SITE + "t")
+    s.ask("extension_open", id=x.get("id", ""), page="popup", button=[150, 640, 180, 670])
+    popup = lambda url: url.endswith("/popup.html")
+    check(until(lambda: s.run(popup, "document.querySelectorAll('#steps button').length", 5) == 6), "its popup opens")
+    time.sleep(2)
+    picture("own-popup")
+    s.run(popup, "document.querySelector('#steps button[value=\"2\"]').click()")
+    play = "(() => { const a = document.createElement('audio'); document.body.append(a); a.dispatchEvent(new Event('play')); return a.playbackRate; })()"
+    check(until(lambda: s.run(SITE + "t", play) == 2), "and it does its work on the page", s.run(SITE + "t", play))
+
+    f = f"{copy}/extensions/video-speed/files/manifest.json"
+    old = open(f, encoding="utf-8").read()
+    open(f, "w", encoding="utf-8", newline="\n").write(old.replace('"version": "1.0"', '"version": "1.1"'))
+    said = s.ask("extension_check", input=x.get("storeId", ""))
+    check("isn't the one" in str(said), "a file that was changed behind the list's back is refused", said)
+    subprocess.run([sys.executable, f"{copy}/tools/extensions/shop.py", "index"], check=True)
+    s.ask("extensions_store", again=True)
+    print("update:", s.ask("extensions_update"))
+    check(until(lambda: (speed() or {}).get("version") == "1.1"), "a newer one is put in place", speed())
+    s.ask("extension_remove", id=x.get("id", ""))
+    check(until(lambda: s.ask("extensions_list") == []), "removed")
+    s.close()
+    shop.shutdown()
+    shutil.rmtree(data, ignore_errors=True)
+    shutil.rmtree(copy, ignore_errors=True)
+
+
 def main():
     windows()
     popups()
+    store()
     print("== the old way, for comparison: one profile")
     data = data_folder()
     s = Seek(data, SEEK_ONE_PROFILE="1")
@@ -467,6 +529,6 @@ def main():
     shutil.rmtree(data, ignore_errors=True)
 
 
-memory() if "memory" in sys.argv else windows() if "windows" in sys.argv else popups() if "popups" in sys.argv else main()
+memory() if "memory" in sys.argv else windows() if "windows" in sys.argv else popups() if "popups" in sys.argv else store() if "store" in sys.argv else main()
 print("all good" if not failed else f"{len(failed)} failed: {failed}")
 sys.exit(bool(failed))

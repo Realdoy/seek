@@ -231,7 +231,11 @@ def _():
 @check("no more messages from this page")
 def _():
     t = go(f"{BASE}/many")
+    find("Number 0")
+    time.sleep(.8)
     press("OK")
+    find("Number 1")
+    time.sleep(.8)
     press("No more messages from this page")
     screen("3-many")
     press("OK")
@@ -292,10 +296,9 @@ def _():
         press("Open")
         ran = until(lambda: open(said).read(), 20)
         print("      it got:", ran)
+        # One that isn't there: the engine says nothing about it (Chrome too).
         press("unknown app")
-        none = find("Nothing to open this with", 6)
-        screen("6-no-app")
-        keys(ENTER)
+        none = not find("Open", 2)
         return ok and not early and ran == "seek-test-app:hello%20there" and none
     finally:
         for k in (r"\shell\open\command", r"\shell\open", r"\shell", ""):

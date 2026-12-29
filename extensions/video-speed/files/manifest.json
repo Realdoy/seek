@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Video Speed",
+  "version": "1.0",
+  "description": "Plays every video and podcast faster or slower, on any website.",
+  "icons": { "128": "icon.png" },
+  "action": { "default_popup": "popup.html" },
+  "permissions": ["storage"],
+  "content_scripts": [{ "matches": ["http://*/*", "https://*/*"], "js": ["speed.js"], "run_at": "document_start", "all_frames": true, "match_about_blank": true }]
+}

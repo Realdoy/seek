@@ -677,6 +677,12 @@ pub async fn extensions_list(app: AppHandle) -> Res<Vec<crate::extensions::Exten
     tauri::async_runtime::spawn_blocking(move || crate::extensions::list(&app)).await.map_err(|e| e.to_string())?
 }
 
+/// Seek's own extension store (shop.rs).
+#[tauri::command]
+pub async fn extensions_store(again: bool) -> Res<crate::shop::Shelf> {
+    aside(move || crate::shop::shelf(again)).await
+}
+
 /// Downloads an extension and says what it wants to use, before it's added.
 #[tauri::command]
 pub async fn extension_check(input: String) -> Res<crate::extensions::Offer> {

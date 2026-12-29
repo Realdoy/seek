@@ -1,0 +1,15 @@
+/* Shelves, single videos, the menu's entry, a channel's tab. */
+ytd-reel-shelf-renderer,
+ytd-rich-shelf-renderer[is-shorts],
+ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+grid-shelf-view-model:has(a[href^="/shorts/"]),
+ytm-reel-shelf-renderer,
+ytm-shorts-lockup-view-model,
+ytd-video-renderer:has(a[href^="/shorts/"]),
+ytd-grid-video-renderer:has(a[href^="/shorts/"]),
+ytd-compact-video-renderer:has(a[href^="/shorts/"]),
+ytd-rich-item-renderer:has(a[href^="/shorts/"]),
+ytd-guide-entry-renderer:has(> a[title="Shorts"]),
+ytd-mini-guide-entry-renderer[aria-label="Shorts"],
+ytm-pivot-bar-item-renderer:has(.pivot-shorts),
+yt-tab-shape[tab-title="Shorts"] { display: none !important; }

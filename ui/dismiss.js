@@ -107,7 +107,7 @@
   // keyboard at once. `slow`: no answer in its first moment, so that a page can't
   // make it pop up under a click or key meant for something else.
   let dropAsk = null;
-  function ask({ title, text, yes, no = "Cancel", danger, head, fields = [], tick, got = {}, cover, first, slow, cls = "" }) {
+  function ask({ title, text, yes, no = "Cancel", danger, head, more, fields = [], tick, got = {}, cover, first, slow, cls = "" }) {
     if (asking) return asking;
     asking = new Promise((resolve) => {
       const d = document.createElement("dialog");
@@ -147,7 +147,7 @@
         line.append(box, Object.assign(document.createElement("span"), { textContent: tick }));
       }
       if (head) d.append(head);
-      d.append(h, ...(text ? [p] : []), ...inputs, ...(line ? [line] : []), acts);
+      d.append(h, ...(text ? [p] : []), ...(more ? [more] : []), ...inputs, ...(line ? [line] : []), acts);
       d.addEventListener("cancel", (e) => e.preventDefault()); // Esc comes through here instead
       // Keys stay with the question: no shortcuts behind it.
       d.addEventListener("keydown", (e) => { if (e.key !== "Escape" && e.key !== "Tab") e.stopPropagation(); });

@@ -9,7 +9,7 @@ on:
         type: boolean
   push:
     branches: ["main", "claude/project-thread-9n01y8"]
-    paths: ["src-tauri/**", "ui/**", "tools/smoke/**", "tools/test-pages/sites/**", ".github/workflows/windows.yml"]
+    paths: ["src-tauri/**", "extensions/**", "ui/**", "tools/smoke/**", "tools/test-pages/sites/**", ".github/workflows/windows.yml"]
 
 permissions:
   contents: read

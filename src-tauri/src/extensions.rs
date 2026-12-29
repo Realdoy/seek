@@ -109,6 +109,8 @@ pub struct Extension {
     pub enabled: bool,
     pub version: String,
     pub store_id: String,
+    /// From Seek's own store (shop.rs), not Chrome's.
+    pub ours: bool,
     pub has_popup: bool,
     pub has_options: bool,
     pub access: Vec<String>,
@@ -226,6 +228,9 @@ fn fetch_crx(id: &str, version: &str) -> Result<Vec<u8>, String> {
 
 /// The store's version of an extension, if it's newer than `version`.
 pub(crate) fn newest(id: &str, version: &str) -> Result<Option<String>, String> {
+    if crate::shop::is_ours(id) {
+        return crate::shop::newest(id, version);
+    }
     let url = format!(
         "https://clients2.google.com/service/update2/crx?response=updatecheck&prodversion=146.0.0.0&acceptformat=crx3&x=id%3D{id}%26v%3D{version}%26uc"
     );
@@ -624,29 +629,39 @@ fn replace(id: &str, dir: &std::path::Path, ready: &std::path::Path, old: &Meta)
     Some(new)
 }
 
-/// Downloads an extension from a Chrome Web Store link or ID, without adding it.
-pub fn check(input: &str) -> Result<Offer, String> {
-    let id = store_id(input).ok_or("Paste a Chrome Web Store link, or an extension's 32-letter ID.")?;
-    let crx = download_crx(&id)?;
-    let zip = crate::crx::opened(&crx, &id)?;
-    let root = crate::store::path("extensions");
-    let dir = waiting_dir(&id);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let zip_path = root.join(format!("{id}.zip"));
+fn unpack(id: &str, zip: &[u8], dir: &std::path::Path) -> Result<(), String> {
+    let zip_path = crate::store::path("extensions").join(format!("{id}.zip"));
     std::fs::write(&zip_path, zip).map_err(|e| e.to_string())?;
     // Windows' own tar unpacks zip files.
     let mut tar = std::process::Command::new("tar");
-    tar.arg("-xf").arg(&zip_path).arg("-C").arg(&dir);
+    tar.arg("-xf").arg(&zip_path).arg("-C").arg(dir);
     #[cfg(windows)]
     tar.creation_flags(0x0800_0000);
-    let ok = tar
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false);
+    let ok = tar.status().map(|s| s.success()).unwrap_or(false);
     let _ = std::fs::remove_file(&zip_path);
-    if !ok {
-        return Err("Couldn't unpack the extension.".into());
+    if ok { Ok(()) } else { Err("Couldn't unpack the extension.".into()) }
+}
+
+/// Downloads an extension (a Chrome Web Store link, or an ID from there or from
+/// Seek's own store), without adding it.
+pub fn check(input: &str) -> Result<Offer, String> {
+    let id = store_id(input).ok_or("Paste a Chrome Web Store link, or an extension's 32-letter ID.")?;
+    let dir = waiting_dir(&id);
+    let empty = || {
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())
+    };
+    if crate::shop::is_ours(&id) {
+        empty()?;
+        if let Err(e) = crate::shop::download(&id, &dir) {
+            let _ = std::fs::remove_dir_all(&dir); // never half of one
+            return Err(e);
+        }
+    } else {
+        let crx = download_crx(&id)?;
+        let zip = crate::crx::opened(&crx, &id)?;
+        empty()?;
+        unpack(&id, zip, &dir)?;
     }
     let _ = std::fs::remove_dir_all(dir.join("_metadata"));
     let manifest = read_manifest(&dir)?;
@@ -745,6 +760,7 @@ pub fn list<R: Runtime>(app: &AppHandle<R>) -> Result<Vec<Extension>, String> {
                 id,
                 enabled: !m.off,
                 version: m.version,
+                ours: crate::shop::is_ours(&m.store_id),
                 store_id: m.store_id,
                 // On the Mac a button without a popup works too.
                 has_popup: !m.popup.is_empty() || (cfg!(target_os = "macos") && m.button),

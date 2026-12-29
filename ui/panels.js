@@ -203,7 +203,7 @@
     { t: "Passwords and cards", i: "key", parts: [["passwords", "Passwords"], ["cards", "Cards"]] },
     { t: "AI", i: "claude", parts: [["claude", "Chat"], ["agents", "Agents"]] },
     { t: "Music", i: "music", parts: [["music", "Music"]] },
-    ...(SeekOS.win || SeekOS.mac ? [{ t: "Extensions", i: "puzzle", parts: [["extensions", "Extensions"]] }] : []), // not in WebKitGTK
+    ...(SeekOS.win || SeekOS.mac ? [{ t: "Extensions", i: "puzzle", parts: [["extstore", "Store"], ["extensions", "Installed"]] }] : []), // not in WebKitGTK
     { t: "Profiles and sync", i: "user", parts: [["profiles", "Profiles"], ["sync", "Sync"]] },
     { t: "About Seek", i: "info", parts: [["about", "About Seek"]] },
   ];
@@ -329,6 +329,7 @@
     claude: (body) => Seek.pages.claude(body),
     agents: (body) => Seek.pages.agents(body),
     music: (body) => Seek.pages.music(body),
+    extstore: (body) => Seek.pages.extstore(body),
     extensions: (body, arg) => Seek.pages.extensions(body, arg),
     permissions: (body, arg) => Seek.pages.permissions(body, arg),
     privacy(body) {
@@ -359,7 +360,7 @@
           // Microsoft's licence for WebView2 asks for this notice wherever SmartScreen is on.
           ...(SeekOS.win ? [opt("Microsoft Defender SmartScreen", Seek.smartScreen, link("Microsoft's privacy statement", "https://aka.ms/privacy")),
             opt("The engine", "Pages run in Microsoft's WebView2. It sends Microsoft the data it needs to work, and reports when it crashes. More only if Windows is set to share it: Windows Settings › Privacy & security › Diagnostics & feedback.", el("span"))] : []),
-          opt("Seek itself", "It looks for new versions, skins and ad blocker lists at GitHub and easylist.to. They see your internet address, like any website.", el("span")),
+          opt("Seek itself", "It looks for new versions, skins, its extension store and ad blocker lists at GitHub and easylist.to. They see your internet address, like any website.", el("span")),
           opt("What you use", "Searches go to your search engine, questions to the AI you picked, a link you check to VirusTotal, music controls to Spotify if you connect it.", link("All of it", "https://seek.lu/seek/privacy.html")),
         ),
       );
@@ -781,7 +782,8 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
     cards: "card cards credit payment pay autofill",
     claude: "claude ai assistant control plugin mcp window compact small docked side panel always on top",
     music: "music spotify apple youtube pause now playing",
-    extensions: "extensions add-ons addons chrome web store ublock bitwarden",
+    extensions: "extensions add-ons addons chrome web store installed remove update pin",
+    extstore: "extensions extension store add-ons addons marketplace download get ublock bitwarden dark reader sponsorblock shorts speed notes",
     privacy: "microsoft smartscreen defender data sent telemetry history clear https secure privacy ad blocker ads trackers block filter lists",
     permissions: "permissions permission allow block camera microphone location notifications clipboard ai claude agents extensions reset revoke",
     sites: "sites site hidden css zoom dark",

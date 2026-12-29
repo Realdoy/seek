@@ -26,7 +26,7 @@
     { t: "Downloads", i: "download", k: "Ctrl+Shift+J", key: "downloads", run: () => Seek.openPanel("downloads") },
     { t: "Music", i: "music", run: () => invoke("open_music") },
     { t: "Welcome tour", i: "info", run: () => Seek.welcome && Seek.welcome() },
-    ...(SeekOS.win || SeekOS.mac ? [{ t: "Extensions", i: "puzzle", run: () => Seek.openPanel("settings", "extensions") }] : []),
+    ...(SeekOS.win || SeekOS.mac ? [{ t: "Extensions", i: "puzzle", run: () => Seek.openPanel("settings", "extensions") }, { t: "Extension store", i: "puzzle", run: () => Seek.openPanel("settings", "extstore") }] : []),
     { t: "Check for updates", i: "download", run: () => Seek.openPanel("settings", "about") },
     { t: "History", i: "clock", k: "Ctrl+H", key: "history", run: () => Seek.openPanel("history") },
     { t: "Bookmarks", i: "star", run: () => Seek.openPanel("bookmarks") },

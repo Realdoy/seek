@@ -1,0 +1,99 @@
+# Seek's extension store (extensions/README.md). Someone suggests an extension
+# from the Chrome Web Store with the form: it's looked up and answered. The owner
+# adds the label "approved": its name and picture go into extensions/ on main,
+# where every Seek reads them. The label "removed" takes it out. No code of the
+# extension comes in here: Seek gets that from Google.
+# Only people who may change this repository can set labels.
+name: extensions
+on:
+  issues:
+    types: [opened, edited, labeled]
+  workflow_dispatch: # only tries whether the robot may still write to main
+
+permissions: {}
+
+concurrency:
+  group: extensions-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.event.action != 'labeled' && startsWith(github.event.issue.title, 'Extension:') && !contains(github.event.issue.labels.*.name, 'approved')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -q pillow==12.0.0
+      - name: Look the extension up
+        run: |
+          code=0; python3 -I tools/extensions/shop.py check "$GITHUB_EVENT_PATH" "$RUNNER_TEMP/say.md" || code=$?
+          [ $code = 0 ] || [ $code = 3 ]
+      - name: Answer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          gh issue edit "$ISSUE" -R "$GITHUB_REPOSITORY" --add-label extension || true
+          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --edit-last --create-if-none --body-file "$RUNNER_TEMP/say.md"
+
+  shelf:
+    if: github.event.action == 'labeled' && (github.event.label.name == 'approved' || github.event.label.name == 'removed') && startsWith(github.event.issue.title, 'Extension:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: skins # has the robot's own key: main is protected, and this environment works only from main
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          ssh-key: ${{ secrets.SKINS_DEPLOY_KEY }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -q pillow==12.0.0
+      - name: Put it in, or take it out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          WHAT: ${{ github.event.label.name == 'approved' && 'add' || 'remove' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          done=
+          for try in 1 2 3 4; do
+            code=0; python3 -I tools/extensions/shop.py "$WHAT" "$GITHUB_EVENT_PATH" "$RUNNER_TEMP/say.md" || code=$?
+            if [ $code = 3 ]; then break; fi
+            [ $code = 0 ]
+            git add extensions
+            git commit -qm "Extension store: $WHAT the one from #$ISSUE"
+            if git push -q origin HEAD:main; then done=1; break; fi
+            # Someone else pushed meanwhile: start again from what's there now.
+            git fetch -q origin main && git reset -q --hard origin/main && git clean -fdq extensions
+          done
+          if [ -z "$done" ] && [ $code = 0 ]; then echo "main kept changing"; exit 1; fi
+          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/say.md"
+          [ -z "$done" ] || gh issue close "$ISSUE" -R "$GITHUB_REPOSITORY"
+
+  try:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: skins
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          ssh-key: ${{ secrets.SKINS_DEPLOY_KEY }}
+      - run: git push --dry-run origin HEAD:main

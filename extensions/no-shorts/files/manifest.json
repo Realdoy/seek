@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "No Shorts",
+  "version": "1.0",
+  "description": "YouTube without Shorts. A link to one opens as a normal video.",
+  "icons": { "128": "icon.png" },
+  "content_scripts": [
+    { "matches": ["https://www.youtube.com/*", "https://m.youtube.com/*"], "css": ["hide.css"], "js": ["shorts.js"], "run_at": "document_start" }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Copy Anywhere",
+  "version": "1.0",
+  "description": "Select, copy and right-click on websites that don't let you. You choose where.",
+  "icons": { "128": "icon.png" },
+  "action": { "default_popup": "popup.html" },
+  "permissions": ["activeTab", "storage"],
+  "content_scripts": [{ "matches": ["http://*/*", "https://*/*"], "js": ["copy.js"], "run_at": "document_start" }]
+}
