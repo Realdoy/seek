@@ -6,7 +6,7 @@
 /* The original's material: hardly any colour of its own, hardly any blur. How much
    exactly (--fill, --bright) is worked out from what's behind (look() in liquid.js). */
 .glassed > .glass-pane > .lg { --lg-blur: var(--soft, 2px); --lg-fill: rgb(255 255 255 / var(--fill, 42%)); --lg-bright: var(--bright, 1.02); --lg-sat: 1.5; }
-.glassed > .glass-pane > .lg[data-tone=dark] { --lg-fill: rgb(18 18 24 / var(--fill, 30%)); --lg-sat: 1.4; }
+.glassed > .glass-pane > .lg[data-tone=dark] { --lg-fill: rgb(var(--ground, 18 18 24) / var(--fill, 30%)); --lg-sat: 1.45; --lg-rim: rgb(255 255 255 / .42); --lg-rim-2: rgb(255 255 255 / .28); }
 .glass-pane > .lg::before { box-shadow: var(--lg-inner), 0 0 0 .5px var(--lg-line); }
 .glassed[data-pressed] > .glass-pane > .lg::before { background-size: auto; } /* light under the finger */
 .glass-pane > .lg::before, .glass-pane > .lg::after { transition: none; } /* there at once: only the plain look on top fades */

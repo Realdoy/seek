@@ -141,6 +141,7 @@ const PAGE = `<body style="margin:0;font:17px/1.6 Georgia;background:#fff;color:
       return out;
     }, [ground, box.x + box.width / 2, box.y + 8]);
     check(Object.values(bad).every((v) => v >= 4.5), `${theme} over ${back}: contrast ${JSON.stringify(bad)}`);
+    if (theme === "dark" && back === "#000") check(await page.evaluate(() => parseInt(document.querySelector(".palette > .glass-pane").style.getPropertyValue("--ground")) > 60), "dark glass over a dark page is lighter than the page, not black");
     if (shots) console.log(theme, back, JSON.stringify(bad));
     await page.close();
   }
