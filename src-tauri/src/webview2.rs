@@ -1994,6 +1994,46 @@ mod imp {
         });
     }
 
+    /// An extension says where its window goes and how big it is (chrome.windows):
+    /// WebView2 then moves the page about inside Seek's window instead, half or all
+    /// of it out of sight. So the page goes back to its corner, and the window
+    /// takes the size it asked for. For as long as the window is there: it may ask again.
+    pub fn stay_in_place<R: Runtime>(w: &tauri::WebviewWindow<R>) {
+        use windows::Win32::Foundation::{POINT, RECT};
+        use windows::Win32::Graphics::Gdi::ClientToScreen;
+        use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetWindow, GetWindowRect, SetWindowPos, GW_CHILD, SWP_NOACTIVATE, SWP_NOZORDER};
+        let (app, label) = (w.app_handle().clone(), w.label().to_string());
+        std::thread::spawn(move || {
+            for n in 0u32.. {
+                std::thread::sleep(Duration::from_millis(if n < 50 { 100 } else { 1000 }));
+                let Some(w) = app.get_webview_window(&label) else { return };
+                let win = w.clone();
+                let _ = w.with_webview(move |pw| unsafe {
+                    let c = pw.controller();
+                    let (mut frame, mut room, mut page, mut corner) = (Default::default(), RECT::default(), RECT::default(), POINT::default());
+                    if c.ParentWindow(&mut frame).is_err() {
+                        return;
+                    }
+                    let Ok(inner) = GetWindow(frame, GW_CHILD) else { return };
+                    if GetClientRect(frame, &mut room).is_err() || GetWindowRect(inner, &mut page).is_err() || !ClientToScreen(frame, &mut corner).as_bool() || room.right == 0 || room.bottom == 0 {
+                        return;
+                    }
+                    if (page.left, page.top) == (corner.x, corner.y) {
+                        return;
+                    }
+                    let (mut width, mut height) = ((page.right - page.left).max(260), (page.bottom - page.top).max(180));
+                    if let Ok(Some(m)) = win.current_monitor() {
+                        width = width.min(m.size().width as i32 - 20);
+                        height = height.min(m.size().height as i32 - 90);
+                    }
+                    let _ = SetWindowPos(inner, None, 0, 0, room.right, room.bottom, SWP_NOACTIVATE | SWP_NOZORDER);
+                    let _ = c.SetBounds(room);
+                    let _ = win.set_size(tauri::PhysicalSize::new(width as u32, height as u32));
+                });
+            }
+        });
+    }
+
     /// The full screen key in a window that isn't Seek's own: a popup, an extension's.
     pub fn full_screen_key<R: Runtime>(w: &tauri::WebviewWindow<R>) {
         let (app, label) = (w.app_handle().clone(), w.label().to_string());

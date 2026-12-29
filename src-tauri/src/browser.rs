@@ -1849,6 +1849,9 @@ pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url
     #[cfg(windows)]
     {
         webview2::new_windows(w.as_ref(), app.clone(), opener);
+        if is_extension_window(&url) {
+            webview2::stay_in_place(&w);
+        }
         if let Some(key) = kept {
             webview2::open_window(app, key);
         }

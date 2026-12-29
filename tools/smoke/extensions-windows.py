@@ -4,12 +4,14 @@ they run on pages but never on Seek's interface, update themselves, and what the
 interface kept in the old shared profile comes along.
 
     pip install websocket-client
-    python tools/smoke/extensions-windows.py <seek.exe> [memory]
+    python tools/smoke/extensions-windows.py <seek.exe> [memory | windows]
 
 "memory": only compares the memory of one shared profile with two.
+"windows": only the windows an extension opens.
 """
-import http.server, json, os, shutil, subprocess, sys, tempfile, threading, time, urllib.request
+import ctypes, http.server, json, os, shutil, subprocess, sys, tempfile, threading, time, urllib.request
 import websocket
+from ctypes import wintypes as wt
 
 PROGRAM = os.path.abspath(sys.argv[1])
 PORT = 9377
@@ -155,7 +157,78 @@ $m = 0; $c = 0; Get-CimInstance Win32_PerfRawData_PerfProc_Process | ? {{ $ids -
     print(f"difference of the middle values: {mid(two) - mid(one):+.1f} MB")
 
 
+def window_of(title):
+    """An open window's handle, and how far its page lies from its corner and how big it is."""
+    u, found = ctypes.windll.user32, []
+    each = ctypes.WINFUNCTYPE(ctypes.c_bool, wt.HWND, wt.LPARAM)
+
+    def name(h, ask):
+        b = ctypes.create_unicode_buffer(200)
+        ask(h, b, 200)
+        return b.value
+
+    @each
+    def top(h, _):
+        if u.IsWindowVisible(h) and name(h, u.GetWindowTextW) == title:
+            found.append(h)
+        return True
+
+    u.EnumWindows(top, 0)
+    if not found:
+        return None
+    corner, room, pages = wt.POINT(), wt.RECT(), []
+    u.ClientToScreen(wt.HWND(found[0]), ctypes.byref(corner))
+    u.GetClientRect(wt.HWND(found[0]), ctypes.byref(room))
+
+    @each
+    def inside(h, _):
+        r = wt.RECT()
+        if name(h, u.GetClassNameW).startswith("Chrome_"):
+            u.GetWindowRect(wt.HWND(h), ctypes.byref(r))
+            pages.append((r.left - corner.x, r.top - corner.y, r.right - r.left, r.bottom - r.top))
+        return True
+
+    u.EnumChildWindows(wt.HWND(found[0]), inside, 0)
+    return found[0], (room.right, room.bottom), pages
+
+
+def windows():
+    """An extension's own small window, as Bitwarden opens for a passkey."""
+    print("== an extension's own window")
+    data = data_folder()
+    s = Seek(data)
+    s.open(SITE + "w")
+    extension(data, f"new-{MINE}", "1.0", ["storage", "tabs"])
+    d = f"{data}/extensions/new-{MINE}"
+    open(f"{d}/popup.html", "w").write("<title>Small one</title><p>Allow this?")
+    open(f"{d}/sw.js", "a").write("chrome.windows.onRemoved.addListener((id) => { globalThis.gone = id; });")
+    s.ask("extension_add", id=MINE)
+    background = lambda url: url.startswith("chrome-extension://") and url.endswith("/sw.js")
+    until(lambda: s.run(SITE + "w", SW) == "1.0")
+    s.run(SITE + "w", SW)
+    tabs = len(s.ask("snapshot")["tabs"])
+    made = s.run(background, "new Promise((ok) => chrome.windows.create({ url: 'popup.html?popout', type: 'popup', focused: true, width: 480, height: 600, left: 300, top: 60 }, (w) => ok(w && w.id)))")
+    check(isinstance(made, int), "the extension is told which window it got", made)
+    check(until(lambda: s.run(lambda url: url.endswith("popup.html?popout"), "document.body.innerText", 5) == "Allow this?"), "the window shows the extension's page")
+    check(len(s.ask("snapshot")["tabs"]) == tabs, "it isn't a tab")
+
+    def right():
+        w = window_of("Small one")
+        return w and w[1] == (480, 600) and w[2] and all(p == (0, 0, 480, 600) for p in w[2])
+    check(until(right), "the window is as big as asked, the page fills it", window_of("Small one"))
+    s.run(background, f"chrome.windows.update({json.dumps(made)}, {{ width: 420, height: 500, left: 200, top: 40 }})")
+    time.sleep(3)
+    w = window_of("Small one")
+    check(w and w[2] and all(p == (0, 0, *w[1]) for p in w[2]), "also when the extension moves it", w)
+    if w:
+        ctypes.windll.user32.PostMessageW(wt.HWND(w[0]), 0x10, 0, 0)  # its X
+    check(until(lambda: s.run(background, "globalThis.gone", 5) == made, 10), "and the extension hears that it was closed")
+    s.close()
+    shutil.rmtree(data, ignore_errors=True)
+
+
 def main():
+    windows()
     print("== the old way, for comparison: one profile")
     data = data_folder()
     s = Seek(data, SEEK_ONE_PROFILE="1")
@@ -262,6 +335,6 @@ def main():
     shutil.rmtree(data, ignore_errors=True)
 
 
-memory() if "memory" in sys.argv else main()
+memory() if "memory" in sys.argv else windows() if "windows" in sys.argv else main()
 print("all good" if not failed else f"{len(failed)} failed: {failed}")
 sys.exit(bool(failed))
