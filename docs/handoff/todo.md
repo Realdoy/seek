@@ -6,9 +6,8 @@
 - [ ] Try the suggestion form once for real (an issue, then the label `approved`).
 - [ ] Maybe: a page for the store on seek.lu, like skins.html.
 
-## Extensions made better (status.md top, not released)
+## Extensions made better (status.md top, in 2.4.0)
 - [ ] On the owner's PC: Bitwarden's popup from the puzzle and from a pin, at the screen's own scale and on a second screen; pin, unpin; the card on a store page.
-- [ ] Release notes for the next version need: popups at their button, pins, "Add to Seek" on the store, the new Settings page.
 - [ ] Not there on Windows: buttons without a popup (`action.onClicked`), extensions' keyboard shortcuts, side panels.
 
 ## Extension windows, Save card (status.md top, in 2.3.1)
