@@ -23,7 +23,7 @@ PAGES = {
     "/many": "<title>Many</title><p id=o>nothing</p><script>setTimeout(() => { let n = 0; for (let i = 0; i < 6; i++) n += confirm('Number ' + i); o.textContent = 'yes ' + n }, 500)</script>",
     "/apps": "<title>Apps</title><style>a{display:block;font-size:40px;margin:30px}</style><a href='seek-test-app:hello there'>known app</a><a href='seek-no-such-app:x'>unknown app</a>",
     "/length": "<title>Length</title><p id=o></p><script>o.textContent = 'pages before: ' + (history.length - 1)</script>",
-    "/leave": "<title>Leave</title><style>input{font-size:40px;margin:40px}</style><input aria-label='type here'><p>still here</p><script>onbeforeunload = (e) => { if (document.querySelector('input').value) e.preventDefault() }</script>",
+    "/leave": "<title>Typing</title><style>input{font-size:40px;margin:40px}</style><input aria-label='type here'><p>still here</p><script>onbeforeunload = (e) => { if (document.querySelector('input').value) e.preventDefault() }</script>",
     "/print": "<title>A page to print</title><h1>For paper</h1>" + "<p>One of many lines on this page, so that it needs more than one sheet.</p>" * 60,
 }
 
@@ -320,7 +320,6 @@ def _():
     stayed = until(lambda: "still here" in text(t)) and look("Leave this page?") is None
     keys(F5)
     find("Leave this page?", 8)
-    time.sleep(.8)  # it can be found a moment before it's in front of the page
     press("Leave")
     return ok and stayed and until(lambda: "still here" in text(t))
 

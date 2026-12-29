@@ -4,7 +4,8 @@ _Last updated: 2026-12-29 (2.5.0 released for Windows, Linux and the Mac beta: e
 
 ## 2.5.0 (released 2026-12-29 for Windows, Linux and the Mac beta, from 3473629; owner chose the store and "no Edge" in one update)
 Text: docs/release-notes-2.5.0.md. Tested: runs 52469984243 (Windows; the check "leaving a page with something typed in it" passed only on its second try, and failed again
-in 52474847233: the test's timing or Seek's box, being looked at) and 52469987262 (Linux, Mac). Not installed or opened by hand on the owner's PC.
+in 52474847233. It was the test: its page was called "Leave" too, and just after F5 it clicked that tab instead of the button. Run 52476905318 pressed Stay and Leave 96 times on
+four machines, half of them the moment the box was there: every first click worked) and 52469987262 (Linux, Mac). Not installed or opened by hand on the owner's PC.
 
 ## Seek's own extension store (2026-12-29, in 2.5.0)
 Owner: "i want my own extension store". Free, on GitHub, like the skins. **Settings › Extensions** has two parts now: **Store** (`extstore`, ui/store.js) and

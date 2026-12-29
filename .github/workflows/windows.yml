@@ -60,9 +60,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [leave]
-        round: [1, 2, 3, 4]
-    name: ${{ matrix.what }} ${{ matrix.round }}
+        what: [sites, smoke, profiles, sleep, video, signin, extensions-windows, taskbar, reopen, boxes]
+    name: ${{ matrix.what }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -77,5 +76,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures-windows-${{ matrix.what }}-${{ matrix.round }}
+          name: pictures-windows-${{ matrix.what }}
           path: pictures
