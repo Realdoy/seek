@@ -30,8 +30,9 @@ const put = (page, list) => page.evaluate((l) => {
   check(await page.locator("#exts").isVisible(), "the puzzle is there without any");
   await page.click("#exts"); await settle(page);
   check(/None yet/.test(await page.locator("#menu").textContent()), "and says so");
-  await page.locator("#menu button", { hasText: "Add extensions" }).click(); await settle(page);
-  check(await page.locator(".panel", { hasText: "Worth a try" }).isVisible(), "a click leads to adding one");
+  await page.locator("#menu button", { hasText: "Extension store" }).click(); await settle(page);
+  check((await calls(page, "extensions_store")).length === 1, "a click leads to Seek's store");
+  await page.locator("[data-part=extensions]").click(); await settle(page);
   check(!(await page.locator(".group", { hasText: "Installed" }).last().isVisible()), "no empty list of installed ones");
 
   console.log("== the menu and pins");
@@ -117,7 +118,6 @@ const put = (page, list) => page.evaluate((l) => {
   await page.evaluate(() => { __answers.extensions_update = () => "Everything is up to date."; });
   await page.locator("button", { hasText: "Check now" }).click(); await settle(page);
   check(await page.locator(".opt", { hasText: "Everything is up to date." }).count() === 1, "looks for updates");
-  check(await page.locator(".opt", { hasText: "Dark Reader" }).count() === 0 && await page.locator(".opt", { hasText: "uBlock Origin Lite" }).count() === 1, "suggests only what you don't have");
   page.on("dialog", (d) => d.accept());
   await item("Bitwarden").locator("button", { hasText: "Remove" }).click(); await settle(page);
   check((await calls(page, "extension_remove"))[0]?.id === "bit", "removed after a yes");

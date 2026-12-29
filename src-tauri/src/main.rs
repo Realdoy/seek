@@ -41,6 +41,7 @@ mod pagelook;
 mod keys;
 #[cfg(target_os = "macos")]
 mod macext;
+mod shop;
 mod skins;
 mod sync;
 mod shortcuts;
@@ -402,6 +403,7 @@ fn main() {
             commands::agent_permission_set,
             commands::agent_permission_forget,
             commands::extensions_list,
+            commands::extensions_store,
             commands::extension_check,
             commands::extension_add,
             commands::extension_remove,

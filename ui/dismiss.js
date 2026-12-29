@@ -101,7 +101,7 @@
 
   // ------------------------------------------------------------ a question
   // Resolves true for `yes`; Esc, Cancel and a click outside are `no`.
-  function ask({ title, text, yes, no = "Cancel", danger, head }) {
+  function ask({ title, text, yes, no = "Cancel", danger, head, more }) {
     if (asking) return asking;
     asking = new Promise((resolve) => {
       const d = document.createElement("dialog");
@@ -125,7 +125,7 @@
       button(no, "btn", false).autofocus = true;
       button(yes, "btn" + (danger ? " pf-danger" : " primary"), true);
       if (head) d.append(head);
-      d.append(h, p, acts);
+      d.append(h, p, ...(more ? [more] : []), acts);
       d.addEventListener("cancel", (e) => e.preventDefault()); // Esc comes through here instead
       // Keys stay with the question: no shortcuts behind it.
       d.addEventListener("keydown", (e) => { if (e.key !== "Escape" && e.key !== "Tab") e.stopPropagation(); });

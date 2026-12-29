@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "from": "chrome",
+  "ext": "gebbhagfogifgggkldgodflihgfeippi",
+  "name": "Return YouTube Dislike",
+  "by": "Dmitry Selivanov",
+  "about": "Shows how many people disliked a YouTube video.",
+  "kind": "video"
+}

@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "from": "chrome",
+  "ext": "pkehgijcmpdhfbdbbnkijodmdjhbjlgp",
+  "name": "Privacy Badger",
+  "by": "EFF",
+  "about": "Learns which trackers follow you and blocks them.",
+  "kind": "privacy"
+}

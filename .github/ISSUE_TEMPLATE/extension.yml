@@ -1,0 +1,30 @@
+name: Suggest an extension
+description: One from the Chrome Web Store that should be in Seek's store
+title: "Extension: "
+labels: ["extension"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public, and so is your GitHub name on it.
+        Did you make an extension just for Seek? Then open a pull request instead: see [extensions/README.md](https://github.com/Realdoy/seek/blob/main/extensions/README.md).
+  - type: input
+    id: page
+    attributes:
+      label: Its page in the Chrome Web Store
+      placeholder: https://chromewebstore.google.com/detail/…
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [Video, Privacy, Reading and looks, Writing, Tools, Shopping]
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it good?
+    validations:
+      required: false

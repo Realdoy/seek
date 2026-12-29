@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "from": "seek",
+  "name": "Video Speed",
+  "by": "Seek",
+  "about": "Plays every video and podcast faster or slower, on any website.",
+  "kind": "video"
+}

@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "kinds": { "video": "Video", "privacy": "Privacy", "look": "Reading and looks", "writing": "Writing", "tools": "Tools", "shopping": "Shopping" },
+  "text": { "name": 48, "by": 32, "about": 140 },
+  "own": {
+    "files": 40,
+    "bytes": 1000000,
+    "types": ["css", "html", "js", "json", "png", "svg", "txt"],
+    "permissions": ["activeTab", "alarms", "contextMenus", "declarativeNetRequest", "scripting", "storage", "tabs"]
+  }
+}
