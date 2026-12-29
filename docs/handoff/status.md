@@ -22,8 +22,8 @@ Owner: "improve the about page". Settings > About Seek (`Seek.pages.about` in ui
 Tested: tools/ui-tests news, glass, settings, layouts, strict, leaks; pictures in light, dark, without glass and 700 px wide. Not tried in real Seek on Windows.
 
 ## 2.3.1 (released 2026-12-29 for Windows, Linux and the Mac beta, from 57ac904; owner: "is it done? if yes release")
-The three things below. Text: docs/release-notes-2.3.1.md. Tested: run 52422932675 (Windows, all jobs passed) and 52422935435 (Linux and Intel Mac passed;
-the Apple-chip job never got a machine from GitHub, the app is the same file). Not opened by hand on the owner's PC.
+The three things below. Text: docs/release-notes-2.3.1.md. Tested: run 52422932675 (Windows, all jobs passed) and 52422935435 (Linux, Intel Mac and
+Apple chip, all passed). Not opened by hand on the owner's PC.
 
 ## Bitwarden took over the PayPal sign-in (2026-12-29, released in 2.3.1)
 Owner: "when i try to pay with paypal and click on einloggen inside of paypal i go to bitwarden, and i cannot do anything". PayPal asks for a passkey, Bitwarden
