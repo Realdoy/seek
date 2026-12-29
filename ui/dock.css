@@ -34,7 +34,7 @@ html, body.dock-body { background: transparent; height: 100%; overflow: hidden; 
 .dock .spaces { display: flex; gap: 2px; padding: 0 4px; flex: none; }
 .dock .dot { width: 24px; height: 24px; }
 /* A dock in a very narrow window: everything stays in it, a bit tighter. */
-@media (max-width: 470px) {
+@media (max-width: 520px) {
   .dock { gap: 0; padding: 0 6px; }
   .dock .pill { min-width: 56px; padding: 0 8px; margin: 0 2px; }
   .dock .ib { width: 28px; }

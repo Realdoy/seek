@@ -74,6 +74,9 @@
     items.push(strip);
     items.push(btn("ib", icon("plus", 16), "New tab (Ctrl+T)", () => invoke("shortcut", { name: "new-tab" })));
     if (settings.showClaudeButton !== false) items.push(btn("ib", icon("claude", 16), "Claude (Ctrl+J)", () => invoke("open_claude")));
+    // Always there, unless taken out in Settings › Toolbar.
+    const tools = [...(settings.toolbarTop || []), ...(settings.toolbarBottom || [])];
+    if (!tools.length || tools.includes("downloads")) items.push(btn("ib", seekArrow(15), "Downloads (Ctrl+Shift+J)", () => invoke("shortcut", { name: "downloads" })));
     // Now playing: a small play/pause for the tab that plays.
     const playing = state.tabs.find((t) => t.audible || (t.media && t.media.state === "playing"));
     if (playing && playing.id !== state.active) {
