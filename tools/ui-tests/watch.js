@@ -11,7 +11,7 @@ const CURSOR = fs.readFileSync(path.join(__dirname, "../../src-tauri/src/agent_c
   await page.addInitScript(() => { const a = Element.prototype.attachShadow; Element.prototype.attachShadow = function () { return (window.__root = a.call(this, { mode: "open" })); }; });
   await page.goto("data:text/html,<body style='height:3000px'><button id=b style='position:absolute;left:300px;top:200px'>Send</button><dialog id=d>Hello</dialog>");
   const run = (js) => page.evaluate(`${CURSOR}${js}`);
-  const look = () => page.evaluate(() => { const p = __root.lastChild, r = p.getBoundingClientRect(); return { on: p.style.opacity !== "0" && !!r.width, text: p.lastChild.textContent, x: r.left, y: r.top, count: document.querySelectorAll("seek-agent-cursor").length }; });
+  const look = () => page.evaluate(() => { const p = __root.firstChild.lastChild, r = p.getBoundingClientRect(); return { on: p.style.opacity !== "0" && !!r.width, text: p.lastChild.textContent, x: r.left, y: r.top, count: document.querySelectorAll("seek-agent-cursor").length }; });
 
   await run(`.stay(true).rest(.5,.5,"#d97757","Claude","reading example.com")`);
   let l = await look();
@@ -31,7 +31,7 @@ const CURSOR = fs.readFileSync(path.join(__dirname, "../../src-tauri/src/agent_c
   check((await look()).count === 1, "a page that builds itself anew keeps it");
   await page.evaluate(() => document.querySelector("#d").showModal());
   await run(`.stay(true).rest(.5,.5,"#d97757","Claude","waiting")`);
-  check(await page.evaluate(() => document.querySelector("seek-agent-cursor").matches(":popover-open") && document.querySelector("#d").open), "in the top layer, and the page's dialog stays open");
+  check(await page.evaluate(() => __root.firstChild.matches(":popover-open") && document.querySelector("#d").open), "in the top layer, and the page's dialog stays open");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/dialog.png` });
   await page.evaluate(() => __seekCursor.hide());
   await run(`.stay(true).rest(.5,.5,"#d97757","Claude","x")`);

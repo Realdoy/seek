@@ -1,5 +1,9 @@
 # To do
 
+## Bitwarden's warning about pages (status.md top, not released)
+- [ ] A line in the next release notes.
+- [ ] On the PC after it: Roblox's authenticator step with Claude at work and Bitwarden on: no warning, Bitwarden's menu stays.
+
 ## Seek's own extension store (in 2.5.0)
 - [x] Release notes: docs/release-notes-2.5.0.md.
 - [ ] After it is on main: open the store in a real Seek (it reads main), add Video Speed and No Shorts, look at the real YouTube.

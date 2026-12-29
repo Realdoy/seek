@@ -20,6 +20,7 @@ test the Rust side or real web pages. Needs Node with `playwright` and its Chrom
     node tools/ui-tests/edit.js       # edit mode: drag, resize, undo, made-up arrangements (SHOTS=<folder>)
     node tools/ui-tests/leaks.js      # opening and closing everything leaves nothing in memory
     node tools/ui-tests/pagelook.js   # the right-click menu, link preview and find box on pages
+    node tools/ui-tests/pwmenu.js     # Bitwarden's menu next to what Seek draws on pages: no warning
     node tools/ui-tests/guards.js     # what a web page could try on the interface
     node tools/ui-tests/ytads.js      # YouTube ads: taken out of its answers, nothing YouTube's own checks notice
     node tools/ui-tests/news.js       # what's new: the cards around an update, Settings > About (SHOTS=<folder>)
