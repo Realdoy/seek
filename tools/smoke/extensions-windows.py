@@ -216,9 +216,11 @@ def windows():
         w = window_of("Small one")
         return w and w[1] == (480, 600) and w[2] and all(p == (0, 0, 480, 600) for p in w[2])
     check(until(right), "the window is as big as asked, the page fills it", window_of("Small one"))
+    print("the extension sees", s.run(background, f"chrome.windows.get({json.dumps(made)}).then((w) => JSON.stringify(w))"))
     s.run(background, f"chrome.windows.update({json.dumps(made)}, {{ width: 420, height: 500, left: 200, top: 40 }})")
     time.sleep(3)
     w = window_of("Small one")
+    check(w and w[1] == (420, 500), "a new size counts", w)
     check(w and w[2] and all(p == (0, 0, *w[1]) for p in w[2]), "also when the extension moves it", w)
     if w:
         ctypes.windll.user32.PostMessageW(wt.HWND(w[0]), 0x10, 0, 0)  # its X

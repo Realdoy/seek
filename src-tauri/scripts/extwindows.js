@@ -73,7 +73,20 @@
   answering(windows, "create", async (tab, { width, height } = {}) => {
     watch(tab).catch(() => {});
     // The size it asked for got lost too: said again, Seek hears it (`stay_in_place`).
-    if (width && height) await windows.update(tab.windowId, { width: Math.round(width), height: Math.round(height) }).catch(() => {});
+    if (width && height) {
+      const size = { width: Math.round(width), height: Math.round(height) };
+      const say = () => windows.update(tab.windowId, size).catch(() => {});
+      await say();
+      // Said while the window was still being made, it is lost: looked at again, a few times.
+      (async () => {
+        for (let i = 0; i < 4; i++) {
+          await wait(400);
+          const now = await get(tab.windowId);
+          if (now.width === size.width && now.height === size.height) return;
+          await say();
+        }
+      })().catch(() => {});
+    }
     return (await get(tab.windowId, { populate: true })) || { id: tab.windowId, tabs: [tab] };
   });
 })();
