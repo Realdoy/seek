@@ -1,5 +1,9 @@
 # To do
 
+## Downloads button always there (status.md top, on main, not released)
+- [ ] On the PC after the next release: the arrow is at the bottom of the side bar right after starting; press it: the card opens.
+- [ ] A line about it in the next release notes.
+
 ## Closing and opening again (status.md top, in 2.3.0)
 - [ ] On the PC after 2.3.0: close Seek and open it at once, a few times; move it, make it small, maximize it: it comes back like that. With two screens too.
 ## Websites in the Windows taskbar (status.md top, in 2.3.0)

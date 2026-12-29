@@ -893,8 +893,6 @@
     const b = $("#dl");
     if (!b) return;
     const active = dlList.filter((d) => d.state === "in_progress");
-    const recent = dlList.some((d) => d.started > Seek.startedAt);
-    b.hidden = !active.length && !recent;
     const pct = active.length ? Math.round(100 * active.reduce((a, d) => a + d.received, 0) / Math.max(1, active.reduce((a, d) => a + (d.total || 0), 0))) : 100;
     b.innerHTML = seekArrow(15) + (active.length ? `<svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" pathLength="100" stroke-dasharray="${pct} 100"/></svg>` : "");
     b.classList.toggle("busy", !!active.length);
