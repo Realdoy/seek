@@ -17,8 +17,10 @@
     const was = root.getAttribute("style");
     root.style.setProperty("width", "max-content", "important");
     root.style.setProperty("height", "auto", "important");
-    const w = Math.ceil(Math.max(root.getBoundingClientRect().width, document.compatMode === "CSS1Compat" ? body.scrollWidth : 0));
+    let w = Math.ceil(Math.max(root.getBoundingClientRect().width, document.compatMode === "CSS1Compat" ? body.scrollWidth : 0));
     was === null ? root.removeAttribute("style") : root.setAttribute("style", was);
+    // It only fills whatever it gets (Bitwarden): the usual width.
+    if (w < 180) w = 380;
     // The height as it is laid out at the width it has now.
     root.style.setProperty("height", "auto", "important");
     const h = Math.ceil(Math.max(root.getBoundingClientRect().height, document.compatMode === "CSS1Compat" ? body.scrollHeight : 0));
@@ -40,6 +42,14 @@
     // Pictures, letters and style sheets that come later, and Seek may only listen now.
     for (const ms of [100, 300, 700, 1500]) setTimeout(() => measure(true), ms);
   }
+  // The extension's background part asks who is in front (extwindows.js).
+  if (window === window.top && front.url) {
+    const line = new BroadcastChannel("seek-front");
+    line.onmessage = ({ data }) => { if (data === "who") line.postMessage({ front }); };
+    line.postMessage({ front });
+    addEventListener("pagehide", () => line.postMessage({ front: null }));
+  }
+
   if (window !== window.top) { /* a frame inside it */ } else if (document.readyState === "complete") begin(); else addEventListener("load", begin);
   // Esc closes it, unless the page has a use for it.
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !e.isComposing) setTimeout(() => { if (!e.defaultPrevented) tell({ seek: "popup-close" }); }, 0); }, true);

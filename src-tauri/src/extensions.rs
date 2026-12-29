@@ -402,7 +402,7 @@ fn meta_of(id: &str, dir: &std::path::Path, manifest: &serde_json::Value) -> Met
 const HELP: &str = include_str!("../scripts/extwindows.js");
 const HELPED: &str = "\n/* end of Seek's part */\n";
 
-/// The background script that doesn't have it yet, and its text. Only WebView2
+/// The background script that doesn't have it yet (or an older one), and its text with it. Only WebView2
 /// needs it, and only a service worker's script can be found for sure.
 fn needs_help(dir: &std::path::Path, manifest: &serde_json::Value) -> Option<(std::path::PathBuf, String)> {
     if !cfg!(windows) && !cfg!(test) {
@@ -415,16 +415,18 @@ fn needs_help(dir: &std::path::Path, manifest: &serde_json::Value) -> Option<(st
     }
     let file = dir.join(name);
     let text = std::fs::read_to_string(&file).ok()?;
-    (!text.contains(HELPED)).then_some((file, text))
+    // Seek's part from an older version goes: the script itself follows it whole.
+    let own = text.split_once(HELPED).map_or(text.as_str(), |(_, own)| own).trim_start_matches('\u{feff}');
+    // "use strict" only counts at the very start.
+    let strict = if own.trim_start().get(1..11) == Some("use strict") { "\"use strict\";\n" } else { "" };
+    let helped = format!("{strict}{HELP}{HELPED}{own}");
+    (text != helped).then_some((file, helped))
 }
 
 /// True if it was put in now.
 fn help_windows(dir: &std::path::Path, manifest: &serde_json::Value) -> bool {
     let Some((file, text)) = needs_help(dir, manifest) else { return false };
-    let text = text.trim_start_matches('\u{feff}');
-    // "use strict" only counts at the very start.
-    let strict = if text.trim_start().get(1..11) == Some("use strict") { "\"use strict\";\n" } else { "" };
-    std::fs::write(file, format!("{strict}{HELP}{HELPED}{text}")).is_ok()
+    std::fs::write(file, text).is_ok()
 }
 
 /// Looks for newer versions of your extensions once a day.
@@ -552,7 +554,7 @@ fn renew<R: Runtime>(app: &AppHandle<R>) {
     });
 }
 
-/// Added by a Seek that didn't help them yet (2.3.0 and before).
+/// Added by a Seek that didn't help them yet (2.3.0 and before), or not as well as now.
 #[cfg(windows)]
 fn unhelped() -> Vec<(std::path::PathBuf, serde_json::Value)> {
     let dirs = metas().into_values().filter(|m| !m.off && !m.store_id.is_empty()).map(|m| std::path::PathBuf::from(m.dir));
@@ -1086,6 +1088,10 @@ mod tests {
         let once = read();
         assert!(once.starts_with("\"use strict\";") && once.contains("__seekWindows") && once.ends_with("\"use strict\";run()"));
         assert!(!super::help_windows(&dir, &m));
+        assert_eq!(read(), once);
+        // One that an older Seek helped gets today's.
+        std::fs::write(dir.join("bg.js"), format!("\"use strict\";\nold(){}\"use strict\";run()", super::HELPED)).unwrap();
+        assert!(super::help_windows(&dir, &m));
         assert_eq!(read(), once);
         for other in ["../bg.js", "C:/bg.js", "none.js"] {
             assert!(!super::help_windows(&dir, &serde_json::json!({ "background": { "service_worker": other } })));
