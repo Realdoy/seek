@@ -73,6 +73,10 @@ if FAKE:
     else:
         s.close(); s = Seek(data); s.open(SITE + "shop"); time.sleep(8)
 if "edge" not in MODE: s.open(SITE + "shop2"); time.sleep(3)
+if "tab" in MODE:
+    s.run(SW_, "chrome.tabs.create({url: chrome.runtime.getURL('popup/index.html')}).then(()=>1)", 10); time.sleep(20)
+    print("popout as a plain tab", s.run(lambda url: "/popup/index.html" in url, "JSON.stringify([location.href.slice(50), document.body.innerText.slice(0,300), document.body.innerHTML])", 8))
+    show(s, "tab"); s.close(); sys.exit()
 click(s, SITE + "shop2", "#b"); time.sleep(4)
 click(s, LOG, "#go")
 if not FAKE:

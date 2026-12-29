@@ -3,42 +3,16 @@ on:
   push:
     branches: ["claude/project-thread-e2l593"]
     paths: [".github/workflows/try-ext.yml", "tools/smoke/try-bitwarden.py"]
-permissions: { contents: read }
+permissions: { contents: read, actions: read }
 jobs:
-  chromium:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          curl -sSL -o /tmp/b.crx "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=140.0.0.0&acceptformat=crx3&x=id%3Dnngceckbapebfimnlniiiahkandclblb%26uc"
-          mkdir -p /tmp/bw/full /tmp/js && python3 -c "import zipfile; zipfile.ZipFile('/tmp/b.crx').extractall('/tmp/bw/full')"
-          rm -rf /tmp/bw/full/_metadata; cp tools/smoke/try-chromium.js /tmp/js/; cd /tmp/js && npm i playwright >/dev/null && npx playwright install --with-deps chromium >/dev/null
-          node try-chromium.js fake & node try-chromium.js out & wait
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: pictures-chromium, path: /tmp/d-*.png }
-  build:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with: { workspaces: src-tauri, shared-key: x, cache-on-failure: true }
-      - working-directory: src-tauri
-        shell: bash
-        run: mkdir -p target/release && touch target/release/seek-mcp.exe && cargo build --release
-      - uses: actions/upload-artifact@v4
-        with: { name: seek-windows, path: src-tauri/target/release/seek.exe }
   try:
-    needs: build
     runs-on: windows-latest
     timeout-minutes: 15
-    strategy: { fail-fast: false, matrix: { how: [seek, seek-out, windows] } }
+    strategy: { fail-fast: false, matrix: { how: [tab, tab-out] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: seek-windows }
+        with: { name: seek-windows, run-id: 52420671313, github-token: "${{ github.token }}" }
       - run: pip install websocket-client
       - if: matrix.how == 'windows'
         run: python tools/smoke/extensions-windows.py seek.exe windows
