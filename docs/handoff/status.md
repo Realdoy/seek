@@ -2,13 +2,15 @@
 
 _Last updated: 2026-12-29 (2.3.1 released for Windows, Linux and the Mac beta: extension windows / Bitwarden at PayPal, Save card, Downloads button; 2.3.0 released for Windows, Linux and the Mac beta: everything below marked 2026-12-28; websites in the Windows taskbar, on main, not released; 2.2.6 released for Windows, Linux and the Mac beta: every update says what's new; 2.2.5 released for Windows, Linux and the Mac beta: YouTube's "Ad blockers are not allowed"; 2.2.4 released for Windows, Linux and the Mac beta: YouTube's ads, closing a tab goes back to where it was opened, videos go on where you were after a sleep; 2.2.3 released for Windows, Linux and the Mac beta: drop a tab on another for a group, Watch goes along with the agent; 2.2.2 released for Windows, Linux and the Mac beta: links from a pin form a group, videos behind wait, small number on pins; 2.2.1 released for Windows, Linux and the Mac beta: closed pins keep their icon; 2.2.0 released for Windows, Linux and the Mac beta: the open lists worked through; 2.1.4 released: tab groups for opened links; 2.1.3 released: broken websites, second security check; 2.1.2 released: holiday looks, skins, edit mode, 9-page Settings, clearer glass, security and memory work; 2.1.0 released for Windows, Linux and Mac beta; 2.0.2 released: music stays awake; 2.0.1 released for Windows, Linux and Mac beta; Linux and a Mac beta released on the 2.0.0 page, code on a branch, see linux-mac.md; 2.0.0 released on the owner's word: everything on main; before that: permissions rework on a branch, for 2.0.0; customisation overhaul on main, part of 2.0.0; profiles redesign on main, not released; 1.9.1 released and installed on the PC: profiles, snow, new easter eggs; 1.9.0 released: rebrand, shortcuts, Now playing, seek-mcp CLI; Shortcuts you can change (main, not released); 1.8.0 released: Codex 1.8.0 work + easter eggs + side/bar/Arc layouts + tab close fix + Ctrl+K finds tabs; Your AI + Ctrl+K Ask + saved routines; AI agents: fewer Allow prompts, ask cards, more apps; middle-click closes a space; welcome tour AI step; welcome tour redone; both on main, not released; 1.6.0 released and installed)_
 
-## Clearer, less dark glass (2026-12-29, branch claude/project-thread-bf4i4u, NOT on main, waiting for the owner's yes)
-Owner asked twice for the newest glass, which looks the same; to "clearer and less dark?" they said "hm sure idk".
-- `look()` in ui/liquid.js: dark glass has less colour of its own (18 % menus, 26 % search; was 27 and 36) and dims only as far as white text needs
-  (brightest part behind ends at 0.34). Over a dark page its colour is lighter (`--ground`), so it stands out instead of turning black.
-  Brighter rim, 15 % more bend on menus and search, light glass a little clearer too.
-- About's Joschy card is light glass in both themes; its own colours in custom.css are gone.
-Tested: tools/ui-tests glass.js (contrast 4.7 or more on six flat colours, was about 7 at the lowest), settings.js, holiday.js. Not seen on Windows.
+## Glass shade: Bright or Deep (2026-12-29, main, NOT released)
+Owner asked twice for the newest glass, which looks the same; shown a clearer, less dark one: "let user choose!"
+- Settings > Appearance > Glass > "Glass shade" (`liquidShade`, synced, not part of skins). **Bright** is the default, so everyone gets it with the
+  update; **Deep** is the look up to 2.3.1.
+- Bright (`airy` in ui/liquid.js): dark glass has less colour of its own (18 % menus, 26 % search; Deep 27 and 36) and dims only as far as white
+  text needs. Over a dark page its colour is lighter (`--ground`), so it stands out instead of turning black. Brighter rim, 15 % more bend on
+  menus and search, light glass a little clearer. About's Joschy card is light glass in both themes.
+- The sample above the choices is a dark page in the dark theme, where the two differ most.
+Tested: tools/ui-tests glass.js (contrast 4.7 or more in both shades), settings.js, holiday.js, skins.js; cargo check for Windows. Not seen on Windows.
 
 ## A nicer About page (2026-12-29, on main, not released)
 Owner: "improve the about page". Settings > About Seek (`Seek.pages.about` in ui/extras.js, "Settings > About" in ui/custom.css):

@@ -16,6 +16,7 @@ pub struct Settings {
     pub holiday: String,      // auto (by date) | christmas | newyear | off (ui/holiday.js)
     pub holiday_colors: bool, // the holiday's accent and frame colours over your own
     pub liquid_style: String, // clear | balanced | frosted
+    pub liquid_shade: String, // bright | deep
     pub liquid_bend: f64,     // how much its edge bends: 0..100
     pub density: String,      // comfortable | compact | roomy
     pub corners: String,      // rounded | square | custom
@@ -160,6 +161,7 @@ impl Default for Settings {
             holiday: "auto".into(),
             holiday_colors: true,
             liquid_style: "balanced".into(),
+            liquid_shade: "bright".into(),
             liquid_bend: 80.0,
             density: "comfortable".into(),
             corners: "rounded".into(),
