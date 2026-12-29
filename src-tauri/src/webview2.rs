@@ -1813,43 +1813,6 @@ mod imp {
         });
     }
 
-    use std::sync::atomic::Ordering;
-
-    /// Keeps a new tab's first page out until the tab is prepared. All of it
-    /// happens on the main thread, one after the other.
-    #[derive(Clone)]
-    pub struct Door(std::sync::Arc<std::sync::atomic::AtomicU8>);
-    const SHUT: u8 = 0;
-    /// Turned one away; its end hasn't been heard yet.
-    const TURNED: u8 = 1;
-    const OPEN: u8 = 2;
-
-    impl Door {
-        pub fn shut() -> Door {
-            Door(std::sync::Arc::new(SHUT.into()))
-        }
-        pub fn turns_away(&self) -> bool {
-            self.0.compare_exchange(SHUT, TURNED, Ordering::SeqCst, Ordering::SeqCst).is_ok()
-        }
-        /// Is this the end of the one turned away? Said once.
-        pub fn was_that(&self) -> bool {
-            self.0.compare_exchange(TURNED, OPEN, Ordering::SeqCst, Ordering::SeqCst).is_ok()
-        }
-    }
-
-    /// The tab is ready: its first page may come. If it hasn't got to the door
-    /// yet, it just walks in.
-    pub fn let_in<R: Runtime>(wv: &Webview<R>, door: Door, url: &str) {
-        let url = HSTRING::from(url);
-        let _ = wv.with_webview(move |pw| {
-            if door.0.compare_exchange(SHUT, OPEN, Ordering::SeqCst, Ordering::SeqCst).is_err() {
-                if let Some(c) = core(&pw) {
-                    let _ = unsafe { c.Navigate(&url) };
-                }
-            }
-        });
-    }
-
     pub fn go<R: Runtime>(wv: &Webview<R>, nav: Nav) {
         let _ = wv.with_webview(move |pw| {
             if let Some(c) = core(&pw) {
@@ -2383,10 +2346,6 @@ mod imp {
         });
         set_doc_script(wv, wv.label().to_string(), tab_script(browser::with(&app, |b| b.get(id).is_some_and(|t| t.quiet))));
         crate::pagelook::prepare(wv, app.clone(), id);
-        // The AI chat's own window has no interface to ask in.
-        if id != crate::assistant::ID {
-            crate::boxes::prepare(wv, app.clone(), id);
-        }
         let _ = wv.with_webview(move |pw| {
             let controller = pw.controller();
             let env = pw.environment();

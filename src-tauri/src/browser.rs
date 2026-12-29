@@ -1928,14 +1928,6 @@ fn make_webview<R: Runtime>(
     }
     let parsed = if asked.is_some() { "about:blank" } else { url }.parse().map_err(|e| format!("{e}"))?;
 
-    // Windows starts loading as soon as the webview is there, before prepare()
-    // below has told the engine what is Seek's to do. So the first page is turned
-    // away at the door and asked for again after it (webview2::let_in).
-    #[cfg(windows)]
-    let door = asked.is_none().then(webview2::Door::shut);
-    #[cfg(windows)]
-    let (door_in, door_load) = (door.clone(), door.clone());
-
     let on_title = app.clone();
     let on_load = app.clone();
     let builder = WebviewBuilder::new(tab::label(id), WebviewUrl::External(parsed))
@@ -1944,13 +1936,7 @@ fn make_webview<R: Runtime>(
         .disable_drag_drop_handler()
         .zoom_hotkeys_enabled(PAGE_ZOOM)
         // Seek's own interface never opens in a tab.
-        .on_navigation(move |url| {
-            #[cfg(windows)]
-            if door_in.as_ref().is_some_and(|d| d.turns_away()) {
-                return false;
-            }
-            !crate::omnibox::is_internal(url)
-        })
+        .on_navigation(|url| !crate::omnibox::is_internal(url))
         // Set before the first page starts loading (prepare() below comes too
         // late for it), so passwords and cards work on a tab's first page too.
         .initialization_script(webview2::FILL_JS)
@@ -1980,11 +1966,6 @@ fn make_webview<R: Runtime>(
         .on_page_load(move |wv, payload| {
             let url = payload.url().to_string();
             let started = payload.event() == PageLoadEvent::Started;
-            // The end of the one turned away: nothing loaded, the real one is coming.
-            #[cfg(windows)]
-            if !started && door_load.as_ref().is_some_and(|d| d.was_that()) {
-                return;
-            }
             let info = with(&on_load, |b| {
                 b.get_mut(id).filter(|t| t.state != State::Asleep).map(|t| {
                     t.loading = started;
@@ -2054,10 +2035,6 @@ fn make_webview<R: Runtime>(
     }
     if muted {
         webview2::set_muted(&wv, true);
-    }
-    #[cfg(windows)]
-    if let Some(door) = door {
-        webview2::let_in(&wv, door, url);
     }
     Ok(wv)
 }
@@ -2132,8 +2109,22 @@ pub fn separate_logins<R: Runtime>(app: &AppHandle<R>, builder: WebviewBuilder<R
 /// Adds a page's webview to a window and gives it all of Seek's own parts.
 pub fn add_page<R: Runtime>(app: &AppHandle<R>, window: &tauri::Window<R>, builder: WebviewBuilder<R>, area: (f64, f64, f64, f64), id: u64, asked: Option<u64>) -> Result<Webview<R>, String> {
     let (at, size) = (LogicalPosition::new(area.0, area.1), LogicalSize::new(area.2, area.3));
-    if cfg!(windows) {
-        let wv = window.add_child(builder, at, size).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    {
+        // In one go on the main thread: the engine only lets Seek ask a page's
+        // questions (boxes.rs) from the next page on, so it's told before the
+        // first one starts, and that can't happen while this runs.
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (handle, window, plain) = (app.clone(), window.clone(), asked.is_none());
+        app.run_on_main_thread(move || {
+            let made = window.add_child(builder, at, size).map_err(|e| e.to_string());
+            if let (Ok(wv), true) = (&made, plain) {
+                boxes_for(wv, &handle, id);
+            }
+            let _ = tx.send(made);
+        })
+        .map_err(|e| e.to_string())?;
+        let wv = rx.recv().map_err(|e| e.to_string())??;
         // Before prepare(): becoming a page's new window swaps the engine's page inside.
         if let Some(key) = asked {
             webview2::apply_settings(&wv);
@@ -2141,23 +2132,35 @@ pub fn add_page<R: Runtime>(app: &AppHandle<R>, window: &tauri::Window<R>, build
                 let _ = wv.close();
                 return Err(e);
             }
+            boxes_for(&wv, app, id);
         }
         webview2::prepare(&wv, app.clone(), id);
-        return Ok(wv);
+        Ok(wv)
     }
     // In one go on the main thread: WebKit starts loading right away, and the
     // ad blocker and Seek's scripts must be there before the first answer is.
-    let (tx, rx) = std::sync::mpsc::channel();
-    let (handle, window) = (app.clone(), window.clone());
-    app.run_on_main_thread(move || {
-        let made = window.add_child(builder, at, size).map_err(|e| e.to_string());
-        if let Ok(wv) = &made {
-            webview2::prepare(wv, handle, id);
-        }
-        let _ = tx.send(made);
-    })
-    .map_err(|e| e.to_string())?;
-    rx.recv().map_err(|e| e.to_string())?
+    #[cfg(not(windows))]
+    {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (handle, window) = (app.clone(), window.clone());
+        app.run_on_main_thread(move || {
+            let made = window.add_child(builder, at, size).map_err(|e| e.to_string());
+            if let Ok(wv) = &made {
+                webview2::prepare(wv, handle, id);
+            }
+            let _ = tx.send(made);
+        })
+        .map_err(|e| e.to_string())?;
+        rx.recv().map_err(|e| e.to_string())?
+    }
+}
+
+/// Not for the AI chat's own window: it has no interface to ask in.
+#[cfg(windows)]
+fn boxes_for<R: Runtime>(wv: &Webview<R>, app: &AppHandle<R>, id: u64) {
+    if id != crate::assistant::ID {
+        crate::boxes::prepare(wv, app.clone(), id);
+    }
 }
 
 pub fn navigate<R: Runtime>(app: &AppHandle<R>, input: &str) {
