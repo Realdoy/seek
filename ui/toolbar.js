@@ -24,7 +24,7 @@
     if (own) {
       top = TOP.slice();
       // The classic top bar has no room to spare: just these on the right.
-      bottom = s.layout === "top" ? ["downloads", "claude", "settings"] : NAMES.filter((n) => !TOP.includes(n));
+      bottom = s.layout === "top" ? ["downloads", "extensions", "claude", "settings"] : NAMES.filter((n) => !TOP.includes(n));
     }
     // Settings can't be lost.
     if (!top.includes("settings") && !bottom.includes("settings")) bottom.unshift("settings");

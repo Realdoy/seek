@@ -148,10 +148,10 @@
 .cz-chip:focus-visible { outline: 2px solid var(--space); }
 .panel nav { overflow-y: auto; }
 
-#t-tools { gap: 6px; flex: none; }
+#t-tools { gap: 2px; flex: none; }
 /* Tabs on top, narrow window: the address gives up room so tabs stay in reach. */
 @media (max-width: 940px) { :root.top-layout #t-address { width: clamp(120px, calc(50vw - 190px), 280px); } }
-@media (max-width: 700px) { :root.top-layout #t-address { width: 100px; } }
+@media (max-width: 700px) { :root.top-layout #t-address { width: 84px; } }
 :root.top-layout #t-address { margin: 0; }
 
 /* ------------------------------------------------ small windows and big display scaling */

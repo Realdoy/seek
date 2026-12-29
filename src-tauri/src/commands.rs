@@ -705,8 +705,24 @@ pub async fn extension_enable(app: AppHandle, id: String, on: bool) -> Res<()> {
 }
 
 #[tauri::command]
-pub async fn extension_open(app: AppHandle, id: String, page: String) -> Res<()> {
-    crate::extensions::open(&app, &id, &page)
+pub async fn extension_open(app: AppHandle, window: tauri::Window, id: String, page: String, button: Option<[f64; 4]>) -> Res<()> {
+    crate::extensions::open(&app, &window, &id, &page, button)
+}
+
+/// Its own button beside the puzzle.
+#[tauri::command]
+pub async fn extension_pin(app: AppHandle, id: String, on: bool) -> Res<()> {
+    crate::extensions::pin(&id, on).inspect(|_| extensions_changed(&app))
+}
+
+#[tauri::command]
+pub async fn extension_repair(app: AppHandle, id: String) -> Res<()> {
+    tauri::async_runtime::spawn_blocking(move || crate::extensions::repair(&app, &id).inspect(|_| extensions_changed(&app))).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn extensions_update(app: AppHandle) -> Res<String> {
+    tauri::async_runtime::spawn_blocking(move || crate::extensions::update_now(&app).inspect(|_| extensions_changed(&app))).await.map_err(|e| e.to_string())?
 }
 
 /// Settings › About: "Check for updates". Downloads a new version if there is one.

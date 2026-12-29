@@ -1,5 +1,10 @@
 # To do
 
+## Extensions made better (status.md top, not released)
+- [ ] On the owner's PC: Bitwarden's popup from the puzzle and from a pin, at the screen's own scale and on a second screen; pin, unpin; the card on a store page.
+- [ ] Release notes for the next version need: popups at their button, pins, "Add to Seek" on the store, the new Settings page.
+- [ ] Not there on Windows: buttons without a popup (`action.onClicked`), extensions' keyboard shortcuts, side panels.
+
 ## Extension windows, Save card (status.md top, in 2.3.1)
 - [ ] On the PC, 2.3.1: Bitwarden on, pay with PayPal, "Einloggen": a small Bitwarden window in front; unlock and go on, or close it and Windows asks.
 - [ ] Saving a password at the owner's Vaultwarden: what does the card say if it fails? (Is the server connected in Settings > Passwords?)

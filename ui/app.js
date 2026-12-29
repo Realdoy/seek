@@ -929,7 +929,7 @@ function openMenu(items, x, y, anchor) {
   const [sx,sy,sw,sh] = Seek.area;
   const centred = x == null && !anchor;
   const rail = centred ? null : x <= sx ? [0,sx] : x >= sx + sw ? [sx+sw,innerWidth] : null;
-  const fit = rail && rail[1]-rail[0] >= 175 && !Seek.overlayOpen && !items.some(it => it.custom && !it.custom.classList?.contains("menu-title"));
+  const fit = rail && rail[1]-rail[0] >= 175 && !Seek.overlayOpen && !items.some(it => it.custom && !it.custom.matches?.(".menu-title, .ext-row"));
   m.classList.toggle("in-rail", !!fit);
   m.style.width = fit ? (rail[1]-rail[0]-12)+"px" : "";
   if (anchor) m.style.left = m.style.top = "0px"; // measure it unsqueezed

@@ -2,7 +2,7 @@
 // You paste a Chrome Web Store link (or an extension's ID); Seek downloads the
 // .crx from Google's update server, unpacks it into its folder and hands it to
 // WebView2, which keeps it in Seek's profile. WebView2 has no toolbar, so an
-// extension's popup or options page opens in a small window of its own.
+// extension's popup opens in a small window at its button in Seek (`at_button`).
 // WebView2 supports only part of Chrome's extension APIs: some extensions
 // work fully, some partly, some not at all.
 // On the Mac WebKit runs them instead (macext.rs), with popups at their button.
@@ -89,6 +89,8 @@ pub struct Meta {
     pub access: Vec<String>,
     /// Turned off, as last seen (WebView2 keeps the real switch).
     pub off: bool,
+    /// Its own button stands beside the puzzle.
+    pub pinned: bool,
 }
 
 /// A newer version that is here, but wants more than you agreed to.
@@ -111,6 +113,12 @@ pub struct Extension {
     pub has_options: bool,
     pub access: Vec<String>,
     pub newer: Option<Newer>,
+    pub about: String,
+    /// Its picture as a data: address, or nothing.
+    pub icon: String,
+    pub pinned: bool,
+    /// Seek has it, the engine doesn't (any more): `repair` puts it back.
+    pub lost: bool,
 }
 
 impl Meta {
@@ -249,6 +257,46 @@ fn localized(dir: &std::path::Path, manifest: &serde_json::Value, s: &str) -> St
     s.to_string()
 }
 
+/// The picture for a button: the smallest that is still sharp at double size.
+fn icon(dir: &std::path::Path, manifest: &serde_json::Value) -> String {
+    let mut all: Vec<(u32, &str)> = vec![];
+    for from in [&manifest["icons"], &manifest["action"]["default_icon"], &manifest["browser_action"]["default_icon"]] {
+        match from {
+            serde_json::Value::String(p) => all.push((0, p)),
+            serde_json::Value::Object(o) => all.extend(o.iter().filter_map(|(k, v)| Some((k.parse().ok()?, v.as_str()?)))),
+            _ => {}
+        }
+    }
+    all.sort_by_key(|(size, _)| if *size >= 40 { (0, *size) } else { (1, 40 - size) });
+    let picture = |name: &str| {
+        let name = name.trim_start_matches('/');
+        let kind = match name.rsplit('.').next()?.to_ascii_lowercase().as_str() {
+            "png" => "png",
+            "svg" => "svg+xml",
+            "jpg" | "jpeg" => "jpeg",
+            "webp" => "webp",
+            "gif" => "gif",
+            _ => return None,
+        };
+        // A file of its own folder, nothing else.
+        if !std::path::Path::new(name).components().all(|c| matches!(c, std::path::Component::Normal(_))) {
+            return None;
+        }
+        let file = dir.join(name);
+        if std::fs::metadata(&file).ok()?.len() > 150_000 {
+            return None;
+        }
+        Some(format!("data:image/{kind};base64,{}", crate::music::base64(&std::fs::read(file).ok()?, false)))
+    };
+    all.into_iter().find_map(|(_, name)| picture(name)).unwrap_or_default()
+}
+
+/// Its own line about itself.
+fn about(dir: &std::path::Path, manifest: &serde_json::Value) -> String {
+    let text = localized(dir, manifest, manifest["description"].as_str().unwrap_or(""));
+    if text.starts_with("__MSG_") { String::new() } else { text.trim().chars().take(240).collect() }
+}
+
 /// What an extension may use, in plain words, from its manifest.
 pub fn access(manifest: &serde_json::Value) -> Vec<String> {
     let list = |k: &str| manifest[k].as_array().into_iter().flatten().filter_map(|v| v.as_str()).map(String::from).collect::<Vec<_>>();
@@ -311,6 +359,8 @@ pub struct Offer {
     /// Already added: what this version wants on top of what you agreed to.
     pub added: bool,
     pub new_access: Vec<String>,
+    pub about: String,
+    pub icon: String,
 }
 
 /// Downloaded, and waits for your yes.
@@ -344,6 +394,7 @@ fn meta_of(id: &str, dir: &std::path::Path, manifest: &serde_json::Value) -> Met
         button: manifest["action"].is_object() || manifest["browser_action"].is_object(),
         access: access(manifest),
         off: false,
+        pinned: false,
     }
 }
 
@@ -351,7 +402,7 @@ fn meta_of(id: &str, dir: &std::path::Path, manifest: &serde_json::Value) -> Met
 const HELP: &str = include_str!("../scripts/extwindows.js");
 const HELPED: &str = "\n/* end of Seek's part */\n";
 
-/// The background script that doesn't have it yet, and its text. Only WebView2
+/// The background script that doesn't have it yet (or an older one), and its text with it. Only WebView2
 /// needs it, and only a service worker's script can be found for sure.
 fn needs_help(dir: &std::path::Path, manifest: &serde_json::Value) -> Option<(std::path::PathBuf, String)> {
     if !cfg!(windows) && !cfg!(test) {
@@ -364,16 +415,18 @@ fn needs_help(dir: &std::path::Path, manifest: &serde_json::Value) -> Option<(st
     }
     let file = dir.join(name);
     let text = std::fs::read_to_string(&file).ok()?;
-    (!text.contains(HELPED)).then_some((file, text))
+    // Seek's part from an older version goes: the script itself follows it whole.
+    let own = text.split_once(HELPED).map_or(text.as_str(), |(_, own)| own).trim_start_matches('\u{feff}');
+    // "use strict" only counts at the very start.
+    let strict = if own.trim_start().get(1..11) == Some("use strict") { "\"use strict\";\n" } else { "" };
+    let helped = format!("{strict}{HELP}{HELPED}{own}");
+    (text != helped).then_some((file, helped))
 }
 
 /// True if it was put in now.
 fn help_windows(dir: &std::path::Path, manifest: &serde_json::Value) -> bool {
     let Some((file, text)) = needs_help(dir, manifest) else { return false };
-    let text = text.trim_start_matches('\u{feff}');
-    // "use strict" only counts at the very start.
-    let strict = if text.trim_start().get(1..11) == Some("use strict") { "\"use strict\";\n" } else { "" };
-    std::fs::write(file, format!("{strict}{HELP}{HELPED}{text}")).is_ok()
+    std::fs::write(file, text).is_ok()
 }
 
 /// Looks for newer versions of your extensions once a day.
@@ -387,22 +440,39 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
     }
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_secs(if soon { 5 } else { 90 }));
-        if crate::settings::get().auto_update && update_all() {
+        if crate::settings::get().auto_update && update_all().asks {
             crate::browser::emit_all(&app, "extensions", ());
         }
         std::thread::sleep(std::time::Duration::from_secs(24 * 3600));
     });
 }
 
-/// Is one of them waiting for your yes?
-fn update_all() -> bool {
-    let mut asks = false;
+#[derive(Debug, Default)]
+struct Round {
+    /// One of them waits for your yes.
+    asks: bool,
+    /// Why one couldn't be looked up or fetched.
+    failed: Option<String>,
+}
+
+fn update_all() -> Round {
+    // The daily look and the button in Settings use the same folders.
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut round = Round::default();
     for m in metas().into_values() {
         if store_id(&m.store_id).as_deref() != Some(m.store_id.as_str()) {
             continue;
         }
         let id = m.store_id.as_str();
-        let Ok(Some(v)) = newest(id, &m.version) else { continue };
+        let v = match newest(id, &m.version) {
+            Ok(Some(v)) => v,
+            Ok(None) => continue,
+            Err(e) => {
+                round.failed = Some(e);
+                continue;
+            }
+        };
         let there = |dir: std::path::PathBuf| read_manifest(&dir).is_ok_and(|x| x["version"].as_str() == Some(v.as_str()));
         if there(ready_dir(id)) || there(waiting_dir(id)) {
             continue;
@@ -414,11 +484,50 @@ fn update_all() -> bool {
                     eprintln!("extension {id}: {e}");
                 }
             }
-            Ok(_) => asks = true,
-            Err(e) => eprintln!("extension {id}: {e}"),
+            Ok(_) => round.asks = true,
+            Err(e) => {
+                eprintln!("extension {id}: {e}");
+                round.failed = Some(e);
+            }
         }
     }
-    asks
+    round
+}
+
+/// "Check for updates" in Settings, in one sentence.
+pub fn update_now<R: Runtime>(app: &AppHandle<R>) -> Result<String, String> {
+    let before = metas();
+    let round = update_all();
+    #[cfg(windows)]
+    if anything_to_renew() {
+        renew_now(app)?;
+    }
+    #[cfg(not(windows))]
+    let _ = app;
+    let after = metas();
+    let names = |f: &dyn Fn(&String, &Meta) -> bool| {
+        let mut v: Vec<String> = after.iter().filter(|(id, m)| f(id, m)).map(|(_, m)| m.name.clone()).collect();
+        v.sort();
+        v.join(", ")
+    };
+    let done = names(&|id, m| before.get(id).is_some_and(|b| b.version != m.version));
+    let later = names(&|_, m| !m.store_id.is_empty() && ready_dir(&m.store_id).exists());
+    let mut said = vec![];
+    if !done.is_empty() {
+        said.push(format!("Updated: {done}."));
+    }
+    if !later.is_empty() {
+        said.push(format!("Ready at Seek's next start: {later}."));
+    }
+    if round.asks || names(&|_, m| !m.store_id.is_empty() && read_manifest(&waiting_dir(&m.store_id)).is_ok_and(|v| crate::crx::newer(v["version"].as_str().unwrap_or(""), &m.version))) != "" {
+        said.push("One wants more access: see below.".into());
+    }
+    match round.failed {
+        Some(e) => said.push(format!("Not all could be checked: {e}")),
+        None if said.is_empty() => said.push("Everything is up to date.".into()),
+        None => {}
+    }
+    Ok(said.join(" "))
 }
 
 /// Puts newer versions in place of the old ones, before anything runs them.
@@ -433,28 +542,43 @@ pub fn put_in_place() {
 /// extension again from its folder is what makes the engine take all of it.
 #[cfg(windows)]
 fn renew<R: Runtime>(app: &AppHandle<R>) {
-    // Added by a Seek that didn't help them yet (2.3.0 and before).
-    let unhelped = || -> Vec<(std::path::PathBuf, serde_json::Value)> {
-        let dirs = metas().into_values().filter(|m| !m.off && !m.store_id.is_empty()).map(|m| std::path::PathBuf::from(m.dir));
-        dirs.filter_map(|d| read_manifest(&d).ok().map(|v| (d, v))).filter(|(d, v)| needs_help(d, v).is_some()).collect()
-    };
-    if unhelped().is_empty() && !metas().values().any(|m| !m.off && !m.store_id.is_empty() && ready_dir(&m.store_id).exists()) {
+    if !anything_to_renew() {
         return;
     }
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(2));
-        // First a page to add them through: without one they stay as they are.
-        let Ok(host) = host(&app) else { return };
-        let mut again = swap(|m| m.off);
-        again.extend(unhelped().into_iter().filter(|(d, v)| help_windows(d, v)).map(|(d, _)| d.to_string_lossy().to_string()));
-        for dir in again {
-            if let Err(e) = crate::webview2::add_extension(&host.0, dir) {
-                eprintln!("extension: {e}");
-            }
+        if let Err(e) = renew_now(&app) {
+            eprintln!("extension: {e}");
         }
-        crate::browser::emit_all(&app, "extensions", ());
     });
+}
+
+/// Added by a Seek that didn't help them yet (2.3.0 and before), or not as well as now.
+#[cfg(windows)]
+fn unhelped() -> Vec<(std::path::PathBuf, serde_json::Value)> {
+    let dirs = metas().into_values().filter(|m| !m.off && !m.store_id.is_empty()).map(|m| std::path::PathBuf::from(m.dir));
+    dirs.filter_map(|d| read_manifest(&d).ok().map(|v| (d, v))).filter(|(d, v)| needs_help(d, v).is_some()).collect()
+}
+
+#[cfg(windows)]
+fn anything_to_renew() -> bool {
+    !unhelped().is_empty() || metas().values().any(|m| !m.off && !m.store_id.is_empty() && ready_dir(&m.store_id).exists())
+}
+
+#[cfg(windows)]
+fn renew_now<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
+    // First a page to add them through: without one they stay as they are.
+    let host = host(app)?;
+    let mut again = swap(|m| m.off);
+    again.extend(unhelped().into_iter().filter(|(d, v)| help_windows(d, v)).map(|(d, _)| d.to_string_lossy().to_string()));
+    for dir in again {
+        if let Err(e) = crate::webview2::add_extension(&host.0, dir) {
+            eprintln!("extension: {e}");
+        }
+    }
+    crate::browser::emit_all(app, "extensions", ());
+    Ok(())
 }
 
 /// The folders that hold a newer version now.
@@ -496,7 +620,7 @@ fn replace(id: &str, dir: &std::path::Path, ready: &std::path::Path, old: &Meta)
     let _ = std::fs::remove_dir_all(&aside);
     help_windows(dir, &manifest);
     let mut new = meta_of(id, dir, &manifest);
-    new.off = old.off;
+    (new.off, new.pinned) = (old.off, old.pinned);
     Some(new)
 }
 
@@ -533,6 +657,8 @@ pub fn check(input: &str) -> Result<Offer, String> {
         version: manifest["version"].as_str().unwrap_or("").to_string(),
         new_access: old.as_ref().map(|m| m.agreed()).map(|had| access.iter().filter(|a| !had.contains(a)).cloned().collect()).unwrap_or_default(),
         added: old.is_some(),
+        about: about(&dir, &manifest),
+        icon: icon(&dir, &manifest),
         access,
         id,
     })
@@ -554,6 +680,7 @@ pub fn add<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<Extension, String
         meta.name = installed.name.clone();
     }
     let mut all = metas();
+    meta.pinned = all.get(&installed.id).is_some_and(|m| m.pinned);
     all.insert(installed.id.clone(), meta);
     crate::store::save(FILE, &all);
     list(app)?.into_iter().find(|e| e.id == installed.id).ok_or_else(|| "Added, but WebView2 doesn't list it.".to_string())
@@ -571,18 +698,23 @@ pub fn list<R: Runtime>(app: &AppHandle<R>) -> Result<Vec<Extension>, String> {
     #[cfg(not(windows))]
     let page = host(app).ok().map(|h| h.0);
     let there = page.and_then(|wv| crate::webview2::list_extensions(&wv).ok());
+    let mut lost = std::collections::HashSet::new();
     if let Some(there) = there {
         // WebView2's own built-ins (PDF viewer, clipboard) aren't yours to manage.
         let mut changed = false;
-        all.retain(|id, m| {
-            let Some(e) = there.iter().find(|e| &e.id == id) else { return false };
+        for (id, m) in all.iter_mut() {
+            // The engine may not have it yet (just started) or not any more. It used
+            // to vanish from Seek then, puzzle button and all, with no way back.
+            let Some(e) = there.iter().find(|e| &e.id == id) else {
+                lost.insert(id.clone());
+                continue;
+            };
             changed |= m.off == e.enabled;
             m.off = !e.enabled;
             if m.name.is_empty() || m.name.starts_with("__MSG_") {
                 m.name = e.name.clone();
             }
-            true
-        });
+        }
         if changed {
             let mut kept = metas();
             for (id, m) in &all {
@@ -597,12 +729,18 @@ pub fn list<R: Runtime>(app: &AppHandle<R>) -> Result<Vec<Extension>, String> {
         .into_iter()
         .map(|(id, m)| {
             let access = m.agreed();
+            let dir = std::path::Path::new(&m.dir);
+            let manifest = read_manifest(dir).unwrap_or_default();
             // A copy you looked up and left counts too: it is the same question.
             let newer = read_manifest(&waiting_dir(&m.store_id)).ok().filter(|v| !m.store_id.is_empty() && crate::crx::newer(v["version"].as_str().unwrap_or(""), &m.version)).map(|v| Newer {
                 version: v["version"].as_str().unwrap_or("").to_string(),
                 access: self::access(&v).into_iter().filter(|a| !access.contains(a)).collect(),
             });
             Extension {
+                about: about(dir, &manifest),
+                icon: icon(dir, &manifest),
+                pinned: m.pinned,
+                lost: lost.contains(&id),
                 name: m.name,
                 id,
                 enabled: !m.off,
@@ -620,8 +758,54 @@ pub fn list<R: Runtime>(app: &AppHandle<R>) -> Result<Vec<Extension>, String> {
     Ok(out)
 }
 
+/// Gives the engine an extension again that it lost.
+pub fn repair<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<(), String> {
+    let mut all = metas();
+    let mut m = all.get(id).cloned().ok_or("Unknown extension.")?;
+    if read_manifest(std::path::Path::new(&m.dir)).is_err() {
+        return Err("Its files are gone. Remove it and add it again.".into());
+    }
+    let there = crate::webview2::add_extension(&host(app)?.0, m.dir.clone())?;
+    m.off = false;
+    all.remove(id);
+    all.insert(there.id, m);
+    crate::store::save(FILE, &all);
+    Ok(())
+}
+
+pub fn pin(id: &str, on: bool) -> Result<(), String> {
+    let mut all = metas();
+    all.get_mut(id).ok_or("Unknown extension.")?.pinned = on;
+    crate::store::save(FILE, &all);
+    Ok(())
+}
+
+/// Its popup and options window: they would be left with a dead page.
+fn close_windows<R: Runtime>(app: &AppHandle<R>, id: &str) {
+    for (label, w) in app.webview_windows() {
+        if label.starts_with("ext-") && label.contains(id) {
+            let _ = w.close();
+        }
+    }
+}
+
 pub fn remove<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<(), String> {
+    close_windows(app, id);
+    // One the engine lost has nothing there to remove.
+    #[allow(unused_mut)]
+    let mut known = true;
+    #[cfg(windows)]
+    if let Ok(list) = crate::webview2::list_extensions(&host(app)?.0) {
+        known = list.iter().any(|e| e.id == id);
+    }
+    if !known {
+        return forget(id);
+    }
     crate::webview2::remove_extension(&host(app)?.0, id.to_string())?;
+    forget(id)
+}
+
+fn forget(id: &str) -> Result<(), String> {
     let mut all = metas();
     if let Some(m) = all.remove(id) {
         let _ = std::fs::remove_dir_all(&m.dir);
@@ -635,6 +819,9 @@ pub fn remove<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<(), String> {
 }
 
 pub fn enable<R: Runtime>(app: &AppHandle<R>, id: &str, on: bool) -> Result<(), String> {
+    if !on {
+        close_windows(app, id);
+    }
     crate::webview2::enable_extension(&host(app)?.0, id.to_string(), on)?;
     let mut all = metas();
     if let Some(m) = all.get_mut(id) {
@@ -644,23 +831,66 @@ pub fn enable<R: Runtime>(app: &AppHandle<R>, id: &str, on: bool) -> Result<(), 
     Ok(())
 }
 
-/// Opens an extension's popup or options page in a small window.
-pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, which: &str) -> Result<(), String> {
+/// Where a popup goes: by its button (left, top, right, bottom), below it or
+/// above it, and never off the screen (left, top, right, bottom). `edge`: the
+/// right side of Seek's window, which it keeps to where it can.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn popup_place(button: [f64; 4], edge: f64, size: (f64, f64), screen: [f64; 4]) -> (f64, f64) {
+    const GAP: f64 = 6.0;
+    let (w, h) = size;
+    // Lined up with its button's left side, or with its right side where that would stick out.
+    let mut x = if button[0] + w > edge { button[2] - w } else { button[0] };
+    x = x.min(screen[2] - w - GAP).max(screen[0] + GAP);
+    let below = button[3] + GAP;
+    let above = button[1] - GAP - h;
+    let y = if below + h <= screen[3] - GAP || above < screen[1] + GAP { below } else { above };
+    (x, y.min(screen[3] - h - GAP).max(screen[1] + GAP))
+}
+
+/// The popup that just closed because you clicked elsewhere: if that was its own
+/// button, the click only closes it.
+#[cfg(windows)]
+static CLOSED: std::sync::Mutex<Option<(String, std::time::Instant)>> = std::sync::Mutex::new(None);
+
+/// Opens an extension's popup at its button (`at`: left, top, right, bottom in
+/// `window`), or its options page in a window.
+pub fn open<R: Runtime>(app: &AppHandle<R>, window: &tauri::Window<R>, id: &str, which: &str, at: Option<[f64; 4]>) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     if true {
         return crate::macext::open(id, which);
     }
     let m = metas().get(id).cloned().ok_or("Seek doesn't know that extension's pages.")?;
-    let page = if which == "options" { &m.options } else { &m.popup };
+    let popup = which != "options";
+    let page = if popup { &m.popup } else { &m.options };
     if page.is_empty() {
         return Err("This extension has no such page.".into());
     }
-    let label = format!("ext-{}", &id[..id.len().min(20)]);
-    if let Some(w) = app.get_webview_window(&label) {
-        let _ = w.close();
+    // Numbered: the last one's window may still be closing.
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let kind = if popup { "ext-popup-" } else { "ext-page-" };
+    let mut same = false;
+    for (label, w) in app.webview_windows() {
+        let mine = label.starts_with(&format!("{kind}{id}"));
+        if mine && !popup {
+            let _ = w.unminimize();
+            let _ = w.set_focus();
+            return Ok(());
+        }
+        // One popup at a time; its own button again closes it.
+        if popup && label.starts_with(kind) {
+            same |= mine;
+            let _ = w.close();
+        }
     }
+    #[cfg(windows)]
+    if popup && !same {
+        same = CLOSED.lock().unwrap().take().is_some_and(|(of, when)| of == id && when.elapsed().as_millis() < 400);
+    }
+    if same {
+        return Ok(());
+    }
+    let label = format!("{kind}{id}-{}", N.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
     let url: tauri::Url = format!("chrome-extension://{id}/{}", page.trim_start_matches('/')).parse().map_err(|e| format!("{e}"))?;
-    let (w, h) = if which == "options" { (900.0, 700.0) } else { (400.0, 600.0) };
     // The page you were on, so the popup's "current tab" is that page.
     let front = crate::browser::active_webview(app)
         .and_then(|(tid, _)| crate::browser::with(app, |b| b.get(tid).map(|t| (t.url.clone(), t.title.clone(), t.favicon.clone()))))
@@ -669,7 +899,6 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, which: &str) -> Result<(),
     let mut b = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
         .title(&m.name)
         .on_navigation(|url| !crate::omnibox::is_internal(url))
-        .inner_size(w, h)
         .disable_drag_drop_handler()
         .on_new_window({
             // Its links into new windows: a tab in Seek.
@@ -687,10 +916,104 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, id: &str, which: &str) -> Result<(),
     if let Some(dir) = crate::bench::webview_dir() {
         b = b.data_directory(dir);
     }
-    let w = b.build().map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    if popup {
+        return at_button(b, window, id, at);
+    }
+    let _ = (window, at);
+    let w = b.inner_size(900.0, 700.0).build().map_err(|e| e.to_string())?;
+    crate::webview2::close_with_page(&w);
     crate::webview2::full_screen_key(&w);
     #[cfg(windows)]
     crate::pagelook::window(&w);
+    Ok(())
+}
+
+/// A popup as in Chrome: at its button, as big as its page, gone when you click
+/// elsewhere. extpopup.js says how big the page is; until then nothing shows.
+#[cfg(windows)]
+fn at_button<R: Runtime>(b: WebviewWindowBuilder<R, AppHandle<R>>, window: &tauri::Window<R>, id: &str, at: Option<[f64; 4]>) -> Result<(), String> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let corner = window.inner_position().map_err(|e| e.to_string())?.to_logical::<f64>(scale);
+    let room = window.inner_size().map_err(|e| e.to_string())?.to_logical::<f64>(scale);
+    // No button to go by: the top right, where Chrome has it.
+    let at = at.filter(|r| r.iter().all(|v| v.is_finite())).unwrap_or([room.width - 60.0, 8.0, room.width - 30.0, 38.0]);
+    let button = [corner.x + at[0], corner.y + at[1], corner.x + at[2], corner.y + at[3]];
+    let edge = corner.x + room.width;
+    let screen = match window.current_monitor() {
+        Ok(Some(m)) => {
+            let a = m.work_area();
+            let (p, s) = (a.position.to_logical::<f64>(scale), a.size.to_logical::<f64>(scale));
+            [p.x, p.y, p.x + s.width, p.y + s.height]
+        }
+        _ => [corner.x, corner.y, edge, corner.y + room.height],
+    };
+    let fits = move |w: f64, h: f64| {
+        let w = w.clamp(120.0, 800.0).min(screen[2] - screen[0] - 12.0);
+        let h = h.clamp(40.0, 600.0).min(screen[3] - screen[1] - 12.0);
+        (w, h, popup_place(button, edge, (w, h), screen))
+    };
+    let (_, _, first) = fits(360.0, 400.0);
+    let w = b
+        .visible(false)
+        .decorations(false)
+        .resizable(false)
+        .skip_taskbar(true)
+        .owner_raw(window.hwnd().map_err(|e| e.to_string())?)
+        // Small at first, as in Chrome: a page that fills its window would never shrink.
+        .inner_size(200.0, 60.0)
+        .position(first.0, first.1)
+        .build()
+        .map_err(|e| e.to_string())?;
+    crate::webview2::close_with_page(&w);
+    crate::webview2::rounded(&w);
+    let shown = std::sync::Arc::new(AtomicBool::new(false));
+    let show = {
+        let (w, shown) = (w.clone(), shown.clone());
+        move |size: (f64, f64)| {
+            let (width, height, (x, y)) = fits(size.0, size.1);
+            let _ = w.set_size(tauri::LogicalSize::new(width, height));
+            let _ = w.set_position(tauri::LogicalPosition::new(x, y));
+            if !shown.swap(true, Ordering::SeqCst) {
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }
+    };
+    {
+        let (show, w) = (show.clone(), w.clone());
+        crate::webview2::on_message(&w.clone(), move |v| match v["seek"].as_str() {
+            Some("popup-size") => show((v["w"].as_f64().unwrap_or(0.0), v["h"].as_f64().unwrap_or(0.0))),
+            Some("popup-close") => {
+                let _ = w.close();
+            }
+            _ => {}
+        });
+    }
+    let (app, label, id) = (w.app_handle().clone(), w.label().to_string(), id.to_string());
+    std::thread::spawn(move || {
+        let begun = std::time::Instant::now();
+        let mut was_in_front = false;
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            let Some(w) = app.get_webview_window(&label) else { return };
+            if !shown.load(Ordering::SeqCst) {
+                // It never said its size: the usual one.
+                if begun.elapsed().as_millis() > 2500 {
+                    show((400.0, 600.0));
+                }
+                continue;
+            }
+            if crate::webview2::has_front(&w) {
+                was_in_front = true;
+            } else if was_in_front {
+                *CLOSED.lock().unwrap() = Some((id, std::time::Instant::now()));
+                let _ = w.close();
+                return;
+            }
+        }
+    });
     Ok(())
 }
 
@@ -705,7 +1028,7 @@ pub fn try_one(app: AppHandle) {
             let added = check(id).and_then(|o| add(&app, &o.id));
             eprintln!("added {id}: {added:?}");
             std::thread::sleep(std::time::Duration::from_secs(8));
-            eprintln!("popup {id}: {:?}", open(&app, id, "popup"));
+            eprintln!("popup {id}: {:?}", app.get_window("main").ok_or("no window".to_string()).and_then(|w| open(&app, &w, id, "popup", None)));
             std::thread::sleep(std::time::Duration::from_secs(8));
         }
         eprintln!("tried all");
@@ -724,6 +1047,39 @@ mod tests {
     }
 
     #[test]
+    fn a_popup_stays_by_its_button_and_on_the_screen() {
+        let screen = [0.0, 0.0, 1920.0, 1040.0];
+        // The puzzle at the foot of the column: above it.
+        assert_eq!(super::popup_place([150.0, 1000.0, 180.0, 1030.0], 1920.0, (380.0, 600.0), screen), (150.0, 394.0));
+        // At the right end of the bar on top: below it, right sides lined up.
+        assert_eq!(super::popup_place([1800.0, 8.0, 1830.0, 38.0], 1900.0, (380.0, 600.0), screen), (1450.0, 44.0));
+        // Half way down with room on neither side, and a window half off the screen.
+        assert_eq!(super::popup_place([150.0, 500.0, 180.0, 530.0], 1920.0, (380.0, 600.0), screen), (150.0, 434.0));
+        assert_eq!(super::popup_place([-90.0, 1000.0, -60.0, 1030.0], 900.0, (380.0, 600.0), screen), (6.0, 394.0));
+        // A second screen on the left.
+        assert_eq!(super::popup_place([-1800.0, 900.0, -1770.0, 930.0], -900.0, (300.0, 200.0), [-1920.0, 0.0, 0.0, 1040.0]), (-1800.0, 694.0));
+    }
+
+    #[test]
+    fn takes_a_sharp_picture_from_its_own_folder_only() {
+        let root = std::env::temp_dir().join(format!("seek-icon-{}", std::process::id()));
+        let dir = root.join("x");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(root.join("secret.png"), "no").unwrap();
+        for (name, text) in [("16.png", "a"), ("48.png", "b"), ("128.png", "c")] {
+            std::fs::write(dir.join(name), text).unwrap();
+        }
+        let of = |v| super::icon(&dir, &v);
+        assert_eq!(of(serde_json::json!({ "icons": { "128": "128.png", "48": "/48.png", "16": "16.png" } })), "data:image/png;base64,Yg==");
+        assert_eq!(of(serde_json::json!({ "icons": { "48": "gone.png", "16": "16.png" } })), "data:image/png;base64,YQ==");
+        assert_eq!(of(serde_json::json!({ "action": { "default_icon": "128.png" } })), "data:image/png;base64,Yw==");
+        for bad in ["../secret.png", "C:/x.png", "page.html"] {
+            assert_eq!(of(serde_json::json!({ "icons": { "48": bad } })), "");
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn a_background_script_gets_seeks_part_once() {
         let dir = std::env::temp_dir().join(format!("seek-help-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -734,6 +1090,10 @@ mod tests {
         let once = read();
         assert!(once.starts_with("\"use strict\";") && once.contains("__seekWindows") && once.ends_with("\"use strict\";run()"));
         assert!(!super::help_windows(&dir, &m));
+        assert_eq!(read(), once);
+        // One that an older Seek helped gets today's.
+        std::fs::write(dir.join("bg.js"), format!("\"use strict\";\nold(){}\"use strict\";run()", super::HELPED)).unwrap();
+        assert!(super::help_windows(&dir, &m));
         assert_eq!(read(), once);
         for other in ["../bg.js", "C:/bg.js", "none.js"] {
             assert!(!super::help_windows(&dir, &serde_json::json!({ "background": { "service_worker": other } })));
@@ -751,10 +1111,10 @@ mod tests {
         };
         put(&dir, "1.9", "tabs");
         let mut old = super::meta_of("x", &dir, &super::read_manifest(&dir).unwrap());
-        old.off = true;
+        (old.off, old.pinned) = (true, true);
         put(&ready, "1.10", "tabs");
         let new = super::replace("x", &dir, &ready, &old).unwrap();
-        assert_eq!((new.version.as_str(), new.popup.as_str(), new.off), ("1.10", "p.html", true));
+        assert_eq!((new.version.as_str(), new.popup.as_str(), new.off, new.pinned), ("1.10", "p.html", true, true));
         assert_eq!(super::read_manifest(&dir).unwrap()["version"], "1.10");
         assert!(!ready.exists() && !root.join("old-x").exists());
         // An older one, one that wants more, and half of one stay out.
