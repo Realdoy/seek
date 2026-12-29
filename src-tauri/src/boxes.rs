@@ -10,6 +10,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, Runtime, Webview};
 use webview2_com::{take_pwstr, BasicAuthenticationRequestedEventHandler, LaunchingExternalUriSchemeEventHandler, Microsoft::Web::WebView2::Win32::*, ScriptDialogOpeningEventHandler};
 use windows::core::{Interface, BOOL, HSTRING, PWSTR};
@@ -36,13 +37,15 @@ struct Shown {
     messages: u32,
     /// "No more messages from this page"
     quiet: bool,
-    /// Servers you gave a name and password.
-    logins: Vec<String>,
 }
 
 thread_local! {
     static WAITING: RefCell<Vec<Waiting>> = const { RefCell::new(Vec::new()) };
     static SHOWN: RefCell<HashMap<u64, Shown>> = RefCell::default();
+    /// The server each tab last gave a name and password to, and when. If it asks
+    /// again right away they were wrong. (Not part of Shown: the engine puts an
+    /// empty page there with every question.)
+    static LOGINS: RefCell<HashMap<u64, (String, Instant)>> = RefCell::default();
 }
 static ANY: AtomicBool = AtomicBool::new(false);
 /// Tabs whose page stands still.
@@ -140,6 +143,7 @@ fn wants_app<R: Runtime>(app: &AppHandle<R>, tab: u64, c: &ICoreWebView2, args: 
         args.IsUserInitiated(&mut yours)?;
         args.SetCancel(true)?;
     }
+    eprintln!("BOXES app {url} yours {}", yours.as_bool());
     let Some(scheme) = scheme_of(&url).filter(|_| url.len() <= 8000) else { return Ok(()) };
     // From the address bar there is no page that asks.
     let mut origin = read(|p| unsafe { args.InitiatingOrigin(p) });
@@ -240,7 +244,7 @@ fn page_says<R: Runtime>(app: &AppHandle<R>, tab: u64, args: &ICoreWebView2Scrip
 fn wants_login<R: Runtime>(app: &AppHandle<R>, tab: u64, args: &ICoreWebView2BasicAuthenticationRequestedEventArgs) -> windows::core::Result<()> {
     let url = read(|p| unsafe { args.Uri(p) });
     let host = site(&url);
-    let again = SHOWN.with(|s| s.borrow().get(&tab).is_some_and(|s| s.logins.contains(&host)));
+    let again = LOGINS.with(|l| l.borrow().get(&tab).is_some_and(|(h, at)| *h == host && at.elapsed() < Duration::from_secs(30)));
     let deferral = unsafe { args.GetDeferral()? };
     let what = serde_json::json!({ "kind": "login", "host": host, "secure": url.starts_with("https://"), "again": again });
     ask(app, tab, Held::Login(args.clone(), deferral), what);
@@ -281,7 +285,7 @@ pub fn answer<R: Runtime>(app: &AppHandle<R>, id: u64, yes: bool, values: Vec<St
             Held::Login(args, deferral) => unsafe {
                 if yes {
                     let host = site(&read(|p| args.Uri(p)));
-                    SHOWN.with(|s| s.borrow_mut().entry(tab).or_default().logins.push(host));
+                    LOGINS.with(|l| l.borrow_mut().insert(tab, (host, Instant::now())));
                     if let Ok(r) = args.Response() {
                         let _ = r.SetUserName(&value(0));
                         let _ = r.SetPassword(&value(1));
@@ -348,8 +352,6 @@ fn tell<R: Runtime>(app: &AppHandle<R>, ids: Vec<u64>) {
 pub fn left<R: Runtime>(app: &AppHandle<R>, tab: u64) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
-        // Names and passwords are asked for before the page is there: so a wrong
-        // one is remembered until a page came.
         SHOWN.with(|s| s.borrow_mut().remove(&tab));
         if ANY.load(Ordering::SeqCst) {
             tell(&handle, drop_where(|w| w.tab == tab));

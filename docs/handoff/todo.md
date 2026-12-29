@@ -167,6 +167,12 @@ None of these real sites was tried: they need accounts and the PC.
 - [ ] After the next build: no brightness flicker when Ctrl+T opens over a dark page in the light theme; scaling above 100 %; a
       downloads card with files in it; on battery.
 
+## Nothing of Edge in the way (2026-12-29): on the PC, ask the owner first
+- [ ] Print something on paper: one page, two copies, both sides, black and white. A PDF's print (engine's window).
+- [ ] A link to an app that is there (Zoom, Spotify), "always", then Settings > Permissions takes it back.
+- [ ] A screen at 125 or 150 %: the picture behind a website's message is sharp and in place.
+- [ ] Right click in Ctrl+K, in Settings, in a pop-up window.
+
 ## Less Edge (main, released in 2.1.0): still to look at on the PC (ask the owner first)
 - [x] Seek starts at all (every webview shares the scroll bar setting), Settings window, a popup, Island.
 - [ ] The AI window.

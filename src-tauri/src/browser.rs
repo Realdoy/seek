@@ -1928,6 +1928,14 @@ fn make_webview<R: Runtime>(
     }
     let parsed = if asked.is_some() { "about:blank" } else { url }.parse().map_err(|e| format!("{e}"))?;
 
+    // Windows starts loading as soon as the webview is there, before prepare()
+    // below has told the engine what is Seek's to do. So the first page is turned
+    // away at the door and asked for again after it (webview2::let_in).
+    #[cfg(windows)]
+    let door = asked.is_none().then(webview2::Door::shut);
+    #[cfg(windows)]
+    let (door_in, door_load) = (door.clone(), door.clone());
+
     let on_title = app.clone();
     let on_load = app.clone();
     let builder = WebviewBuilder::new(tab::label(id), WebviewUrl::External(parsed))
@@ -1936,7 +1944,13 @@ fn make_webview<R: Runtime>(
         .disable_drag_drop_handler()
         .zoom_hotkeys_enabled(PAGE_ZOOM)
         // Seek's own interface never opens in a tab.
-        .on_navigation(|url| !crate::omnibox::is_internal(url))
+        .on_navigation(move |url| {
+            #[cfg(windows)]
+            if door_in.as_ref().is_some_and(|d| d.turns_away()) {
+                return false;
+            }
+            !crate::omnibox::is_internal(url)
+        })
         // Set before the first page starts loading (prepare() below comes too
         // late for it), so passwords and cards work on a tab's first page too.
         .initialization_script(webview2::FILL_JS)
@@ -1966,6 +1980,11 @@ fn make_webview<R: Runtime>(
         .on_page_load(move |wv, payload| {
             let url = payload.url().to_string();
             let started = payload.event() == PageLoadEvent::Started;
+            // The end of the one turned away: nothing loaded, the real one is coming.
+            #[cfg(windows)]
+            if !started && door_load.as_ref().is_some_and(|d| d.was_that()) {
+                return;
+            }
             let info = with(&on_load, |b| {
                 b.get_mut(id).filter(|t| t.state != State::Asleep).map(|t| {
                     t.loading = started;
@@ -2035,6 +2054,10 @@ fn make_webview<R: Runtime>(
     }
     if muted {
         webview2::set_muted(&wv, true);
+    }
+    #[cfg(windows)]
+    if let Some(door) = door {
+        webview2::let_in(&wv, door, url);
     }
     Ok(wv)
 }

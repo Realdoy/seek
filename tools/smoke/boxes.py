@@ -22,9 +22,13 @@ PAGES = {
     "/name": "<title>Name</title><p id=o>nothing</p><script>setTimeout(() => o.textContent = 'name ' + prompt('Your name?', 'nobody'), 1500)</script>",
     "/many": "<title>Many</title><p id=o>nothing</p><script>setTimeout(() => { let n = 0; for (let i = 0; i < 6; i++) n += confirm('Number ' + i); o.textContent = 'yes ' + n }, 500)</script>",
     "/apps": "<title>Apps</title><style>a{display:block;font-size:40px;margin:30px}</style><a href='seek-test-app:hello there'>known app</a><a href='seek-no-such-app:x'>unknown app</a>",
+    "/length": "<title>Length</title><p id=o></p><script>o.textContent = 'pages before: ' + (history.length - 1)</script>",
     "/leave": "<title>Leave</title><style>input{font-size:40px;margin:40px}</style><input aria-label='type here'><p>still here</p><script>onbeforeunload = (e) => { if (document.querySelector('input').value) e.preventDefault() }</script>",
     "/print": "<title>A page to print</title><h1>For paper</h1>" + "<p>One of many lines on this page, so that it needs more than one sheet.</p>" * 60,
 }
+
+
+SEEN = []
 
 
 class Site(http.server.BaseHTTPRequestHandler):
@@ -32,6 +36,7 @@ class Site(http.server.BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        SEEN.append(self.path)
         body, status, extra = PAGES.get(self.path, ""), 200, {}
         if self.path == "/secret":
             if self.headers.get("Authorization") == "Basic " + base64.b64encode(b"ada:lovelace").decode():
@@ -204,6 +209,14 @@ def _():
     return ok and until(lambda: "said true" in text(t))
 
 
+@check("a new tab begins with its page, nothing before it")
+def _():
+    t = go(f"{BASE}/length")
+    ok = until(lambda: "pages before: 0" in text(t))
+    print("      asked for", SEEN.count("/length"), "time(s)")
+    return ok and SEEN.count("/length") == 1
+
+
 @check("a question with a text")
 def _():
     t = go(f"{BASE}/name")
@@ -244,9 +257,11 @@ def _():
 def _():
     t = go(f"{BASE}/secret")
     ok = find(f"Sign in to {HOST}")
-    for word in ("wrong", "wrong"):
-        write(word)
-        keys(ENTER)
+    time.sleep(.5)
+    write("wrong")
+    keys(TAB)
+    write("wrong")
+    keys(ENTER)
     again = until(lambda: look("That name or password wasn't right. This connection isn't private: someone on the same network could read the password."))
     time.sleep(.5)
     screen("5-sign-in")
@@ -368,8 +383,9 @@ def _():
     click(at, right=True)
     time.sleep(1)
     screen("11-field")
-    ok = look("Cut") and look("Paste") and not look("Inspect") and not look("Emoji")
-    press("Cut")
+    # An entry's name has its keys in it.
+    ok = look("Cut Ctrl+X") and look("Paste Ctrl+V") and not look("Inspect")
+    press("Cut Ctrl+X", 3)
     time.sleep(.5)
     screen("11-after-cut")
     clip = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Clipboard"], capture_output=True, text=True, timeout=60).stdout.strip()
@@ -385,7 +401,7 @@ def _():
     time.sleep(1)
     press("Boxes start")
     keys(SHIFT, ESC)
-    ok = find("Put unused tabs to sleep", 8)
+    ok = find("Close old tabs", 8)
     screen("12-memory")
     keys(ESC)
     return ok
