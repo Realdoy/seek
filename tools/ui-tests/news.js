@@ -70,9 +70,15 @@ const text = (v) => fs.readFileSync(path.join(__dirname, `../../docs/release-not
   let about = await page.locator("body").innerText();
   check(/New in Seek 2\.2\.4/i.test(about) && /YouTube's video ads/.test(about), "Settings > About has it any time");
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/about.png` });
+  check(await page.locator(".about-tile").count() === 4 && await page.locator(".about-links button").count() === 4, "with the ways to Seek's makers");
+  check(await page.locator(".about-all").count() === 0, "a short list is whole");
   await page.getByText("Check for updates").click(); await settle(page);
   about = await page.locator("body").innerText();
   check(/New in Seek 2\.2\.5/i.test(about) && /Something new\./.test(about), "and what the downloaded one brings");
+  await page.evaluate((notes) => { __answers.update_status = () => ({ current: "2.2.4", news: [], notes: { version: "2.2.4", text: notes } }); return Seek.openPanel("settings", "about"); }, "- A line.\n".repeat(30)); await settle(page);
+  check(await page.locator(".news.cut").count() === 1, "a long list starts cut off");
+  await page.getByText("Show all").click();
+  check(await page.locator(".news.cut, .about-all").count() === 0, "Show all shows it");
   await b.close();
   done();
 })();

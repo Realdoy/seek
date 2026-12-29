@@ -186,6 +186,7 @@ None of these real sites was tried: they need accounts and the PC.
       right one. Also with "show password" on.
 
 ## After 2.0.0
+- [ ] After the next release: look at the new About page on the PC; its tiles and the four buttons at the bottom open their pages.
 - [ ] Settings > About Seek > Buy us a coffee opens ko-fi.com/realdoy in a tab, also from the separate Settings window.
 - [ ] Phone preview from Ctrl+K (status.md top, not released): with a side column the list of sizes stays; pick one, then Desktop view.
 - [ ] Music stays awake (status.md top): Spotify in the back for 20+ minutes over several songs: never stops. Paused: it sleeps after 15 min.

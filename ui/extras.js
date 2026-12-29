@@ -1347,6 +1347,8 @@
   // Seek's website, linked in Settings › About.
   Seek.website = "https://seek.lu/";
   Seek.support = "support@seek.lu";
+  Seek.community = [["GitHub", "https://github.com/Realdoy/seek"], ["Discord", "https://discord.gg/Snkk3RZRbJ"],
+    ["YouTube", "https://www.youtube.com/channel/UCx6TN0VrJSPaYgSA88eUklw"], ["Instagram", "https://www.instagram.com/seek_browser/"]];
   // Shown in the welcome tour and in Settings › Privacy (Microsoft's licence asks for it).
   Seek.smartScreen = "Seek includes Microsoft Defender SmartScreen. To warn you about dangerous sites and downloads, it collects information about them and sends it to Microsoft.";
   // The licences of everything built into Seek (tools/make_licences.py), read only when opened.
@@ -1363,10 +1365,11 @@
     return d;
   }
   Seek.pages.about = async function (body) {
-    const { head, group, opt, toggle } = U();
+    const { group, opt, toggle } = U();
     const st = await invoke("update_status");
     const check = el("button", "btn primary", st.ready ? `Restart to update to ${st.ready}` : "Check for updates");
     const note = el("small", "", st.ready ? "Downloaded and ready." : "Seek looks once a day by itself.");
+    note.setAttribute("role", "status");
     check.addEventListener("click", async () => {
       if (check.dataset.ready) { try { await invoke("update_install"); } catch (e) { note.textContent = String(e); } return; }
       check.textContent = "Checking…";
@@ -1382,42 +1385,68 @@
     const drawNews = (ready, notes) => {
       const part = (v, text) => {
         const g = group(`New in Seek ${v}`, newsBox(text));
-        if (g.querySelector(".news").firstChild) news.append(g);
+        const box = g.querySelector(".news");
+        if (!box.firstChild) return;
+        news.append(g);
+        // A long list starts cut off, so the rest of the page isn't far away.
+        if (box.scrollHeight <= 300) return;
+        const all = el("button", "about-all", "Show all");
+        box.classList.add("cut");
+        all.addEventListener("click", () => { box.classList.remove("cut"); all.remove(); });
+        g.append(all);
       };
       news.replaceChildren();
       if (ready) part(ready, notes);
       if (st.notes) part(st.notes.version, st.notes.text);
     };
-    drawNews(st.ready, st.readyNotes);
-    const row = opt(`Seek ${st.current}`, "", check);
-    row.querySelector(".l").append(note);
-    const tour = el("button", "btn", "Show the welcome tour");
-    tour.addEventListener("click", () => { invoke("close_settings_window"); invoke("open_welcome"); });
-    const site = el("button", "btn", "Open seek.lu");
-    site.addEventListener("click", () => { invoke("close_settings_window"); invoke("open_url", { input: Seek.website }); });
-    const mail = el("button", "btn", "Copy address");
-    mail.addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(Seek.support); mail.textContent = "Copied"; } catch { mail.textContent = "Couldn't copy"; }
-      setTimeout(() => (mail.textContent = "Copy address"), 1500);
-    });
-    const coffee = el("button", "btn", "Buy us a coffee");
-    coffee.addEventListener("click", () => { Seek.closeOverlay(false); invoke("open_url", { input: Seek.coffee }); });
+    // Out of Settings, whichever kind it is, and to the page.
+    const visit = (url) => { Seek.closeOverlay(false); invoke("close_settings_window"); invoke("open_url", { input: url }); };
     const logo = el("img", "about-logo");
     logo.src = "logo.png";
+    logo.alt = "";
+    const words = el("div", "about-words", `<h3>Seek<span class="about-v">${esc(st.current || "")}</span></h3><p>A small, quiet browser. It uses ${SeekOS.win ? "the WebView2 engine already on your PC" : SeekOS.mac ? "Safari's engine, already on your Mac" : "the WebKitGTK engine of your system"}, so the app itself stays tiny.</p>`);
+    const update = el("div", "about-update");
+    update.append(check, note);
+    const top = el("div", "about-top");
+    top.append(logo, words, update);
+    const hero = group("", top, opt("Update Seek by itself", "New versions download in the background; you choose when to restart." + (SeekOS.win || SeekOS.mac ? " Your extensions too, at the next start." : ""), toggle("autoUpdate")));
+    hero.classList.add("about-hero");
+    // `.opt` with its `.l`, so the search in Settings finds them like any row.
+    const tile = (sign, title, help, run, end = "forward") => {
+      const b = el("button", "opt about-tile", `<span class="about-ic">${icon(sign, 17)}</span><div class="l"><span>${esc(title)}</span><small>${esc(help)}</small></div>${icon(end, 14)}`);
+      b.addEventListener("click", () => run(b.querySelector("small")));
+      return b;
+    };
+    let back;
+    const tiles = el("div", "about-tiles");
+    tiles.append(
+      tile("globe", "Website", "News, downloads and skins on seek.lu.", () => visit(Seek.website)),
+      tile("info", "Questions or problems?", `Write to ${Seek.support}.`, async (small) => {
+        small.setAttribute("role", "status");
+        try { await navigator.clipboard.writeText(Seek.support); small.textContent = "Address copied."; } catch { small.textContent = `Couldn't copy. It's ${Seek.support}`; }
+        clearTimeout(back);
+        back = setTimeout(() => (small.textContent = `Write to ${Seek.support}.`), 2500);
+      }, "copy"),
+      tile("sparkle", "Welcome tour", "Look, tabs, import, default browser.", () => { invoke("close_settings_window"); invoke("open_welcome"); }),
+      ...(Seek.coffee ? [tile("heart", "Like Seek?", "It's free. Buy us a coffee.", () => visit(Seek.coffee))] : []),
+    );
     // The friends behind parts of Seek.
     const collab = el("button", "collab", `<span class="collab-card"><b>Seek × This-is-NOREAL</b><small>The liquid glass in Seek is Liquid Glass by This-is-NOREAL. See it on GitHub.</small></span>`);
-    collab.addEventListener("click", () => { invoke("close_settings_window"); invoke("open_url", { input: SeekGlass.BY }); });
+    collab.addEventListener("click", () => visit(SeekGlass.BY));
     SeekGlass.put(collab.firstChild);
+    const links = el("div", "about-links");
+    for (const [name, url] of Seek.community) {
+      const b = el("button", "btn", name);
+      b.addEventListener("click", () => visit(url));
+      links.append(b);
+    }
+    body.classList.add("about-page");
     body.append(
-      logo,
-      head(`Seek ${st.current}`, `A small, quiet browser. It uses ${SeekOS.win ? "the WebView2 engine already on your PC" : SeekOS.mac ? "Safari's engine, already on your Mac" : "the WebKitGTK engine of your system"}, so the app itself stays tiny.`),
-      group("Updates", row, opt("Update Seek by itself", "New versions download in the background; you choose when to restart." + (SeekOS.win || SeekOS.mac ? " Your extensions too, at the next start." : ""), toggle("autoUpdate"))),
-      news,
-      group("", opt("Website", "News, downloads, skins and Seek's other apps.", site), opt("Questions or problems?", `Write to ${Seek.support}.`, mail), opt("Welcome tour", "Look, tabs, importing from Chrome, default browser, extras.", tour), ...(Seek.coffee ? [opt("Like Seek?", "It's free. A coffee helps keep it going.", coffee)] : [])),
-      group("Made together", collab),
-      el("p", "lead", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy (with uBlock's and Brave's lists of exceptions), and Mozilla's Readability. Other names and logos belong to their owners, who aren't connected to Seek."),
-      licences(),
+      hero, news, tiles, collab,
+      group("Built with", el("p", "about-with", "Inspired by Search for the Mac. Uses Brave's adblock-rust, EasyList and EasyPrivacy (with uBlock's and Brave's lists of exceptions), and Mozilla's Readability. Other names and logos belong to their owners, who aren't connected to Seek."), licences()),
+      links,
     );
+    drawNews(st.ready, st.readyNotes);
   };
 
   // ------------------------------------------------------------ now playing

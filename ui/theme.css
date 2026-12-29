@@ -703,7 +703,6 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 
 /* new-tab mark */
 .np-mark { width: 44px; height: 44px; border-radius: calc(11px * var(--rs, 1)); opacity: .9; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
-.about-logo { width: 64px; height: 64px; border-radius: calc(15px * var(--rs, 1)); margin-bottom: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.14); }
 
 /* ================================================ 1.1: calmer, more polished
    Neutral surfaces, a lighter touch of the space colour, soft motion on
