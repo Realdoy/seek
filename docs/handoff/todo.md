@@ -1,7 +1,7 @@
 # To do
 
 ## Seek's own extension store (status.md top, not released)
-- [ ] Release notes for the version after 2.4.0 need: Seek's own extension store, the four extensions made by Seek.
+- [x] Release notes: docs/release-notes-2.5.0.md.
 - [ ] After it is on main: open the store in a real Seek (it reads main), add Video Speed and No Shorts, look at the real YouTube.
 - [ ] Try the suggestion form once for real (an issue, then the label `approved`).
 - [ ] Maybe: a page for the store on seek.lu, like skins.html.
