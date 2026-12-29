@@ -319,6 +319,8 @@ def _():
     press("Stay")
     stayed = until(lambda: "still here" in text(t)) and look("Leave this page?") is None
     keys(F5)
+    find("Leave this page?", 8)
+    time.sleep(.8)  # it can be found a moment before it's in front of the page
     press("Leave")
     return ok and stayed and until(lambda: "still here" in text(t))
 
