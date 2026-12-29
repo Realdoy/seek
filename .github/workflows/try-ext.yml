@@ -1,0 +1,19 @@
+name: try-ext
+on:
+  push:
+    branches: ["claude/project-thread-e2l593"]
+    paths: [".github/workflows/try-ext.yml", "tools/smoke/try-bitwarden.py"]
+permissions: { contents: read, actions: read }
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: seek-windows, run-id: 52415153703, github-token: "${{ github.token }}" }
+      - run: pip install websocket-client
+      - run: python tools/smoke/try-bitwarden.py seek.exe pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures-try, path: pictures }
