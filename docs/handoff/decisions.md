@@ -281,3 +281,6 @@
 - **Videos in a tab opened behind wait by pausing them** (hold.js, 2026-12-24), not by replacing `play()`: bot checks look for replaced functions.
 - **What's new comes from one file per version, built in** (2026-12-24), not fetched from GitHub: no request at start, it works offline, and a missing text stops the release.
 - **A taskbar pin is a way in, not an app window** (2026-12-28): it opens the site as a tab in Seek. A window per site would cost RAM and wasn't asked for.
+- **Seek's extension store takes no code from strangers** (2026-12-29): an extension can read every page and Seek holds passwords, and the owner can't check
+  code. So a suggestion can only name an extension from the Chrome Web Store (checked and signed by Google); Seek-made ones come in as a change to the
+  repository that was read. Free: it's a folder on GitHub, no server. Whoever can push to main can change the Seek-made ones for everyone who has them.

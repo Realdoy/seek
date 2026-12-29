@@ -360,7 +360,7 @@
           // Microsoft's licence for WebView2 asks for this notice wherever SmartScreen is on.
           ...(SeekOS.win ? [opt("Microsoft Defender SmartScreen", Seek.smartScreen, link("Microsoft's privacy statement", "https://aka.ms/privacy")),
             opt("The engine", "Pages run in Microsoft's WebView2. It sends Microsoft the data it needs to work, and reports when it crashes. More only if Windows is set to share it: Windows Settings › Privacy & security › Diagnostics & feedback.", el("span"))] : []),
-          opt("Seek itself", "It looks for new versions, skins and ad blocker lists at GitHub and easylist.to. They see your internet address, like any website.", el("span")),
+          opt("Seek itself", "It looks for new versions, skins, its extension store and ad blocker lists at GitHub and easylist.to. They see your internet address, like any website.", el("span")),
           opt("What you use", "Searches go to your search engine, questions to the AI you picked, a link you check to VirusTotal, music controls to Spotify if you connect it.", link("All of it", "https://seek.lu/seek/privacy.html")),
         ),
       );
