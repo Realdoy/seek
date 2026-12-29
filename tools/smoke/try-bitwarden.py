@@ -42,33 +42,46 @@ def click(s, url, sel):
     for i, k in enumerate(("mousePressed", "mouseReleased")):
         ws.send(json.dumps({"id": i + 1, "method": "Input.dispatchMouseEvent", "params": {"type": k, "x": at[0], "y": at[1], "button": "left", "clickCount": 1}}))
     time.sleep(1); ws.close()
-HELP = sys.argv[3] == "help"
-data = data_folder(); s = Seek(data)
-s.open(SITE + "shop"); time.sleep(2)
-print(str(s.ask("extension_check", input=f"https://chromewebstore.google.com/detail/x/{BW}"))[:100])
-print(str(s.ask("extension_add", id=BW))[:100])
-time.sleep(8)
-if HELP:  # as if an older Seek had added it: it is helped at the next start
-    f = f"{data}/extensions/{BW}/background.js"
-    t = open(f, encoding="utf-8").read(); print("helped when added:", "end of Seek's part" in t[:9000])
-    open(f, "w", encoding="utf-8").write(t.split("/* end of Seek's part */\n", 1)[1])
-    s.close(); s = Seek(data); s.open(SITE + "shop"); time.sleep(12)
-    print("helped at the next start:", "end of Seek's part" in open(f, encoding="utf-8").read()[:9000])
-SW_ = lambda url: "/background.js" in url and url.startswith("chrome-extension://")
 ID = "11111111-1111-4111-8111-111111111111"
 b64 = lambda d: __import__("base64").urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
 token = b64({"alg": "RS256"}) + "." + b64({"sub": ID, "email": "me@test.example", "exp": 4102444800, "name": "Me", "premium": False, "iss": "x"}) + ".AAAA"
 put = {"global_account_accounts": {ID: {"email": "me@test.example", "name": "Me", "emailVerified": True}}, "global_account_activeAccountId": ID, f"user_{ID}_token_accessToken": token, f"user_{ID}_token_refreshToken": "x"}
-print("put", s.run(SW_, f"chrome.storage.local.set({json.dumps(put)}).then(()=>'ok')", 10))
-xid = next(x for x in s.ask("extensions_list") if x["storeId"] == BW)["id"]
-s.ask("extension_enable", id=xid, on=False); time.sleep(2); s.ask("extension_enable", id=xid, on=True); time.sleep(8)
-print("kept", s.run(SW_, "chrome.storage.local.get(null).then(v=>Object.keys(v).filter(k=>/account|token/.test(k)).join(' '))", 10))
-s.open(SITE + "shop2"); time.sleep(3)
-click(s, SITE + "shop2", "#b"); time.sleep(4); show(s, "popup open")
-LOG = SITE + "login"
-click(s, LOG, "#go"); time.sleep(8); show(s, "Einloggen clicked"); print("  page says", s.run(LOG, "o.textContent", 5))
+PUT = f"chrome.storage.local.set({json.dumps(put)}).then(()=>'ok')"
+SW_ = lambda url: "/background.js" in url and url.startswith("chrome-extension://")
 POP = lambda url: "uilocation=popout" in url
-print("  popout says", s.run(POP, "document.body.innerText.slice(0,400)", 5))
-print("on", s.run(SW_, "String(globalThis.__seekWindows)", 5), "windows", s.run(SW_, "chrome.windows.getAll({populate:true}).then(w=>JSON.stringify(w.map(x=>[x.id,x.type,x.tabs.map(t=>t.url.slice(0,80))])))", 10))
-print("  page.close ->", s.run(POP, "setTimeout(()=>window.close(),100);1", 5)); time.sleep(4); show(s, "popout closed"); print("  page says", s.run(LOG, "o.textContent", 5))
-s.close()
+LOG = SITE + "login"
+MODE = sys.argv[3]
+FAKE = "out" not in MODE
+data = data_folder(); s = Seek(data)
+s.open(SITE + "shop"); time.sleep(2)
+s.ask("extension_check", input=f"https://chromewebstore.google.com/detail/x/{BW}")
+s.ask("extension_add", id=BW); time.sleep(6)
+if "edge" in MODE:
+    folder = f"{data}/bw"; shutil.copytree(f"{data}/extensions/{BW}", folder)
+    f = f"{folder}/background.js"; t = open(f, encoding="utf-8").read(); open(f, "w", encoding="utf-8").write(t.split("/* end of Seek's part */\n", 1)[1])
+    s.close()
+    edge = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+    prof = tempfile.mkdtemp()
+    def go(): return subprocess.Popen([edge, f"--remote-debugging-port={PORT}", f"--user-data-dir={prof}", f"--load-extension={folder}", "--no-first-run", SITE + "shop2"])
+    e = go(); time.sleep(12)
+else:
+    def go(): return None
+if FAKE:
+    print("put", s.run(SW_, PUT, 10))
+    if "edge" in MODE:
+        subprocess.run(["taskkill", "/f", "/im", "msedge.exe"], capture_output=True); time.sleep(3); go(); time.sleep(10)
+    else:
+        s.close(); s = Seek(data); s.open(SITE + "shop"); time.sleep(8)
+if "edge" not in MODE: s.open(SITE + "shop2"); time.sleep(3)
+click(s, SITE + "shop2", "#b"); time.sleep(4)
+click(s, LOG, "#go")
+if not FAKE:
+    time.sleep(2); print(s.run(SW_, "new Promise(r=>chrome.windows.create({url:chrome.runtime.getURL('popup/index.html?uilocation=popout'),type:'popup',width:380,height:630},w=>r(JSON.stringify(w&&w.id))))", 10))
+LOOK = "JSON.stringify([location.href.slice(50), document.body.innerText.slice(0,300), document.body.innerHTML.length, document.visibilityState, innerWidth, innerHeight])"
+for wait in (4, 8, 15):
+    time.sleep(wait); print("popout", s.run(POP, LOOK, 5)); 
+targets = s.targets
+s.ask = lambda *a, **k: {"tabs": []}
+show(s, MODE)
+print("page says", s.run(LOG, "o.textContent", 5))
+subprocess.run(["taskkill", "/f", "/im", "msedge.exe"], capture_output=True); subprocess.run(["taskkill", "/f", "/im", "seek.exe"], capture_output=True)
