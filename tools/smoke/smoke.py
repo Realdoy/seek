@@ -58,6 +58,7 @@ server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Sit
 threading.Thread(target=server.serve_forever, daemon=True).start()
 BASE = f"http://localhost:{server.server_port}"
 
+SOUND = 60  # seconds for sound to come: more than a few only where the machine's own sound hangs
 ONLY = os.environ.get("SEEK_SMOKE_ONLY")  # part of a check's name: just that one
 
 data = tempfile.mkdtemp(prefix="seek-smoke-")
@@ -244,13 +245,33 @@ def _():
 
 @check("a tab opened behind plays nothing until you look at it")
 def _():
+    heard = lambda what: sorted({a.split("-", 1)[1] for a in asked if a.startswith(f"/log?{what}-")})
+    ran = lambda: heard("ran")
+    def fresh():
+        asked[:] = [a for a in asked if "/log?" not in a]
+    # First in front: what plays by itself here (WebView2 itself holds back some
+    # sound on a site nobody has clicked in yet). A build machine's sound can also
+    # hang for a while, and then nothing plays in any tab: wait until it does, else
+    # silence behind would prove nothing. A page that met the hang can stay
+    # silent after it, so each try is a new one.
+    usual, end = [], time.time() + SOUND
+    while not usual and time.time() < end:
+        fresh()
+        other = call("open_url", url=f"{BASE}/play.html?front", show=True)["tabId"]
+        until(ran, 10)
+        time.sleep(6)
+        usual = ran()
+        call("close_tab", tabId=other)
+    print("a tab in front:", usual)
+    if not usual:
+        print("no sound plays on this machine, not even in front")
+        return False
     call("navigate", tabId=tab, url=f"{BASE}/index.html")
     call("select_tab", tabId=tab)
     before = {t["tabId"] for t in call("list_tabs")["tabs"]}
     until(lambda: "Seek smoke" in text(tab))
+    fresh()
     call("click", tabId=tab, selector="#playnew")
-    heard = lambda what: sorted({a.split("-", 1)[1] for a in asked if a.startswith(f"/log?{what}-")})
-    ran = lambda: heard("ran")
     if not until(lambda: "/log?play-page" in asked):
         return False
     time.sleep(6)
@@ -261,20 +282,14 @@ def _():
         print(new)
         return False
     call("select_tab", tabId=new[0]["tabId"])
-    ok = until(lambda: ran() == ["autoplay", "frame", "later", "played"], 10)
-    print("played once looked at:", ran())
-    # Its next page is like one in any tab in front (WebView2 itself holds back
-    # some sound on a site nobody has clicked in yet).
-    def plays(go):
-        asked[:] = [a for a in asked if "/log?" not in a]
-        t = go()
-        time.sleep(6)
-        return t, ran()
-    _, after = plays(lambda: call("navigate", tabId=new[0]["tabId"], url=f"{BASE}/play.html?again"))
-    other, usual = plays(lambda: call("open_url", url=f"{BASE}/play.html?front", show=True)["tabId"])
-    call("close_tab", tabId=other)
-    print("its next page:", after, "a tab in front:", usual)
-    ok = ok and usual and set(after) >= set(usual)
+    looked = time.time()
+    ok = until(lambda: ran() == ["autoplay", "frame", "later", "played"], SOUND)
+    print("played once looked at:", ran(), f"after {time.time() - looked:.0f} s")
+    # Its next page is like one in any tab in front.
+    fresh()
+    call("navigate", tabId=new[0]["tabId"], url=f"{BASE}/play.html?again")
+    ok = until(lambda: set(ran()) >= set(usual), SOUND) and ok
+    print("its next page:", ran())
     call("close_tab", tabId=new[0]["tabId"])
     call("select_tab", tabId=tab)
     return ok
