@@ -1,5 +1,16 @@
 # Status
 
+## Corrected privacy page, legal notice waiting (2026-12-31)
+- site/privacy.html rewritten in English and German. The old page said "no accounts", "no statistics", "hosted by GitHub" and "Stripe's page". Checked against the code and the
+  live site: there are accounts, daily totals without IP or cookie at check.seek.lu, seek.lu comes from the owner's server through Cloudflare, and the card form is embedded.
+- The owner turned off seek.lu's visitor log on 2026-12-31. If the web server is set up again, keep it off or change the page.
+- Owner: customer emails and backups are deleted after 1 year. Nothing does that by itself yet.
+- The legal notice (seek.lu/legal/, draft: realdoy.github.io PR 7) waits for the business details. When it is live, link it from the privacy page and the footers here
+  (index.html with tools/de.json, skins.html with skins.js) and add the address to "Who is responsible".
+- host.seek.lu needs its own change (private code): its privacy lines matched to this page, and the legal notice link.
+- If collection changes (a new counter, new cookies, other retention times), change site/privacy.html too.
+Tested: the page in Chromium at 1280 and 380 px, tools/make_de.py.
+
 ## 2.5.1 release (2026-12-30)
 Windows released from dd6fb34 and installed on the owner's PC. Verified the installer checksum against GitHub and the running browser version. The AI plugin, news, passwords and watch UI suites passed 118 checks. Linux and Mac build run 52797897618 was queued at Windows release time.
 Claude and ChatGPT setup cards in regular tabs and the AI panel offer Claude Desktop and Codex respectively. Windows also links to Seek.mcpb. Each offer has its own opt-out. Run tools/ui-tests/ai-plugin.js to check the flows. Includes the password server and Bitwarden fixes below.
