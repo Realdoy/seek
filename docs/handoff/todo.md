@@ -1,7 +1,7 @@
 # To do
 
 ## Hosting on host.seek.lu (status.md top)
-- [ ] Hosting: PayPal subscriptions and customers' own domains are built (owner asked 2026-12-30) and tested against stand-ins only. Needs the owner: PayPal business account keys, Cloudflare for SaaS switched on, a Cloudflare token, then keys.sh on the server. Then: fallback origin customers.seek.lu, tunnel catch-all, one real payment and one real domain as a test.
+- [ ] Hosting: Stripe subscriptions (the owner couldn't open a PayPal account) and customers' own domains are built and tested against stand-ins only. Needs the owner: a Stripe live key (Checkout Sessions write, Subscriptions write, Invoices read), Cloudflare for SaaS switched on, a Cloudflare token, then keys.sh on the server. Then: fallback origin customers.seek.lu, tunnel catch-all, one real payment and one real domain as a test.
 - [x] Hosting tested live 2026-12-30: upload, email to support@seek.lu, owner approval, site online. Test site seek-test2 can be deleted.
 - [ ] Minecraft servers that start by themselves, once the home server has its 32 GB of RAM.
 - [ ] Legal notice and business permit before taking money.
