@@ -1,7 +1,7 @@
 # To do
 
 ## Hosting on host.seek.lu (status.md top)
-- [ ] Owner tries approving the test site seek-test on host.seek.lu/admin.
+- [x] Hosting tested live 2026-12-30: upload, email to support@seek.lu, owner approval, site online. Test site seek-test2 can be deleted.
 - [ ] Minecraft servers that start by themselves, once the home server has its 32 GB of RAM.
 - [ ] Legal notice and business permit before taking money.
 
