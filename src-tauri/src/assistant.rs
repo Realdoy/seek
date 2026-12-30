@@ -312,9 +312,8 @@ fn show<R: Runtime>(app: &AppHandle<R>) {
     let done = if s.ai_open == "docked" { show_docked(app) } else { show_window(app, s.ai_open == "compact", s.ai_on_top) };
     if let Err(e) = done {
         browser::emit_here(app, "toast", format!("{} couldn't open: {e}", name()));
-    } else if name() == "Claude" {
-        // The column's quiet "Get the Seek plugin for Claude?" card.
-        browser::emit_here(app, "claude-open", ());
+    } else {
+        browser::emit_here(app, "ai-chat-open", home());
     }
 }
 

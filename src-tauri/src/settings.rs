@@ -131,6 +131,7 @@ pub struct Settings {
     pub agents_auto_approve: bool, // when connecting an agent, also tell it not to ask before each Seek step (agents.rs)
     pub asked_default: bool, // the one-time "make Seek your default browser?" was answered
     pub asked_claude_plugin: bool, // "Don't ask again" (or set up) on the Seek plugin for Claude card
+    pub asked_chatgpt_plugin: bool,
 
     // Updates and downloads
     pub auto_update: bool,
@@ -261,6 +262,7 @@ impl Default for Settings {
             ai_model: String::new(),
             asked_default: false,
             asked_claude_plugin: false,
+            asked_chatgpt_plugin: false,
             auto_update: true,
             ask_where_to_save: false,
             double_click_tabs: false,

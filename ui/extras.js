@@ -374,23 +374,36 @@
       });
       x.addEventListener("click", () => { Seek.ui.set({ askedDefault: true }); dropPrompt(p); });
       btn("Not now", "", () => { Seek.ui.set({ askedDefault: true }); dropPrompt(p); });
-    } else if (p.kind === "claude-plugin") {
-      c.append(el("div", "pt", `${icon("claude", 15)}<span>Get the Seek plugin for Claude?</span>`));
-      c.append(el("div", "ps", "Optional: lets the Claude app use your tabs."));
-      btn("Set it up", "primary", async () => {
-        dropPrompt(p);
-        try {
-          await invoke("connect_claude_app");
-          Seek.ui.set({ askedClaudePlugin: true });
-          Seek.toast("Seek added to the Claude app. Quit Claude fully and open it again.");
-        } catch (e) {
-          // No Claude desktop app on this PC: the plugin lives there, so offer it.
-          invoke("open_url", { input: "https://claude.ai/download" });
-          Seek.toast("The plugin works in the Claude desktop app. Install it, then use Settings › AI › Agents › Connect.");
-        }
-      });
-      btn("Don't ask again", "", () => { Seek.ui.set({ askedClaudePlugin: true }); dropPrompt(p); });
-      x.addEventListener("click", () => dropPrompt(p)); // not now: asks again next time Seek starts
+    } else if (p.kind === "ai-plugin") {
+      const claude = p.id === "claude-app";
+      const app = claude ? "Claude Desktop" : "Codex";
+      const title = claude ? "Use Seek with Claude Desktop?" : "Use Seek with OpenAI Codex?";
+      c.append(el("div", "pt", `${icon(claude ? "claude" : "agent", 15)}<span>${title}</span>`));
+      const note = claude
+        ? "Claude Desktop can read and use your regular tabs." + (SeekOS.win ? " For manual setup, open Seek.mcpb in Claude and enable access in Settings › AI › Agents." : "")
+        : "Let Codex read and use regular tabs on this computer. ChatGPT web stays separate.";
+      c.append(el("div", "ps note", note));
+      const open = async (input) => {
+        try { await invoke("open_url", { input }); dropPrompt(p); }
+        catch (e) { Seek.toast(String(e)); }
+      };
+      if (p.connected) {
+        btn("Review access", "primary", () => { dropPrompt(p); Seek.openPanel("settings", "agents"); });
+      } else if (p.installed) {
+        btn("Connect " + app, "primary", async () => {
+          if (!await Seek.layers.ask({ title: `Connect ${app} to Seek?`, text: "This enables agent access and lets " + app + " read and control regular tabs across sites. Manage access in Settings › Permissions.", yes: "Connect" })) return;
+          try {
+            const message = await invoke("agent_connect", { id: p.id });
+            dropPrompt(p);
+            Seek.toast(message);
+          } catch (e) { Seek.toast(String(e)); }
+        });
+      } else {
+        btn("Get " + app, "primary", () => open(claude ? "https://claude.ai/download" : SeekOS.win || SeekOS.mac ? "https://chatgpt.com/download/" : "https://developers.openai.com/codex/cli/"));
+      }
+      if (claude && SeekOS.win) btn("Download Seek.mcpb", "", () => open("https://github.com/Realdoy/seek/releases/latest/download/Seek.mcpb"));
+      btn("Don't ask again", "", () => { Seek.ui.set({ [p.setting]: true }); dropPrompt(p); });
+      x.addEventListener("click", () => dropPrompt(p));
     } else if (p.naming) {
       // "Save as routine": name it right in the card.
       c.classList.add("agent", "ask");
@@ -535,7 +548,7 @@
     // A blocked pop-up is about the site that tried: it goes when you go.
     const at = Seek.activeTab && Seek.activeTab();
     for (const p of prompts.filter((p) => ["popup", "broken"].includes(p.kind) && p.tabId === active && at && hostOf(at.url) !== p.host)) prompts.splice(prompts.indexOf(p), 1);
-    const here = prompts.filter((p) => p.tabId == null || p.tabId === active);
+    const here = prompts.filter((p) => p.tabId == null || (p.tabId === active && (p.kind !== "ai-plugin" || activePlugin() === p.id)));
     // A question waits for an answer, so it always stays in view.
     const waits = (p) => ["ask", "perm", "agentperm"].includes(p.kind);
     // The oldest first: a new one never takes the place of the one you're reading.
@@ -549,7 +562,7 @@
     const out = !Seek.windowed && (s.layout === "island" || Seek.full || (s.layout === "top" ? s.barAutohide : s.folded));
     const line = !out ? [] : waiting.length ? waiting.slice(0, 1) : here.filter((p) => ["pw", "hung", "popup", "broken", "box", "ext"].includes(p.kind) || (p.kind === "agent" && p.state !== "done")).slice(-1);
     // Then updates, but never over something in full screen.
-    if (out && !line.length && !Seek.full) line.push(...here.filter((p) => ["news", "update"].includes(p.kind)).slice(-1));
+    if (out && !line.length && !Seek.full) line.push(...here.filter((p) => ["news", "update", "ai-plugin"].includes(p.kind)).slice(-1));
     putCards("#prompts", shown);
     // The bar on top has room for one; the next comes when it's answered.
     putCards("#t-prompts", first ? [first] : [], true);
@@ -761,25 +774,39 @@
   // Closed in another window.
   listen("news-seen", () => { const p = prompts.find((p) => p.kind === "news"); if (p) dropPrompt(p); });
 
-  // Claude open in Seek: once per run, a quiet card suggests the Seek plugin for
-  // the Claude app. Never blocks Claude; skipped when it's already set up.
-  let pluginAsked = false;
+  // One offer per provider per window. Only inspect the foreground tab.
+  const offered = new Set();
   const prevOnState = Seek.onState;
-  const offerPlugin = () => {
-    if (pluginAsked || Seek.windowed || Seek.settings.askedClaudePlugin) return;
-    pluginAsked = true;
-    invoke("claude_app_connected").then((on) => {
-      if (on && Seek.settings.claudeControl) Seek.ui.set({ askedClaudePlugin: true });
-      else addPrompt({ kind: "claude-plugin", tabId: null });
-    }).catch(() => {});
-  };
-  listen("claude-open", offerPlugin); // in its own window or the side panel
+  function pluginFor(url) {
+    if (!/^https:\/\//i.test(url)) return;
+    const host = hostOf(url);
+    if (/(^|\.)claude\.ai$/.test(host)) return "claude-app";
+    if (/(^|\.)chatgpt\.com$/.test(host) || host === "chat.openai.com") return "codex";
+  }
+  function activePlugin() {
+    const t = Seek.activeTab();
+    if (t && !t.private && t.state === "awake" && t.space === Seek.state.activeSpace) return pluginFor(t.url);
+  }
+  async function offerPlugin(id, tabId = null) {
+    if (!id || Seek.windowed || offered.has(id)) return;
+    const setting = id === "claude-app" ? "askedClaudePlugin" : "askedChatgptPlugin";
+    if (Seek.settings[setting]) return;
+    offered.add(id);
+    let agent;
+    try {
+      agent = (await invoke("agents_status")).find((a) => a.id === id);
+    } catch { offered.delete(id); return; }
+    if (tabId != null && (Seek.state.active !== tabId || activePlugin() !== id)) {
+      offered.delete(id);
+      return;
+    }
+    if (Seek.settings[setting] || (agent?.connected && Seek.settings.claudeControl)) return;
+    addPrompt({ kind: "ai-plugin", tabId, id, setting, installed: agent?.installed, connected: agent?.connected });
+  }
+  listen("ai-chat-open", (e) => offerPlugin(pluginFor(e.payload)));
   Seek.onState = function () {
     if (prevOnState) prevOnState();
-    if (pluginAsked || Seek.windowed || Seek.settings.askedClaudePlugin) return;
-    const st = Seek.state;
-    const open = st && st.tabs.some((t) => !t.private && t.space === st.activeSpace && t.state === "awake" && /(^|\.)claude\.ai$/.test(hostOf(t.url)));
-    if (open) offerPlugin();
+    offerPlugin(activePlugin(), Seek.state.active);
   };
 
   // ------------------------------------------------------------ downloads

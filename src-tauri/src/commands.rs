@@ -1620,8 +1620,9 @@ pub async fn agents_status() -> Vec<crate::agents::AgentStatus> {
 /// Connects one agent app (and lets agents use Seek).
 #[tauri::command]
 pub async fn agent_connect(app: AppHandle, id: String) -> Res<String> {
+    let message = tauri::async_runtime::spawn_blocking(move || crate::agents::connect(&id)).await.map_err(|e| e.to_string())??;
     apply_settings(&app, serde_json::json!({ "claudeControl": true }));
-    tauri::async_runtime::spawn_blocking(move || crate::agents::connect(&id)).await.map_err(|e| e.to_string())?
+    Ok(message)
 }
 
 /// For agents Seek doesn't know: the plugin's path and a settings snippet.
