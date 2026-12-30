@@ -26,6 +26,7 @@
     for (const n of document.querySelectorAll("[data-t]")) n.textContent = DE[n.dataset.t];
     for (const a of document.querySelectorAll('a[href^="./"]')) a.setAttribute("href", "de/" + a.getAttribute("href").slice(2));
     Object.assign($('footer a[href="privacy.html"]'), { href: "privacy.html#de", textContent: "Datenschutz" });
+    Object.assign($('footer a[href="https://seek.lu/legal/"]'), { href: "https://seek.lu/legal/#de", textContent: "Impressum" });
     const lang = $("footer .lang");
     Object.assign(lang, { href: "skins.html", hreflang: "en", lang: "en", textContent: "English" });
     $("#find").placeholder = DE.find;

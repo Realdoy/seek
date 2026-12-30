@@ -1,5 +1,15 @@
 # Status
 
+## Legal notice and corrected privacy page (2026-12-31, two draft pull requests, NOT live)
+- realdoy.github.io: new page seek.lu/legal/ (English, German, French), linked from the shared menu and the home page footer. This repo: site/privacy.html rewritten in
+  English and German, "Legal notice" link in the footers.
+- Do not merge while either page has yellow `<mark>` text: those are details only the owner knows. Merge the legal notice first, since the privacy page links to it.
+- The old page said "no accounts", "no statistics", "hosted by GitHub" and "Stripe's page". Checked against the code and the live site: there are accounts, daily totals
+  without IP or cookie at check.seek.lu, seek.lu comes from the owner's server through Cloudflare, and the card form is embedded.
+- host.seek.lu needs its own change (private code): a link to the legal notice, and its privacy lines matched to this page.
+- If collection changes (a new counter, new cookies, other retention times), change site/privacy.html too.
+Tested: both pages in Chromium at 1280 and 380 px, the footers in all languages, tools/make_de.py.
+
 ## 2.5.1 release (2026-12-30)
 Windows released from dd6fb34 and installed on the owner's PC. Verified the installer checksum against GitHub and the running browser version. The AI plugin, news, passwords and watch UI suites passed 118 checks. Linux and Mac build run 52797897618 was queued at Windows release time.
 Claude and ChatGPT setup cards in regular tabs and the AI panel offer Claude Desktop and Codex respectively. Windows also links to Seek.mcpb. Each offer has its own opt-out. Run tools/ui-tests/ai-plugin.js to check the flows. Includes the password server and Bitwarden fixes below.
