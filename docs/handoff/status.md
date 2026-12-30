@@ -7,6 +7,8 @@
 - The old page said "no accounts", "no statistics", "hosted by GitHub" and "Stripe's page". Checked against the code and the live site: there are accounts, daily totals
   without IP or cookie at check.seek.lu, seek.lu comes from the owner's server through Cloudflare, and the card form is embedded.
 - host.seek.lu needs its own change (private code): a link to the legal notice, and its privacy lines matched to this page.
+- Google Analytics is prepared in realdoy.github.io PR 9 and not in use: its privacy text is ready in `privacy-analytics.md`.
+- Owner, 2026-12-31: customer emails and backups are deleted after 1 year. Somebody has to do that, nothing deletes them by itself yet.
 - If collection changes (a new counter, new cookies, other retention times), change site/privacy.html too.
 Tested: both pages in Chromium at 1280 and 380 px, the footers in all languages, tools/make_de.py.
 
