@@ -3,11 +3,13 @@
 ## Mac check "a tab opened behind plays nothing until you look at it" (2026-12-30)
 Failed on the Apple-chip job for 2.5.1 (run 52797897618), as once for 2.2.5. The test was wrong, not Seek: the tab stayed silent behind, but afterwards no
 sound started in time, not even all of them in a normal tab in front.
-- Cause: the build machine's own sound (macOS's `coreaudiod`) hanging for a while. Holding it up for 25 s on GitHub's Mac with the same 2.5.1 app gave
-  the same failure; without that the app passed on Intel and Apple chips. That it hung by itself in the failed run is concluded from this, not seen in its log.
+- Cause: the build machine's own sound (macOS's `coreaudiod`) hanging for a while. Holding it up for 25 s on GitHub's Macs with the same 2.5.1 app made
+  the old check fail the same way 8 of 8 times; without that the app passed on Intel and Apple chips. That it hung by itself in the failed run is
+  concluded from this, not seen in its log.
 - Now the check first waits until sound plays in a tab in front (else silence behind proves nothing), and gives sounds up to 60 s instead of 10 or 6.
   It still fails if a sound plays behind, or never starts once you look.
-- WebKit: a page whose sounds began while the Mac's sound hung can stay silent after it; a new page plays.
+- With the same hold-up the new check passed 11 of 12 times. In the other (Apple chip) no sound came back within two minutes, on that page or its
+  next one, so a hang can still fail the check, only much less often. Not looked into: whether WebKit or Seek could bring the sound back.
 
 ## 2.5.1 release (2026-12-30)
 Windows released from dd6fb34 and installed on the owner's PC. Verified the installer checksum against GitHub and the running browser version. The AI plugin, news, passwords and watch UI suites passed 118 checks. Linux and Mac build run 52797897618 was queued at Windows release time.
