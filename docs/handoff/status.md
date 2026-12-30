@@ -9,6 +9,9 @@ Owner sent the finished files (seek-lu-files.zip) and chose "Publish them". Same
 - Also seek-phone (made by its tools/make_site.py), windotra (docs/) and realdoy.github.io (home page, one-dollar/).
 - The home page now sells website making and hosting in Luxembourg first (from 49 EUR a month, four languages); the apps come below. Its title no longer says
   "Seek Browser" (it did for Google, see "Getting found on Google"); that name is still in the WebSite data and on /seek/.
+- Its form sends by itself since 2026-12-30 (owner: "why do the people have to go to email"): FormSubmit (free, no account, keeps messages 30 days) emails support@seek.lu.
+  It must be activated once with the link it emails there; until then, or if it fails, the page offers a filled-in email. WhatsApp button: put the number in
+  `WHATSAPP` in realdoy.github.io/index.html and it appears. site/privacy.html names FormSubmit.
 - home/ here is the old home page: don't copy it over the live one.
 - Tested in Chromium before the push, 1440 and 390 wide, every page: no errors, nothing too wide, no missing files. To go back: revert the commit in that repo.
 
