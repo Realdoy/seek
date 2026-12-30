@@ -5,6 +5,10 @@
 - [ ] Minecraft servers that start by themselves, once the home server has its 32 GB of RAM.
 - [ ] Legal notice and business permit before taking money.
 
+## Save password when the server isn't found (status.md top, not released)
+- [ ] A line in the next release notes.
+- [ ] On the PC: is Tailscale on? Settings > Passwords > Update now: works again, or which address does it say?
+
 ## New look for seek.lu (status.md top)
 - [ ] Owner: the home page offers a paid service. Business permit and a legal notice (name, address) on the page: check before the first customer.
 - [ ] Watch whether "seek browser" on Google suffers from the new home page title.

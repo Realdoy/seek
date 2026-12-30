@@ -280,22 +280,31 @@ pub fn pending_user(tab: u64) -> Option<String> {
     pending().lock().unwrap().get(&tab).map(|l| l.user.clone())
 }
 
-/// "save", "never" or anything else (not now). If saving fails the offer keeps
+/// "save", "here" (into Seek's own list, when the vault can't be reached),
+/// "never" or anything else (not now). If saving fails the offer keeps
 /// waiting, so Save can be clicked again. Returns true if it went into the
 /// connected vault.
 pub fn answer(tab: u64, action: &str) -> Result<bool, String> {
     let l = pending().lock().unwrap().remove(&tab);
     match (action, l) {
-        ("save", Some(l)) => save_where_it_belongs(&l).inspect_err(|_| {
+        ("save" | "here", Some(l)) => if action == "here" { save_here(&l) } else { save_where_it_belongs(&l) }.inspect_err(|_| {
             pending().lock().unwrap().entry(tab).or_insert(l);
         }),
-        ("save", None) => Err("That password isn't waiting any more. Sign in again to save it.".into()),
+        ("save" | "here", None) => Err("That password isn't waiting any more. Sign in again to save it.".into()),
         ("never", Some(l)) => {
             set_never(&l.host, true);
             Ok(false)
         }
         _ => Ok(false),
     }
+}
+
+/// Not for a login the vault has: its old password would go on being filled in.
+fn save_here(l: &Login) -> Result<bool, String> {
+    if crate::bitwarden::all().iter().any(|v| v.host == l.host && v.user == l.user) {
+        return Err("This login is in your Vaultwarden, so the new password has to go there.".into());
+    }
+    upsert(&l.host, &l.user, &l.pass, None).map(|_| false)
 }
 
 /// A new password goes where the login already is; a new login into the vault

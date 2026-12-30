@@ -1330,7 +1330,7 @@ pub async fn password_delete(host: String, user: String) -> Res<()> {
     crate::passwords::delete(&host, &user)
 }
 
-/// The column's "Save password?" card: "save", "never" or "dismiss". True: it
+/// The column's "Save password?" card: "save", "here", "never" or "dismiss". True: it
 /// went into the connected vault.
 #[tauri::command]
 pub async fn password_answer(tab_id: u64, action: String) -> Res<bool> {

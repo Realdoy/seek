@@ -307,7 +307,8 @@ fn send(method: &str, url: &str, access: &str, body: Body) -> Result<(u16, Value
     let r = r.body(bytes).map_err(|_| "That isn't a server address.".to_string())?;
     let mut answer = agent().run(r).map_err(|e| match e {
         ureq::Error::Timeout(_) => "Your server doesn't answer. Is it running, and can this computer reach it?".to_string(),
-        ureq::Error::HostNotFound => "There is no server at that address.".into(),
+        ureq::Error::HostNotFound => not_found(url),
+        ureq::Error::Io(e) if is_not_found(&e) => not_found(url),
         e => {
             let text = e.to_string();
             let low = text.to_lowercase();
@@ -315,7 +316,7 @@ fn send(method: &str, url: &str, access: &str, body: Body) -> Result<(u16, Value
             if ["certificate", "cert_", "chain", "trust", "0x800b"].iter().any(|w| low.contains(w)) {
                 "This computer doesn't trust the server's certificate, so nothing was sent. Give the server a real one (Let's Encrypt is free), or add your own to the computer's trusted certificates.".into()
             } else {
-                format!("Seek can't reach your server: {text}")
+                format!("Seek can't reach your server. Is it running? ({text})")
             }
         }
     })?;
@@ -326,6 +327,22 @@ fn send(method: &str, url: &str, access: &str, body: Body) -> Result<(u16, Value
     }
     let text = answer.body_mut().with_config().limit(MOST).read_to_string().map_err(|e| format!("Your server's answer broke off: {e}"))?;
     Ok((status, serde_json::from_str(&text).map(camel).unwrap_or(Value::Null)))
+}
+
+/// Was it the name that has no address? ureq hands on what the system said, in
+/// the system's language: Windows has numbers for it (11001 to 11004), for the
+/// others Rust puts the same words in front.
+fn is_not_found(e: &std::io::Error) -> bool {
+    matches!(e.raw_os_error(), Some(11001..=11004)) || e.to_string().starts_with("failed to lookup address")
+}
+
+fn not_found(url: &str) -> String {
+    let host = tauri::Url::parse(url).ok().and_then(|u| u.host_str().map(String::from)).unwrap_or_default();
+    // Tailscale's names only exist while it is connected.
+    if host.ends_with(".ts.net") {
+        return format!("This computer can't find your server ({host}). Is Tailscale on and connected here?");
+    }
+    format!("This computer can't find your server ({host}). Is the address right, and if it only works at home or over a VPN, are you connected?")
 }
 
 fn camel(v: Value) -> Value {
@@ -928,6 +945,18 @@ mod tests {
         for no in ["", "http://vault.example.com", "ftp://nas.local", "https://vault.bitwarden.com", "bitwarden.eu", "http://100.200.1.1"] {
             assert!(address(no).is_err(), "{no}");
         }
+    }
+
+    #[test]
+    fn a_name_without_an_address() {
+        // A real lookup: ".invalid" never has one. (Not through `send`: a proxy would answer.)
+        let e = std::net::ToSocketAddrs::to_socket_addrs(&("vault.seek.invalid", 443)).map(|_| ()).unwrap_err();
+        assert!(is_not_found(&e), "{e}");
+        assert!(not_found("https://vault.seek.invalid/api").starts_with("This computer can't find your server (vault.seek.invalid)."));
+        // Windows says it in its own language, with these numbers.
+        assert!((11001..=11004).all(|n| is_not_found(&std::io::Error::from_raw_os_error(n))));
+        assert!(!is_not_found(&std::io::Error::from(std::io::ErrorKind::ConnectionRefused)));
+        assert!(not_found("https://nas.tail1234.ts.net:8443/api").contains("Tailscale"));
     }
 
     #[test]

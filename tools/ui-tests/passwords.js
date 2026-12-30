@@ -55,6 +55,29 @@ const FILL = fs.readFileSync(path.join(__dirname, "../../src-tauri/scripts/fill.
   await page.evaluate(() => __ok(true)); await settle(page);
   check((await cards()) === 0 && /Vaultwarden/.test(await toast()), "then it's saved");
 
+  console.log("== your own server can't be reached");
+  const why = "This computer can't find your server (nas.tail1234.ts.net). Is Tailscale on and connected here?";
+  const offline = (v) => page.evaluate(([why, v]) => {
+    __answers.vault_status = () => v;
+    __answers.password_answer = ({ action }) => { if (action === "save") throw why; return false; };
+  }, [why, v]);
+  const extra = () => page.locator("#prompts .prompt button", { hasText: "Save in Seek" }).count();
+  await offline({ connected: true, locked: false, save: true });
+  await offer(); await settle(page);
+  check((await extra()) === 0, "at first only Save and Never here");
+  await press("Save"); await press(/^Save$/);
+  check((await extra()) === 1 && /Tailscale/.test(await page.locator("#prompts .prompt").textContent()), "it failed, twice: why, and one way to keep it in Seek");
+  if (process.env.SHOTS) await page.locator("#prompts .prompt").screenshot({ path: `${process.env.SHOTS}/no-server.png` });
+  await clear(page); await press("Save in Seek");
+  check((await calls(page, "password_answer"))[0]?.action === "here" && (await cards()) === 0 && /saved in Seek/.test(await toast()), "it's saved in Seek");
+  await offer({ update: true }); await settle(page); await press("Update");
+  check((await extra()) === 0, "a changed password belongs where the login is: no second place");
+  await page.locator("#prompts .prompt .x").click(); await settle(page);
+  await offline({ connected: false });
+  await offer(); await settle(page); await press("Save");
+  check((await extra()) === 0, "no server connected: nothing about it");
+  await page.locator("#prompts .prompt .x").click(); await settle(page);
+
   console.log("== messages are beside the page, not behind it");
   for (const layout of ["side", "top"]) {
     const { page: q } = await t.start(browser, { layout, area: layout === "top" ? [8, 48, 1264, 744] : null });

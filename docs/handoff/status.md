@@ -10,6 +10,15 @@ Owner: people should host their own website, start the free trial themselves and
   Runs on the seek-server VM in ~/seek-hosting (.env holds the admin key). Cloudflare tunnel route `*.seek.lu` -> http://127.0.0.1:8090, below seek.lu and www.
 - The privacy page has a paragraph about it. The home page button: realdoy.github.io, see its pull requests.
 
+## Save password: "Seek can't reach your server: io: Der angegebene Host ist unbekannt" (2026-12-30, not released)
+Owner's picture: the card for dash.cloudflare.com, os error 11001. The owner's Vaultwarden is connected and new logins go there; Windows found no address for its name.
+- Why the name wasn't found is on the PC's side, not seen: most likely Tailscale off, or an address that only works at home. The card never says which address.
+- Seek's part: a name that isn't found comes from `ureq` as an Io error, not `HostNotFound`, so the raw Windows text was shown. Now it names the server and asks
+  what to check (Tailscale, for a `.ts.net` name).
+- New: if saving in the connected vault fails, the card also has "Save in Seek" (Seek's own list). Not for a login the vault already has: its old password would go on filling in.
+  A login kept in Seek isn't moved to the vault later by itself.
+- Tested: tools/ui-tests/passwords.js and vault.js, `cargo test` on Linux (a real failed lookup). Not tried: Windows, the owner's server.
+
 ## New look for all seek.lu pages (2026-12-30, live with this push)
 Owner sent the finished files (seek-lu-files.zip) and chose "Publish them". Same look everywhere: full coloured pages, large type, a frame that takes the page's colour.
 - This repo: site/index.html, app.js, style.css, two art files, tools/de.json, tools/make_de.py (mailto links stay whole on the German page).

@@ -8,6 +8,7 @@ Owner, 2026-12-27: "let me connect my bitwarden vaultwarden with seek". Released
 - The vault's logins fill in like Seek's own, are in the key menu ("name · Vaultwarden") and in the list (shown and copied after
   Windows Hello, changed only on the server's page). Same host and name in both: the vault's counts.
 - "Save password?": a changed password goes where the login already is; a new login goes into the vault ("Save new passwords there").
+  If the vault can't be reached, a new login can go into Seek's own list instead ("Save in Seek" on the card, 2026-12-30).
 - The vault's own rules: "Host" and "Exact" match only there, "Never" and patterns not at all, bin and archive left out,
   "master password re-prompt" asks Windows Hello each time and is never filled in by itself (no Hello or PIN: refused).
   Shared logins (organisations) work; one shared with a hidden password fills in but isn't shown.
