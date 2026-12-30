@@ -6,16 +6,16 @@
 - [ ] Minecraft servers that start by themselves, once the home server has its 32 GB of RAM.
 - [ ] Legal notice and business permit before taking money.
 
-## Save password when the server isn't found (status.md top, not released)
-- [ ] A line in the next release notes.
+## Save password when the server isn't found (2.5.1)
+- [x] Included in the 2.5.1 release notes.
 - [ ] On the PC: is Tailscale on? Settings > Passwords > Update now: works again, or which address does it say?
 
 ## New look for seek.lu (status.md top)
 - [ ] Owner: the home page offers a paid service. Business permit and a legal notice (name, address) on the page: check before the first customer.
 - [ ] Watch whether "seek browser" on Google suffers from the new home page title.
 
-## Bitwarden's warning about pages (status.md top, not released)
-- [ ] A line in the next release notes.
+## Bitwarden's warning about pages (2.5.1)
+- [x] Included in the 2.5.1 release notes.
 - [ ] On the PC after it: Roblox's authenticator step with Claude at work and Bitwarden on: no warning, Bitwarden's menu stays.
 
 ## Seek's own extension store (in 2.5.0)
