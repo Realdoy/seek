@@ -4,7 +4,8 @@
 - [ ] Hosting: Stripe subscriptions (the owner couldn't open a PayPal account) and customers' own domains are built and tested against stand-ins only. Needs the owner: a Stripe live key (Checkout Sessions write, Subscriptions write, Invoices read), Cloudflare for SaaS switched on, a Cloudflare token, then keys.sh on the server. Then: fallback origin customers.seek.lu, tunnel catch-all, one real payment and one real domain as a test.
 - [x] Hosting tested live 2026-12-30: upload, email to support@seek.lu, owner approval, site online. Test site seek-test2 can be deleted.
 - [ ] Minecraft servers that start by themselves, once the home server has its 32 GB of RAM.
-- [ ] Legal notice and privacy page: drafts are in pull requests. Owner: fill in the yellow details, business permit first, then merge.
+- [ ] Legal notice: the draft is realdoy.github.io PR 7. Owner: business permit first, then the yellow details, then merge and add the links (status.md top).
+- [ ] Delete customer emails and backups after 1 year, as the privacy page promises.
 - [ ] Before taking money: terms of sale with the 14-day right of withdrawal, and a link to the legal notice on host.seek.lu.
 
 ## Save password when the server isn't found (2.5.1)
