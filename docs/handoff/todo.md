@@ -1,5 +1,9 @@
 # To do
 
+## New look for seek.lu (status.md top)
+- [ ] Owner: the home page offers a paid service. Business permit and a legal notice (name, address) on the page: check before the first customer.
+- [ ] Watch whether "seek browser" on Google suffers from the new home page title.
+
 ## Bitwarden's warning about pages (status.md top, not released)
 - [ ] A line in the next release notes.
 - [ ] On the PC after it: Roblox's authenticator step with Claude at work and Bitwarden on: no warning, Bitwarden's menu stays.
@@ -62,7 +66,7 @@
 - [ ] On the PC after the release: open a link in a new tab (page and link form a group), close one (the group goes), Ctrl+T from it.
 
 ## After 2.2.0 (released 2026-12-24)
-- [ ] The live home page (its own repo, realdoy.github.io) needs home/index.html from here: its backup links still say 2.1.4 (now 2.3.0).
+- [x] The live home page's old backup download links: gone with the new home page (2026-12-30).
 - [ ] Someone with a Mac or Linux on 2.2.0 sees the next version arrive by itself: the first real one.
 
 ## 2.2 on the PC, ask the owner first (status.md top)

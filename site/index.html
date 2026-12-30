@@ -57,7 +57,7 @@
   ]
 }
 </script>
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#eadfca">
 <link rel="icon" href="favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="logo.png">
 <link rel="manifest" href="./seek.webmanifest">
@@ -157,7 +157,7 @@
 <body>
 
 <header class="nav">
-  <a class="brand" href="#top"><svg class="mark" viewBox="-5 -5 338 90" height="22" fill="currentColor" role="img" aria-label="Seek"><g transform="scale(.36)"><path d="M0 98 234 0 143 221 118 146 36 200 122 110 141 167 147 80Z"/></g><g transform="translate(102 8)" fill-rule="evenodd"><path d="M54 11 44 19C37 10 16 8 16 18C16 29 55 21 55 44C55 68 15 71 0 50L11 43C19 55 41 55 41 45C41 34 2 42 2 19C2 -3 39 -7 54 11Z"/><path transform="translate(60)" d="M52 43H14C17 54 32 57 41 48L50 55C45 61 38 64 27 64C11 64 0 54 0 39C0 25 11 15 26 15C43 15 53 26 52 43ZM14 34H38C36 22 17 22 14 34Z"/><path transform="translate(116)" d="M52 43H14C17 54 32 57 41 48L50 55C45 61 38 64 27 64C11 64 0 54 0 39C0 25 11 15 26 15C43 15 53 26 52 43ZM14 34H38C36 22 17 22 14 34Z"/><path d="M174 1H188V35L207 16H225L202 38 226 63H208L188 42V63H174Z"/></g></svg></a>
+  <a class="brand" href="https://seek.lu/"><svg class="mark" viewBox="-5 -5 338 90" height="22" fill="currentColor" role="img" aria-label="Seek"><g transform="scale(.36)"><path d="M0 98 234 0 143 221 118 146 36 200 122 110 141 167 147 80Z"/></g><g transform="translate(102 8)" fill-rule="evenodd"><path d="M54 11 44 19C37 10 16 8 16 18C16 29 55 21 55 44C55 68 15 71 0 50L11 43C19 55 41 55 41 45C41 34 2 42 2 19C2 -3 39 -7 54 11Z"/><path transform="translate(60)" d="M52 43H14C17 54 32 57 41 48L50 55C45 61 38 64 27 64C11 64 0 54 0 39C0 25 11 15 26 15C43 15 53 26 52 43ZM14 34H38C36 22 17 22 14 34Z"/><path transform="translate(116)" d="M52 43H14C17 54 32 57 41 48L50 55C45 61 38 64 27 64C11 64 0 54 0 39C0 25 11 15 26 15C43 15 53 26 52 43ZM14 34H38C36 22 17 22 14 34Z"/><path d="M174 1H188V35L207 16H225L202 38 226 63H208L188 42V63H174Z"/></g></svg></a><a class="prod" href="#top">Browser</a>
   <nav class="links">
     <a href="#features">Features</a>
     <a href="#yours">Make it yours</a>
@@ -171,13 +171,17 @@
 
 <main id="top">
 
-<!-- hero -->
-<section class="hero">
-  <div class="banner art art-dunes rv"><img src="art/lockup.svg" width="338" height="165" alt="Seek. Browse your way."></div>
-  <a class="news rv" href="#rest" data-v="2.0.1"><span>New</span><em class="js-news">Seek 2.0: make it look your way, your AI in its own window, permissions it remembers</em><i data-i="arrow"></i></a>
-  <h1 class="rv">Seek is a quiet web browser for Windows, Linux and Mac, made to stay out of the way.</h1>
-  <p class="rv">On Windows, Seek Browser uses the engine that's already there, so it's a <span class="js-size">3.5 MB</span> download. An ad blocker is built in, and it's free and open source.</p>
-  <details id="home-screen" hidden>
+<!-- first page: pick a look and the whole page follows -->
+<section class="pg panel art art-dawn" id="yourspanel" data-frame="#eadfca">
+  <div class="in">
+  <h1><b>Browse your way.</b> <span>Seek is a quiet web browser for Windows, Linux and Mac, made to stay out of the way.</span></h1>
+  <div class="try">
+    <div class="left">
+      <div class="ctas" id="download">
+    <a class="btn btn-ink dl" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="windows"></i>Download for Windows</a>
+    <a class="btn btn-soft dl-linux" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="linux"></i>Download for Linux</a><a class="btn btn-soft dl-mac" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="mac"></i>Download for Mac (beta)</a>
+      </div>
+      <details id="home-screen" hidden>
     <summary>Add Seek to your Home Screen</summary>
     <p>In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if shown, then tap Add.</p>
     <p>The icon opens this website. The Seek desktop browser runs on Windows, Linux and Mac.</p>
@@ -186,49 +190,60 @@
     if ((/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1)) && !navigator.standalone)
       document.getElementById("home-screen").hidden=false;
   </script>
-  <div class="ctas rv" id="download">
-    <a class="btn btn-ink dl" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="windows"></i>Download for Windows</a>
-    <a class="btn btn-soft dl-linux" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="linux"></i>Download for Linux</a><a class="btn btn-soft dl-mac" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="mac"></i>Download for Mac (beta)</a>
-    <a class="btn btn-soft" href="https://github.com/Realdoy/seek">Source on GitHub</a>
+      <div id="yours">
+      <div class="chips" id="chips">
+      <div class="chipset" data-k="theme"><button class="on" data-v="light">Light</button><button data-v="dark">Dark</button></div>
+      <div class="chipset" data-k="layout"><button class="on" data-v="side">Tabs on the side</button><button data-v="top">Tabs on top</button><button data-v="island">Island</button></div>
+    </div>
+      </div>
+      <p class="fine">These are real screenshots: try them.</p>
+      <a class="news" href="#rest" data-v="2.0.1"><span>New</span><em class="js-news">Seek 2.0: make it look your way, your AI in its own window, permissions it remembers</em><i data-i="arrow"></i></a>
+    </div>
+    <div class="looks" id="looks" data-theme="light" data-layout="side">
+        <img data-l="light-side" src="shots/light-side.webp" alt="Seek in light mode with tabs on the side" loading="lazy">
+        <img data-l="dark-side" src="shots/dark-side.webp" alt="Seek in dark mode with tabs on the side" loading="lazy">
+        <img data-l="light-top" src="shots/light-top.webp" alt="Seek in light mode with tabs on top" loading="lazy">
+        <img data-l="dark-top" src="shots/dark-top.webp" alt="Seek in dark mode with tabs on top" loading="lazy">
+        <img data-l="light-island" src="shots/light-island.webp" alt="Seek in light mode with the Island layout: the page fills the window, with a floating dock at the bottom" loading="lazy">
+        <img data-l="dark-island" src="shots/dark-island.webp" alt="Seek in dark mode with the Island layout" loading="lazy">
+      </div>
   </div>
-  <p class="fine rv"><span class="js-version">Latest version</span> · <span class="js-size">3.5 MB</span> · Windows 10 and 11</p>
-  <p class="fine sys rv">Linux: <a class="dl-linux" href="https://github.com/Realdoy/seek/releases/latest">.deb</a> for Ubuntu 22.04 or newer · <a class="dl-rpm" href="https://github.com/Realdoy/seek/releases/latest">.rpm</a> for Fedora</p>
-  <p class="fine sys rv">Mac beta: macOS 14 or newer. Your Mac blocks it the first time: choose Open Anyway in System Settings › Privacy &amp; Security.<br>Or install it without that: paste <code>curl -fsSL https://realdoy.github.io/seek/mac.sh | sh</code> into Terminal.</p>
-
-  <div class="stage art art-dunes rv" id="stage">
-    <img class="shot-img" src="shots/light-side.webp" width="1424" height="891" alt="Seek on Windows: a light column of tabs on the left with Wikipedia open on the right">
   </div>
+  <ul class="facts">
+    <li><b>Windows 10 and 11</b><p class="fine"><span class="js-version">Latest version</span>, <span class="js-size">3.5 MB</span>. Free, with an ad blocker built in.</p></li>
+    <li><b>Linux</b><a class="dl-linux" href="https://github.com/Realdoy/seek/releases/latest">.deb</a> for Ubuntu 22.04 or newer, <a class="dl-rpm" href="https://github.com/Realdoy/seek/releases/latest">.rpm</a> for Fedora</li>
+    <li><b>Mac beta</b>macOS 14 or newer. Your Mac blocks it the first time: choose Open Anyway in System Settings › Privacy &amp; Security. Or paste this into Terminal: <code>curl -fsSL https://realdoy.github.io/seek/mac.sh | sh</code></li>
+  </ul>
 </section>
 
 <!-- six features -->
-<section id="features" class="sec">
-  <p class="eyebrow rv">Features</p>
-  <h2 class="rv">The six you'll use every day.</h2>
-  <p class="lead rv">Each one is built in, so there's nothing to install and nothing to set up.</p>
+<section id="features" class="pg" data-frame="#1a2c21 #eef3e2"><div class="in">
+  <h2>The six you'll use every day.</h2>
+  <p class="lead">Each one is built in, so there's nothing to install and nothing to set up.</p>
 
   <div class="six">
-    <figure class="card rv">
+    <figure class="card">
       <div class="panel art art-sea">
         <span class="tag"><i data-i="fold"></i>A column that folds</span>
         <div class="win sm fold"><div class="mcol"><b></b><b></b><b></b><b></b><b></b></div><div class="mpage"><p class="ser">Typography</p><div class="ln"><i></i><i></i><i style="width:60%"></i></div></div></div>
       </div>
       <figcaption><b>Fold the column</b> for the whole page with <kbd>Ctrl</kbd><kbd>S</kbd>.</figcaption>
     </figure>
-    <figure class="card rv">
+    <figure class="card">
       <div class="panel art art-field">
         <span class="tag"><i data-i="split"></i>Split view</span>
         <div class="crop"><img src="shots/light-split.webp" alt="Split view in Seek: Wikipedia and GitHub side by side" loading="lazy"></div>
       </div>
       <figcaption><b>Two pages side by side,</b> <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>/</kbd> or right-click a tab.</figcaption>
     </figure>
-    <figure class="card rv">
+    <figure class="card">
       <div class="panel art art-dunes">
         <span class="tag"><i data-i="book"></i>Reading mode</span>
         <div class="win sm read"><p class="ser big">Bauhaus</p><p class="src">en.wikipedia.org</p><div class="ln"><i></i><i></i><i></i><i style="width:55%"></i></div></div>
       </div>
       <figcaption><b>Just the article,</b> <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>R</kbd>.</figcaption>
     </figure>
-    <figure class="card rv">
+    <figure class="card">
       <div class="panel art art-forest">
         <span class="tag"><i data-i="puzzle"></i>Chrome extensions</span>
         <div class="win sm ext">
@@ -239,14 +254,14 @@
       </div>
       <figcaption><b>Your extensions come along,</b> paste a Web Store link.</figcaption>
     </figure>
-    <figure class="card rv">
+    <figure class="card">
       <div class="panel art art-night">
         <span class="tag"><i data-i="eyeoff"></i>Hide anything</span>
         <div class="win sm hide"><div class="ln"><i style="width:40%"></i></div><div class="pick"><span>Cookie banner</span><b>Hide</b></div><div class="ln"><i></i><i></i><i style="width:70%"></i></div></div>
       </div>
       <figcaption><b>Point at it and it's gone,</b> for good. <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>H</kbd></figcaption>
     </figure>
-    <figure class="card rv">
+    <figure class="card">
       <div class="panel art art-rose">
         <span class="tag"><i data-i="shield"></i>Ads blocked</span>
         <div class="win sm ads"><div class="ad">Ad</div><div class="ln"><i></i><i></i><i style="width:80%"></i></div><div class="ad">Tracker</div><span class="shield"><i data-i="shield"></i>Blocked</span></div>
@@ -255,26 +270,25 @@
     </figure>
   </div>
 
-  <figure class="card wide-card rv">
+  <figure class="card wide-card">
     <div class="panel art art-sea"><span class="tag"><i data-i="command"></i>Command bar</span>
       <div class="crop wide"><img src="shots/light-command-bar.webp" alt="Seek's command bar with shortcuts, recent pages and actions" loading="lazy"></div></div>
     <figcaption><b>One bar for everything:</b> search, open tabs, history and every action. <kbd>Ctrl</kbd><kbd>T</kbd></figcaption>
   </figure>
 
-  <figure class="card wide-card rv">
+  <figure class="card wide-card">
     <div class="panel art art-forest"><span class="tag"><i data-i="layers"></i>Tab groups</span>
       <div class="crop wide"><img style="object-position: left center" src="shots/light-groups.webp" alt="A tab group called Projects in Seek's column" loading="lazy"></div></div>
     <figcaption><b>Group tabs that belong together,</b> give the group a name and a colour, and fold it away.</figcaption>
   </figure>
-</section>
+</div></section>
 
 <!-- rest of the day -->
-<section id="rest" class="sec">
-  <p class="eyebrow rv">And more</p>
-  <h2 class="rv">The small things, done properly.</h2>
-  <p class="lead rv">Tap one to see it. The full list is underneath.</p>
+<section id="rest" class="pg" data-frame="#d9b566"><div class="in">
+  <h2>The small things, done properly.</h2>
+  <p class="lead">Tap one to see it. The full list is underneath.</p>
 
-  <div class="duo rv">
+  <div class="duo">
     <div class="picker" role="tablist">
       <button class="on" data-p="play"><i data-i="music"></i><span><b>One thing plays at a time</b>Start a video and Spotify pauses. It comes back after.</span></button>
       <button data-p="spaces"><i data-i="layers"></i><span><b>Spaces</b>Work, school and home, each with its own tabs and colour.</span></button>
@@ -302,7 +316,7 @@
         </div>
       </div>
       <div class="pv" data-p="claude">
-        <div class="win md split2"><div class="pane"><p class="ser">Bauhaus</p><div class="ln"><i></i><i></i><i></i><i style="width:60%"></i></div></div><div class="pane chat"><p class="q">Summarise this page</p><p class="a">The Bauhaus was a German art school, open from 1919 to 1933, that joined craft and fine art…</p></div></div>
+        <div class="win md split2"><div class="pane"><p class="ser">Bauhaus</p><div class="ln"><i></i><i></i><i></i><i style="width:60%"></i></div></div><div class="pane chat"><p class="q rv">Summarise this page</p><p class="a">The Bauhaus was a German art school, open from 1919 to 1933, that joined craft and fine art…</p></div></div>
       </div>
       <div class="pv" data-p="keys">
         <div class="win md list">
@@ -331,43 +345,25 @@
     </div>
   </div>
 
-  <div class="all rv">
+  <div class="all">
     <ul class="grid" id="allgrid"></ul>
     <button class="btn btn-soft btn-sm more" id="more"><span id="moretxt">Show <span id="morecount"></span> more</span><i data-i="down"></i></button>
   </div>
-</section>
+</div></section>
 
-<!-- make it yours -->
-<section id="yours" class="sec">
-  <p class="eyebrow rv">Make it yours</p>
-  <h2 class="rv">Light or dark. Side, top or Island.</h2>
-  <p class="lead rv">Pick a look in the welcome tour and change it any time. These are real screenshots: try them.</p>
-  <div class="yours rv">
-    <div class="chips" id="chips">
-      <div class="chipset" data-k="theme"><button class="on" data-v="light">Light</button><button data-v="dark">Dark</button></div>
-      <div class="chipset" data-k="layout"><button class="on" data-v="side">Tabs on the side</button><button data-v="top">Tabs on top</button><button data-v="island">Island</button></div>
-    </div>
-    <div class="panel art art-dawn tall" id="yourspanel">
-      <div class="looks" id="looks" data-theme="light" data-layout="side">
-        <img data-l="light-side" src="shots/light-side.webp" alt="Seek in light mode with tabs on the side" loading="lazy">
-        <img data-l="dark-side" src="shots/dark-side.webp" alt="Seek in dark mode with tabs on the side" loading="lazy">
-        <img data-l="light-top" src="shots/light-top.webp" alt="Seek in light mode with tabs on top" loading="lazy">
-        <img data-l="dark-top" src="shots/dark-top.webp" alt="Seek in dark mode with tabs on top" loading="lazy">
-        <img data-l="light-island" src="shots/light-island.webp" alt="Seek in light mode with the Island layout: the page fills the window, with a floating dock at the bottom" loading="lazy">
-        <img data-l="dark-island" src="shots/dark-island.webp" alt="Seek in dark mode with the Island layout" loading="lazy">
-      </div>
-    </div>
-    <p class="note">Also: glass (frosted or subtle), any accent colour per space, compact or roomy, round or square corners, and three fonts to pick from.</p>
-    <p class="ctas"><a class="btn btn-ink" href="skins.html">See the skins</a></p>
-  </div>
-</section>
+<!-- skins -->
+<section id="skins" class="pg low" data-frame="#cdb9e8"><div class="in">
+  <h2>Or change everything.</h2>
+  <div class="ask"><p class="lead">Glass, any accent colour per space, compact or roomy, round or square corners, and three fonts to pick from. A skin does it all in one click.</p>
+  <p class="ctas"><a class="btn btn-ink" href="skins.html">See the skins</a></p></div>
+  <div class="pair"><img src="shots/dark-new-tab.webp" width="1424" height="891" alt="Seek's new tab page in dark" loading="lazy"><img src="shots/light-new-tab.webp" width="1424" height="891" alt="Seek's new tab page in light" loading="lazy"></div>
+</div></section>
 
 <!-- compare -->
-<section id="compare" class="sec">
-  <p class="eyebrow rv">Compare</p>
-  <h2 class="rv">Seek next to the others.</h2>
-  <p class="lead rv">What's built in, and what you'd have to add yourself.</p>
-  <div class="tbl rv">
+<section id="compare" class="pg" data-frame="#a9c5c6"><div class="in">
+  <h2>Seek next to the others.</h2>
+  <p class="lead">What's built in, and what you'd have to add yourself.</p>
+  <div class="tbl">
     <table>
       <thead><tr><th></th><th class="me"><img src="favicon.png" alt="" width="16" height="16">Seek</th><th>Chrome</th><th>Edge</th><th>Brave</th><th>Firefox</th></tr></thead>
       <tbody>
@@ -381,33 +377,31 @@
       </tbody>
     </table>
   </div>
-  <p class="note rv">As of December 2026, on Windows. Seek runs on WebView2 there, the Chromium engine that's part of Windows, so sites work just like in Chrome and Edge. On Linux and the Mac it uses WebKit. Chrome extensions work there on macOS 15.4 or newer, and not on Linux yet.</p>
+  <p class="note">As of December 2026, on Windows. Seek runs on WebView2 there, the Chromium engine that's part of Windows, so sites work just like in Chrome and Edge. On Linux and the Mac it uses WebKit. Chrome extensions work there on macOS 15.4 or newer, and not on Linux yet.</p>
 
-  <h3 class="sub rv" id="measured">Measured</h3>
-  <p class="lead rv">Seek 1.3.0 on a real Windows PC, December 2026. Each browser with a fresh profile and the same ten sites. Shorter bars are better.</p>
-  <div id="bench" class="bench rv">
+  <h3 class="sub" id="measured">Measured</h3>
+  <p class="lead">Seek 1.3.0 on a real Windows PC, December 2026. Each browser with a fresh profile and the same ten sites. Shorter bars are better.</p>
+  <div id="bench" class="bench">
     <div class="pending"><span class="pulse"></span><span><b>The test is running.</b> Results appear here when it's done. No number on this page is guessed.</span></div>
   </div>
   <div class="note" id="bench-note"></div>
-</section>
+</div></section>
 
 <!-- open source -->
-<section id="open" class="sec">
-  <div class="open rv">
+<section id="open" class="pg low" data-frame="#111 #f4f4f2"><div class="in">
+  <div class="open">
     <div>
-      <p class="eyebrow">Open source</p>
       <h2>Seek's code is on GitHub.</h2>
       <p class="lead">Seek is MIT licensed. Read the code, file an issue, or build it yourself. It updates itself from the releases below.</p>
       <a class="btn btn-white btn-sm" href="https://github.com/Realdoy/seek"><i data-i="code"></i>Realdoy/seek</a>
     </div>
     <ul class="rels" id="rels"><li class="ph">Latest releases</li></ul>
   </div>
-</section>
+</div></section>
 
 <!-- questions -->
-<section id="faq" class="sec">
-  <p class="eyebrow rv">Questions</p>
-  <h2 class="rv">Good to know.</h2>
+<section id="faq" class="pg low" data-frame="#e4e4e1"><div class="in">
+  <h2>Good to know.</h2>
   <div class="faq">
     <details class="q rv" open><summary>What is Seek Browser?<i data-i="down"></i></summary><p>Seek Browser is a free desktop web browser for Windows, Linux and Mac, made by Realdoy. Your tabs sit in a column on the left that folds away, the page gets the rest of the window, and an ad blocker is built in. It's built in Rust and uses the engine already on your PC, so the Windows download is only about 3.5 MB.</p></details>
     <details class="q rv"><summary>Does Seek run on Linux or the Mac?<i data-i="down"></i></summary><p>Yes. Linux: there is a .deb file for Ubuntu 22.04 or newer and an .rpm file for Fedora. Mac: there is a beta for macOS 14 or newer. Open the file and drag Seek to Applications. Seek isn't signed with Apple, so your Mac blocks it the first time: go to System Settings, Privacy and Security, and choose Open Anyway. Or install it without that warning: open Terminal, paste curl -fsSL https://realdoy.github.io/seek/mac.sh | sh and press Return. On both, Seek updates itself. Chrome extensions work on macOS 15.4 or newer, though not every one, and aren't on Linux yet.</p></details>
@@ -419,18 +413,28 @@
     <details class="q rv"><summary>Who makes Seek, and how old is it?<i data-i="down"></i></summary><p>Seek is made by Realdoy. The first version came out on 29 November 2026 and it gets new versions often. It updates itself. Its look was inspired by Search, a browser for the Mac, and by the Arc browser.</p></details>
     <details class="q rv"><summary>Is Seek the same as other apps called Seek?<i data-i="down"></i></summary><p>No. This Seek is a desktop browser for Windows, Linux and Mac. It isn't related to phone apps with similar names, such as “Seek Browser - Fast &amp; Safe” for Android or the Seekr browser.</p></details>
   </div>
-</section>
+</div></section>
 
 <!-- end -->
-<section class="end">
-  <div class="panel art art-rose welcome rv"><div class="crop wide"><img src="shots/light-welcome.webp" alt="Seek's welcome tour" loading="lazy"></div></div>
-  <h2 class="rv">Give it a day.</h2>
-  <p class="lead rv">Bring your bookmarks over in the welcome tour. If you miss your old browser, it's one click away.</p>
-  <div class="ctas rv"><a class="btn btn-ink dl" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="windows"></i>Download for Windows</a><a class="btn btn-soft dl-linux" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="linux"></i>Download for Linux</a><a class="btn btn-soft dl-mac" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="mac"></i>Download for Mac (beta)</a></div>
-  <p class="fine rv"><span class="js-version">Latest version</span> · <span class="js-size">3.5 MB</span> · No admin rights needed</p>
-  <p class="smart rv">Seek is new, so Windows may say “Windows protected your PC”. Choose <b>More info</b>, then <b>Run anyway</b>.</p>
-  <div class="banner art art-dunes rv"><img src="art/lockup.svg" width="338" height="165" alt="" loading="lazy"></div>
-</section>
+<section class="pg end art art-rose" data-frame="#e6bdb4"><div class="in">
+  <h2>Give it a day.</h2>
+  <p class="lead">Bring your bookmarks over in the welcome tour. If you miss your old browser, it's one click away.</p>
+  <div class="ctas"><a class="btn btn-ink dl" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="windows"></i>Download for Windows</a><a class="btn btn-soft dl-linux" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="linux"></i>Download for Linux</a><a class="btn btn-soft dl-mac" href="https://github.com/Realdoy/seek/releases/latest"><i data-i="mac"></i>Download for Mac (beta)</a></div>
+  <p class="fine"><span class="js-version">Latest version</span> · <span class="js-size">3.5 MB</span> · No admin rights needed</p>
+  <p class="smart">Seek is new, so Windows may say “Windows protected your PC”. Choose <b>More info</b>, then <b>Run anyway</b>.</p>
+  <div class="crop wide"><img src="shots/light-welcome.webp" alt="Seek's welcome tour" loading="lazy"></div>
+</div></section>
+
+<!-- the rest of Seek -->
+<section id="more-seek" class="pg low" data-frame="#e4e4e1"><div class="in">
+  <h2>More from Seek.</h2>
+  <div class="list">
+    <a href="https://seek.lu/seek-phone/"><b>Seek Phone</b><span>Real phone calls with Claude</span></a>
+    <a href="https://seek.lu/windotra/"><b>WinDotra</b><span>Make Windows yours</span></a>
+    <a href="https://flimmer-app.duckdns.org/"><b>Flimmer</b><span>Your film and series watchlist</span></a>
+    <a href="https://seek.lu/one-dollar/"><b>One Dollar</b><span>Be a dot in the plane and keep the apps free</span></a>
+  </div>
+</div></section>
 
 </main>
 

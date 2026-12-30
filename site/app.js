@@ -142,24 +142,19 @@ const ALL = [
 })();
 paintIcons();
 
-// ---- motion ----
-const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }),
-  { rootMargin: "0px 0px -8% 0px" });
-$$(".rv").forEach(el => io.observe(el));
-
-const nav = $(".nav"), win = $(".shot-img");
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let ticking = false;
-function onScroll() {
-  ticking = false;
-  nav.classList.toggle("scrolled", scrollY > 8);
-  if (still || !win) return;
-  const r = $("#stage").getBoundingClientRect();
-  const t = Math.min(1, Math.max(0, 1 - (r.top - 80) / (innerHeight * .7)));
-  win.style.transform = `perspective(1600px) rotateX(${(1 - t) * 7}deg) scale(${.94 + t * .06})`;
+
+// The colour around the pages follows the page you are on
+{
+  const root = document.documentElement, meta = document.querySelector("meta[name=theme-color]");
+  const eye = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    const [frame, on] = e.target.dataset.frame.split(" ");
+    root.style.setProperty("--frame", frame); root.style.setProperty("--on", on || "#111"); root.style.setProperty("--hov", on ? "rgba(255,255,255,.14)" : "");
+    if (meta) meta.content = frame;
+  }), { rootMargin: "-45% 0px -54% 0px" });
+  document.querySelectorAll("[data-frame]").forEach(s => eye.observe(s));
 }
-addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
-onScroll();
 
 // fold demo: folds by itself when on screen (hover does it too)
 const fold = $(".fold");
@@ -188,6 +183,9 @@ $$(".chipset").forEach(set => set.addEventListener("click", ev => {
   const panel = $("#yourspanel");
   panel.classList.toggle("art-dawn", looks.dataset.theme === "light");
   panel.classList.toggle("art-night", looks.dataset.theme === "dark");
+  panel.dataset.frame = looks.dataset.theme === "dark" ? "#151e2b #f6ecd4" : "#eadfca";
+  const [frame, on] = panel.dataset.frame.split(" "), css = document.documentElement.style;
+  css.setProperty("--frame", frame); css.setProperty("--on", on || "#111");
 }));
 $("img[data-l=light-side]", looks).classList.add("on");
 
@@ -195,7 +193,7 @@ $("img[data-l=light-side]", looks).classList.add("on");
 const UA = navigator.userAgent;
 const OS = /Windows/i.test(UA) ? "" : /Linux/i.test(UA) && !/Android/i.test(UA) ? "linux"
   : /Macintosh/i.test(UA) && navigator.maxTouchPoints < 2 ? "mac" : "phone"; // an iPad says Macintosh too
-if (OS === "phone") $$(".fine:not(.sys)").forEach(f => f.insertAdjacentHTML("beforeend", " · " + T("For Windows, Linux and Mac")));
+if (OS === "phone") $(".end .fine").insertAdjacentHTML("beforeend", " · " + T("For Windows, Linux and Mac"));
 // The button at the top gives this computer's file; on a phone it goes to the choice of downloads.
 // On Linux and the Mac their own button comes first, in black.
 const top1 = $(".nav .dl");
@@ -237,7 +235,7 @@ fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`)
     }
     const fmt = d => new Date(d).toLocaleDateString(DE ? "de-DE" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
     $("#rels").innerHTML = list.slice(0, 4).map(r => {
-      const first = (r.body || "").split("\n").map(s => s.replace(/^[-*#\s]+/, "").trim()).find(Boolean) || r.name || "";
+      const first = (r.body || "").split("\n").map(s => s.replace(/^[-*#\s]+|\*+/g, "").trim()).find(Boolean) || r.name || "";
       return `<li><b>${esc(r.tag_name)}</b><span>${esc(first.slice(0, 90))}</span><span class="d">${fmt(r.published_at)}</span></li>`;
     }).join("");
   })

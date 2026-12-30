@@ -31,7 +31,7 @@ page = page.replace(f'<link rel="canonical" href="{BASE}">', f'<link rel="canoni
 page = page.replace(f'<meta property="og:url" content="{BASE}">', f'<meta property="og:url" content="{BASE}de/">\n<meta property="og:locale" content="de_DE">')
 page = re.sub(r'<a class="lang".*?</a>', '<a class="lang" href="../" hreflang="en" lang="en">English</a>', page)
 # files live one folder up
-page = re.sub(r'(href|src)="(?!https?:|#|\.\./|data:)(?:\./)?([^"]+)"', r'\1="../\2"', page)
+page = re.sub(r'(href|src)="(?!https?:|mailto:|#|\.\./|data:)(?:\./)?([^"]+)"', r'\1="../\2"', page)
 
 # structured data: the questions Google reads are the ones on the page
 faq = [(unescape(q), unescape(a)) for q, a in
