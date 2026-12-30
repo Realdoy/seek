@@ -1,5 +1,10 @@
 # To do
 
+## Hosting on host.seek.lu (status.md top)
+- [ ] Owner approves the test site seek-test on host.seek.lu/admin, then the home page button goes live.
+- [ ] Minecraft servers that start by themselves, once the home server has its 32 GB of RAM.
+- [ ] Legal notice and business permit before taking money.
+
 ## New look for seek.lu (status.md top)
 - [ ] Owner: the home page offers a paid service. Business permit and a legal notice (name, address) on the page: check before the first customer.
 - [ ] Watch whether "seek browser" on Google suffers from the new home page title.
