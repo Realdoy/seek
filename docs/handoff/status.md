@@ -8,7 +8,9 @@ Owner: people should host their own website, start the free trial themselves and
   Paying is by hand ("Keep it online" emails the owner; "Paid, add a month"). Minecraft is an order form, the owner starts the server.
 - Code is not in this repo: project files hosting-2026-12-30/code (README there has the decisions), copy of the stack on the PC in claude-phone\seek-hosting.
   Runs on the seek-server VM in ~/seek-hosting (.env holds the admin key). Cloudflare tunnel route `*.seek.lu` -> http://127.0.0.1:8090, below seek.lu and www.
-- The privacy page has a paragraph about it. The home page button: realdoy.github.io, see its pull requests.
+- The privacy page has a paragraph about it.
+- Owner: "i wanna have to approve it!!! before anyone publishes!" Every site and every new version waits for the owner. No auto-approve.
+- Home page (realdoy.github.io PR #6, live 2026-12-30): opens with three choices the owner asked for: host my website, Minecraft server, build me a website.
 
 ## Save password: "Seek can't reach your server: io: Der angegebene Host ist unbekannt" (2026-12-30, not released)
 Owner's picture: the card for dash.cloudflare.com, os error 11001. The owner's Vaultwarden is connected and new logins go there; Windows found no address for its name.

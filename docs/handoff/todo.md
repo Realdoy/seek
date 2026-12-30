@@ -1,7 +1,7 @@
 # To do
 
 ## Hosting on host.seek.lu (status.md top)
-- [ ] Owner approves the test site seek-test on host.seek.lu/admin, then the home page button goes live.
+- [ ] Owner tries approving the test site seek-test on host.seek.lu/admin.
 - [ ] Minecraft servers that start by themselves, once the home server has its 32 GB of RAM.
 - [ ] Legal notice and business permit before taking money.
 
