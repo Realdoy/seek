@@ -8,6 +8,7 @@
 - The legal notice (seek.lu/legal/, draft: realdoy.github.io PR 7) waits for the business details. When it is live, link it from the privacy page and the footers here
   (index.html with tools/de.json, skins.html with skins.js) and add the address to "Who is responsible".
 - host.seek.lu needs its own change (private code): its privacy lines matched to this page, and the legal notice link.
+- The home page's web address check (code in realdoy.github.io, tools/address-check/) has its own line there: the typed name goes to the registries and is not logged.
 - If collection changes (a new counter, new cookies, other retention times), change site/privacy.html too.
 Tested: the page in Chromium at 1280 and 380 px, tools/make_de.py.
 
