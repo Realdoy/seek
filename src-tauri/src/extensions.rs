@@ -121,6 +121,12 @@ pub struct Extension {
     pub pinned: bool,
     /// Seek has it, the engine doesn't (any more): `repair` puts it back.
     pub lost: bool,
+    /// Loaded from a folder of yours (developer mode).
+    pub unpacked: bool,
+    /// Its folder, for one of those.
+    pub folder: String,
+    /// It asks for Chrome's "user scripts", which WebView2 keeps shut.
+    pub user_scripts: bool,
 }
 
 impl Meta {
@@ -756,6 +762,9 @@ pub fn list<R: Runtime>(app: &AppHandle<R>) -> Result<Vec<Extension>, String> {
                 icon: icon(dir, &manifest),
                 pinned: m.pinned,
                 lost: lost.contains(&id),
+                unpacked: !in_seeks_folder(dir),
+                folder: if in_seeks_folder(dir) { String::new() } else { m.dir.clone() },
+                user_scripts: cfg!(windows) && wants_user_scripts(&manifest),
                 name: m.name,
                 id,
                 enabled: !m.off,
@@ -787,6 +796,71 @@ pub fn repair<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<(), String> {
     all.insert(there.id, m);
     crate::store::save(FILE, &all);
     Ok(())
+}
+
+/// Seek's own copy, not a folder of yours? Only those may be changed or deleted.
+fn in_seeks_folder(dir: &std::path::Path) -> bool {
+    inside(dir, &crate::store::path("extensions"))
+}
+
+fn inside(dir: &std::path::Path, home: &std::path::Path) -> bool {
+    let real = |p: &std::path::Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let (dir, home) = (real(dir), real(home));
+    dir != home && dir.starts_with(&home)
+}
+
+fn wants_user_scripts(manifest: &serde_json::Value) -> bool {
+    ["permissions", "optional_permissions"].iter().any(|k| manifest[k].as_array().is_some_and(|l| l.iter().any(|p| p == "userScripts")))
+}
+
+/// Developer mode: an extension straight from a folder of yours. It stays there,
+/// and nothing in it is changed.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn load<R: Runtime>(app: &AppHandle<R>, dir: &str) -> Result<Extension, String> {
+    if !crate::settings::get().ext_dev {
+        return Err("Turn on developer mode first.".into());
+    }
+    let path = std::path::Path::new(dir);
+    if in_seeks_folder(path) {
+        return Err("That is Seek's own copy of an extension you already have.".into());
+    }
+    let manifest = read_manifest(path).map_err(|e| if path.join("manifest.json").exists() { e } else { "There is no manifest.json in that folder. Pick the folder that has it.".into() })?;
+    put(app, None, "", path, &manifest)
+}
+
+/// Developer mode: the engine reads its files again.
+pub fn reload<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<Extension, String> {
+    let m = metas().get(id).cloned().ok_or("Unknown extension.")?;
+    let dir = std::path::PathBuf::from(&m.dir);
+    let manifest = read_manifest(&dir)?;
+    close_windows(app, id);
+    put(app, Some(id), &m.store_id, &dir, &manifest)
+}
+
+/// Hands a folder to the engine and keeps what Seek knows about it. `was`: its
+/// ID until now (another "key" in its manifest gives it a new one).
+fn put<R: Runtime>(app: &AppHandle<R>, was: Option<&str>, store_id: &str, dir: &std::path::Path, manifest: &serde_json::Value) -> Result<Extension, String> {
+    let host = host(app)?;
+    let there = crate::webview2::add_extension(&host.0, dir.to_string_lossy().to_string())?;
+    let mut all = metas();
+    let old = was.and_then(|w| all.remove(w));
+    if let Some(w) = was.filter(|w| *w != there.id) {
+        let _ = crate::webview2::remove_extension(&host.0, w.to_string());
+    }
+    let mut meta = meta_of(store_id, dir, manifest);
+    if meta.name.is_empty() || meta.name.starts_with("__MSG_") {
+        meta.name = there.name.clone();
+    }
+    meta.pinned = old.or_else(|| all.get(&there.id).cloned()).is_some_and(|m| m.pinned);
+    all.insert(there.id.clone(), meta);
+    crate::store::save(FILE, &all);
+    list(app)?.into_iter().find(|e| e.id == there.id).ok_or_else(|| "Added, but the engine doesn't list it.".to_string())
+}
+
+/// Where its files are.
+pub fn folder(id: &str) -> Result<std::path::PathBuf, String> {
+    let dir = std::path::PathBuf::from(metas().get(id).cloned().ok_or("Unknown extension.")?.dir);
+    if dir.is_dir() { Ok(dir) } else { Err("Its folder is gone.".into()) }
 }
 
 pub fn pin(id: &str, on: bool) -> Result<(), String> {
@@ -824,7 +898,10 @@ pub fn remove<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<(), String> {
 fn forget(id: &str) -> Result<(), String> {
     let mut all = metas();
     if let Some(m) = all.remove(id) {
-        let _ = std::fs::remove_dir_all(&m.dir);
+        // A folder of yours (developer mode) stays where it is.
+        if in_seeks_folder(std::path::Path::new(&m.dir)) {
+            let _ = std::fs::remove_dir_all(&m.dir);
+        }
         if !m.store_id.is_empty() {
             let _ = std::fs::remove_dir_all(waiting_dir(&m.store_id));
             let _ = std::fs::remove_dir_all(ready_dir(&m.store_id));
@@ -914,13 +991,19 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, window: &tauri::Window<R>, id: &str,
     let front = serde_json::json!({ "url": front.0, "title": front.1, "favicon": front.2 });
     let mut b = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
         .title(&m.name)
-        .on_navigation(|url| !crate::omnibox::is_internal(url))
+        .on_navigation({
+            let app = app.clone();
+            move |url| !crate::omnibox::is_internal(url) && !crate::browser::own_page(&app, url.as_str())
+        })
         .disable_drag_drop_handler()
         .on_new_window({
             // Its links into new windows: a tab in Seek.
             let app = app.clone();
             move |url, _| {
                 let app = app.clone();
+                if crate::browser::own_page(&app, url.as_str()) {
+                    return tauri::webview::NewWindowResponse::Deny;
+                }
                 if matches!(url.scheme(), "http" | "https" | "chrome-extension") && !crate::omnibox::is_internal(&url) {
                     tauri::async_runtime::spawn(async move { crate::browser::open(&app, url.to_string(), false, false) });
                 }
@@ -1060,6 +1143,27 @@ mod tests {
         for h in ["<all_urls>", "*://*/*", "https://*/*"] {
             assert_eq!(super::access(&serde_json::json!({ "permissions": [h] })), ["Read and change everything on every site"]);
         }
+    }
+
+    #[test]
+    fn a_folder_of_yours_is_never_seeks_to_delete() {
+        let root = std::env::temp_dir().join(format!("seek-dev-{}", std::process::id()));
+        let home = root.join("extensions");
+        for d in ["extensions/abc", "mine", "extensions-mine"] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+        }
+        assert!(super::inside(&home.join("abc"), &home));
+        for d in ["mine", "extensions-mine", "extensions", "extensions/../mine", "."] {
+            assert!(!super::inside(&root.join(d), &home), "{d}");
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn knows_who_wants_user_scripts() {
+        assert!(super::wants_user_scripts(&serde_json::json!({ "permissions": ["storage", "userScripts"] })));
+        assert!(super::wants_user_scripts(&serde_json::json!({ "optional_permissions": ["userScripts"] })));
+        assert!(!super::wants_user_scripts(&serde_json::json!({ "permissions": ["scripting"] })));
     }
 
     #[test]

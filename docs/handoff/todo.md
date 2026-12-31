@@ -1,5 +1,13 @@
 # To do
 
+## Extensions page, developer mode (status.md top, not released)
+- [ ] A line in the next release notes.
+- [ ] On the PC after it: PreMiD's link opens Seek's page; Developer mode > Choose folder: Windows' box comes up in front, an extension loads.
+
+## Each tab's own volume (status.md top)
+- [ ] Release notes of the next version: the slider and where it is.
+- [ ] On the PC after it: YouTube, Spotify and a game (chess.com) each at another volume.
+
 ## Hosting on host.seek.lu (status.md top)
 - [ ] Hosting: Stripe subscriptions (the owner couldn't open a PayPal account) and customers' own domains are built and tested against stand-ins only. Needs the owner: a Stripe live key (Checkout Sessions write, Subscriptions write, Invoices read), Cloudflare for SaaS switched on, a Cloudflare token, then keys.sh on the server. Then: fallback origin customers.seek.lu, tunnel catch-all, one real payment and one real domain as a test.
 - [x] Hosting tested live 2026-12-30: upload, email to support@seek.lu, owner approval, site online. Test site seek-test2 can be deleted.

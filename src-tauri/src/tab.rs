@@ -43,6 +43,8 @@ pub struct Tab {
     /// When it last made sound (or stopped): a pause between songs isn't silence yet.
     pub last_sound: Option<Instant>,
     pub muted: bool,
+    /// How loud it may be, 0.01 to 1 (scripts/volume.js). Silent is `muted`.
+    pub volume: f64,
     pub reader: bool,
     pub keep_awake: bool,
     /// When it last left the screen (for suspend and sleep).
@@ -161,6 +163,7 @@ impl Tab {
             audible: false,
             last_sound: None,
             muted: false,
+            volume: 1.0,
             reader: false,
             keep_awake: false,
             hidden_since: None,
@@ -224,6 +227,35 @@ impl Tab {
 }
 
 impl Tab {
+    /// Turns it down or up, in whole percent. All the way down is muted, and
+    /// unmuting goes back to the volume before that.
+    pub fn set_volume(&mut self, to: f64) {
+        if !to.is_finite() {
+            return;
+        }
+        let to = (to.clamp(0.0, 1.0) * 100.0).round() / 100.0;
+        self.muted = to == 0.0;
+        if to > 0.0 {
+            self.volume = to;
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn volume_down_to_nothing_is_muted() {
+    let mut t = Tab::new(1, 1, String::new(), String::new());
+    t.set_volume(0.304);
+    assert_eq!((t.volume, t.muted), (0.3, false));
+    t.set_volume(-2.0);
+    assert_eq!((t.volume, t.muted), (0.3, true));
+    t.set_volume(f64::NAN);
+    assert_eq!((t.volume, t.muted), (0.3, true));
+    t.set_volume(7.0);
+    assert_eq!((t.volume, t.muted), (1.0, false));
+}
+
+impl Tab {
     /// Sound went on or off.
     pub fn set_audible(&mut self, on: bool) {
         self.audible = on;
@@ -267,6 +299,7 @@ pub struct TabView {
     pub loading: bool,
     pub audible: bool,
     pub muted: bool,
+    pub volume: f64,
     pub reader: bool,
     pub keep_awake: bool,
     pub bookmarked: bool,
@@ -296,6 +329,7 @@ impl From<&Tab> for TabView {
             loading: t.loading,
             audible: t.audible,
             muted: t.muted,
+            volume: t.volume,
             reader: t.reader,
             keep_awake: t.keep_awake,
             bookmarked: crate::bookmarks::has(&t.url),

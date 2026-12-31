@@ -837,6 +837,8 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, saved: Session) {
             tab.window = label_for(t.window);
             tab.group = t.group;
             tab.video = t.video;
+            // Never back as silent because of a broken file.
+            tab.volume = if t.volume >= 0.01 { t.volume.min(1.0) } else { 1.0 };
             tab.favicon = t.favicon;
             tab.home = t.home;
             tab.pin(t.pinned);
@@ -1093,6 +1095,16 @@ fn to_other_app(url: &str) -> bool {
     shell_open(url);
     #[cfg(not(windows))]
     crate::os::open(url.as_ref());
+    true
+}
+
+/// "chrome://extensions" from an extension, or typed: Seek's own page for it
+/// comes up, no tab. True if it was one.
+pub fn own_page<R: Runtime>(app: &AppHandle<R>, url: &str) -> bool {
+    let Some((name, id)) = crate::omnibox::own_page(url) else { return false };
+    let app = app.clone();
+    // It may be asked from inside one of the engine's own events.
+    tauri::async_runtime::spawn(async move { ui_open(&app, "own-page", serde_json::json!({ "name": name, "id": id })) });
     true
 }
 
@@ -1619,6 +1631,9 @@ fn select_now<R: Runtime>(app: &AppHandle<R>, id: u64) {
                         reveal(app, &wv, tid);
                         webview2::wake(&wv);
                     }
+                    // Turned down or up while it was frozen, which may not have reached it.
+                    let volume = with(app, |b| b.get(tid).map_or(1.0, |t| t.volume));
+                    let _ = wv.eval(format!("window.__seekVolume&&__seekVolume({volume})"));
                     // Seen for the first time: now its video may start.
                     if let Some((_, muted)) = waited.iter().find(|(t, _)| *t == tid) {
                         webview2::let_play(&wv, *muted);
@@ -1795,7 +1810,10 @@ pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url
     let page_now = page.clone();
     let mut b = tauri::WebviewWindowBuilder::new(app, label, WebviewUrl::External("about:blank".parse().map_err(|e| format!("{e}"))?))
         .title(popup_title(url.as_str(), ""))
-        .on_navigation(|url| !crate::omnibox::is_internal(url))
+        .on_navigation({
+            let app = app.clone();
+            move |url| !crate::omnibox::is_internal(url) && !own_page(&app, url.as_str())
+        })
         .incognito(private)
         // Tauri's file-drop catcher would take the page's own drag and drop away (Windows).
         .disable_drag_drop_handler()
@@ -1912,7 +1930,7 @@ fn make_webview<R: Runtime>(
     private: bool,
     asked: Option<u64>,
 ) -> Result<Webview<R>, String> {
-    let (win, profile, muted, place) = with(app, |b| {
+    let (win, profile, muted, volume, place) = with(app, |b| {
         // A new page is silent, whatever the one before it was doing.
         if let Some(t) = b.get_mut(id) {
             t.audible = false;
@@ -1920,7 +1938,7 @@ fn make_webview<R: Runtime>(
         }
         let t = b.get(id);
         let profile = t.and_then(|t| b.spaces.iter().find(|s| s.id == t.space)).and_then(|s| s.profile());
-        (t.map_or(MAIN.to_string(), |t| t.win().to_string()), profile, t.is_some_and(|t| t.muted || t.quiet), t.and_then(|t| t.video.as_ref()?.script(url)))
+        (t.map_or(MAIN.to_string(), |t| t.win().to_string()), profile, t.is_some_and(|t| t.muted || t.quiet), t.map_or(1.0, |t| t.volume), t.and_then(|t| t.video.as_ref()?.script(url)))
     });
     let window = app.get_window(&win).ok_or("no window")?;
     if let Some(old) = app.get_webview(&tab::label(id)) {
@@ -1936,7 +1954,10 @@ fn make_webview<R: Runtime>(
         .disable_drag_drop_handler()
         .zoom_hotkeys_enabled(PAGE_ZOOM)
         // Seek's own interface never opens in a tab.
-        .on_navigation(|url| !crate::omnibox::is_internal(url))
+        .on_navigation({
+            let app = app.clone();
+            move |url| !crate::omnibox::is_internal(url) && !own_page(&app, url.as_str())
+        })
         // Set before the first page starts loading (prepare() below comes too
         // late for it), so passwords and cards work on a tab's first page too.
         .initialization_script(webview2::FILL_JS)
@@ -1947,7 +1968,7 @@ fn make_webview<R: Runtime>(
         .initialization_script(webview2::TYPED_JS)
         // Site CSS, hidden elements, dark pages: also on the tab's first page
         // (prepare() re-registers it with fresh styles when they change).
-        .initialization_script(&webview2::tab_script(false))
+        .initialization_script(&webview2::tab_script(false, volume))
         .browser_extensions_enabled(crate::extensions::enabled()).additional_browser_args(crate::extensions::browser_args()).scroll_bar_style(crate::extensions::scroll_bars())
         .on_document_title_changed(move |_wv, title| {
             let title = page_title(&title);
@@ -3357,6 +3378,30 @@ pub fn toggle_mute<R: Runtime>(app: &AppHandle<R>, id: u64) {
     });
     if let (Some(m), Some(wv)) = (muted, app.get_webview(&tab::label(id))) {
         webview2::set_muted(&wv, m);
+    }
+    changed(app);
+}
+
+/// How loud a tab may be, 0 to 1. 0 is the same as muted.
+pub fn set_volume<R: Runtime>(app: &AppHandle<R>, id: u64, to: f64) {
+    let Some((silent, volume)) = with(app, |b| {
+        b.get_mut(id).map(|t| {
+            t.set_volume(to);
+            (t.muted || t.quiet, t.volume)
+        })
+    }) else { return };
+    if let Some(wv) = app.get_webview(&tab::label(id)) {
+        webview2::set_volume(&wv, volume);
+        webview2::set_muted(&wv, silent);
+        // Its next pages too, once the slider rests; and frames that came meanwhile.
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            if with(&app, |b| b.get(id).is_some_and(|t| t.volume == volume)) {
+                webview2::renew_doc_script(&wv, &app, id);
+                webview2::set_volume(&wv, volume);
+            }
+        });
     }
     changed(app);
 }

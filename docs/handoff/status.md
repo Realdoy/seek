@@ -4,6 +4,16 @@
 - The seek.lu homepage is the main design language for every page. site/ no longer uses green: "The six" is night blue, the strip under the first picture is dark brown, and the privacy page is a white panel.
 - The header on seek.lu is seek-nav.js from realdoy.github.io. It reads --frame and --on, and data-frame on sections.
 
+## Each tab's own volume (2026-12-31, on main, not released)
+Owner: "also let me change volumes of diffrent tabs!"
+- Where: a slider in a tab's right-click menu; right-click or mouse wheel on the tab's speaker; the speaker in Now playing. 0 % is muted, unmuting goes back to the volume before.
+  A click on the tab's speaker still mutes. Kept per tab through its next pages, sleep and a restart; a new tab starts at 100 %.
+- How: WebView2 and WebKit only know "muted", so `scripts/volume.js` turns down the page's videos and sounds and its Web Audio, in every frame. The page goes on seeing its own
+  volume (YouTube would remember the lower one for all tabs). At 100 % nothing of the page is replaced, because bot checks look for that; only once a tab is turned down.
+- Limit: sound a page had already wired up with Web Audio (some games) follows for the sounds that start after the change; a long loop only after a reload. No louder than 100 %.
+- Tests: tools/ui-tests/volume.js (the interface, and the script in Chromium), tools/smoke/volume.py (real Seek on GitHub's Windows machine).
+  Passed there, on Linux and both Macs too (their own checks, not the volume one). Not tried on the PC. The sites check failed once on slow timers (1 tick in 3 s instead of 3) and passed when repeated.
+
 ## Corrected privacy page, legal notice waiting (2026-12-31)
 - site/privacy.html rewritten in English and German. The old page said "no accounts", "no statistics", "hosted by GitHub" and "Stripe's page". Checked against the code and the
   live site: there are accounts, daily totals without IP or cookie at check.seek.lu, seek.lu comes from the owner's server through Cloudflare, and the card form is embedded.
@@ -26,6 +36,17 @@ sound started in time, not even all of them in a normal tab in front.
   It still fails if a sound plays behind, or never starts once you look.
 - With the same hold-up the new check passed 11 of 12 times. In the other (Apple chip) no sound came back within two minutes, on that page or its
   next one, so a hang can still fail the check, only much less often. Not looked into: whether WebKit or Seek could bring the sound back.
+
+## Extensions page: easy to reach, developer mode (2026-12-31, not released)
+Owner: "i cannot open the extension page", "add a dev mode" (picture: PreMiD had opened `edge://extensions/?id=...`, a dead page of WebView2's).
+- `chrome://extensions` and the like (`own_page` in omnibox.rs) never become a tab: Seek's own page comes up, from an extension's link (`tabs.create`,
+  `tabs.update`, its popup) as well as typed. With `?id=` it shows that extension, unfolded.
+- Settings > Extensions opens on **Installed**; the puzzle's menu always has "Manage extensions".
+- **Developer mode** (Windows, `extDev`): load one from a folder, Reload, its ID, its folder. A folder of the owner's is used where it is: never changed, never deleted
+  (`in_seeks_folder`), so it doesn't get extwindows.js either.
+- **User scripts** (`chrome.userScripts`, what PreMiD wants developer mode for): WebView2 158 doesn't give them to any extension. Tried on GitHub's Windows machine:
+  --disable-features=RestrictDeveloperModeAPIs and UserScriptUserExtensionToggle (each, both), and developer_mode in the profile's settings. The page says so at such an extension.
+Tests: tools/ui-tests/extensions.js, `developer()` in tools/smoke/extensions-windows.py, `cargo test`. Not tried: the folder box itself, the owner's PC.
 
 ## 2.5.1 release (2026-12-30)
 Windows released from dd6fb34 and installed on the owner's PC. Verified the installer checksum against GitHub and the running browser version. The AI plugin, news, passwords and watch UI suites passed 118 checks. Linux and Mac build run 52797897618 was queued at Windows release time.

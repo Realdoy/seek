@@ -203,7 +203,7 @@
     { t: "Passwords and cards", i: "key", parts: [["passwords", "Passwords"], ["cards", "Cards"]] },
     { t: "AI", i: "claude", parts: [["claude", "Chat"], ["agents", "Agents"]] },
     { t: "Music", i: "music", parts: [["music", "Music"]] },
-    ...(SeekOS.win || SeekOS.mac ? [{ t: "Extensions", i: "puzzle", parts: [["extstore", "Store"], ["extensions", "Installed"]] }] : []), // not in WebKitGTK
+    ...(SeekOS.win || SeekOS.mac ? [{ t: "Extensions", i: "puzzle", parts: [["extensions", "Installed"], ["extstore", "Store"]] }] : []), // not in WebKitGTK
     { t: "Profiles and sync", i: "user", parts: [["profiles", "Profiles"], ["sync", "Sync"]] },
     { t: "About Seek", i: "info", parts: [["about", "About Seek"]] },
   ];
@@ -782,7 +782,7 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
     cards: "card cards credit payment pay autofill",
     claude: "claude ai assistant control plugin mcp window compact small docked side panel always on top",
     music: "music spotify apple youtube pause now playing",
-    extensions: "extensions add-ons addons chrome web store installed remove update pin",
+    extensions: "extensions add-ons addons chrome web store installed remove update pin developer mode dev unpacked load folder reload id",
     extstore: "extensions extension store add-ons addons marketplace download get ublock bitwarden dark reader sponsorblock shorts speed notes",
     privacy: "microsoft smartscreen defender data sent telemetry history clear https secure privacy ad blocker ads trackers block filter lists",
     permissions: "permissions permission allow block camera microphone location notifications clipboard ai claude agents extensions reset revoke",

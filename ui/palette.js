@@ -260,7 +260,7 @@
     const input = it.kind === "search" ? it.title : it.url;
     // Another browser's address for something Seek has itself.
     const own = /^(?:chrome|edge|about|seek):(?:\/\/)?(settings|preferences|history|downloads|extensions|password-manager|bookmarks)\b/i.exec(it.url || "");
-    if (own) return Seek.ownPage(own[1].toLowerCase());
+    if (own) return Seek.ownPage(own[1].toLowerCase(), (/[?&]id=([a-p]{32})\b/.exec(it.url) || [])[1]);
     if (mode === "edit" && !background) invoke("navigate", { input });
     else invoke("open_url", { input, private: mode === "private", background: !!background });
   }
