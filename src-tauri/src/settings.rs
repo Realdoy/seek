@@ -136,6 +136,7 @@ pub struct Settings {
     // Updates and downloads
     pub auto_update: bool,
     pub ask_where_to_save: bool,
+    pub ext_dev: bool, // developer mode in Settings > Extensions
 
     // Tabs: switch on double-click instead of a single click
     pub double_click_tabs: bool,
@@ -265,6 +266,7 @@ impl Default for Settings {
             asked_chatgpt_plugin: false,
             auto_update: true,
             ask_where_to_save: false,
+            ext_dev: false,
             double_click_tabs: false,
             onboarding_done: String::new(),
             music_service: "spotify".into(),

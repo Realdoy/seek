@@ -1,5 +1,9 @@
 # To do
 
+## Extensions page, developer mode (status.md top, not released)
+- [ ] A line in the next release notes.
+- [ ] On the PC after it: PreMiD's link opens Seek's page; Developer mode > Choose folder: Windows' box comes up in front, an extension loads.
+
 ## Each tab's own volume (status.md top)
 - [ ] Release notes of the next version: the slider and where it is.
 - [ ] On the PC after it: YouTube, Spotify and a game (chess.com) each at another volume.

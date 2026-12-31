@@ -16,6 +16,8 @@ const put = (page, list) => page.evaluate((l) => {
   __emit("extensions", null);
 }, list);
 
+const item2 = (page, name) => page.locator(".ext-item", { hasText: name });
+
 (async () => {
   const browser = await chromium.launch();
   const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
@@ -30,6 +32,7 @@ const put = (page, list) => page.evaluate((l) => {
   check(await page.locator("#exts").isVisible(), "the puzzle is there without any");
   await page.click("#exts"); await settle(page);
   check(/None yet/.test(await page.locator("#menu").textContent()), "and says so");
+  check(await page.locator("#menu button", { hasText: "Manage extensions" }).count() === 1, "the page is one click away from there");
   await page.locator("#menu button", { hasText: "Extension store" }).click(); await settle(page);
   check((await calls(page, "extensions_store")).length === 1, "a click leads to Seek's store");
   await page.locator("[data-part=extensions]").click(); await settle(page);
@@ -124,6 +127,45 @@ const put = (page, list) => page.evaluate((l) => {
   await item("Dark Reader").locator("summary").click();
   await item("Dark Reader").locator("button", { hasText: "Page in the store" }).click(); await settle(page);
   check(/detail\/eimadp/.test((await calls(page, "open_url"))[0]?.input) && !(await page.locator(".panel").count()), "its store page opens, Settings goes");
+  console.log("== chrome://extensions, and developer mode");
+  const PRE = "alcpghflcepghodbeepbignfpokjleab";
+  page = await go({ size: [1280, 900] });
+  await put(page, [{ ...LIST[1], id: PRE, name: "PreMiD", userScripts: true }, ...LIST.slice(1)]);
+  await page.evaluate((id) => __emit("own-page", { name: "extensions", id }), PRE); await page.waitForTimeout(400);
+  check(await item2(page, "PreMiD").locator("details").evaluate((d) => d.open), "an extension's own link shows it, unfolded");
+  check(!(await calls(page, "extension_check")).length, "without looking anything up in the store");
+  check(/user scripts/.test(await item2(page, "PreMiD").textContent()) && !/user scripts/.test(await item2(page, "Quiet helper").textContent()), "it says what can't work");
+  await page.keyboard.press("Escape"); await settle(page);
+  await page.evaluate(() => Seek.openPalette("new")); await settle(page);
+  await page.keyboard.type("chrome://extensions"); await settle(page);
+  await page.keyboard.press("Enter"); await page.waitForTimeout(400);
+  check(await page.locator(".ext-item").count() === 3, "typed: the same page");
+  const devSwitch = page.getByRole("switch", { name: "Developer mode" });
+  const win = await page.evaluate(() => SeekOS.win);
+  check(await devSwitch.isVisible() === win, "developer mode is on the page (Windows)");
+  if (win) {
+    check(!(await page.locator(".ext-dev").count()) && !(await page.locator("button", { hasText: "Choose folder" }).isVisible()), "off: nothing of it shows");
+    await devSwitch.click(); await settle(page);
+    check((await calls(page, "set_settings")).some((c) => c.patch.extDev === true), "switched on");
+    check((await item2(page, "PreMiD").locator(".ext-dev").textContent()).includes(PRE), "IDs show");
+    await shot(page, "developer");
+    await page.evaluate(() => { __answers.extension_load = () => null; });
+    await page.locator("button", { hasText: "Choose folder" }).click(); await settle(page);
+    check(await page.locator(".ext-item").count() === 3, "closing the folder box adds nothing");
+    await page.evaluate(() => { __answers.extension_load = () => { throw "There is no manifest.json in that folder."; }; });
+    await page.locator("button", { hasText: "Choose folder" }).click(); await settle(page);
+    check(await page.getByText("There is no manifest.json in that folder.").isVisible(), "a wrong folder: it says so");
+    await page.evaluate(() => { __answers.extension_load = () => { const x = { id: "p".repeat(32), storeId: "", name: "My own", version: "0.1", about: "", icon: "", enabled: true, pinned: false, lost: false, unpacked: true, folder: "C:\\work\\<b>mine", hasPopup: false, hasOptions: false, access: [] }; window.__exts.push(x); return x; }; __answers.extension_reload = ({ id }) => window.__exts.find((x) => x.id === id); });
+    await page.locator("button", { hasText: "Choose folder" }).click(); await settle(page);
+    check((await item2(page, "My own").locator(".ext-dev").textContent()).includes("C:\\work\\<b>mine"), "one from a folder is there, with its folder");
+    await item2(page, "My own").locator("[title=Reload]").click(); await settle(page);
+    check((await calls(page, "extension_reload"))[0]?.id === "p".repeat(32), "reloaded");
+    await item2(page, "My own").locator("button", { hasText: "Open its folder" }).click(); await settle(page);
+    check((await calls(page, "extension_folder")).length === 1, "its folder opens");
+    await item2(page, "My own").locator("button", { hasText: "Remove" }).click(); await settle(page);
+    check(/Your folder stays/.test(await page.locator("dialog[open]").textContent()), "removing it leaves the folder");
+    await shot(page, "developer-own");
+  }
   for (const s of all) check(!s.errors.length, "no errors: " + s.errors.join("; "));
   await browser.close();
   done();

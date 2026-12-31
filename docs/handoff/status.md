@@ -32,6 +32,17 @@ sound started in time, not even all of them in a normal tab in front.
 - With the same hold-up the new check passed 11 of 12 times. In the other (Apple chip) no sound came back within two minutes, on that page or its
   next one, so a hang can still fail the check, only much less often. Not looked into: whether WebKit or Seek could bring the sound back.
 
+## Extensions page: easy to reach, developer mode (2026-12-31, not released)
+Owner: "i cannot open the extension page", "add a dev mode" (picture: PreMiD had opened `edge://extensions/?id=...`, a dead page of WebView2's).
+- `chrome://extensions` and the like (`own_page` in omnibox.rs) never become a tab: Seek's own page comes up, from an extension's link (`tabs.create`,
+  `tabs.update`, its popup) as well as typed. With `?id=` it shows that extension, unfolded.
+- Settings > Extensions opens on **Installed**; the puzzle's menu always has "Manage extensions".
+- **Developer mode** (Windows, `extDev`): load one from a folder, Reload, its ID, its folder. A folder of the owner's is used where it is: never changed, never deleted
+  (`in_seeks_folder`), so it doesn't get extwindows.js either.
+- **User scripts** (`chrome.userScripts`, what PreMiD wants developer mode for): WebView2 158 doesn't give them to any extension. Tried on GitHub's Windows machine:
+  --disable-features=RestrictDeveloperModeAPIs and UserScriptUserExtensionToggle (each, both), and developer_mode in the profile's settings. The page says so at such an extension.
+Tests: tools/ui-tests/extensions.js, `developer()` in tools/smoke/extensions-windows.py, `cargo test`. Not tried: the folder box itself, the owner's PC.
+
 ## 2.5.1 release (2026-12-30)
 Windows released from dd6fb34 and installed on the owner's PC. Verified the installer checksum against GitHub and the running browser version. The AI plugin, news, passwords and watch UI suites passed 118 checks. Linux and Mac build run 52797897618 was queued at Windows release time.
 Claude and ChatGPT setup cards in regular tabs and the AI panel offer Claude Desktop and Codex respectively. Windows also links to Seek.mcpb. Each offer has its own opt-out. Run tools/ui-tests/ai-plugin.js to check the flows. Includes the password server and Bitwarden fixes below.

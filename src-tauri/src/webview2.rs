@@ -588,6 +588,10 @@ mod imp {
                 if crate::omnibox::is_internal_str(&text) || !browser::may_open(opener) {
                     return Ok(());
                 }
+                // PreMiD's "turn this on in chrome://extensions", for one.
+                if browser::own_page(&app, &text) {
+                    return Ok(());
+                }
                 let mut yours = BOOL(0);
                 unsafe { args.IsUserInitiated(&mut yours) }?;
                 let app = app.clone();
@@ -1101,6 +1105,21 @@ mod imp {
             dlg.Show(None).ok()?;
             let item = dlg.GetResult().ok()?;
             let p = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+            let s = p.to_string().ok();
+            CoTaskMemFree(Some(p.0 as _));
+            s
+        }
+    }
+
+    /// Windows' own box to pick a folder. None if you cancel.
+    pub fn folder_dialog(owner: Option<windows::Win32::Foundation::HWND>) -> Option<String> {
+        use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_INPROC_SERVER};
+        use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, SIGDN_FILESYSPATH};
+        unsafe {
+            let dlg: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+            dlg.SetOptions(dlg.GetOptions().ok()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM).ok()?;
+            dlg.Show(owner).ok()?;
+            let p = dlg.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
             let s = p.to_string().ok();
             CoTaskMemFree(Some(p.0 as _));
             s
