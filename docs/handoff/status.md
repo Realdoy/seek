@@ -1,6 +1,6 @@
 # Status
 
-## 2.6.0 (2026-12-31, for Windows, Linux and the Mac beta)
+## 2.6.0 (released 2026-12-31 for Windows, Linux and the Mac beta, from 90209d3)
 Owner, asked whether to bring the extensions page, tab volume and Discord status out for everyone: "JAAA". Text: docs/release-notes-2.6.0.md.
 2.5.1 had Windows files only, so the Mac's install command (site/mac.sh) said "there is no Mac version in the list": a release needs publish-desktop.json and
 tools/mac-update.ps1 too, every time.
