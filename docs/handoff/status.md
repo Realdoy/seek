@@ -1,5 +1,9 @@
 # Status
 
+## Site in the homepage style (2026-12-31)
+- The seek.lu homepage is the main design language for every page. site/ no longer uses green: "The six" is night blue, the strip under the first picture is dark brown, and the privacy page is a white panel.
+- The header on seek.lu is seek-nav.js from realdoy.github.io. It reads --frame and --on, and data-frame on sections.
+
 ## Corrected privacy page, legal notice waiting (2026-12-31)
 - site/privacy.html rewritten in English and German. The old page said "no accounts", "no statistics", "hosted by GitHub" and "Stripe's page". Checked against the code and the
   live site: there are accounts, daily totals without IP or cookie at check.seek.lu, seek.lu comes from the owner's server through Cloudflare, and the card form is embedded.
