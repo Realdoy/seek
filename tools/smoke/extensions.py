@@ -101,6 +101,10 @@ call("navigate", tabId=second, url=f"{BASE}/third")
 check("also on the next page in that tab", until(lambda: "/third-fine.png" in asked) and "/third-ext-blocked.png" not in asked, asked)
 call("open_url", url=f"{BASE}/fourth", show=True)
 check("also in another new tab", until(lambda: "/fourth-fine.png" in asked) and "/fourth-ext-blocked.png" not in asked, asked)
+# A tab on a site it has no access to: WebKit asked you about it whenever the extension listed its tabs.
+call("open_url", url="https://example.com/?no-access", show=True)
+fifth = call("open_url", url=f"{BASE}/list", show=True)["tabId"]
+check("it can list its tabs, also with one it may not read", until(lambda: "background says" in text(fifth)), text(fifth))
 shot("ext-1-options")
 
 for n, (name, i) in enumerate(REAL.items()):

@@ -779,9 +779,12 @@ define_class!(
         fn more(&self, _k: &WKWebExtensionController, asked: &NSSet<WKWebExtensionPermission>, _t: Option<&TabObject>, c: &WKWebExtensionContext, done: &DynBlock<dyn Fn(NonNull<NSSet<WKWebExtensionPermission>>, *mut NSDate)>) {
             decide(c, asked, |p| crate::extensions::access(&serde_json::json!({ "permissions": [p.to_string()] })).pop().unwrap_or(p.to_string()), done);
         }
+        // Not a question from the extension (that is the one below): WebKit asks this when it
+        // only lists its tabs and one is on a site it has no access to. As in Chrome: no
+        // access, no question. The tab is in its list, without address and title.
         #[unsafe(method(webExtensionController:promptForPermissionToAccessURLs:inTab:forExtensionContext:completionHandler:))]
-        fn more_pages(&self, _k: &WKWebExtensionController, asked: &NSSet<NSURL>, _t: Option<&TabObject>, c: &WKWebExtensionContext, done: &DynBlock<dyn Fn(NonNull<NSSet<NSURL>>, *mut NSDate)>) {
-            decide(c, asked, |u| format!("Read and change pages on {}", crate::sites::host_of(&u.absoluteString().map(|s| s.to_string()).unwrap_or_default())), done);
+        fn more_pages(&self, _k: &WKWebExtensionController, _asked: &NSSet<NSURL>, _t: Option<&TabObject>, _c: &WKWebExtensionContext, done: &DynBlock<dyn Fn(NonNull<NSSet<NSURL>>, *mut NSDate)>) {
+            done.call((NonNull::from(&*NSSet::new()), null_mut()));
         }
         #[unsafe(method(webExtensionController:promptForPermissionMatchPatterns:inTab:forExtensionContext:completionHandler:))]
         fn more_sites(&self, _k: &WKWebExtensionController, asked: &NSSet<WKWebExtensionMatchPattern>, _t: Option<&TabObject>, c: &WKWebExtensionContext, done: &DynBlock<dyn Fn(NonNull<NSSet<WKWebExtensionMatchPattern>>, *mut NSDate)>) {
