@@ -881,6 +881,11 @@ pub async fn toggle_mute(app: AppHandle, id: u64) {
 }
 
 #[tauri::command]
+pub async fn set_volume(app: AppHandle, id: u64, volume: f64) {
+    browser::set_volume(&app, id, volume);
+}
+
+#[tauri::command]
 pub async fn toggle_keep_awake(app: AppHandle, id: u64) {
     browser::update_tab(&app, id, |t| t.keep_awake = !t.keep_awake);
 }
