@@ -1,5 +1,16 @@
 # Status
 
+## Corrected privacy page, legal notice waiting (2026-12-31)
+- site/privacy.html rewritten in English and German. The old page said "no accounts", "no statistics", "hosted by GitHub" and "Stripe's page". Checked against the code and the
+  live site: there are accounts, daily totals without IP or cookie at check.seek.lu, seek.lu comes from the owner's server through Cloudflare, and the card form is embedded.
+- The owner turned off seek.lu's visitor log on 2026-12-31. If the web server is set up again, keep it off or change the page.
+- Owner: customer emails and backups are deleted after 1 year. Nothing does that by itself yet.
+- The legal notice (seek.lu/legal/, draft: realdoy.github.io PR 7) waits for the business details. When it is live, link it from the privacy page and the footers here
+  (index.html with tools/de.json, skins.html with skins.js) and add the address to "Who is responsible".
+- host.seek.lu needs its own change (private code): its privacy lines matched to this page, and the legal notice link.
+- If collection changes (a new counter, new cookies, other retention times), change site/privacy.html too.
+Tested: the page in Chromium at 1280 and 380 px, tools/make_de.py.
+
 ## Mac check "a tab opened behind plays nothing until you look at it" (2026-12-30)
 Failed on the Apple-chip job for 2.5.1 (run 52797897618), as once for 2.2.5. The test was wrong, not Seek: the tab stayed silent behind, but afterwards no
 sound started in time, not even all of them in a normal tab in front.
