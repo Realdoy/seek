@@ -1,6 +1,6 @@
 # Status
 
-## Discord Rich Presence (2026-12-31, not released)
+## Discord Rich Presence (2026-12-31, on main, not released)
 Owner: "Add native Discord Rich Presence to Seek Browser itself" (they were trying the PreMiD extension with Chess.com).
 - Settings > Privacy > Discord, **off until turned on**. `src-tauri/src/discord.rs` talks to the Discord app over its local pipe (`discord-ipc-0` to `9`); no login, no
   new crate. While it's off no thread runs; on, it looks every 5 s and only sends changes.
@@ -11,6 +11,10 @@ Owner: "Add native Discord Rich Presence to Seek Browser itself" (they were tryi
 - Tested: `cargo test` (with a stand-in for Discord), tools/ui-tests/settings.js, tools/smoke/discord.py on Linux, the Windows run on GitHub (its taskbar check failed once
   at pressing a pinned icon and passed on a second try). On the owner's PC a test copy (2026-12-31): the real Discord accepted "Seek Browser / Chess.com" and took it away
   when Seek closed; Seek's own process stayed at 22 MB. Nobody has looked at the Discord profile itself yet.
+
+## Site in the homepage style (2026-12-31)
+- The seek.lu homepage is the main design language for every page. site/ no longer uses green: "The six" is night blue, the strip under the first picture is dark brown, and the privacy page is a white panel.
+- The header on seek.lu is seek-nav.js from realdoy.github.io. It reads --frame and --on, and data-frame on sections.
 
 ## Each tab's own volume (2026-12-31, on main, not released)
 Owner: "also let me change volumes of diffrent tabs!"
@@ -30,6 +34,7 @@ Owner: "also let me change volumes of diffrent tabs!"
 - The legal notice (seek.lu/legal/, draft: realdoy.github.io PR 7) waits for the business details. When it is live, link it from the privacy page and the footers here
   (index.html with tools/de.json, skins.html with skins.js) and add the address to "Who is responsible".
 - host.seek.lu needs its own change (private code): its privacy lines matched to this page, and the legal notice link.
+- The home page's web address check (code in realdoy.github.io, tools/address-check/) has its own line there: the typed name goes to the registries and is not logged.
 - If collection changes (a new counter, new cookies, other retention times), change site/privacy.html too.
 Tested: the page in Chromium at 1280 and 380 px, tools/make_de.py.
 
@@ -43,6 +48,17 @@ sound started in time, not even all of them in a normal tab in front.
   It still fails if a sound plays behind, or never starts once you look.
 - With the same hold-up the new check passed 11 of 12 times. In the other (Apple chip) no sound came back within two minutes, on that page or its
   next one, so a hang can still fail the check, only much less often. Not looked into: whether WebKit or Seek could bring the sound back.
+
+## Extensions page: easy to reach, developer mode (2026-12-31, not released)
+Owner: "i cannot open the extension page", "add a dev mode" (picture: PreMiD had opened `edge://extensions/?id=...`, a dead page of WebView2's).
+- `chrome://extensions` and the like (`own_page` in omnibox.rs) never become a tab: Seek's own page comes up, from an extension's link (`tabs.create`,
+  `tabs.update`, its popup) as well as typed. With `?id=` it shows that extension, unfolded.
+- Settings > Extensions opens on **Installed**; the puzzle's menu always has "Manage extensions".
+- **Developer mode** (Windows, `extDev`): load one from a folder, Reload, its ID, its folder. A folder of the owner's is used where it is: never changed, never deleted
+  (`in_seeks_folder`), so it doesn't get extwindows.js either.
+- **User scripts** (`chrome.userScripts`, what PreMiD wants developer mode for): WebView2 158 doesn't give them to any extension. Tried on GitHub's Windows machine:
+  --disable-features=RestrictDeveloperModeAPIs and UserScriptUserExtensionToggle (each, both), and developer_mode in the profile's settings. The page says so at such an extension.
+Tests: tools/ui-tests/extensions.js, `developer()` in tools/smoke/extensions-windows.py, `cargo test`. Not tried: the folder box itself, the owner's PC.
 
 ## 2.5.1 release (2026-12-30)
 Windows released from dd6fb34 and installed on the owner's PC. Verified the installer checksum against GitHub and the running browser version. The AI plugin, news, passwords and watch UI suites passed 118 checks. Linux and Mac build run 52797897618 was queued at Windows release time.
