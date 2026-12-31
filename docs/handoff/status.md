@@ -8,7 +8,9 @@ Owner: "Add native Discord Rich Presence to Seek Browser itself" (they were tryi
   Never: private tabs, agents' tabs, addresses, sites not in the list. To add a site, add it to `SITES`; think about what its titles say.
 - The app "Seek Browser" is in the owner's Discord developer portal; its public ID is `APP_ID`. Its name there is what Discord shows. It is not the "Seek" bot.
 - The settings aren't synced to other PCs. The privacy page has a line about it.
-- Tested: `cargo test` (with a stand-in for Discord), tools/ui-tests/settings.js, tools/smoke/discord.py on Linux, `cargo check` for Windows.
+- Tested: `cargo test` (with a stand-in for Discord), tools/ui-tests/settings.js, tools/smoke/discord.py on Linux, the Windows run on GitHub (its taskbar check failed once
+  at pressing a pinned icon and passed on a second try). On the owner's PC a test copy (2026-12-31): the real Discord accepted "Seek Browser / Chess.com" and took it away
+  when Seek closed; Seek's own process stayed at 22 MB. Nobody has looked at the Discord profile itself yet.
 
 ## Corrected privacy page, legal notice waiting (2026-12-31)
 - site/privacy.html rewritten in English and German. The old page said "no accounts", "no statistics", "hosted by GitHub" and "Stripe's page". Checked against the code and the
