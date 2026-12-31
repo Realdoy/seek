@@ -1,6 +1,11 @@
 # Status
 
-## Discord Rich Presence (2026-12-31, on main, not released)
+## 2.6.0 (2026-12-31, for Windows, Linux and the Mac beta)
+Owner, asked whether to bring the extensions page, tab volume and Discord status out for everyone: "JAAA". Text: docs/release-notes-2.6.0.md.
+2.5.1 had Windows files only, so the Mac's install command (site/mac.sh) said "there is no Mac version in the list": a release needs publish-desktop.json and
+tools/mac-update.ps1 too, every time.
+
+## Discord Rich Presence (2026-12-31, in 2.6.0)
 Owner: "Add native Discord Rich Presence to Seek Browser itself" (they were trying the PreMiD extension with Chess.com).
 - Settings > Privacy > Discord, **off until turned on**. `src-tauri/src/discord.rs` talks to the Discord app over its local pipe (`discord-ipc-0` to `9`); no login, no
   new crate. While it's off no thread runs; on, it looks every 5 s and only sends changes.
@@ -16,7 +21,7 @@ Owner: "Add native Discord Rich Presence to Seek Browser itself" (they were tryi
 - The seek.lu homepage is the main design language for every page. site/ no longer uses green: "The six" is night blue, the strip under the first picture is dark brown, and the privacy page is a white panel.
 - The header on seek.lu is seek-nav.js from realdoy.github.io. It reads --frame and --on, and data-frame on sections.
 
-## Each tab's own volume (2026-12-31, on main, not released)
+## Each tab's own volume (2026-12-31, in 2.6.0)
 Owner: "also let me change volumes of diffrent tabs!"
 - Where: a slider in a tab's right-click menu; right-click or mouse wheel on the tab's speaker; the speaker in Now playing. 0 % is muted, unmuting goes back to the volume before.
   A click on the tab's speaker still mutes. Kept per tab through its next pages, sleep and a restart; a new tab starts at 100 %.
@@ -49,7 +54,7 @@ sound started in time, not even all of them in a normal tab in front.
 - With the same hold-up the new check passed 11 of 12 times. In the other (Apple chip) no sound came back within two minutes, on that page or its
   next one, so a hang can still fail the check, only much less often. Not looked into: whether WebKit or Seek could bring the sound back.
 
-## Extensions page: easy to reach, developer mode (2026-12-31, not released)
+## Extensions page: easy to reach, developer mode (2026-12-31, in 2.6.0)
 Owner: "i cannot open the extension page", "add a dev mode" (picture: PreMiD had opened `edge://extensions/?id=...`, a dead page of WebView2's).
 - `chrome://extensions` and the like (`own_page` in omnibox.rs) never become a tab: Seek's own page comes up, from an extension's link (`tabs.create`,
   `tabs.update`, its popup) as well as typed. With `?id=` it shows that extension, unfolded.

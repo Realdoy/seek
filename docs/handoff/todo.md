@@ -2,14 +2,14 @@
 
 ## Discord Rich Presence (status.md top)
 - [ ] On the PC: Settings > Privacy > Discord on, with the Discord app open: the profile shows Seek Browser; YouTube and Chess.com by name; a private tab only "Browsing the web"; off: gone.
-- [ ] A line about it in the next release notes.
+- [x] In the 2.6.0 release notes.
 
 ## Extensions page, developer mode (status.md top, not released)
-- [ ] A line in the next release notes.
+- [x] In the 2.6.0 release notes.
 - [ ] On the PC after it: PreMiD's link opens Seek's page; Developer mode > Choose folder: Windows' box comes up in front, an extension loads.
 
 ## Each tab's own volume (status.md top)
-- [ ] Release notes of the next version: the slider and where it is.
+- [x] In the 2.6.0 release notes.
 - [ ] On the PC after it: YouTube, Spotify and a game (chess.com) each at another volume.
 
 ## Hosting on host.seek.lu (status.md top)
