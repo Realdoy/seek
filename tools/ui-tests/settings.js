@@ -55,6 +55,13 @@ const PARTS = ["browsing", "tabs", "keys", "import", "look", "skins", "layout", 
   // Microsoft's licence asks for the SmartScreen notice; the licences of what Seek is built with travel with it.
   await open("privacy");
   if (await page.evaluate(() => SeekOS.win)) check(await page.locator("#overlay .opt", { hasText: "sends it to Microsoft" }).isVisible(), "Privacy says what SmartScreen sends");
+  // Discord: what it may show is there to choose only while it's on.
+  const row = (text) => page.locator("#overlay .opt", { hasText: text });
+  check(!(await row("Name well-known sites").isVisible()) && !(await row("Show the video or game too").isVisible()), "Discord is off, its choices hidden");
+  await row("Show Seek on your Discord profile").locator(".switch").click(); await settle(page);
+  check((await row("Name well-known sites").isVisible()) && !(await row("Show the video or game too").isVisible()), "on: naming sites can be chosen");
+  await row("Name well-known sites").locator(".switch").click(); await settle(page);
+  check(await row("Show the video or game too").isVisible(), "titles only with sites");
   await open("about");
   const texts = require("fs").readFileSync(__dirname + "/../../ui/licences.txt", "utf8"); // pages from file:// can't fetch
   await page.evaluate((x) => { window.fetch = async () => new Response(x); }, texts);

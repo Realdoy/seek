@@ -24,6 +24,7 @@ mod cards;
 mod commands;
 mod control;
 mod defaultbrowser;
+mod discord;
 mod downloads;
 mod extensions;
 mod music;
@@ -586,6 +587,7 @@ fn main() {
                     profiles::closing();
                     browser::save_now(&handle);
                     control::shutdown();
+                    discord::shutdown();
                     assistant::shutdown(&handle);
                     if let Some(w) = handle.get_webview_window("settings") {
                         let _ = w.close();
@@ -626,6 +628,7 @@ fn main() {
 
             lifecycle::start(app.handle().clone());
             control::sync(app.handle());
+            discord::sync(app.handle());
             if bench::data_dir().is_none() {
                 updater::start(app.handle().clone());
                 music::watch_apps(app.handle().clone());
@@ -650,6 +653,7 @@ fn main() {
                 tauri::RunEvent::Exit => {
                     browser::save_now(_app);
                     control::shutdown();
+                    discord::shutdown();
                     assistant::shutdown(_app);
                     if settings::get().clear_history_on_exit {
                         history::clear();

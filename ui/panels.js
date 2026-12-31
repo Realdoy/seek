@@ -190,6 +190,21 @@
     return show;
   }
 
+  // Discord Rich Presence (discord.rs). What it shows only matters while it's on.
+  function discordGroup() {
+    const sites = opt("Name well-known sites", "YouTube, Twitch, Spotify, Chess.com, Roblox, GitHub and a few more. Any other site is only \"Browsing the web\".", toggle("discordSites", () => shown()));
+    const titles = opt("Show the video or game too", "The page's title on those sites, like the name of a YouTube video.", toggle("discordTitles"));
+    const shown = () => {
+      sites.hidden = !Seek.settings.discordPresence;
+      titles.hidden = sites.hidden || !Seek.settings.discordSites;
+    };
+    const g = group("Discord",
+      opt("Show Seek on your Discord profile", "Anyone who can see your Discord activity sees that you use Seek. Needs the Discord app open on this PC. Never shown: private tabs, web addresses, and what AI agents do.", toggle("discordPresence", () => shown())),
+      sites, titles);
+    shown();
+    return g;
+  }
+
   // The building blocks, for the pages in extras.js.
   Seek.ui = { set, opt, seg, toggle, select, group, more, head, passwordsImport: passwords };
 
@@ -356,6 +371,7 @@
           opt("Clear history when Seek closes", "Tabs still come back; the list of visited pages doesn't.", toggle("clearHistoryOnExit")),
         ),
         group("Connections", opt("Try HTTPS first", "Addresses typed without http:// open securely.", toggle("httpsFirst"))),
+        discordGroup(),
         group("What leaves your computer",
           // Microsoft's licence for WebView2 asks for this notice wherever SmartScreen is on.
           ...(SeekOS.win ? [opt("Microsoft Defender SmartScreen", Seek.smartScreen, link("Microsoft's privacy statement", "https://aka.ms/privacy")),
@@ -784,7 +800,7 @@ const some = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
     music: "music spotify apple youtube pause now playing",
     extensions: "extensions add-ons addons chrome web store installed remove update pin",
     extstore: "extensions extension store add-ons addons marketplace download get ublock bitwarden dark reader sponsorblock shorts speed notes",
-    privacy: "microsoft smartscreen defender data sent telemetry history clear https secure privacy ad blocker ads trackers block filter lists",
+    privacy: "discord rich presence status activity premid microsoft smartscreen defender data sent telemetry history clear https secure privacy ad blocker ads trackers block filter lists",
     permissions: "permissions permission allow block camera microphone location notifications clipboard ai claude agents extensions reset revoke",
     sites: "sites site hidden css zoom dark",
     import: "import chrome edge brave firefox bookmarks history",

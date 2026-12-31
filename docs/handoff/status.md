@@ -1,5 +1,15 @@
 # Status
 
+## Discord Rich Presence (2026-12-31, not released)
+Owner: "Add native Discord Rich Presence to Seek Browser itself" (they were trying the PreMiD extension with Chess.com).
+- Settings > Privacy > Discord, **off until turned on**. `src-tauri/src/discord.rs` talks to the Discord app over its local pipe (`discord-ipc-0` to `9`); no login, no
+  new crate. While it's off no thread runs; on, it looks every 5 s and only sends changes.
+- What it shows: "Browsing the web", or the name of a site in the `SITES` list, or (a second switch, off) the title of a video or game on the listed paths of those sites.
+  Never: private tabs, agents' tabs, addresses, sites not in the list. To add a site, add it to `SITES`; think about what its titles say.
+- The app "Seek Browser" is in the owner's Discord developer portal; its public ID is `APP_ID`. Its name there is what Discord shows. It is not the "Seek" bot.
+- The settings aren't synced to other PCs. The privacy page has a line about it.
+- Tested: `cargo test` (with a stand-in for Discord), tools/ui-tests/settings.js, tools/smoke/discord.py on Linux, `cargo check` for Windows.
+
 ## Corrected privacy page, legal notice waiting (2026-12-31)
 - site/privacy.html rewritten in English and German. The old page said "no accounts", "no statistics", "hosted by GitHub" and "Stripe's page". Checked against the code and the
   live site: there are accounts, daily totals without IP or cookie at check.seek.lu, seek.lu comes from the owner's server through Cloudflare, and the card form is embedded.

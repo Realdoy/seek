@@ -133,6 +133,11 @@ pub struct Settings {
     pub asked_claude_plugin: bool, // "Don't ask again" (or set up) on the Seek plugin for Claude card
     pub asked_chatgpt_plugin: bool,
 
+    // Discord Rich Presence (discord.rs): others see it, so off until asked for
+    pub discord_presence: bool,
+    pub discord_sites: bool,  // names well-known sites, else only "Browsing the web"
+    pub discord_titles: bool, // ...and the video or game on them
+
     // Updates and downloads
     pub auto_update: bool,
     pub ask_where_to_save: bool,
@@ -263,6 +268,9 @@ impl Default for Settings {
             asked_default: false,
             asked_claude_plugin: false,
             asked_chatgpt_plugin: false,
+            discord_presence: false,
+            discord_sites: true,
+            discord_titles: false,
             auto_update: true,
             ask_where_to_save: false,
             double_click_tabs: false,

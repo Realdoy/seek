@@ -19,6 +19,7 @@ pub fn apply_settings<R: Runtime>(app: &AppHandle<R>, patch: Value) -> Settings 
     browser::layout(app);
     webview2::refresh_settings(app);
     crate::control::sync(app);
+    crate::discord::sync(app);
     crate::assistant::settings_changed(app);
     browser::emit_all(app, "settings", s.clone());
     s
