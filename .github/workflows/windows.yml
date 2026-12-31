@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [sites, smoke, profiles, sleep, video, signin, extensions-windows, taskbar, reopen, boxes]
+        what: [sites, smoke, profiles, sleep, video, volume, signin, extensions-windows, taskbar, reopen, boxes]
     name: ${{ matrix.what }}
     steps:
       - uses: actions/checkout@v4
@@ -68,7 +68,7 @@ jobs:
         with:
           name: seek-windows
       - run: pip install websocket-client
-        if: matrix.what == 'extensions-windows'
+        if: matrix.what == 'extensions-windows' || matrix.what == 'volume'
       - run: python tools/smoke/${{ matrix.what }}.py seek.exe pictures
       - name: Memory of the interface's own profile
         if: always() && inputs.memory && matrix.what == 'extensions-windows'

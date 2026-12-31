@@ -24,6 +24,8 @@ pub const MEDIA_JS: &str = include_str!("../scripts/media.js");
 pub const VIDEO_JS: &str = include_str!("../scripts/video.js");
 /// Nothing plays yet in a tab opened in the background (let_play ends it).
 pub const HOLD_JS: &str = include_str!("../scripts/hold.js");
+/// A tab's own volume, in every frame.
+const VOLUME_JS: &str = include_str!("../scripts/volume.js");
 /// Ctrl+F for Seek's own find box; WebKit's versions listen to the key in Rust.
 pub const FINDKEY_JS: &str = if cfg!(windows) { include_str!("../scripts/findkey.js") } else { "" };
 /// Only WebView2 freezes pages, so only there they are asked first.
@@ -104,9 +106,25 @@ fn ytads_script(on: bool, off_hosts: &[String]) -> String {
     format!("({})({on}, {});", YTADS_JS.trim_end(), serde_json::to_string(off_hosts).unwrap_or_else(|_| "[]".into()))
 }
 
-/// doc_script for one tab: while nobody has looked at it, its videos wait.
-pub fn tab_script(quiet: bool) -> String {
-    let doc = format!("{VIDEO_JS}\n;{}", doc_script());
+/// Sets how loud a page may be (volume.js).
+pub fn volume_script(volume: f64) -> String {
+    format!("({})({volume});", VOLUME_JS.trim_end())
+}
+
+/// Turns the page a tab shows down or up, now.
+pub fn set_volume<R: Runtime>(wv: &Webview<R>, volume: f64) {
+    let _ = wv.eval(volume_script(volume));
+}
+
+/// The before-draw script of a tab as it is now: also for its next pages.
+pub fn renew_doc_script<R: Runtime>(wv: &Webview<R>, app: &AppHandle<R>, id: u64) {
+    let (quiet, volume) = browser::with(app, |b| b.get(id).map(|t| (t.quiet, t.volume))).unwrap_or((false, 1.0));
+    set_doc_script(wv, wv.label().to_string(), tab_script(quiet, volume));
+}
+
+/// doc_script for one tab, with its volume: while nobody has looked at it, its videos wait.
+pub fn tab_script(quiet: bool, volume: f64) -> String {
+    let doc = format!("{}\n;{VIDEO_JS}\n;{}", volume_script(volume), doc_script());
     if quiet { format!("{HOLD_JS}\n;{doc}") } else { doc }
 }
 
@@ -114,7 +132,8 @@ pub fn tab_script(quiet: bool) -> String {
 /// starts now, with sound (unless the tab is muted). Also the next pages.
 /// Doing it twice does no harm.
 pub fn let_play<R: Runtime>(wv: &Webview<R>, muted: bool) {
-    set_doc_script(wv, wv.label().to_string(), tab_script(false));
+    let volume = wv.label().strip_prefix("tab-").and_then(|n| n.parse().ok()).and_then(|id| browser::with(wv.app_handle(), |b| b.get(id).map(|t| t.volume)));
+    set_doc_script(wv, wv.label().to_string(), tab_script(false, volume.unwrap_or(1.0)));
     // Not there yet: then it finds this and stays out.
     let _ = wv.eval("'__seekHold' in window?__seekHold():Object.defineProperty(window,'__seekHold',{value(){}})");
     set_muted(wv, muted);
@@ -171,14 +190,13 @@ pub fn toggle_reader<R: Runtime>(app: &AppHandle<R>) {
 /// Puts new site styles (hidden elements, own CSS, dark pages) on every open
 /// tab: for the next pages through the before-draw script, and now.
 pub fn refresh_site_styles<R: Runtime>(app: &AppHandle<R>) {
-    let script = tab_script(false);
     for (label, wv) in app.webviews() {
         if !label.starts_with("tab-") {
             continue;
         }
         let Some(id) = label.strip_prefix("tab-").and_then(|n| n.parse::<u64>().ok()) else { continue };
-        let (url, quiet) = browser::with(app, |b| b.get(id).map(|t| (t.url.clone(), t.quiet))).unwrap_or_default();
-        set_doc_script(&wv, label.clone(), if quiet { tab_script(true) } else { script.clone() });
+        let url = browser::with(app, |b| b.get(id).map(|t| t.url.clone())).unwrap_or_default();
+        renew_doc_script(&wv, app, id);
         // The open page follows now.
         let _ = wv.eval(own_doc_script(&url));
     }
@@ -628,11 +646,11 @@ mod imp {
             first.set(false);
             // Each one stops if it is there already.
             let line = if tab.is_some() { include_str!("../scripts/firstpage.js") } else { "" };
-            let quiet = tab.as_ref().is_some_and(|(app, id)| browser::with(app, |b| b.get(*id).is_some_and(|t| t.quiet)));
+            let (quiet, volume) = tab.as_ref().and_then(|(app, id)| browser::with(app, |b| b.get(*id).map(|t| (t.quiet, t.volume)))).unwrap_or((false, 1.0));
             let hold = if quiet { HOLD_JS } else { "" };
             let url = read(|p| unsafe { c.Source(p) });
             let ads = ytads_script(crate::shield::on_for(&url), &[]);
-            let all = [hold, line, &ads, FILL_JS, MEDIA_JS, VIDEO_JS, FINDKEY_JS, TYPED_JS, &own_doc_script(&url)].join("\n;\n");
+            let all = [hold, line, &volume_script(volume), &ads, FILL_JS, MEDIA_JS, VIDEO_JS, FINDKEY_JS, TYPED_JS, &own_doc_script(&url)].join("\n;\n");
             let (tab, c2) = (tab.clone(), c.clone());
             let there = ExecuteScriptCompletedHandler::create(Box::new(move |_, _| {
                 if let Some((app, id)) = tab {
@@ -2344,7 +2362,7 @@ mod imp {
                 }
             }
         });
-        set_doc_script(wv, wv.label().to_string(), tab_script(browser::with(&app, |b| b.get(id).is_some_and(|t| t.quiet))));
+        renew_doc_script(wv, &app, id);
         crate::pagelook::prepare(wv, app.clone(), id);
         let _ = wv.with_webview(move |pw| {
             let controller = pw.controller();

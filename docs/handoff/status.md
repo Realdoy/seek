@@ -1,5 +1,14 @@
 # Status
 
+## Each tab's own volume (2026-12-31, on a branch, not released)
+Owner: "also let me change volumes of diffrent tabs!"
+- Where: a slider in a tab's right-click menu; right-click or mouse wheel on the tab's speaker; the speaker in Now playing. 0 % is muted, unmuting goes back to the volume before.
+  A click on the tab's speaker still mutes. Kept per tab through its next pages, sleep and a restart; a new tab starts at 100 %.
+- How: WebView2 and WebKit only know "muted", so `scripts/volume.js` turns down the page's videos and sounds and its Web Audio, in every frame. The page goes on seeing its own
+  volume (YouTube would remember the lower one for all tabs). At 100 % nothing of the page is replaced, because bot checks look for that; only once a tab is turned down.
+- Limit: sound a page had already wired up with Web Audio (some games) follows for the sounds that start after the change; a long loop only after a reload. No louder than 100 %.
+- Tests: tools/ui-tests/volume.js (the interface, and the script in Chromium), tools/smoke/volume.py (real Seek on GitHub's Windows machine).
+
 ## Corrected privacy page, legal notice waiting (2026-12-31)
 - site/privacy.html rewritten in English and German. The old page said "no accounts", "no statistics", "hosted by GitHub" and "Stripe's page". Checked against the code and the
   live site: there are accounts, daily totals without IP or cookie at check.seek.lu, seek.lu comes from the owner's server through Cloudflare, and the card form is embedded.
