@@ -1,5 +1,16 @@
 # Status
 
+## Mac: extensions on macOS 26 (2026-12-31, NOT released)
+Owner: "pls finish everything!!!" (the open macOS 26 failures). Both in `macext.rs`:
+- Ad blockers: on macOS 26, reading a finished rule list waits until WebKit has made the ones it is making, and uBlock's is made twice. Measured on GitHub's
+  Macs: new tabs had no rules for 27 to 38 s more, only right after adding it (after a restart at once). That wait is WebKit's and stays. Fixed: when rules
+  change later, new tabs keep the old ones until the new are read. The test now waits for the rules (up to 150 s), then checks as strictly as before.
+- Found on the way, on macOS 15 too: an extension that lists its tabs (`tabs.query`) while one is on a site it may not read made WebKit ask, and Seek
+  showed "... wants to use more"; until you answered, the extension stood still. Now, as in Chrome: no access and no question (`more_pages`). What an
+  extension asks for itself (`permissions.request`) still gets the question.
+Tested: mac-update.yml, run 53029100462: all passed on macOS 26 (first time since 2026-12-23) and 15; on Intel all but the one-line install, because that
+machine lost its internet (github.com not found) on the first try. "A site with a wrong certificate" failed once on 26 (run 52981934394, -1005) and passed since.
+
 ## 2.6.0 (released 2026-12-31 for Windows, Linux and the Mac beta, from 90209d3)
 Owner, asked whether to bring the extensions page, tab volume and Discord status out for everyone: "JAAA". Text: docs/release-notes-2.6.0.md.
 2.5.1 had Windows files only, so the Mac's install command (site/mac.sh) said "there is no Mac version in the list": a release needs publish-desktop.json and
