@@ -1278,8 +1278,8 @@
       { custom: el("div", "menu-title", "Extensions") },
       ...(rows.length ? rows : [{ custom: el("div", "menu-title ext-none", extList.length ? "All of them are turned off." : "None yet.") }]),
       "-",
+      { label: "Manage extensions", icon: "settings", run: () => Seek.openPanel("settings", "extensions") },
       { label: "Extension store", icon: "plus", run: () => Seek.openPanel("settings", "extstore") },
-      ...(extList.length ? [{ label: "Manage extensions", icon: "settings", run: () => Seek.openPanel("settings", "extensions") }] : []),
     ], r.left, r.top - 8, r); // beside its button, not over it: a second click closes it
     $("#menu").dataset.of = "exts";
   });
@@ -1300,9 +1300,10 @@
     if (p) p.name = name; else prompts.push({ kind: "ext", tabId: tab.id, id, name });
   }
 
-  // `arg`: the ID of one to look up at once (the card on its store page).
+  // `arg`: the ID of one to look up at once (the card on its store page), or
+  // "#" and the ID of one you have, to show.
   Seek.pages.extensions = async function (body, arg) {
-    const { head, group, opt } = U();
+    const { head, group, opt, toggle } = U();
     const input = el("input", "text-in");
     input.placeholder = "Paste a Chrome Web Store link or extension ID";
     input.style.flex = "1";
@@ -1329,10 +1330,30 @@
       draw();
     });
     const mine = group("Installed", list, looked);
+    // Developer mode (Windows): one from a folder of yours, reload, IDs.
+    const dev = () => SeekOS.win && !!Seek.settings.extDev;
+    const load = el("button", "btn", "Choose folder"), loadRow = opt("Load an extension from a folder", "Pick the folder with its manifest.json. It stays there; after a change, press Reload. Only load ones you trust.", load), loaded = el("small", "ext-msg");
+    loaded.setAttribute("role", "status");
+    load.addEventListener("click", async () => {
+      load.disabled = true;
+      loaded.textContent = "";
+      try {
+        const x = await invoke("extension_load");
+        if (x) { open.add(x.id); loaded.textContent = `Added ${x.name}. Reload pages that are already open to use it there.`; await draw(); }
+      } catch (e) { loaded.textContent = String(e); }
+      load.disabled = false;
+    });
+    const showDev = () => { loadRow.hidden = loaded.hidden = !dev(); };
+    const devSwitch = toggle("extDev", () => { showDev(); draw(); });
+    devSwitch.setAttribute("aria-label", "Developer mode");
+    const devBox = group("", opt("Developer mode", "For people who make extensions: load one from a folder, reload it, see its ID.", devSwitch), loadRow, loaded);
+    devBox.hidden = !SeekOS.win;
+    showDev();
     body.append(
       head("Installed", SeekOS.mac
         ? "Chrome extensions, run by Safari's engine. Many work; some only partly. Needs macOS 15.4 or newer. Each one uses a little extra memory."
         : "Chrome extensions. Many work; some only partly, because Windows' web engine doesn't have every Chrome extension feature. Each one uses a little extra memory."),
+      devBox,
       mine,
       group("Add an extension", opt("Seek's store", "Picked for Seek, and some made for it.", ours), opt("Any other one", "Find it in the Chrome Web Store: Seek then offers to add it. Or paste its link here.", store), addRow, msg, offer),
     );
@@ -1380,6 +1401,7 @@
     const open = new Set(); // whose details are unfolded
     function item(x) {
       const r = el("div", "ext-item" + (x.enabled ? "" : " off"));
+      r.dataset.id = x.id;
       const small = (ic, t, run, on) => {
         const b = el("button", "ib" + (on ? " on" : ""), icon(ic, 15));
         b.title = t;
@@ -1402,8 +1424,19 @@
         if (x.hasOptions) top.append(small("settings", "Options", () => openExt(x, "options")));
         if (extPage(x)) top.append(small("pin", x.pinned ? "Unpin" : "Give it a button of its own", () => pinExt(x, !x.pinned).then(draw), x.pinned));
       }
+      if (dev() && x.enabled && !x.lost) top.append(small("reload", "Reload", async (b) => {
+        b.disabled = true;
+        try { const now = await invoke("extension_reload", { id: x.id }); Seek.toast(`${now.name} was reloaded.`); } finally { draw(); }
+      }));
       if (!x.lost) top.append(sw);
       r.append(top);
+      if (dev()) {
+        const row = el("div", "ext-dev", `<span>ID <code>${esc(x.id)}</code></span>${x.unpacked ? `<span>From <code>${esc(x.folder)}</code></span>` : ""}`);
+        const copy = small("copy", "Copy the ID", () => navigator.clipboard.writeText(x.id).then(() => Seek.toast("ID copied")));
+        row.firstChild.append(copy);
+        r.append(row);
+      }
+      if (x.userScripts) r.append(el("p", "ext-note", "It asks for \u201cuser scripts\u201d. Windows\u2019 web engine doesn\u2019t give those to any extension, so parts of it won\u2019t work in Seek. Developer mode can\u2019t change that."));
       if (x.lost) {
         const back = el("button", "btn", "Start it again");
         back.addEventListener("click", async () => {
@@ -1425,8 +1458,13 @@
         page.addEventListener("click", () => visit(`${STORE}detail/${x.storeId}`));
         acts.append(page);
       }
+      if (dev()) {
+        const show = el("button", "btn", "Open its folder");
+        show.addEventListener("click", () => invoke("extension_folder", { id: x.id }).catch((e) => Seek.toast(String(e))));
+        acts.append(show);
+      }
       rm.addEventListener("click", async () => {
-        if (!await sure(`Remove ${x.name}?`, "What it saved goes too.", "Remove")) return;
+        if (!await sure(`Remove ${x.name}?`, "What it saved goes too." + (x.unpacked ? " Your folder stays." : ""), "Remove")) return;
         try { await invoke("extension_remove", { id: x.id }); } catch (e) { Seek.toast(String(e)); }
         draw();
       });
@@ -1454,7 +1492,10 @@
       list.replaceChildren(...extList.map(item));
       mine.hidden = !extList.length;
     }
+    const shown = /^#[a-p]{32}$/.test(arg || "") ? arg.slice(1) : "";
+    if (shown) open.add(shown);
     await draw();
+    if (shown) list.querySelector(`[data-id="${shown}"]`)?.scrollIntoView({ block: "center" });
     if (arg && /^[a-p]{32}$/.test(arg)) go(arg);
   };
 

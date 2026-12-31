@@ -31,6 +31,23 @@ pub fn is_interface(url: &tauri::Url) -> bool {
     url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost")
 }
 
+/// "chrome://extensions/?id=..." and the like: another browser's address for
+/// something Seek has itself. Its name, and the extension it is about ("" for
+/// none). WebView2 has no such pages: they'd only say "can't be reached".
+pub fn own_page(url: &str) -> Option<(&'static str, String)> {
+    let lower = url.trim().to_ascii_lowercase();
+    let (scheme, rest) = lower.split_once(':')?;
+    if !["chrome", "edge", "about", "seek"].contains(&scheme) {
+        return None;
+    }
+    let rest = rest.trim_start_matches('/');
+    let name = rest.split(['/', '?', '#']).next()?;
+    let name = ["settings", "preferences", "history", "downloads", "extensions", "password-manager", "bookmarks"].into_iter().find(|n| *n == name)?;
+    let id = rest.split_once('?').map_or("", |q| q.1).split(['&', '#']).find_map(|p| p.strip_prefix("id=")).unwrap_or("");
+    let id = if id.len() == 32 && id.bytes().all(|b| (b'a'..=b'p').contains(&b)) { id } else { "" };
+    Some((name, id.to_string()))
+}
+
 /// Turns what was typed into an address. `search` has %s where the words go.
 pub fn resolve(input: &str, search: &str, https_first: bool) -> String {
     let text = input.trim();
@@ -202,6 +219,21 @@ mod tests {
         assert!(resolve("tauri.localhost", DDG, false).starts_with("https://duckduckgo.com/"));
         for u in ["https://tauri.app/", "http://localhost:3000/", "https://example.com/?u=http://tauri.localhost/", "about:blank", "é"] {
             assert!(!is_internal_str(u), "{u}");
+        }
+    }
+
+    #[test]
+    fn other_browsers_pages_are_seeks_own() {
+        use super::own_page;
+        let id = "alcpghflcepghodbeepbignfpokjleab";
+        for u in [format!("edge://extensions/?id={id}"), format!("chrome://extensions?id={id}"), format!(" Chrome://Extensions/?x=1&id={id}#top")] {
+            assert_eq!(own_page(&u), Some(("extensions", id.to_string())), "{u}");
+        }
+        for (u, name) in [("chrome://extensions", "extensions"), ("chrome://extensions/shortcuts", "extensions"), ("edge://extensions/?id=<b>", "extensions"), ("chrome://settings/privacy", "settings"), ("about:downloads", "downloads")] {
+            assert_eq!(own_page(u), Some((name, String::new())), "{u}");
+        }
+        for u in ["about:blank", "https://extensions/", "chrome://gpu", "chrome-extension://extensions/", "extensions", "chrome://extensionsx", ""] {
+            assert_eq!(own_page(u), None, "{u}");
         }
     }
 

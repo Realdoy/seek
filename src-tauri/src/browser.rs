@@ -1096,6 +1096,16 @@ fn to_other_app(url: &str) -> bool {
     true
 }
 
+/// "chrome://extensions" from an extension, or typed: Seek's own page for it
+/// comes up, no tab. True if it was one.
+pub fn own_page<R: Runtime>(app: &AppHandle<R>, url: &str) -> bool {
+    let Some((name, id)) = crate::omnibox::own_page(url) else { return false };
+    let app = app.clone();
+    // It may be asked from inside one of the engine's own events.
+    tauri::async_runtime::spawn(async move { ui_open(&app, "own-page", serde_json::json!({ "name": name, "id": id })) });
+    true
+}
+
 /// Hands an address to the app Windows opens it with.
 #[cfg(windows)]
 pub fn shell_open(url: &str) {
@@ -1795,7 +1805,10 @@ pub fn popup_window<R: Runtime>(app: &AppHandle<R>, opener: u64, url: tauri::Url
     let page_now = page.clone();
     let mut b = tauri::WebviewWindowBuilder::new(app, label, WebviewUrl::External("about:blank".parse().map_err(|e| format!("{e}"))?))
         .title(popup_title(url.as_str(), ""))
-        .on_navigation(|url| !crate::omnibox::is_internal(url))
+        .on_navigation({
+            let app = app.clone();
+            move |url| !crate::omnibox::is_internal(url) && !own_page(&app, url.as_str())
+        })
         .incognito(private)
         // Tauri's file-drop catcher would take the page's own drag and drop away (Windows).
         .disable_drag_drop_handler()
@@ -1936,7 +1949,10 @@ fn make_webview<R: Runtime>(
         .disable_drag_drop_handler()
         .zoom_hotkeys_enabled(PAGE_ZOOM)
         // Seek's own interface never opens in a tab.
-        .on_navigation(|url| !crate::omnibox::is_internal(url))
+        .on_navigation({
+            let app = app.clone();
+            move |url| !crate::omnibox::is_internal(url) && !own_page(&app, url.as_str())
+        })
         // Set before the first page starts loading (prepare() below comes too
         // late for it), so passwords and cards work on a tab's first page too.
         .initialization_script(webview2::FILL_JS)

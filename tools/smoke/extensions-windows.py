@@ -4,10 +4,11 @@ they run on pages but never on Seek's interface, update themselves, and what the
 interface kept in the old shared profile comes along.
 
     pip install websocket-client
-    python tools/smoke/extensions-windows.py <seek.exe> [memory | windows | popups | store | <folder for pictures>]
+    python tools/smoke/extensions-windows.py <seek.exe> [memory | windows | popups | store | developer | <folder for pictures>]
 
 "memory": only compares the memory of one shared profile with two.
 "windows": only the windows an extension opens. "popups": only the popups of their buttons. "store": only Seek's own store.
+"developer": only chrome://extensions and developer mode.
 """
 import ctypes, http.server, json, os, shutil, subprocess, sys, tempfile, threading, time, urllib.request
 import websocket
@@ -17,6 +18,7 @@ PROGRAM = os.path.abspath(sys.argv[1])
 PORT = 9377
 MINE = "abcdefghijklmnopabcdefghijklmnop"
 STORE = "ddkjiahejlhfcafbddmgiahcphecmpfh"  # uBlock Origin Lite
+PREMID = "agjnjboanicjcpenljmaaigopkgdnihi"
 failed = []
 
 
@@ -231,7 +233,7 @@ def windows():
 
 def picture(name):
     """The whole screen, for whoever looks at the run."""
-    if len(sys.argv) < 3 or sys.argv[2] in ("memory", "windows", "popups"):
+    if len(sys.argv) < 3 or sys.argv[2] in ("memory", "windows", "popups", "developer"):
         return
     os.makedirs(sys.argv[2], exist_ok=True)
     subprocess.run(["powershell", "-NoProfile", "-Command", "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.SystemInformation]::VirtualScreen; "
@@ -419,10 +421,80 @@ def store():
     shutil.rmtree(copy, ignore_errors=True)
 
 
+def developer():
+    """chrome://extensions leads to Seek's own page; one loaded from a folder of yours."""
+    print("== chrome://extensions, and developer mode")
+    data, yours = data_folder(), tempfile.mkdtemp(prefix="my-extension-")
+    s = Seek(data)
+    s.open(SITE + "v")
+    extension(data, "mine", "1.0", ["storage", "tabs"])
+    d = f"{yours}/marker"
+    shutil.move(f"{data}/extensions/mine", d)
+    said = s.ask("extension_load", path=d)
+    check("developer mode" in str(said), "nothing is loaded from a folder without developer mode", said)
+    s.ask("set_settings", patch={"extDev": True})
+    said = s.ask("extension_load", path=yours)
+    check("no manifest.json" in str(said), "a folder without an extension: it says so", said)
+    before = open(f"{d}/sw.js").read()
+    x = s.ask("extension_load", path=d)
+    if not isinstance(x, dict):
+        return check(False, "loaded from a folder", x)
+    check(x["unpacked"] and x["enabled"] and x["storeId"] == "", "loaded from a folder", x)
+    s.open(SITE + "w1")
+    check(until(lambda: s.run(SITE + "w1", MARK) == "1.0" and s.run(SITE + "w1", SW) == "1.0"), "it runs")
+
+    # An extension's own link to that page.
+    background = lambda url: url.startswith("chrome-extension://") and url.endswith("/sw.js")
+    panel = lambda: s.ui("[...document.querySelectorAll('.ext-item')].filter((i) => i.querySelector('details').open).map((i) => i.dataset.id).join()")
+    tabs = lambda: [t["url"] for t in s.ask("snapshot")["tabs"]]
+    had = tabs()
+    for address in (f"chrome://extensions/?id={x['id']}", f"edge://extensions/?id={x['id']}"):
+        s.run(background, f"void chrome.tabs.create({{ url: {json.dumps(address)} }}).catch(() => {{}})")
+        check(until(lambda: panel() == x["id"], 10), f"{address[:19]} opened by an extension: Seek's page, at that one", panel())
+        check(tabs() == had, "and no dead tab", tabs())
+        if address.startswith("chrome"):
+            picture("developer")
+        s.ui("Seek.closeOverlay(true)")
+        time.sleep(0.5)
+    s.run(background, "chrome.tabs.query({}).then((all) => { const t = all.find((t) => t.url.endsWith('/w1')); return chrome.tabs.update(t.id, { url: 'chrome://extensions' }).then(() => 1, () => 0); })")
+    check(until(lambda: s.ui("!!document.querySelector('.ext-item')"), 10), "a tab sent there: Seek's page")
+    check(tabs() == had, "and the tab keeps its own", tabs())
+    s.ui("Seek.closeOverlay(true)")
+    s.ask("open_url", input="chrome://extensions")
+    check(until(lambda: s.ui("!!document.querySelector('.ext-item')"), 10) and tabs() == had, "typed: the same", tabs())
+    s.ui("Seek.closeOverlay(true)")
+
+    # Changed and reloaded.
+    s.ask("extension_pin", id=x["id"], on=True)
+    for name in ("manifest.json", "sw.js", "c.js"):
+        text = open(f"{d}/{name}").read()
+        open(f"{d}/{name}", "w").write(text.replace("1.0", "1.1"))
+    now = s.ask("extension_reload", id=x["id"])
+    check(isinstance(now, dict) and now["id"] == x["id"] and now["version"] == "1.1" and now["pinned"], "reloaded: the new version, still pinned", now)
+    s.open(SITE + "w2")
+    check(until(lambda: s.run(SITE + "w2", MARK) == "1.1" and s.run(SITE + "w2", SW) == "1.1"), "and it runs, background part too", s.run(SITE + "w2", SW))
+    s.close()
+    s = Seek(data)
+    s.open(SITE + "w3")
+    check(until(lambda: s.run(SITE + "w3", MARK) == "1.1"), "still there at the next start")
+    check(open(f"{d}/sw.js").read() == before.replace("1.0", "1.1"), "nothing in your folder was changed")
+    s.ask("extension_remove", id=x["id"])
+    check(s.ask("extensions_list") == [] and os.path.exists(f"{d}/manifest.json"), "removed, your folder stays", os.listdir(yours))
+
+    print("== PreMiD, which wants user scripts")
+    said = s.ask("extension_check", input=PREMID)
+    premid = s.ask("extension_add", id=PREMID)
+    check(isinstance(premid, dict) and premid["userScripts"], "Seek says what can't work", (said, premid))
+    s.close()
+    shutil.rmtree(data, ignore_errors=True)
+    shutil.rmtree(yours, ignore_errors=True)
+
+
 def main():
     windows()
     popups()
     store()
+    developer()
     print("== the old way, for comparison: one profile")
     data = data_folder()
     s = Seek(data, SEEK_ONE_PROFILE="1")
@@ -529,6 +601,6 @@ def main():
     shutil.rmtree(data, ignore_errors=True)
 
 
-memory() if "memory" in sys.argv else windows() if "windows" in sys.argv else popups() if "popups" in sys.argv else store() if "store" in sys.argv else main()
+memory() if "memory" in sys.argv else windows() if "windows" in sys.argv else popups() if "popups" in sys.argv else store() if "store" in sys.argv else developer() if "developer" in sys.argv else main()
 print("all good" if not failed else f"{len(failed)} failed: {failed}")
 sys.exit(bool(failed))

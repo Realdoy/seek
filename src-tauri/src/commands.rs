@@ -726,6 +726,50 @@ pub async fn extension_repair(app: AppHandle, id: String) -> Res<()> {
     tauri::async_runtime::spawn_blocking(move || crate::extensions::repair(&app, &id).inspect(|_| extensions_changed(&app))).await.map_err(|e| e.to_string())?
 }
 
+/// Developer mode: adds the extension in a folder you pick. None: you closed the box.
+#[tauri::command]
+pub async fn extension_load(app: AppHandle, window: tauri::Window, path: Option<String>) -> Res<Option<crate::extensions::Extension>> {
+    #[cfg(not(windows))]
+    {
+        let _ = (app, window, path);
+        Err("Loading one from a folder only works in Seek for Windows.".into())
+    }
+    #[cfg(windows)]
+    {
+        // (A path only from the tests, in their own copy of Seek.)
+        let dir = match path.filter(|_| crate::bench::data_dir().is_some()) {
+            Some(p) => Some(p),
+            None => {
+                let (tx, rx) = std::sync::mpsc::channel();
+                app.run_on_main_thread(move || {
+                    let _ = tx.send(webview2::folder_dialog(window.hwnd().ok()));
+                })
+                .map_err(|e| e.to_string())?;
+                aside(move || Ok(rx.recv().ok().flatten())).await?
+            }
+        };
+        let Some(dir) = dir else { return Ok(None) };
+        aside(move || crate::extensions::load(&app, &dir).inspect(|_| extensions_changed(&app))).await.map(Some)
+    }
+}
+
+/// Developer mode: reads an extension's files again.
+#[tauri::command]
+pub async fn extension_reload(app: AppHandle, id: String) -> Res<crate::extensions::Extension> {
+    aside(move || crate::extensions::reload(&app, &id).inspect(|_| extensions_changed(&app))).await
+}
+
+/// Developer mode: its folder in File Explorer.
+#[tauri::command]
+pub async fn extension_folder(id: String) -> Res<()> {
+    let dir = crate::extensions::folder(&id)?;
+    #[cfg(windows)]
+    explorer("", &dir);
+    #[cfg(not(windows))]
+    crate::os::open(dir.as_os_str());
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn extensions_update(app: AppHandle) -> Res<String> {
     tauri::async_runtime::spawn_blocking(move || crate::extensions::update_now(&app).inspect(|_| extensions_changed(&app))).await.map_err(|e| e.to_string())?
@@ -805,11 +849,17 @@ pub async fn page_area(app: AppHandle, webview: tauri::Webview) -> (f64, f64, f6
 
 #[tauri::command]
 pub async fn open_url(app: AppHandle, input: String, private: Option<bool>, background: Option<bool>) {
+    if browser::own_page(&app, &input) {
+        return;
+    }
     browser::open(&app, crate::omnibox::resolve_now(&input), background.unwrap_or(false), private.unwrap_or(false));
 }
 
 #[tauri::command]
 pub async fn navigate(app: AppHandle, input: String) {
+    if browser::own_page(&app, &input) {
+        return;
+    }
     browser::navigate(&app, &input);
 }
 

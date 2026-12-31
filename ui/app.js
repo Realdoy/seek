@@ -77,10 +77,11 @@ function activeTab() { return Seek.state.tabs.find((t) => t.id === Seek.state.ac
 function currentSpace() { return Seek.state.spaces.find((s) => s.id === Seek.state.activeSpace) || Seek.state.spaces[0]; }
 function spaceTabs() { return Seek.state.tabs.filter((t) => t.space === Seek.state.activeSpace); }
 // "chrome://settings" and the like, typed: Seek's own.
-Seek.ownPage = (name) => {
+// `id`: the extension it is about.
+Seek.ownPage = (name, id) => {
   const part = { extensions: "extensions", "password-manager": "passwords" }[name];
   if (["history", "downloads", "bookmarks"].includes(name)) Seek.openPanel(name);
-  else Seek.openPanel("settings", part);
+  else Seek.openPanel("settings", part, id ? "#" + id : undefined);
 };
 Seek.splitPair = splitPair;
 function splitPair() {
@@ -1373,6 +1374,8 @@ function leftPanel() {
   SeekLayers.leave().then((ok) => (ok ? Seek.closeOverlay(true) : null));
 }
 listen("palette", (e) => SeekLayers.leave().then((ok) => ok && Seek.openPalette(e.payload.mode)));
+// "chrome://extensions" opened by an extension.
+listen("own-page", (e) => SeekLayers.leave().then((ok) => ok && Seek.ownPage(e.payload.name, e.payload.id)));
 listen("start", () => SeekLayers.leave().then((ok) => { if (ok) { closeMenu(); Seek.closeOverlay(false); } }));
 listen("panel", (e) => e.payload.section ? Seek.openPanel(e.payload.panel, e.payload.section) : Seek.togglePanel(e.payload.panel));
 listen("close-space", (e) => closeSpace(e.payload.id)); // middle click in the dock
