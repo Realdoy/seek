@@ -81,6 +81,18 @@ check("its background answers, and knows the tabs", first and until(lambda: '"wo
 made = lambda: [f for f in glob.glob(os.path.expanduser(f"~/Library/WebKit/*/WebExtensions/*/{OWN}/DeclarativeNetRequestContentRuleList.data")) if os.path.getmtime(f) > began - 1]
 check("WebKit made its rules", until(made, 180), f"{time.time() - began:.0f} s after the start")
 time.sleep(2)
+
+
+# macOS 26 reads a list only after the ones being made (uBlock's, added meanwhile): new tabs get it then.
+def new_tab_blocks():
+    n = f"/try{sum(a.startswith('/try') and 'png' not in a for a in asked)}"
+    call("open_url", url=BASE + n, show=True)
+    until(lambda: n + "-fine.png" in asked)
+    time.sleep(1)
+    return n + "-fine.png" in asked and n + "-ext-blocked.png" not in asked
+
+
+check("new tabs get its rules", until(new_tab_blocks, 150), f"{time.time() - began:.0f} s after the start")
 second = call("open_url", url=f"{BASE}/second#options", show=True)["tabId"]
 check("it opens its own page in a tab", until(lambda: any(t["title"] == "options know kept" for t in tabs())), [(t["title"], t["url"]) for t in tabs()])
 check("it blocks what its rules say, and only that", until(lambda: "/second-fine.png" in asked) and "/second-ext-blocked.png" not in asked, asked)
