@@ -1877,7 +1877,7 @@
     shown = { key: v.key, playing: v.isPlaying, duration: v.duration || 0, position: v.position || 0, positionAt: v.positionAt || Date.now(), seek: v.duration ? v.seek : null };
 
     // Only rebuild when something visible changed (the column redraws often).
-    const sig = JSON.stringify([v.key, v.sub, v.art, v.isPlaying, v.prev, v.next, v.muteOnly, !!v.duration, !!shown.seek, sp, liked, t && t.muted, t && t.id === Seek.state.active]);
+    const sig = JSON.stringify([v.key, v.sub, v.art, v.isPlaying, v.prev, v.next, v.muteOnly, !!v.duration, !!shown.seek, sp, liked, t && Seek.soundIcon(t), t && t.id === Seek.state.active]);
     if (sig === lastSig && !force) { setBar(); return; }
     const songChanged = lastKey && v.key !== lastKey;
     lastSig = sig; lastKey = v.key;
@@ -1911,11 +1911,15 @@
       add(btns, "prev", "Previous", () => invoke("media_action", { id, action: "previoustrack" }), v.prev);
       add(btns, v.isPlaying ? "pause" : "play", v.isPlaying ? "Pause" : "Play", () => invoke("media_action", { id, action: v.isPlaying ? "pause" : "play" }), !v.muteOnly);
       add(btns, "next", "Next", () => invoke("media_action", { id, action: "nexttrack" }), v.next);
-      if (!v.duration) add(btns, t.muted ? "muted" : "sound", t.muted ? "Unmute" : "Mute", () => invoke("toggle_mute", { id }));
+      if (!v.duration) {
+        add(btns, Seek.soundIcon(t), `${t.muted ? "Unmute" : "Mute"} (right-click: volume)`, () => invoke("toggle_mute", { id }));
+        btns.lastChild.addEventListener("contextmenu", (e) => { e.preventDefault(); e.stopPropagation(); Seek.volumeMenu(t, null, null, e.currentTarget.getBoundingClientRect()); });
+      }
       // Floating video, without going to the tab (only when it plays something).
       add(btns, "pip", "Floating video", () => invoke("media_action", { id, action: "pip" }), !v.muteOnly && v.isPlaying && id !== Seek.state.active && !v.duration);
     }
     const extra = $(".np-extra", box);
+    if (extra && t) add(extra, Seek.soundIcon(t), "Volume of this tab", (b) => Seek.volumeMenu(t, null, null, b.getBoundingClientRect()));
     if (extra && sp) {
       add(extra, "heart", liked ? "Remove from Liked Songs" : "Save to Liked Songs", (b) => {
         const on = !b.classList.contains("on");

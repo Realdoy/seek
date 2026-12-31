@@ -143,6 +143,7 @@ kbd { font: 11px var(--font); color: var(--faint); }
 .row .x:hover { background: var(--press); color: var(--ink); }
 .row .snd { color: var(--quiet); display: grid; place-items: center; width: 22px; height: 22px; border-radius: calc(6px * var(--rs, 1)); }
 .row .snd:hover { background: var(--press); }
+.row .snd b { font-size: calc(10px * var(--fs, 1)); font-weight: 650; font-variant-numeric: tabular-nums; }
 .row.new { color: var(--quiet); }
 .row.new:hover { color: var(--ink); }
 .row.new kbd { opacity: 0; }
@@ -1002,6 +1003,11 @@ textarea.text-in { height: 120px; padding: 8px 10px; width: 100%; font: 12px "Ca
 
 .address .translate { display: grid; place-items: center; width: 22px; height: 22px; border-radius: calc(6px * var(--rs, 1)); color: var(--space); }
 .address .translate:hover { background: var(--tint); }
+.menu-vol { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 4px; }
+.menu .menu-vol button { width: 27px; height: 27px; flex: none; padding: 0; gap: 0; justify-content: center; }
+.menu .menu-vol input { flex: 1; min-width: 60px; width: 120px; margin: 0; accent-color: var(--space); }
+.menu.in-rail .menu-vol { padding-left: 1px; }
+.menu-vol output { flex: none; min-width: 34px; text-align: right; font-size: calc(11.5px * var(--fs, 1)); color: var(--quiet); font-variant-numeric: tabular-nums; }
 .menu-note { font-size: calc(11.5px * var(--fs, 1)); color: var(--quiet); padding: 4px 10px 6px; max-width: 280px; line-height: 1.4; }
 
 /* Island: the page fills the window; the dock floats over it (dock.html) */

@@ -285,6 +285,7 @@ fn main() {
             commands::toggle_pin,
             commands::move_tab,
             commands::toggle_mute,
+            commands::set_volume,
             commands::toggle_keep_awake,
             commands::sleep_tab,
             commands::go,

@@ -8,6 +8,7 @@ test the Rust side or real web pages. Needs Node with `playwright` and its Chrom
     node tools/ui-tests/bars.js       # top bar and hidden toolbar
     node tools/ui-tests/dragtabs.js   # dragging tabs: onto another one makes a group, edges and gaps move (SHOTS=<folder>)
     node tools/ui-tests/downloads.js  # the Downloads button is always there, in every layout and the dock (SHOTS=<folder>)
+    node tools/ui-tests/volume.js     # each tab's own volume: slider, wheel, and what a page plays (SHOTS=<folder>)
     node tools/ui-tests/watch.js      # watching an AI agent: its cursor on pages and over tabs (SHOTS=<folder>)
     node tools/ui-tests/full.js       # full screen (F11): the key everywhere, what tucks away
     node tools/ui-tests/welcome.js    # the welcome tour: Next does what's ticked, Safari's file

@@ -199,6 +199,59 @@ function placeBar() {
   Object.assign(tb.style, { left: a[0] + "px", width: a[2] + "px", right: "auto", top: (arc ? Math.max(0, a[1] - slim - ($("#ask-bar").hidden ? 0 : 46)) : 0) + "px", height: (arc ? slim : h) + "px" });
 }
 
+// ------------------------------------------------------------ a tab's own volume
+// In whole percent, 0 is muted. While you turn it, the app's answer lags a
+// little behind: what you set counts, and it is told at most every 50 ms.
+const turning = new Map(); // tab id -> { pct, told, timer }
+function volumeOf(t) { return turning.get(t.id)?.pct ?? (t.muted ? 0 : Math.round((t.volume ?? 1) * 100)); }
+function soundIcon(t) { const v = volumeOf(t); return v === 0 ? "muted" : v < 60 ? "soundlow" : "sound"; }
+function setVolume(id, pct) {
+  pct = Math.max(0, Math.min(100, Math.round(pct)));
+  const w = turning.get(id) || { told: null, sending: 0 };
+  w.pct = pct;
+  turning.set(id, w);
+  const tell = () => { w.sending = 0; if (w.told !== w.pct) { w.told = w.pct; invoke("set_volume", { id, volume: w.pct / 100 }); } };
+  if (!w.sending) w.sending = setTimeout(tell, 50);
+  clearTimeout(w.timer);
+  w.timer = setTimeout(() => { turning.delete(id); draw(); }, 900);
+}
+// The slider, as a row in a menu. The speaker mutes, and brings the sound back.
+function volumeRow(t) {
+  const box = el("div", "menu-vol"), mute = el("button"), input = el("input"), out = el("output");
+  Object.assign(input, { type: "range", min: 0, max: 100, step: 1 });
+  input.setAttribute("aria-label", "Volume of this tab");
+  let last = Math.round((t.volume ?? 1) * 100);
+  const show = (v) => {
+    input.value = v;
+    out.textContent = v + "%";
+    mute.innerHTML = icon(v === 0 ? "muted" : v < 60 ? "soundlow" : "sound", 15);
+    mute.title = v ? "Mute" : "Unmute";
+    mute.setAttribute("aria-label", mute.title);
+  };
+  const go = (v) => { v = Math.max(0, Math.min(100, v)); if (v) last = v; show(v); setVolume(t.id, v); };
+  input.addEventListener("input", () => go(Number(input.value)));
+  mute.addEventListener("click", () => go(Number(input.value) ? 0 : last));
+  box.addEventListener("wheel", (e) => { e.preventDefault(); const n = notches(e); if (n) go(Number(input.value) + n * 5); }, { passive: false });
+  box.append(mute, input, out);
+  show(volumeOf(t));
+  return box;
+}
+Seek.volumeMenu = (t, x, y, anchor) => openMenu([{ custom: el("div", "menu-title", "Volume of this tab") }, { custom: volumeRow(t) }], x, y, anchor);
+Seek.volumeOf = volumeOf;
+Seek.soundIcon = soundIcon;
+// A mouse wheel's steps, up is louder; a touchpad's small ones are added up.
+let wheelSum = 0, wheelAt = 0;
+function notches(e) {
+  if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return 0;
+  if (Date.now() - wheelAt > 300) wheelSum = 0;
+  wheelAt = Date.now();
+  wheelSum -= e.deltaMode ? e.deltaY * 33 : e.deltaY;
+  const n = Math.trunc(wheelSum / 50);
+  if (!n) return 0;
+  wheelSum = 0;
+  return Math.sign(n);
+}
+
 // ------------------------------------------------------------ drawing
 function tabRow(tab) {
   const b = el("button", "row " + (tab.start ? "start" : tab.state));
@@ -210,8 +263,8 @@ function tabRow(tab) {
   const pair = splitPair();
   if (pair && pair.includes(tab.id)) b.classList.add("split-mate");
   const badge = badgeOf(tab);
-  const sound = tab.audible || tab.muted
-    ? `<span class="snd" data-act="mute" title="${tab.muted ? "Unmute" : "Mute"} (Ctrl+Shift+M)">${icon(tab.muted ? "muted" : "sound", 14)}</span>`
+  const sound = tab.audible || tab.muted || turning.has(tab.id)
+    ? `<span class="snd" data-act="mute" title="${tab.muted ? "Unmute" : "Mute"} (Ctrl+Shift+M)\nVolume ${volumeOf(tab)}%: scroll here or right-click to change it">${turning.has(tab.id) ? `<b>${volumeOf(tab)}</b>` : icon(soundIcon(tab), 14)}</span>`
     : "";
   const zz = tab.crashed ? `<span class="snd crash" title="This page crashed: open it to reload">!</span>`
     : tab.state === "asleep" ? `<span class="snd zz" title="Asleep: reloads when opened">${icon("zzz", 12)}</span>` : "";
@@ -504,6 +557,15 @@ function tabRelease(e) {
 document.addEventListener("dragstart", () => { press = null; }, true);
 for (const list of ["#tabs", "#pins", "#strip-tabs"]) {
   const l = $(list);
+  // Over a tab's speaker the wheel turns that tab's volume.
+  l.addEventListener("wheel", (e) => {
+    const t = e.target.closest('[data-act="mute"]') && Seek.state.tabs.find((x) => x.id === Number(e.target.closest("[data-id]")?.dataset.id));
+    if (!t || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const n = notches(e);
+    if (n) { setVolume(t.id, volumeOf(t) + n * 5); draw(); }
+  }, { passive: false });
   l.addEventListener("click", tabClick);
   l.addEventListener("mousedown", tabPress);
   l.addEventListener("mouseup", tabRelease);
@@ -518,6 +580,8 @@ for (const list of ["#tabs", "#pins", "#strip-tabs"]) {
     const row = e.target.closest("[data-id]");
     if (!row) return;
     e.preventDefault();
+    const t = e.target.closest('[data-act="mute"]') && Seek.state.tabs.find((x) => x.id === Number(row.dataset.id));
+    if (t) return Seek.volumeMenu(t, e.clientX, e.clientY);
     tabMenu(Number(row.dataset.id), e.clientX, e.clientY);
   });
 }
@@ -729,7 +793,7 @@ for (const ev of ["dragover", "drop"]) addEventListener(ev, (e) => {
     card.innerHTML = `${pic ? `<img class="shot" src="${esc(pic)}" alt="">` : ""}
       <div class="meta">${favicon(t)}<div class="txt"><div class="name">${esc(nameOf(t))}</div>
       <div class="site">${esc(hostOf(t.url) || t.url)}</div></div></div>
-      <div class="st">${esc(t.muted ? "Muted" : t.audible ? "Playing sound" : stateText[t.state] || "")}${memText ? `<br>Memory: ${esc(memText)}` : ""}</div>`;
+      <div class="st">${esc(t.muted ? "Muted" : t.audible ? "Playing sound" + (volumeOf(t) < 100 ? ` at ${volumeOf(t)}%` : "") : stateText[t.state] || "")}${memText ? `<br>Memory: ${esc(memText)}` : ""}</div>`;
     SeekGlass.put(card);
     const col = $("#column").getBoundingClientRect(), r = row.getBoundingClientRect();
     const strip = !!row.closest("#strip-tabs");
@@ -930,7 +994,7 @@ function openMenu(items, x, y, anchor) {
   const [sx,sy,sw,sh] = Seek.area;
   const centred = x == null && !anchor;
   const rail = centred ? null : x <= sx ? [0,sx] : x >= sx + sw ? [sx+sw,innerWidth] : null;
-  const fit = rail && rail[1]-rail[0] >= 175 && !Seek.overlayOpen && !items.some(it => it.custom && !it.custom.matches?.(".menu-title, .ext-row"));
+  const fit = rail && rail[1]-rail[0] >= 175 && !Seek.overlayOpen && !items.some(it => it.custom && !it.custom.matches?.(".menu-title, .ext-row, .menu-vol"));
   m.classList.toggle("in-rail", !!fit);
   m.style.width = fit ? (rail[1]-rail[0]-12)+"px" : "";
   if (anchor) m.style.left = m.style.top = "0px"; // measure it unsqueezed
@@ -993,6 +1057,7 @@ function tabMenu(id, x, y) {
     pair && pair.includes(id)
       ? { label: "Separate split view", icon: "split", run: () => invoke("unsplit") }
       : { label: "Open beside current tab", icon: "split", run: () => invoke("split_with", { id: id === Seek.state.active ? null : id }) },
+    { custom: volumeRow(t) },
     { label: t.muted ? "Unmute" : "Mute", icon: t.muted ? "sound" : "muted", run: () => invoke("toggle_mute", { id }) },
     { label: t.keepAwake ? "Let it sleep" : "Keep awake", icon: "bolt", run: () => invoke("toggle_keep_awake", { id }) },
     ...(t.state === "hidden" || t.state === "suspended" ? [{ label: "Put to sleep now", icon: "zzz", run: () => invoke("sleep_tab", { id }) }] : []),
