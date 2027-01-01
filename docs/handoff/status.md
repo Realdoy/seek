@@ -1,6 +1,6 @@
 # Status
 
-## 2.6.1 (2027-01-01, for Windows, Linux and the Mac beta)
+## 2.6.1 (released 2027-01-01 for Windows, Linux and the Mac beta, from 1b15c23)
 Owner, asked whether to release the Mac extension fixes: "release now." Text: docs/release-notes-2.6.1.md. Only Mac code changed since 2.6.0.
 
 ## Mac: extensions on macOS 26 (2026-12-31, in 2.6.1)
