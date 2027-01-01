@@ -1,7 +1,7 @@
 # To do
 
-## Mac: extensions on macOS 26 (status.md top, not released)
-- [ ] In the next release notes (Mac): extensions no longer stop to ask about sites when they only list your tabs; an ad blocker's rules stay on while they change.
+## Mac: extensions on macOS 26 (status.md top)
+- [x] In the 2.6.1 release notes.
 
 ## Discord Rich Presence (status.md top)
 - [ ] On the PC: Settings > Privacy > Discord on, with the Discord app open: the profile shows Seek Browser; YouTube and Chess.com by name; a private tab only "Browsing the web"; off: gone.
