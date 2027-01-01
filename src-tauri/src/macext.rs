@@ -379,10 +379,15 @@ fn configuration(url: &str, login: Option<[u8; 16]>) -> Option<Retained<WKWebVie
 // later (addUserContentController in its WebExtensionController didn't). So Seek
 // gives new tabs the same list, from the file WebKit keeps it in. It has the same
 // name, so WebKit's own next version of it takes its place.
+// On macOS 26 reading a list waits until WebKit has made the ones it is making: right
+// after adding a big ad blocker, new tabs get rules up to a minute later. Until a
+// changed list is read, new tabs get the one from before.
 
 struct Rules {
     made: SystemTime,
+    /// The newest one read; an older one while `reading`.
     list: Option<Retained<WKContentRuleList>>,
+    reading: bool,
     /// Tabs made while the list was being read.
     waiting: Vec<Retained<WKUserContentController>>,
 }
@@ -411,21 +416,23 @@ fn read_rules(tab: Option<Retained<WKUserContentController>>) {
     for id in state(|s| s.contexts.keys().cloned().collect::<Vec<_>>()).unwrap_or_default() {
         let Some(file) = rules_file(&id) else { return };
         let Ok(made) = std::fs::metadata(&file).and_then(|m| m.modified()) else { continue };
-        let known = RULES.with(|r| {
+        let (list, new) = RULES.with(|r| {
             let mut r = r.borrow_mut();
-            let Some(k) = r.get_mut(&id).filter(|k| k.made == made) else {
-                r.insert(id.clone(), Rules { made, list: None, waiting: tab.iter().cloned().collect() });
-                return None;
-            };
-            if k.list.is_none() {
+            let k = r.entry(id.clone()).or_insert(Rules { made: SystemTime::UNIX_EPOCH, list: None, reading: false, waiting: vec![] });
+            let new = k.made != made;
+            if new {
+                (k.made, k.reading) = (made, true);
+            }
+            if k.reading {
                 k.waiting.extend(tab.clone());
             }
-            Some(k.list.clone())
+            (k.list.clone(), new)
         });
-        match (known, &tab) {
-            (Some(Some(list)), Some(tab)) => unsafe { tab.addContentRuleList(&list) },
-            (None, _) => read_list(id, &file, made),
-            _ => {}
+        if let (Some(list), Some(tab)) = (list, &tab) {
+            unsafe { tab.addContentRuleList(&list) };
+        }
+        if new {
+            read_list(id, &file, made);
         }
     }
 }
@@ -451,7 +458,7 @@ fn read_list(id: String, file: &std::path::Path, made: SystemTime) {
             let mut r = r.borrow_mut();
             // Turned off or changed meanwhile: not these.
             let k = r.get_mut(&id).filter(|k| k.made == made)?;
-            k.list = Some(list.clone());
+            (k.list, k.reading) = (Some(list.clone()), false);
             Some(std::mem::take(&mut k.waiting))
         });
         for tab in waiting.unwrap_or_default() {
@@ -772,9 +779,12 @@ define_class!(
         fn more(&self, _k: &WKWebExtensionController, asked: &NSSet<WKWebExtensionPermission>, _t: Option<&TabObject>, c: &WKWebExtensionContext, done: &DynBlock<dyn Fn(NonNull<NSSet<WKWebExtensionPermission>>, *mut NSDate)>) {
             decide(c, asked, |p| crate::extensions::access(&serde_json::json!({ "permissions": [p.to_string()] })).pop().unwrap_or(p.to_string()), done);
         }
+        // Not a question from the extension (that is the one below): WebKit asks this when it
+        // only lists its tabs and one is on a site it has no access to. As in Chrome: no
+        // access, no question. The tab is in its list, without address and title.
         #[unsafe(method(webExtensionController:promptForPermissionToAccessURLs:inTab:forExtensionContext:completionHandler:))]
-        fn more_pages(&self, _k: &WKWebExtensionController, asked: &NSSet<NSURL>, _t: Option<&TabObject>, c: &WKWebExtensionContext, done: &DynBlock<dyn Fn(NonNull<NSSet<NSURL>>, *mut NSDate)>) {
-            decide(c, asked, |u| format!("Read and change pages on {}", crate::sites::host_of(&u.absoluteString().map(|s| s.to_string()).unwrap_or_default())), done);
+        fn more_pages(&self, _k: &WKWebExtensionController, _asked: &NSSet<NSURL>, _t: Option<&TabObject>, _c: &WKWebExtensionContext, done: &DynBlock<dyn Fn(NonNull<NSSet<NSURL>>, *mut NSDate)>) {
+            done.call((NonNull::from(&*NSSet::new()), null_mut()));
         }
         #[unsafe(method(webExtensionController:promptForPermissionMatchPatterns:inTab:forExtensionContext:completionHandler:))]
         fn more_sites(&self, _k: &WKWebExtensionController, asked: &NSSet<WKWebExtensionMatchPattern>, _t: Option<&TabObject>, c: &WKWebExtensionContext, done: &DynBlock<dyn Fn(NonNull<NSSet<WKWebExtensionMatchPattern>>, *mut NSDate)>) {

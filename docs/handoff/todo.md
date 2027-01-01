@@ -1,5 +1,8 @@
 # To do
 
+## Mac: extensions on macOS 26 (status.md top)
+- [x] In the 2.6.1 release notes.
+
 ## Discord Rich Presence (status.md top)
 - [ ] On the PC: Settings > Privacy > Discord on, with the Discord app open: the profile shows Seek Browser; YouTube and Chess.com by name; a private tab only "Browsing the web"; off: gone.
 - [x] In the 2.6.0 release notes.
